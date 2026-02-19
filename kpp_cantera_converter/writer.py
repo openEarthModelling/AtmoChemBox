@@ -1,0 +1,319 @@
+from io import StringIO
+import ruamel.yaml
+from ruamel.yaml.comments import CommentedSeq, CommentedMap
+
+# 1. Custom float subclass to enforce scientific notation in YAML
+class ScientificFloat(float):
+    """
+    Wrapper class to force scientific notation (e.g., 1.2345e-12) during YAML dumping.
+    Standard Python floats might be formatted as 0.000... or default string representation,
+    which can lose precision or readability for very small reaction rates.
+    """
+    pass
+
+# 2. Representer function: tells ruamel.yaml how to format ScientificFloat
+def sci_float_representer(dumper, data):
+    # Format as scientific notation: lowercase 'e', 4 decimal places
+    formatted_val = "{:.4e}".format(data)
+    # Explicitly tag as float so YAML parsers read it as a number, not a string
+    return dumper.represent_scalar('tag:yaml.org,2002:float', formatted_val)
+
+class CanteraYamlWriter:
+    """
+    Generates a Cantera-compliant YAML file from the intermediate dictionary representation.
+    
+    Key Features:
+    - Custom formatting for floating-point numbers (ScientificFloat).
+    - Handling of Cantera specific quirks (e.g., catalyst simplification bug).
+    - Structuring for readability (Flow style vs Block style).
+    """
+
+    def __init__(self, mechanism_name="gas"):
+        self.mechanism_name = mechanism_name
+        self.yaml = ruamel.yaml.YAML()
+        # Set indentation: mapping (keys) 2 spaces, sequences (lists) 4 spaces
+        self.yaml.indent(mapping=2, sequence=4, offset=2)
+        self.yaml.width = 4096 # Prevent line wrapping for long equations
+        self.yaml.preserve_quotes = True
+        
+        # 3. Register the custom float representer
+        self.yaml.register_class(ScientificFloat)
+        self.yaml.representer.add_representer(ScientificFloat, sci_float_representer)
+
+    def to_yaml(self, cantera_dict: dict, units: dict = None) -> str:
+        """
+        Converts the dictionary into a complete Cantera YAML string.
+        """
+        final_dict = self._build_final_dict(cantera_dict, units)
+
+        # --- Apply "Flow Style" to specific sections for compactness ---
+        # Flow style uses { key: val } and [ item, item ] instead of multiline blocks.
+        if 'units' in final_dict:
+            final_dict['units'] = self._to_flow_style(final_dict['units'])
+        
+        # Phase definitions usually look better with inline lists for elements/species
+        if 'phases' in final_dict:
+            for phase in final_dict['phases']:
+                if 'elements' in phase:
+                    phase['elements'] = self._to_flow_style(phase['elements'])
+                if 'species' in phase:
+                    phase['species'] = self._to_flow_style(phase['species'])
+        
+        # Species definitions: composition and thermo data are compact
+        if 'species' in final_dict:
+            for species in final_dict['species']:
+                if 'composition' in species:
+                    species['composition'] = self._to_flow_style(species['composition'])
+                if 'thermo' in species:
+                    species['thermo'] = self._to_flow_style(species['thermo'])
+        
+        string_stream = StringIO()
+        self.yaml.dump(final_dict, string_stream)
+        yaml_str = string_stream.getvalue()
+        
+        # --- Post-Processing Fix ---
+        # Replace the auto-generated anchor ID for RO2 efficiencies (if any) with a readable name.
+        # This makes the YAML easier to debug manually.
+        import re
+        match = re.search(r'&(id\d+)', yaml_str)
+        if match:
+            anchor_id = match.group(1)
+            yaml_str = yaml_str.replace(f'&{anchor_id}', '&RO2_efficiencies')
+            yaml_str = yaml_str.replace(f'*{anchor_id}', '*RO2_efficiencies')
+            
+        return yaml_str
+
+    def _build_final_dict(self, cantera_dict: dict, units: dict = None) -> dict:
+        """Assembles the final YAML structure, including headers, phase info, and reaction list."""
+        
+        species_names = [s['name'] for s in cantera_dict['species']]
+        
+        # Auto-detect elements based on species composition
+        elements = set()
+        for s in cantera_dict['species']:
+            if s.get('composition'):
+                elements.update(s['composition'].keys())
+        
+        # Add Argon if both O and N are present (common for air mechanism)
+        if 'O' in elements and 'N' in elements:
+            elements.add('Ar')
+
+        phase_dict = {
+            'name': self.mechanism_name,
+            'thermo': 'ideal-gas',
+            'kinetics': 'gas',
+            'species': sorted(species_names),
+            # Important: Allow M to coexist with explicit species in 3-body reactions
+            'explicit-third-body-duplicates': 'mark-duplicate', 
+        }
+        
+        if elements:
+            phase_dict['elements'] = sorted(list(elements))
+        
+        if units is None:
+            units = {
+                'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'
+            }
+            
+        description = ruamel.yaml.scalarstring.LiteralScalarString(
+            'Mechanism converted from KPP.\n'
+            f'Units: {units}\n'
+            "Note: 'hv' is removed from reactants as it is not a mass species.\n"
+            "Note: 'SUN' factor is assumed to be 1.0 for the base rates. \n"
+            'Photolysis rates should be adjusted in the simulation code.'
+        )
+
+        # Initialize simple thermo data (Constant Cp) for all species
+        # In a real scenario, this should come from a thermo database.
+        for s in cantera_dict['species']:
+            s['thermo'] = {
+                'model': 'constant-cp', 'T0': 298.15, 'h0': 0, 's0': 0, 'cp0': 0
+            }
+
+        final_reactions = CommentedSeq()
+        
+        # --- Reaction Processing & Catalytic Fix ---
+        # Problem: Cantera 3.0+ simplifies "A + OH => B + C + OH" to "A => B + C".
+        # This removes OH from reactants, breaking rate calculations if order depends on OH.
+        # Fix: Convert such reactions to "Three-Body" type: "A + M => B + C + M"
+        #      with efficiency {OH: 1.0, default: 0.0}. This forces OH dependence.
+
+        for r in cantera_dict['reactions']:
+            rxn = CommentedMap()
+            
+            is_catalytic_fix = False
+            catalyst_species = None
+            original_equation = r['equation']
+            rate_info = r['rate-constant']
+            r_type_check = rate_info.get('type', 'arrhenius')
+            
+            # Detect catalytic pattern only for simple Arrhenius reactions
+            if r_type_check == 'arrhenius':
+                lhs, rhs = original_equation.split('=>')
+                
+                def parse_side(s):
+                    parts = [p.strip() for p in s.split('+')]
+                    counts = {}
+                    for p in parts:
+                        if not p: continue
+                        ps = p.split()
+                        if len(ps) == 2:
+                            try:
+                                nm = ps[1]
+                                counts[nm] = counts.get(nm, 0) + float(ps[0])
+                            except: pass
+                        else:
+                            nm = ps[0]
+                            counts[nm] = counts.get(nm, 0) + 1.0
+                    return counts
+
+                reacs = parse_side(lhs)
+                prods = parse_side(rhs)
+                
+                common = set(reacs.keys()) & set(prods.keys())
+                
+                if common:
+                    cand = list(common)[0]
+                    # Check if the catalyst is explicitly required in the rate order
+                    if 'orders' in r and cand in r['orders']:
+                        catalyst_species = cand
+                        is_catalytic_fix = True
+
+            if is_catalytic_fix and catalyst_species:
+                # 1. Rewrite Equation: Remove catalyst, add M
+                def remove_species_from_side(side_str, sp):
+                    p_dict = parse_side(side_str)
+                    if sp in p_dict:
+                        del p_dict[sp]
+                    
+                    parts = []
+                    for s, c in p_dict.items():
+                        if c == 1.0: parts.append(s)
+                        else: parts.append(f"{c:g} {s}") 
+                    return " + ".join(parts)
+
+                new_lhs = remove_species_from_side(lhs, catalyst_species)
+                new_rhs = remove_species_from_side(rhs, catalyst_species)
+                
+                if new_lhs: new_lhs += " + M"
+                else: new_lhs = "M"
+                
+                if new_rhs: new_rhs += " + M"
+                else: new_rhs = "M"
+                
+                rxn['equation'] = f"{new_lhs} => {new_rhs}"
+                
+                # 2. Change Type to Three-Body
+                # We need to act on a copy to not mutate original dict if reused
+                # (Though r is unique per loop usually)
+                r['rate-constant']['type'] = 'three-body'
+                
+                # 3. Set Efficiencies: Catalyst=1.0, Others=0.0
+                effs = {catalyst_species: 1.0}
+                r['rate-constant']['efficiencies'] = effs
+                r['rate-constant']['default-efficiency'] = 0.0
+                
+                # 4. Remove 'orders' since Three-Body handles M automatically
+                if 'orders' in r:
+                    del r['orders']
+                
+                note = r.get('note', '')
+                r['note'] = note + f" [Converted to Three-Body to preserve catalyst {catalyst_species}]"
+
+            else:
+                rxn['equation'] = r['equation']
+            
+            # --- Copy Properties ---
+            if r.get('duplicate'): rxn['duplicate'] = True
+            if r.get('negative-A'): rxn['negative-A'] = True
+            if 'orders' in r: rxn['orders'] = self._to_flow_style(r['orders'])
+            if 'note' in r: rxn['note'] = r['note']
+            
+            rate_const = r['rate-constant']
+            
+            if 'order' in rate_const:
+                rxn['order'] = rate_const.pop('order')
+
+            r_type = rate_const.get('type')
+            
+            # --- Flatten / Format Rate Parameters ---
+            # Falloff / Troe types need flattening of low/high P constants
+            if r_type in ['falloff', 'troe', 'chemically-activated', 'simplified-troe']:
+                for k, v in rate_const.items():
+                    if k in ['low-P-rate-constant', 'high-P-rate-constant'] and isinstance(v, dict):
+                        if 'A' in v:
+                            v['A'] = ScientificFloat(float(v['A']))
+                        rxn[k] = self._to_flow_style(v)
+                    elif k == 'Troe':
+                         rxn[k] = self._to_flow_style(v)
+                    else:
+                        rxn[k] = v
+                        
+            # Custom / Extensible Rates: Flatten all parameters
+            elif r_type in ['zenith-angle-photolysis', 'sun-power-photolysis', 'sigmoid-branching', 'tunneling-arrhenius']:
+                 for k, v in rate_const.items():
+                     if k in ['A', 'B', 'C', 'D', 'l', 'm', 'n', 'C']:
+                         try:
+                             rxn[k] = ScientificFloat(float(v))
+                         except:
+                             rxn[k] = v
+                     else:
+                         rxn[k] = v
+                         
+            # Three-Body: Efficiencies need to be outside rate-constant usually, 
+            # but Cantera format allows them inline or separate. We put them at top level of reaction?
+            # Actually Cantera YAML expects type: three-body inside 'rate-constant', 
+            # and 'efficiencies' inside 'rate-constant' or top level?
+            # Standard Cantera YAML:
+            # rate-constant: { type: three-body, A: ..., b: ..., Ea: ..., efficiencies: ... }
+            elif r_type == 'three-body':
+                 rate_out = CommentedMap()
+                 for k, v in rate_const.items():
+                     if k in ['efficiencies', 'default-efficiency']:
+                         rxn[k] = self._to_flow_style(v) if isinstance(v, dict) else v
+                     elif k == 'type':
+                         rxn['type'] = v
+                     else:
+                         if k == 'A':
+                             rate_out[k] = ScientificFloat(float(v))
+                         else:
+                             rate_out[k] = v
+                 rxn['rate-constant'] = rate_out
+                 
+            else:
+                # Standard Arrhenius
+                if 'A' in rate_const:
+                    val = float(rate_const['A'])
+                    rate_const['A'] = ScientificFloat(val)
+                rxn['rate-constant'] = rate_const # Use block style
+            
+            final_reactions.append(rxn)
+            
+            # Add metadata comments to the YAML output
+            if 'label' in r and 'kpp_equation' in r:
+                comment = f"{r['label']}: {r['kpp_equation']}"
+                if 'rate_str' in r:
+                    comment += f"\nOriginal Rate Expression: {r['rate_str']}"
+                if 'expanded_rate_str' in r:
+                    comment += f"\nExpanded Rate Expression: {r['expanded_rate_str']}"
+                rxn.yaml_set_start_comment(comment)
+
+        return {
+            'description': description,
+            'units': units,
+            'phases': [phase_dict],
+            'species': cantera_dict['species'],
+            'reactions': final_reactions,
+        }
+
+    def _to_flow_style(self, data):
+        """Helper to force flow style (inline JSON-like) for lists/dicts."""
+        if isinstance(data, dict):
+            fs_data = ruamel.yaml.comments.CommentedMap(data.items())
+            fs_data.fa.set_flow_style()
+            return fs_data
+        elif isinstance(data, list):
+            fs_data = ruamel.yaml.comments.CommentedSeq(data)
+            fs_data.fa.set_flow_style()
+            return fs_data
+        return data

@@ -1,0 +1,85 @@
+# kpp_cantera_converter/config.py
+import os
+from pathlib import Path
+import ruamel.yaml
+
+# Default configuration aligned with main.py groups
+DEFAULT_CONFIG = {
+    # Input/Output
+    "kpp_input": None,
+    "output": None,
+    "fortran_file": None,
+    "encoding": "utf-8",
+    
+    # Conversion Options
+    "convert_units": False,
+    
+    # Debugging & Outputs
+    "debug": False,      # Corresponds to --debug
+    "save_agg": False,   # Corresponds to --save-agg
+    "save_tree": False,  # Corresponds to --save-tree
+    "save_ir": False     # Corresponds to --save-ir
+}
+
+def load_yaml_config(config_path):
+    """
+    Loads YAML config and maps it to flat keys.
+    Aligned with main.py argument groups.
+    """
+    if not config_path or not os.path.exists(config_path):
+        return {}
+    
+    yaml = ruamel.yaml.YAML(typ='safe')
+    with open(config_path, 'r', encoding='utf-8') as f:
+        data = yaml.load(f)
+    
+    flat_config = {}
+    if not data:
+        return flat_config
+
+    # 1. Input/Output Group
+    io = data.get('input_output', {})
+    if 'input' in io: flat_config['kpp_input'] = io['input']
+    if 'output' in io: flat_config['output'] = io['output']
+    if 'fortran_file' in io: flat_config['fortran_file'] = io['fortran_file']
+    if 'encoding' in io: flat_config['encoding'] = io['encoding']
+    
+    # 2. Conversion Options Group
+    conv = data.get('conversion', {})
+    if 'convert_units' in conv: flat_config['convert_units'] = bool(conv['convert_units'])
+    
+    # 3. Debugging & Outputs Group
+    debug_cfg = data.get('debugging', {})
+    if 'debug' in debug_cfg: flat_config['debug'] = bool(debug_cfg['debug'])
+    if 'save_agg' in debug_cfg: flat_config['save_agg'] = bool(debug_cfg['save_agg'])
+    if 'save_tree' in debug_cfg: flat_config['save_tree'] = bool(debug_cfg['save_tree'])
+    if 'save_ir' in debug_cfg: flat_config['save_ir'] = bool(debug_cfg['save_ir'])
+    
+    # Also support direct flat keys for simplicity
+    for k in DEFAULT_CONFIG.keys():
+        if k in data:
+            # If it's a known key and wasn't already set by groups
+            if k not in flat_config:
+                flat_config[k] = data[k]
+            
+    return flat_config
+
+def get_final_config(cli_args):
+    """
+    Priority: CLI > YAML Config > Defaults
+    """
+    final_cfg = DEFAULT_CONFIG.copy()
+    
+    # YAML update
+    if hasattr(cli_args, 'config') and cli_args.config:
+        yaml_cfg = load_yaml_config(cli_args.config)
+        final_cfg.update(yaml_cfg)
+    
+    # CLI update (only if not None)
+    cli_dict = vars(cli_args)
+    for key, value in cli_dict.items():
+        if key == 'config': continue
+        if value is not None:
+            final_cfg[key] = value
+            
+    return final_cfg

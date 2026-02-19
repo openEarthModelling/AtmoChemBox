@@ -1,0 +1,588 @@
+"""
+Transforms a KPP parse tree directly into a Python dictionary.
+This version relies on modular parsers.
+"""
+import sys
+from lark import Tree
+import os
+import hashlib
+import re
+import logging
+
+from .parsers.fortran_reader import FortranReader
+from .parsers.kpp_extractor import KPPInlineExtractor
+from .parsers.rate_solver import RateEquationSolver
+
+logger = logging.getLogger(__name__)
+
+class KPPtoCanteraDictTransformer:
+    """
+    Parses a Lark Tree and generates a Python dictionary for YAML output.
+    Uses dedicated Reader, Extractor and Solver components.
+    """
+
+    def __init__(self, root_dir='.', fortran_path=None):
+        self.root_dir = root_dir
+        self.fortran_path = fortran_path
+        
+        # Instantiate Components
+        self.solver = RateEquationSolver()
+        self.fortran_reader = None
+        self.kpp_extractor = KPPInlineExtractor()
+
+        self.ro2_species = set()
+        self.non_ro2_efficiencies = {}
+        self.synthetic_rates_map = {} # Maps original rate strings to synthetic variable names
+        self.unrecognized_reactions = []
+
+    def process(self, tree: Tree, progress_callback=None) -> dict:
+        """
+        Main entry point for processing the parse tree.
+        Orchestrates extracting constants, parsing inline rates, and generating species/reaction lists.
+        
+        :param tree: The Lark parse tree.
+        :param progress_callback: Optional callable(current, total, description) for progress updates.
+        """
+        # 0. Extract RO2 species (MCM specific peroxy radicals)
+        self._load_ro2_species(tree)
+        
+        # 1. Parse Fortran Constants & Assignments from external file (e.g., constants_mcm.f90)
+        f90_path = self.fortran_path
+        
+        if f90_path and os.path.exists(f90_path):
+            # logger.info(f"Parsing Fortran constants from {f90_path}...")
+            self.fortran_reader = FortranReader(f90_path)
+            self.fortran_reader.read()
+            
+            # Load constants and assignments into the symbolic solver
+            self.solver.load_data(
+                self.fortran_reader.constants,
+                self.fortran_reader.assignments,
+                self.fortran_reader.ordered_vars
+            )
+        elif f90_path:
+             logger.warning(f"Specified Fortran file not found: {f90_path}")
+        else:
+            logger.debug("Skipping Fortran constants parsing (no file specified).")
+
+        # 2. Extract Inline Rates from KPP Tree (e.g., rate coefficients defined in code blocks)
+        # logger.info("Extracting inline rates from KPP...")
+        # Get existing definitions to avoid re-processing known variables
+        existing_defs = set(self.solver.definitions.keys())
+        inline_rates = self.kpp_extractor.extract(tree, existing_defs)
+        self.synthetic_rates_map = self.kpp_extractor.synthetic_map
+        
+        # Load extracted inline rates into the solver
+        self.solver.load_data({}, inline_rates)
+        
+        # 3. Analyze and transform species and reactions
+        # logger.info("Analyzing rates...")
+        
+        species_list = self._find_species(tree)
+        self._build_ro2_map(species_list) # Calculate efficiencies for RO2 reactions
+
+        # Pass progress callback to _find_reactions
+        reactions_list = self._find_reactions(tree, progress_callback)
+        
+        self._ensure_m_species(species_list) # Ensure third-body 'M' is defined
+        species_list = sorted(species_list, key=lambda x: x['name'])
+        
+        return {
+            'species': species_list,
+            'reactions': reactions_list,
+        }
+
+    def _load_ro2_species(self, tree: Tree):
+        """
+        Extracts RO2 species from #INLINE F90_RCONST blocks in the parse tree.
+        In MCM, 'RO2' represents a sum of peroxy radicals, used in specific reaction rates.
+        """
+        found_in_tree = False
+        for inline_node in tree.find_data('inline_code'):
+            name = ""
+            content = ""
+            for child in inline_node.children:
+                if hasattr(child, 'type') and child.type == 'CNAME':
+                    name = child.value
+                elif isinstance(child, Tree) and child.data == 'code_content':
+                    if child.children:
+                        content = child.children[0].value
+            
+            if name == 'F90_RCONST' and content:
+                # logger.debug("Found F90_RCONST block in parse tree. Extracting RO2...")
+                self._extract_ro2_from_string(content)
+                found_in_tree = True
+                break
+        
+        if not found_in_tree:
+            logger.info("RO2 definition not found in parse tree #INLINE blocks.")
+
+    def _extract_ro2_from_string(self, content):
+        """
+        Parses the Fortran code block to find the 'RO2 = ...' summation definition.
+        """
+        try:
+            match = re.search(r'RO2\s*=\s*(.+)', content, re.IGNORECASE)
+            if match:
+                lines = content.split('\n')
+                definition_str = ""
+                found = False
+                for line in lines:
+                    clean_line = line.split('!')[0].strip()
+                    if not clean_line: continue
+                    if not found:
+                        if re.match(r'^RO2\s*=', clean_line, re.IGNORECASE):
+                            found = True; definition_str += clean_line
+                    else:
+                        # Handle Fortran line continuation ('&')
+                        if definition_str.endswith('&'): definition_str = definition_str[:-1] + clean_line
+                        else: break
+                matches = re.findall(r'ind_([A-Z0-9_]+)', definition_str, re.IGNORECASE)
+                self.ro2_species = set(matches)
+                logger.debug(f"Found {len(self.ro2_species)} RO2 species.")
+        except Exception as e:
+            logger.warning(f"Failed to extract RO2: {e}")
+
+    def _build_ro2_map(self, species_list):
+        """
+        Creates a dictionary of efficiencies for RO2 species.
+        Species defined as RO2 get an efficiency of 1.0, others 0.0.
+        This is used for reactions where the rate depends on the total RO2 concentration.
+        """
+        if self.ro2_species:
+            all_species_names = {s['name'] for s in species_list}
+            ro2_interaction_map = {}
+            for name in all_species_names:
+                if name == 'M': continue
+                if name in self.ro2_species:
+                    ro2_interaction_map[name] = 1.0
+                else:
+                    ro2_interaction_map[name] = 0.0
+            self.non_ro2_efficiencies = ro2_interaction_map
+
+    def _find_species(self, tree: Tree) -> list[dict]:
+        """
+        Traverses the KPP #SPECIES section to collect species names and compositions.
+        """
+        species_list = []
+        for species_node in tree.find_data('species_definition'):
+            name = species_node.children[0].value.strip()
+            composition = {}
+            
+            # Check for species composition
+            # structure: CNAME ["=" species_composition] ";"
+            if len(species_node.children) > 1:
+                comp_node = species_node.children[1]
+                if isinstance(comp_node, Tree) and comp_node.data == 'species_composition':
+                    # Check for "IGNORE" token which indicates variable species
+                    is_ignored = False
+                    for child in comp_node.children:
+                        if hasattr(child, 'type') and child.type == 'IGNORE':
+                            is_ignored = True
+                            break
+                    
+                    if not is_ignored:
+                        for atom_count in comp_node.find_data('atom_count'):
+                            count = 1.0
+                            atom_name = ""
+                            
+                            for child in atom_count.children:
+                                if hasattr(child, 'type'):
+                                    if child.type == 'NUMBER':
+                                        count = float(child.value)
+                                    elif child.type == 'CNAME':
+                                        atom_name = child.value
+                            
+                            if atom_name:
+                                composition[atom_name] = composition.get(atom_name, 0.0) + count
+
+            species_list.append({'name': name, 'composition': composition})
+            
+        # Ensure common species exist even if not explicitly defined in the KPP file
+        known_species = {s['name'] for s in species_list}
+        for extra in ['O2', 'N2', 'H2O', 'M', 'PROD']:
+            if extra not in known_species:
+                species_list.append({'name': extra, 'composition': {}})
+                known_species.add(extra)
+        return species_list
+    
+    def _ensure_m_species(self, species_list):
+        m_found = False
+        for s in species_list:
+            if s['name'] == 'M':
+                m_found = True
+                break
+        if not m_found:
+            species_list.append({'name': 'M', 'composition': {}})
+
+    def _find_reactions(self, tree: Tree, progress_callback=None) -> list[dict]:
+        """
+        Traverses the KPP #EQUATIONS section to build the reaction list.
+        This includes resolving rate expressions using the symbolic solver.
+        """
+        reactions_list = []
+        equation_nodes = list(tree.find_data('equation'))
+        total_equations = len(equation_nodes)
+        
+        for i, equation_node in enumerate(equation_nodes):
+            if progress_callback:
+                progress_callback(i, total_equations, "Processing equations...")
+                
+            expressions = list(equation_node.find_data('expression'))
+            rate_nodes = list(equation_node.find_data('rate'))
+            if not rate_nodes: continue
+            rate_str_original = rate_nodes[0].children[0].value.strip()
+
+            if len(expressions) != 2: continue
+
+            # Extract Label (e.g., <R1>)
+            label = f"R{i+1}"
+            if len(equation_node.children) > 0:
+                first = equation_node.children[0]
+                if not isinstance(first, Tree):
+                    label = str(first).replace('<', '').replace('>', '').strip()
+            
+            if progress_callback:
+                 progress_callback(i, total_equations, f"Analyzing {label}")
+
+            initial_reactants = self._process_expression(expressions[0])
+            products = self._process_expression(expressions[1])
+            reactants_display = self._process_expression(expressions[0], include_ignored=True)
+            products_display = self._process_expression(expressions[1], include_ignored=True)
+
+            if not products: products = {'PROD': 1.0}
+            if not products_display: products_display = {'PROD': 1.0}
+            
+            order = sum(initial_reactants.values())
+            order_int = int(round(order))
+            
+            def format_species(species_dict):
+                parts = []
+                for name, stoich in species_dict.items():
+                    if stoich == 1.0: parts.append(name)
+                    elif stoich.is_integer(): parts.append(f"{int(stoich)} {name}")
+                    else: parts.append(f"{stoich} {name}")
+                return ' + '.join(parts)
+
+            # Map the original rate string to the synthetic variable name used by the extractor
+            rate_var_for_processing = self.synthetic_rates_map.get(rate_str_original, rate_str_original)
+
+            try:
+                # Symbolically expand the rate expression for debugging/logging
+                expanded_expr = self.solver.get_expanded_expr(rate_var_for_processing)
+                # Apply smart expansion to group terms logically for display
+                display_terms = self.solver._get_smart_expanded_terms(expanded_expr)
+                if len(display_terms) > 1:
+                    expanded_rate_str = " + ".join(str(t) for t in display_terms).replace('TEMP', 'T')
+                else:
+                    expanded_rate_str = str(expanded_expr).replace('TEMP', 'T')
+            except Exception:
+                expanded_rate_str = "Could not expand expression"
+
+            # Analyze the rate expression to determine reaction type and parameters
+            raw_rate_configs = self.solver.analyze_rate(rate_var_for_processing)
+            
+            # Transform raw solver configs into Cantera-compatible dictionaries
+            rate_configs = self._transform_rate_configs(raw_rate_configs, order=order_int)
+
+            reactant_str_cantera = format_species(initial_reactants)
+            product_str_cantera = format_species(products)
+            equation_str_cantera = f"{reactant_str_cantera} => {product_str_cantera}"
+            kpp_equation_str = f"{format_species(reactants_display)} = {format_species(products_display)}"
+            
+            logger.debug(f"Processing Reaction {label}: {kpp_equation_str}")
+
+            temp_reactions = []
+            generated_equations = []
+            
+            # Handle multi-channel reactions (e.g. sum of two Arrhenius terms)
+            is_multi_channel = len(rate_configs) > 1
+
+            for j, rate_config in enumerate(rate_configs):
+                current_equation_str = equation_str_cantera
+                current_label = label
+                if is_multi_channel:
+                    current_label = f"{label} (Channel {j+1})"
+                
+                # Apply species modifiers (catalysts/third bodies)
+                rc_copy = rate_config.copy()
+                if 'modifiers' in rc_copy:
+                    rc_copy['modifiers'] = rate_config['modifiers'].copy() 
+                    lhs, rhs = current_equation_str.split('=>')
+                    lhs = lhs.strip(); rhs = rhs.strip()
+                    for species, coeff in rc_copy['modifiers'].items():
+                        mod_str = f" + {species}"
+                        if coeff != 1.0: mod_str = f" + {coeff} {species}"
+                        lhs += mod_str; rhs += mod_str
+                    current_equation_str = f"{lhs} => {rhs}"
+                    del rc_copy['modifiers']
+
+                # Explicitly add 'M' for three-body or falloff reactions if missing
+                needs_m = False
+                if rc_copy.get('type') == 'three-body' and 'efficiencies' not in rc_copy: needs_m = True
+                if 'efficiencies' in rc_copy: needs_m = True; rc_copy['type'] = 'three-body'
+                
+                if needs_m:
+                     if ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
+                         lhs, rhs = current_equation_str.split('=>')
+                         lhs = lhs.strip() + " + M"; rhs = rhs.strip() + " + M"
+                         current_equation_str = f"{lhs} => {rhs}"
+
+                if rc_copy.get('type') in ['falloff', 'troe']:
+                    if '(+M)' not in current_equation_str and '(+ M)' not in current_equation_str and ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
+                         lhs, rhs = current_equation_str.split('=>')
+                         lhs = lhs.strip() + " (+M)"; rhs = rhs.strip() + " (+M)"
+                         current_equation_str = f"{lhs} => {rhs}"
+                    
+                    if rc_copy['type'] == 'troe': rc_copy['type'] = 'falloff'
+                    if rc_copy.get('subtype') == 'Lindemann':
+                        rc_copy['type'] = 'falloff'
+                        if 'Troe' in rc_copy: del rc_copy['Troe']
+
+                # Handle RO2-specific pseudo-third-body logic
+                if rc_copy.get('is_ro2_reaction'):
+                    if ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
+                         lhs, rhs = current_equation_str.split('=>')
+                         lhs = lhs.strip() + " + M"; rhs = rhs.strip() + " + M"
+                         current_equation_str = f"{lhs} => {rhs}"
+                    rc_copy['type'] = 'three-body'
+                    rc_copy['efficiencies'] = self.non_ro2_efficiencies
+                    del rc_copy['is_ro2_reaction']
+
+                # Ensure negative A factors are at the top level for Cantera
+                negative_A_flag = False
+                if 'negative-A' in rc_copy:
+                    negative_A_flag = True
+                    del rc_copy['negative-A']
+                
+                # Check nested falloff limits for negative A
+                if rc_copy.get('type') in ['falloff', 'simplified-troe']:
+                    low_p = rc_copy.get('low-P-rate-constant', {})
+                    high_p = rc_copy.get('high-P-rate-constant', {})
+                    if low_p.get('negative-A') or high_p.get('negative-A'):
+                        negative_A_flag = True
+                        if 'negative-A' in low_p: del low_p['negative-A']
+                        if 'negative-A' in high_p: del high_p['negative-A']
+
+                # Handle unrecognized/complex rates by preserving original info
+                if rc_copy.get('is_unrecognized'):
+                    rc_copy.pop('is_unrecognized')
+                    rxn_dict = {
+                        'equation': current_equation_str,
+                        'note': f"Unrecognized Chemical Reaction Rate Equation; With Expanded Rate Expression: {expanded_rate_str}",
+                        'rate-constant': {
+                            'type': 'arrhenius',
+                            'A': 0.0, 'b': 0.0, 'Ea': 0.0
+                        },
+                        'label': current_label,
+                        'kpp_equation': kpp_equation_str,
+                        'rate_str': rate_str_original,
+                        'expanded_rate_str': expanded_rate_str
+                    }
+                else:
+                    rxn_dict = {
+                        'equation': current_equation_str,
+                        'rate-constant': rc_copy,
+                        'label': current_label,
+                        'orders': initial_reactants,
+                        'kpp_equation': kpp_equation_str,
+                        'rate_str': rate_str_original,
+                        'expanded_rate_str': expanded_rate_str
+                    }
+                    if negative_A_flag:
+                        rxn_dict['negative-A'] = True
+                
+                if 'note' in rxn_dict:
+                    self.unrecognized_reactions.append({
+                        'label': rxn_dict['label'],
+                        'equation': rxn_dict['equation'],
+                        'note': rxn_dict['note']
+                    })
+
+                temp_reactions.append(rxn_dict)
+                generated_equations.append(current_equation_str)
+
+            # Check for exact duplicate equations within the same KPP definition
+            from collections import Counter
+            eq_counts = Counter(generated_equations)
+            
+            for rxn in temp_reactions:
+                eq = rxn['equation']
+                # Only mark duplicate if this specific equation string appears multiple times
+                if eq_counts[eq] > 1: 
+                    rxn['duplicate'] = True
+                reactions_list.append(rxn)
+                
+        return reactions_list
+
+    def _transform_rate_configs(self, info_list, order=None):
+        """
+        Flattens and normalizes the rate configuration dictionaries from the solver
+        into the structure expected by CanteraYamlWriter.
+        """
+        if not info_list: return []
+        
+        configs = []
+        for info in info_list:
+            if info['type'] == 'arrhenius':
+                # Handle standard Arrhenius and simple Three-Body (flagged)
+                rxn_type = 'three-body' if info.get('params', {}).get('is_three_body') else 'arrhenius'
+                A_val = float(info['params']['A'])
+                config = {
+                    'type': rxn_type,
+                    'A': A_val,
+                    'b': float(info['params']['b']),
+                    'Ea': float(info['params']['Ea_R']),
+                    'order': order
+                }
+                if A_val < 0: config['negative-A'] = True
+                
+                if 'modifiers' in info: config['modifiers'] = info['modifiers']
+                if 'is_ro2_reaction' in info: config['is_ro2_reaction'] = True
+                configs.append(config)
+                
+            elif info['type'] == 'falloff':
+                low_A = float(info['params']['low']['A'])
+                high_A = float(info['params']['high']['A'])
+                
+                config = {
+                    'type': 'falloff',
+                    'low-P-rate-constant': {
+                        'A': low_A,
+                        'b': float(info['params']['low']['b']),
+                        'Ea': float(info['params']['low']['Ea_R'])
+                    },
+                    'high-P-rate-constant': {
+                        'A': high_A,
+                        'b': float(info['params']['high']['b']),
+                        'Ea': float(info['params']['high']['Ea_R'])
+                    },
+                    'order': order
+                }
+                if low_A < 0: config['low-P-rate-constant']['negative-A'] = True
+                if high_A < 0: config['high-P-rate-constant']['negative-A'] = True
+
+                if 'troe_params' in info['params'] and info['params']['troe_params']:
+                    # Ensure Troe params are floats
+                    tp = [float(x) for x in info['params']['troe_params']]
+                    config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
+                else:
+                    config['subtype'] = 'Lindemann'
+                    
+                if 'modifiers' in info: config['modifiers'] = info['modifiers']
+                configs.append(config)
+                
+            elif info['type'] == 'simplified-troe':
+                low_A = float(info['params']['low']['A'])
+                high_A = float(info['params']['high']['A'])
+                
+                config = {
+                    'type': 'simplified-troe',
+                    'low-P-rate-constant': {
+                        'A': low_A,
+                        'b': float(info['params']['low']['b']),
+                        'Ea': float(info['params']['low']['Ea_R'])
+                    },
+                    'high-P-rate-constant': {
+                        'A': high_A,
+                        'b': float(info['params']['high']['b']),
+                        'Ea': float(info['params']['high']['Ea_R'])
+                    },
+                    'order': order
+                }
+                if low_A < 0: config['low-P-rate-constant']['negative-A'] = True
+                if high_A < 0: config['high-P-rate-constant']['negative-A'] = True
+
+                if 'troe_params' in info['params']:
+                    tp = [float(x) for x in info['params']['troe_params']]
+                    config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
+                
+                if 'modifiers' in info: config['modifiers'] = info['modifiers']
+                configs.append(config)
+
+            elif info['type'] == 'three-body':
+                # Explicit Three-Body with efficiencies
+                A_val = float(info['params']['A'])
+                config = {
+                    'type': 'three-body',
+                    'A': A_val,
+                    'b': float(info['params']['b']),
+                    'Ea': float(info['params']['Ea_R']),
+                    'order': order
+                }
+                if A_val < 0: config['negative-A'] = True
+                
+                if 'efficiencies' in info: config['efficiencies'] = info['efficiencies']
+                if 'modifiers' in info: config['modifiers'] = info['modifiers']
+                configs.append(config)
+                
+            elif info['type'] == 'zenith-angle-photolysis':
+                configs.append({
+                    'type': 'zenith-angle-photolysis',
+                    'l': float(info['params']['l']),
+                    'm': float(info['params']['m']),
+                    'n': float(info['params']['n']),
+                    'order': order
+                })
+
+            elif info['type'] == 'sun-power-photolysis':
+                configs.append({
+                    'type': 'sun-power-photolysis',
+                    'C': float(info['params']['C']),
+                    'n': float(info['params']['n']),
+                    'order': order
+                })
+
+            elif info['type'] == 'sigmoid-branching':
+                configs.append({
+                    'type': 'sigmoid-branching',
+                    'A': float(info['params']['A']),
+                    'B': float(info['params'].get('Ea_R', 0.0)) * -1.0, 
+                    'C': float(info['params']['C']),
+                    'D': float(info['params']['D']),
+                    'is_complement': info['params']['is_complement'],
+                    'order': order
+                })
+                
+            elif info['type'] == 'tunneling-arrhenius':
+                configs.append({
+                    'type': 'tunneling-arrhenius',
+                    'A': float(info['params']['A']),
+                    'b': float(info['params']['b']),
+                    'Ea': float(info['params']['Ea']), 
+                    'C': float(info['params']['C']),
+                    'order': order
+                })
+                
+            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis']:
+                 configs.append({
+                    'is_unrecognized': True,
+                    'type': 'arrhenius', # Fallback
+                    'order': order
+                 })
+
+        return configs
+
+    def _process_expression(self, expression_node: Tree, include_ignored: bool = False) -> dict:
+        """
+        Parses a reaction side (reactants or products) from the parse tree.
+        """
+        species_dict = {}
+        for term_node in expression_node.find_data('term'):
+            children = term_node.children
+            name = None
+            stoich = 1.0
+            if not children: continue
+            if len(children) == 1:
+                if children[0]: name = children[0].value
+            elif len(children) == 2:
+                stoich_val = children[0].value if children[0] else '1.0'
+                if stoich_val:
+                    try: stoich = float(stoich_val)
+                    except ValueError: pass
+                if children[1]: name = children[1].value
+            
+            if name:
+                if include_ignored or name.upper() not in ['HV', 'SUN']:
+                    species_dict[name] = species_dict.get(name, 0) + stoich
+        return species_dict
