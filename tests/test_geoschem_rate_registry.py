@@ -92,13 +92,11 @@ class TestGCRateFunction:
             name="TEST",
             arg_names=["a", "b"],
             cantera_type="arrhenius",
-            sympy_template=None,
             extract_params=lambda args: {},
         )
         assert func.name == "TEST"
         assert func.arg_names == ["a", "b"]
         assert func.cantera_type == "arrhenius"
-        assert func.sympy_template is None
 
     def test_arrhenius_functions_have_extract_params(self):
         for name in ["GCARR_ac", "GCARR_ab", "GCARR_abc"]:
@@ -288,119 +286,131 @@ class TestGC_PAN_acac:
 # ── Custom: GC_HO2HO2_acac ───────────────────────────────────────────
 
 class TestCustomFunctions:
-    def test_ho2ho2_has_sympy_template(self):
+    def test_ho2ho2_is_custom_rate(self):
         result = lookup_function(
             "GC_HO2HO2_acac", [3.00e-13, 460.0, 2.1e-33, 920.0]
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "exp(460.0/TEMP)" in result["sympy_expr"]
-        assert "exp(920.0/TEMP)" in result["sympy_expr"]
-        assert "function_name" in result
-        assert result["function_name"] == "GC_HO2HO2_acac"
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-ho2ho2"
+        assert result["a0"] == 3.00e-13
+        assert result["c0"] == 460.0
+        assert result["a1"] == 2.1e-33
+        assert result["c1"] == 920.0
 
-    def test_tbranch_has_sympy_template(self):
+    def test_tbranch_is_custom_rate(self):
         result = lookup_function(
             "GC_TBRANCH_1_acac", [1.2e-11, -500.0, 3.0e-12, -1000.0]
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "/" in result["sympy_expr"]  # division
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-tbranch"
 
-    def test_ro2ho2_has_sympy_template(self):
+    def test_ro2ho2_is_custom_rate(self):
         result = lookup_function(
             "GC_RO2HO2_aca", [1.0e-12, -300.0, 0.45]
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "exp(-300.0/TEMP)" in result["sympy_expr"]
-        assert "0.245" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-ro2ho2"
 
     def test_ro2no_simple_ac(self):
+        """GC_RO2NO_A1_ac and B1_ac are now promoted to arrhenius."""
         result = lookup_function("GC_RO2NO_A1_ac", [2.5e-12, -400.0])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "arrhenius"
+        assert result["A"] == pytest.approx(2.5e-12 * 3.0e-4)
+        result = lookup_function("GC_RO2NO_B1_ac", [2.5e-12, -400.0])
+        assert result["cantera_type"] == "arrhenius"
+        assert result["A"] == pytest.approx(2.5e-12 * (1.0 - 3.0e-4))
 
     def test_ro2no_aca(self):
         result = lookup_function("GC_RO2NO_A2_aca", [2.5e-12, -400.0, 0.5])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-ro2no-aca"
+        assert result["branch"] == "A"
 
-    def test_iso1_has_sympy_template(self):
+    def test_iso1_is_custom_rate(self):
         args = [1.0e-16, -500.0, 0.4, 1.4e-3, 4900.0, 0.35, 5300.0]
         result = lookup_function("GC_ISO1", args)
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "1.0e8" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-iso"
+        assert result["branch"] == "1"
 
-    def test_iso2_has_sympy_template(self):
+    def test_iso2_is_custom_rate(self):
         args = [1.0e-16, -500.0, 0.4, 1.4e-3, 4900.0, 0.35, 5300.0]
         result = lookup_function("GC_ISO2", args)
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-iso"
+        assert result["branch"] == "2"
 
-    def test_epo_has_sympy_template(self):
+    def test_epo_is_custom_rate(self):
         result = lookup_function("GC_EPO_a", [1.0e-14, -3000.0, 2.0e-27])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "M" in result["sympy_expr"]  # uses NUMDEN->M
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-epo"
 
     def test_arrplus_ade(self):
         result = lookup_function("ARRPLUS_ade", [1.2e-34, 1.8, 0.003])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert isinstance(result, list)
+        assert len(result) == 2
+        assert result[0]["cantera_type"] == "arrhenius"
+        assert result[0]["A"] == pytest.approx(1.2e-34 * 1.8)
+        assert result[0]["b"] == 0.0
+        assert result[1]["A"] == pytest.approx(1.2e-34 * 0.003)
+        assert result[1]["b"] == 1.0
 
     def test_arrplus_abde(self):
         result = lookup_function(
             "ARRPLUS_abde", [1.2e-34, 2.0, 1.8, 0.003]
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert isinstance(result, list)
+        assert len(result) == 2
+        assert result[0]["cantera_type"] == "arrhenius"
+        assert result[0]["Ea"] == 2.0
+        assert result[1]["Ea"] == 2.0
 
     def test_tunplus_abcde(self):
         result = lookup_function(
             "TUNPLUS_abcde", [1.2e-34, -2.0, -100.0, 1.8, 0.003]
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "tunplus"
 
-    def test_gcjplac_ababac_has_sympy_template(self):
+    def test_gcjplac_ababac_is_custom_rate(self):
         result = lookup_function(
             "GCJPLAC_ababac",
             [6.0e-34, 2.0, 1.0e-12, 0.5, 1.5e-13, -600.0, 0.6],
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-jplac"
 
-    def test_gcjpleq_acabab_has_sympy_template(self):
+    def test_gcjpleq_acabab_is_custom_rate(self):
         result = lookup_function(
             "GCJPLEQ_acabab",
             [5.0e-16, 1000.0, 6.0e-34, 2.0, 1.0e-12, 0.5, 0.6],
         )
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-jpleq"
 
 
 # ── Too-complex functions ────────────────────────────────────────────
 
 class TestTooComplexFunctions:
-    """GC_NIT and GC_ALK are too complex for templates."""
+    """GC_NIT and GC_ALK are now custom-rate with class gc-nit-alk."""
 
-    def test_gc_nit_returns_function_name_and_args(self):
+    def test_gc_nit_returns_custom_rate(self):
         args = [4.0e-16, -1400.0, 1.0e-12, 1.8, 0.5, 0.3]
         result = lookup_function("GC_NIT", args)
-        assert result["cantera_type"] == "custom"
-        assert result["function_name"] == "GC_NIT"
-        assert "args" in result
-        assert result["args"] == args
-        assert "original" in result
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-nit-alk"
+        assert result["branch"] == "nit"
+        assert result["a0"] == 4.0e-16
+        assert result["b0"] == -1400.0
 
-    def test_gc_alk_returns_function_name_and_args(self):
+    def test_gc_alk_returns_custom_rate(self):
         args = [4.0e-16, -1400.0, 1.0e-12, 1.8, 0.5, 0.3]
         result = lookup_function("GC_ALK", args)
-        assert result["cantera_type"] == "custom"
-        assert result["function_name"] == "GC_ALK"
-        assert result["args"] == args
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-nit-alk"
+        assert result["branch"] == "alk"
+        assert result["a0"] == 4.0e-16
+        assert result["b0"] == -1400.0
 
 
 # ── Error handling ───────────────────────────────────────────────────
@@ -422,7 +432,8 @@ class TestStructuralValidation:
     """Verify the internal structure of registry entries."""
 
     def test_arrhenius_types(self):
-        for name in ["GCARR_ac", "GCARR_ab", "GCARR_abc"]:
+        for name in ["GCARR_ac", "GCARR_ab", "GCARR_abc",
+                      "GC_RO2NO_A1_ac", "GC_RO2NO_B1_ac"]:
             assert REGISTRY[name].cantera_type == "arrhenius"
 
     def test_falloff_types(self):
@@ -432,22 +443,29 @@ class TestStructuralValidation:
         ]:
             assert REGISTRY[name].cantera_type == "falloff"
 
-    def test_custom_types(self):
-        custom_names = [
+    def test_custom_rate_types(self):
+        custom_rate_names = [
             "GC_HO2HO2_acac", "GC_TBRANCH_1_acac",
-            "GC_RO2HO2_aca", "GC_RO2NO_A1_ac", "GC_RO2NO_B1_ac",
+            "GC_RO2HO2_aca",
             "GC_RO2NO_A2_aca", "GC_RO2NO_B2_aca",
             "GC_ISO1", "GC_ISO2", "GC_EPO_a",
-            "ARRPLUS_ade", "ARRPLUS_abde", "TUNPLUS_abcde",
+            "TUNPLUS_abcde",
             "GCJPLAC_ababac", "GCJPLEQ_acabab",
             "GC_DMSOH_acac", "GC_GLYXNO3_ac",
             "GC_GLYCOH_A_a", "GC_GLYCOH_B_a",
             "GC_HACOH_A_ac", "GC_HACOH_B_ac",
             "GC_NIT", "GC_ALK",
         ]
-        for name in custom_names:
-            assert REGISTRY[name].cantera_type == "custom", (
-                f"{name} should be custom type"
+        for name in custom_rate_names:
+            assert REGISTRY[name].cantera_type == "custom-rate", (
+                f"{name} should be custom-rate type"
+            )
+
+    def test_arrplus_types(self):
+        """ARRPLUS entries are now arrhenius (multi-channel)."""
+        for name in ["ARRPLUS_ade", "ARRPLUS_abde"]:
+            assert REGISTRY[name].cantera_type == "arrhenius", (
+                f"{name} should be arrhenius type"
             )
 
     def test_falloff_troe_default_values(self):
@@ -484,44 +502,64 @@ class TestNewCustomFunctions:
         for name in NEW_CUSTOM_FUNCTIONS:
             assert name in REGISTRY, f"Missing {name}"
 
-    def test_all_new_are_custom_type(self):
+    def test_all_new_are_custom_rate_type(self):
         for name in NEW_CUSTOM_FUNCTIONS:
-            assert REGISTRY[name].cantera_type == "custom", (
-                f"{name} should be custom type"
+            assert REGISTRY[name].cantera_type == "custom-rate", (
+                f"{name} should be custom-rate type"
             )
 
-    def test_gc_dmsoh_acac_is_custom(self):
+    def test_gc_dmsoh_acac_is_custom_rate(self):
         result = lookup_function("GC_DMSOH_acac", [1.0e-11, 250.0, 1.0e-11, 250.0])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "0.2095" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-dmsoh"
 
-    def test_gc_glyxno3_ac_is_custom(self):
+    def test_gc_glyxno3_ac_is_custom_rate(self):
         result = lookup_function("GC_GLYXNO3_ac", [1.5e-12, -500.0])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "3.5E+18" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-glyxno3"
 
-    def test_gc_glycoh_a_a_is_custom(self):
+    def test_gc_glycoh_a_a_is_custom_rate(self):
         result = lookup_function("GC_GLYCOH_A_a", [8.0e-12])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "11.0729" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-glycoh"
+        assert result["branch"] == "A"
 
-    def test_gc_glycoh_b_a_is_custom(self):
+    def test_gc_glycoh_b_a_is_custom_rate(self):
         result = lookup_function("GC_GLYCOH_B_a", [8.0e-12])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "11.0729" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-glycoh"
+        assert result["branch"] == "B"
 
-    def test_gc_hacoh_a_ac_is_custom(self):
+    def test_gc_hacoh_a_ac_is_custom_rate(self):
         result = lookup_function("GC_HACOH_A_ac", [5.0e-12, -400.0])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "23.7" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-hacoh"
+        assert result["branch"] == "A"
 
-    def test_gc_hacoh_b_ac_is_custom(self):
+    def test_gc_hacoh_b_ac_is_custom_rate(self):
         result = lookup_function("GC_HACOH_B_ac", [5.0e-12, -400.0])
-        assert result["cantera_type"] == "custom"
-        assert "sympy_expr" in result
-        assert "23.7" in result["sympy_expr"]
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-hacoh"
+        assert result["branch"] == "B"
+
+
+# ── RO2+NO A1/B1 promoted to Arrhenius ──────────────────────────────
+
+
+class TestRO2NOA1B1Promoted:
+    """GC_RO2NO_A1_ac and GC_RO2NO_B1_ac are simple Arrhenius with
+    constant yield factors (FYRNO3_C1 = 3e-4)."""
+
+    def test_gc_ro2no_a1_ac_promoted_to_arrhenius(self):
+        result = lookup_function("GC_RO2NO_A1_ac", [3.00e-12, -1500.0])
+        assert result["cantera_type"] == "arrhenius"
+        assert result["A"] == pytest.approx(3.00e-12 * 3.0e-4)
+        assert result["b"] == 0.0
+        assert result["Ea"] == 1500.0
+
+    def test_gc_ro2no_b1_ac_promoted_to_arrhenius(self):
+        result = lookup_function("GC_RO2NO_B1_ac", [3.00e-12, -1500.0])
+        assert result["cantera_type"] == "arrhenius"
+        assert result["A"] == pytest.approx(3.00e-12 * (1.0 - 3.0e-4))
+        assert result["b"] == 0.0
+        assert result["Ea"] == 1500.0
