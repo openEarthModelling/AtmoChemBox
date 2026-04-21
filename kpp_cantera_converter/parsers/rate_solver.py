@@ -194,7 +194,7 @@ class RateEquationSolver:
             A list of channel dicts when resolved, ``None`` otherwise.
         """
         from .function_call_parser import parse_rate_expression
-        from .geoschem_rate_registry import lookup_function
+        from .rate_registry import lookup_function
 
         try:
             parsed = parse_rate_expression(rate_str)

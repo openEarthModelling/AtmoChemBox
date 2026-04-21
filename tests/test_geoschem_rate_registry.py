@@ -8,7 +8,7 @@ import math
 
 import pytest
 
-from kpp_cantera_converter.parsers.geoschem_rate_registry import (
+from kpp_cantera_converter.parsers.rate_registry import (
     GCRateFunction,
     REGISTRY,
     lookup_function,
