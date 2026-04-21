@@ -225,9 +225,8 @@ class CanteraYamlWriter:
             
             # --- Copy Properties ---
             if r.get('duplicate'): rxn['duplicate'] = True
-            if r.get('negative-A'): rxn['negative-A'] = True
-            if 'orders' in r: rxn['orders'] = self._to_flow_style(r['orders'])
             if 'note' in r: rxn['note'] = r['note']
+            if r.get('negative-A'): rxn['negative-A'] = True
             
             rate_const = r['rate-constant']
             
@@ -239,6 +238,8 @@ class CanteraYamlWriter:
             # --- Flatten / Format Rate Parameters ---
             # Falloff / Troe types need flattening of low/high P constants
             if r_type in ['falloff', 'troe', 'chemically-activated', 'simplified-troe']:
+                # Cantera uses 'falloff' for all sub-types (Lindemann, Troe, etc.)
+                rxn['type'] = 'falloff'
                 for k, v in rate_const.items():
                     if k in ['low-P-rate-constant', 'high-P-rate-constant'] and isinstance(v, dict):
                         if 'A' in v:
@@ -246,7 +247,7 @@ class CanteraYamlWriter:
                         rxn[k] = self._to_flow_style(v)
                     elif k == 'Troe':
                          rxn[k] = self._to_flow_style(v)
-                    else:
+                    elif k != 'type':
                         rxn[k] = v
                         
             # Custom / Extensible Rates: Flatten all parameters
@@ -281,14 +282,32 @@ class CanteraYamlWriter:
                  rxn['rate-constant'] = rate_out
 
             elif r_type == 'photo':
-                # GEOS-Chem photolysis: PHOTOL(N) -> photo type
+                # GEOS-Chem photolysis: PHOTOL(N) — placeholder for external rate data
                 photo_idx = rate_const.get('photolysis-index')
                 rate_out = CommentedMap()
-                rate_out['type'] = 'photo'
+                rate_out['type'] = 'arrhenius'
+                rate_out['A'] = ScientificFloat(0.0)
+                rate_out['b'] = 0.0
+                rate_out['Ea'] = 0.0
                 rate_out.fa.set_flow_style()
                 rxn['rate-constant'] = rate_out
                 if photo_idx is not None:
                     rxn['photolysis-index'] = photo_idx
+
+            elif r_type == 'custom-rate':
+                # Cantera extensible-rate: type=<name>, params as top-level keys
+                func_name = rate_const.get('rate_class', '?')
+                rxn['type'] = func_name
+                for k, v in rate_const.items():
+                    if k in ('type', 'rate_class', 'cantera_type'):
+                        continue
+                    if k == 'order':
+                        rxn[k] = v
+                    else:
+                        try:
+                            rxn[k] = ScientificFloat(float(v))
+                        except (ValueError, TypeError):
+                            rxn[k] = v
 
             elif r_type == 'custom-geoschem':
                 # GEOS-Chem custom rate function — placeholder for extensible-rate implementation
@@ -323,14 +342,21 @@ class CanteraYamlWriter:
                     comment += f"\nExpanded Rate Expression: {r['expanded_rate_str']}"
                 rxn.yaml_set_start_comment(comment)
 
+        # Mark duplicate equations across reactions (Cantera requires explicit declaration)
+        from collections import Counter
+        eq_counts = Counter(r.get('equation', '') for r in final_reactions)
+        for r in final_reactions:
+            if eq_counts.get(r.get('equation', ''), 0) > 1:
+                r['duplicate'] = True
+
         return {
             'description': description,
             'units': units,
             'phases': [phase_dict],
             'species': cantera_dict['species'],
             'reactions': final_reactions,
-        }
 
+        }
     def _to_flow_style(self, data):
         """Helper to force flow style (inline JSON-like) for lists/dicts."""
         if isinstance(data, dict):
