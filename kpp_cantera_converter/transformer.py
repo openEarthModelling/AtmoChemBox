@@ -328,13 +328,13 @@ class KPPtoCanteraDictTransformer:
                          lhs = lhs.strip() + " + M"; rhs = rhs.strip() + " + M"
                          current_equation_str = f"{lhs} => {rhs}"
 
-                if rc_copy.get('type') in ['falloff', 'troe']:
+                if rc_copy.get('type') in ['falloff', 'troe', 'simplified-troe']:
                     if '(+M)' not in current_equation_str and '(+ M)' not in current_equation_str and ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
                          lhs, rhs = current_equation_str.split('=>')
                          lhs = lhs.strip() + " (+M)"; rhs = rhs.strip() + " (+M)"
                          current_equation_str = f"{lhs} => {rhs}"
                     
-                    if rc_copy['type'] == 'troe': rc_copy['type'] = 'falloff'
+                    if rc_copy['type'] in ['troe', 'simplified-troe']: rc_copy['type'] = 'falloff'
                     if rc_copy.get('subtype') == 'Lindemann':
                         rc_copy['type'] = 'falloff'
                         if 'Troe' in rc_copy: del rc_copy['Troe']
@@ -435,8 +435,9 @@ class KPPtoCanteraDictTransformer:
                     'Ea': float(info['params']['Ea_R']),
                     'order': order
                 }
-                if A_val < 0: config['negative-A'] = True
-                
+                if A_val < 0 or info.get('negative-A'):
+                    config['negative-A'] = True
+
                 if 'modifiers' in info: config['modifiers'] = info['modifiers']
                 if 'is_ro2_reaction' in info: config['is_ro2_reaction'] = True
                 configs.append(config)
@@ -510,8 +511,9 @@ class KPPtoCanteraDictTransformer:
                     'Ea': float(info['params']['Ea_R']),
                     'order': order
                 }
-                if A_val < 0: config['negative-A'] = True
-                
+                if A_val < 0 or info.get('negative-A'):
+                    config['negative-A'] = True
+
                 if 'efficiencies' in info: config['efficiencies'] = info['efficiencies']
                 if 'modifiers' in info: config['modifiers'] = info['modifiers']
                 configs.append(config)
@@ -563,6 +565,21 @@ class KPPtoCanteraDictTransformer:
                     'order': order,
                 }
                 configs.append(cfg)
+
+            elif info['type'] == 'custom-rate':
+                # Cantera extensible-rate: pass through class name + named params
+                class_name = info.get('params', {}).get('class', '?')
+                config = {
+                    'type': 'custom-rate',
+                    'rate_class': class_name,
+                    'order': order,
+                }
+                # Pass all named params from registry (a0, c0, branch, etc.)
+                for k, v in info.get('params', {}).items():
+                    if k in ('cantera_type', 'class'):
+                        continue
+                    config[k] = v
+                configs.append(config)
 
             elif info['type'] == 'custom-geoschem':
                 func_name = info.get('params', {}).get('function_name', '?')
