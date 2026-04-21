@@ -28,3 +28,5 @@ wheels/
 sim_output*/
 examples/geoschem_fullchem/参考资料/
 
+examples/geoschem_fullchem/output/*
+docs/superpowers/
