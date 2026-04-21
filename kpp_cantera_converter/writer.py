@@ -279,7 +279,32 @@ class CanteraYamlWriter:
                          else:
                              rate_out[k] = v
                  rxn['rate-constant'] = rate_out
-                 
+
+            elif r_type == 'photo':
+                # GEOS-Chem photolysis: PHOTOL(N) -> photo type
+                photo_idx = rate_const.get('photolysis-index')
+                rate_out = CommentedMap()
+                rate_out['type'] = 'photo'
+                rate_out.fa.set_flow_style()
+                rxn['rate-constant'] = rate_out
+                if photo_idx is not None:
+                    rxn['photolysis-index'] = photo_idx
+
+            elif r_type == 'custom-geoschem':
+                # GEOS-Chem custom rate function — placeholder for extensible-rate implementation
+                func_name = rate_const.get('function_name', '?')
+                func_args = rate_const.get('args', [])
+                rate_out = CommentedMap()
+                rate_out['type'] = 'arrhenius'
+                rate_out['A'] = ScientificFloat(0.0)
+                rate_out['b'] = 0.0
+                rate_out['Ea'] = 0.0
+                rate_out.fa.set_flow_style()
+                rxn['rate-constant'] = rate_out
+                # Preserve function metadata for future custom-rate implementation
+                rxn['geoschem-function'] = func_name
+                rxn['geoschem-args'] = [str(a) for a in func_args]
+
             else:
                 # Standard Arrhenius
                 if 'A' in rate_const:
