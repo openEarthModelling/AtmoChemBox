@@ -564,6 +564,20 @@ class KPPtoCanteraDictTransformer:
                 }
                 configs.append(cfg)
 
+            elif info['type'] == 'custom-geoschem':
+                func_name = info.get('params', {}).get('function_name', '?')
+                func_args = info.get('params', {}).get('args', [])
+                sympy_expr = info.get('params', {}).get('sympy_expr', '')
+                config = {
+                    'type': 'custom-geoschem',
+                    'function_name': func_name,
+                    'function_args': [float(a) for a in func_args],
+                    'order': order,
+                }
+                if sympy_expr:
+                    config['sympy_expr'] = sympy_expr
+                configs.append(config)
+
             elif info['type'] in ['mcm-calculated', 'custom', 'photolysis']:
                  cfg = {
                     'is_unrecognized': True,
