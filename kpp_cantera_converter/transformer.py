@@ -280,7 +280,7 @@ class KPPtoCanteraDictTransformer:
                 expanded_rate_str = "Could not expand expression"
 
             # Analyze the rate expression to determine reaction type and parameters
-            raw_rate_configs = self.solver.analyze_rate(rate_var_for_processing)
+            raw_rate_configs = self.solver.analyze_rate(rate_var_for_processing, rate_str=rate_str_original)
             
             # Transform raw solver configs into Cantera-compatible dictionaries
             rate_configs = self._transform_rate_configs(raw_rate_configs, order=order_int)
@@ -554,12 +554,18 @@ class KPPtoCanteraDictTransformer:
                     'order': order
                 })
                 
-            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis']:
-                 configs.append({
+            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis', 'photo']:
+                 photo_index = None
+                 if info['type'] == 'photo' and 'params' in info:
+                     photo_index = info['params'].get('photolysis-index')
+                 cfg = {
                     'is_unrecognized': True,
                     'type': 'arrhenius', # Fallback
                     'order': order
-                 })
+                 }
+                 if photo_index is not None:
+                     cfg['photo_index'] = photo_index
+                 configs.append(cfg)
 
         return configs
 

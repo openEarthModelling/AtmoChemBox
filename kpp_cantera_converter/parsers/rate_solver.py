@@ -45,6 +45,17 @@ class RateEquationSolver:
         self.add_assignment('N2', '0.78 * M')
         self.add_assignment('O2', '0.21 * M')
 
+        # GEOS-Chem environment variables used by custom rate templates
+        # K300_OVER_TEMP = 300/TEMP, used by GC_PAN_acac
+        # TEMP_OVER_K300 = TEMP/300, used by JPL falloff templates
+        # NUMDEN is equivalent to M for third-body purposes
+        self.definitions['K300_OVER_TEMP'] = 300.0 / self.T
+        self.definitions['TEMP_OVER_K300'] = self.T / 300.0
+        self.definitions['NUMDEN'] = self.M
+        # H2O is already defined as a base symbol; register it in definitions
+        # so that custom templates referencing H2O expand correctly
+        self.definitions['H2O'] = self.H2O
+
     def load_data(self, constants: dict, assignments: dict, ordered_vars: list = None):
         """
         Loads extracted data (constants and variable assignments) into the solver.
@@ -164,6 +175,201 @@ class RateEquationSolver:
             
         return expr
 
+    def resolve_geoschem_rate(self, rate_str: str) -> list | None:
+        """Try to resolve a rate expression using GEOS-Chem function registry.
+
+        Returns a list of rate-config dicts (compatible with transformer's
+        ``_transform_rate_configs``) if the expression is a GEOS-Chem function
+        call, or ``None`` if it is not (so the caller falls through to the
+        existing SymPy path).
+
+        Parameters
+        ----------
+        rate_str :
+            Raw rate expression string, e.g. ``"GCARR_ac(3.00d-12, -1500.0d0)"``.
+
+        Returns
+        -------
+        list[dict] | None
+            A list of channel dicts when resolved, ``None`` otherwise.
+        """
+        from .function_call_parser import parse_rate_expression
+        from .geoschem_rate_registry import lookup_function
+
+        try:
+            parsed = parse_rate_expression(rate_str)
+        except (ValueError, IndexError):
+            return None
+
+        # --- Photolysis: PHOTOL(N) ---
+        if parsed["type"] == "photolysis":
+            return [{
+                "type": "photo",
+                "params": {"photolysis-index": parsed["index"]},
+            }]
+
+        # --- Simple constant (not a function call) ---
+        if parsed["type"] == "constant":
+            return None
+
+        # --- Function call(s) ---
+        if parsed["type"] == "function_calls":
+            channels: list[dict] = []
+            for call in parsed["calls"]:
+                try:
+                    result = lookup_function(call.name, call.args)
+                except ValueError:
+                    logger.warning(
+                        "Unknown GEOS-Chem rate function: %s — "
+                        "falling through to SymPy analysis",
+                        call.name,
+                    )
+                    return None
+
+                ct = result.get("cantera_type", "custom")
+
+                if ct in ("arrhenius", "falloff"):
+                    channels.append(self._normalize_geoschem_result(result))
+
+                elif ct == "custom" and "sympy_expr" in result:
+                    # Expand into SymPy and analyze with existing detectors
+                    channels.append(
+                        self._analyze_geoschem_custom(result)
+                    )
+
+                else:
+                    # Too complex for template (GC_NIT, GC_ALK, etc.)
+                    channels.append({
+                        "type": "custom",
+                        "params": {
+                            "expr": result.get("original", ""),
+                            "function_name": result.get("function_name", call.name),
+                            "args": result.get("args", []),
+                        },
+                    })
+
+            return channels if channels else None
+
+        return None  # Unknown parse type
+
+    # ------------------------------------------------------------------
+    # Internal helpers for GEOS-Chem integration
+    # ------------------------------------------------------------------
+
+    def _normalize_geoschem_result(self, registry_result: dict) -> dict:
+        """Convert a registry result dict to the format expected by the transformer.
+
+        Registry format (e.g.):
+            {"cantera_type": "arrhenius", "A": ..., "b": ..., "Ea": ...}
+
+        Transformer/solver format:
+            {"type": "arrhenius", "params": {"A": ..., "b": ..., "Ea_R": ...}}
+        """
+        ct = registry_result["cantera_type"]
+
+        if ct == "arrhenius":
+            return {
+                "type": "arrhenius",
+                "params": {
+                    "A": float(registry_result["A"]),
+                    "b": float(registry_result["b"]),
+                    "Ea_R": float(registry_result["Ea"]),
+                },
+            }
+
+        if ct == "falloff":
+            low = registry_result["low"]
+            high = registry_result["high"]
+            troe = registry_result.get("Troe", {})
+            troe_params = None
+            if troe:
+                troe_params = [
+                    float(troe.get("A", 0.0)),
+                    float(troe.get("T3", 1e-30)),
+                    float(troe.get("T1", 1e30)),
+                    float(troe.get("T2", 1e30)),
+                ]
+            return {
+                "type": "simplified-troe" if troe else "falloff",
+                "params": {
+                    "low": {
+                        "A": float(low["A"]),
+                        "b": float(low["b"]),
+                        "Ea_R": float(low["Ea"]),
+                    },
+                    "high": {
+                        "A": float(high["A"]),
+                        "b": float(high["b"]),
+                        "Ea_R": float(high["Ea"]),
+                    },
+                    "troe_params": troe_params,
+                },
+            }
+
+        # Fallback for other types
+        return {"type": "custom", "params": registry_result}
+
+    def _analyze_geoschem_custom(self, registry_result: dict) -> dict:
+        """Analyze a custom GEOS-Chem rate by expanding its SymPy template
+        through the existing detector pipeline.
+
+        The template string is sympified using the solver's symbol environment,
+        expanded, and then run through the standard rate detectors.
+        """
+        sympy_expr_str = registry_result["sympy_expr"]
+
+        try:
+            local_dict = {
+                'TEMP': self.T,
+                'T': self.T,
+                'M': self.M,
+                'H2O': self.H2O,
+                'RO2': self.RO2,
+                'SUN': self.SUN,
+                'K300_OVER_TEMP': self.definitions.get('K300_OVER_TEMP', 300.0 / self.T),
+                'TEMP_OVER_K300': self.definitions.get('TEMP_OVER_K300', self.T / 300.0),
+                'NUMDEN': self.M,
+                'EXP': exp,
+                'LOG': log,
+                'LOG10': lambda x: log(x) / log(10),
+                'SQRT': sqrt,
+                'COS': cos,
+                'SIN': sin,
+            }
+            sym_expr = sympy.sympify(sympy_expr_str, locals=local_dict)
+        except Exception as e:
+            logger.warning(
+                "Failed to sympify GEOS-Chem custom expression for %s: %s",
+                registry_result.get("function_name", "?"),
+                e,
+            )
+            return {
+                "type": "custom",
+                "params": {
+                    "expr": sympy_expr_str,
+                    "function_name": registry_result.get("function_name", "?"),
+                },
+            }
+
+        # Try the standard detector pipeline on the expanded expression
+        result = self._analyze_sympy_expr(sym_expr)
+
+        if result:
+            return result[0] if len(result) == 1 else {
+                "type": "multi_channel",
+                "params": {"channels": result},
+            }
+
+        # No detector matched — return as custom with the expression string
+        expr_display = str(sym_expr).replace('TEMP', 'T')
+        return {
+            "type": "custom",
+            "params": {
+                "expr": expr_display,
+                "function_name": registry_result.get("function_name", "?"),
+            },
+        }
+
     def analyze_all(self):
         """Analyzes all defined variables (used for bulk processing/debugging)."""
         for var_name in self.ordered_vars:
@@ -171,17 +377,40 @@ class RateEquationSolver:
             self.analyze_rate(var_name)
         return self.parsed_rates
 
-    def analyze_rate(self, var_name):
+    def analyze_rate(self, var_name, rate_str: str = None):
         """
         Analyzes a single rate variable:
-        1. Expands it symbolically.
-        2. Passes the expression to _analyze_sympy_expr for pattern matching.
-        3. Caches and returns the result.
+        1. If *rate_str* is provided, first try GEOS-Chem function resolution.
+        2. Expands it symbolically.
+        3. Passes the expression to _analyze_sympy_expr for pattern matching.
+        4. Caches and returns the result.
+
+        Parameters
+        ----------
+        var_name :
+            Symbolic variable name (e.g. ``"K1"``) used as cache key.
+        rate_str :
+            Optional raw rate expression string (e.g.
+            ``"GCARR_ac(3.00d-12, -1500.0d0)"``).  When supplied, the GEOS-Chem
+            function registry is consulted first.
+
+        Returns
+        -------
+        list[dict]
+            A list of rate-config channel dicts.
         """
         var_name = var_name.upper()
         if var_name in self.parsed_rates:
             return self.parsed_rates[var_name]
-            
+
+        # --- Try GEOS-Chem function-call resolution first ---
+        if rate_str is not None:
+            geo_result = self.resolve_geoschem_rate(rate_str)
+            if geo_result is not None:
+                self.parsed_rates[var_name] = geo_result
+                return geo_result
+
+        # --- Fall through to existing SymPy-based analysis ---
         expr = self.get_expanded_expr(var_name)
         result = self._analyze_sympy_expr(expr)
         
