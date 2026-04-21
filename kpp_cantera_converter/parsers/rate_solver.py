@@ -310,63 +310,20 @@ class RateEquationSolver:
         return {"type": "custom", "params": registry_result}
 
     def _analyze_geoschem_custom(self, registry_result: dict) -> dict:
-        """Analyze a custom GEOS-Chem rate by expanding its SymPy template
-        through the existing detector pipeline.
+        """Return a custom-geoschem rate config directly, bypassing the detector chain.
 
-        The template string is sympified using the solver's symbol environment,
-        expanded, and then run through the standard rate detectors.
+        GEOS-Chem custom rate functions have non-standard forms that the
+        existing Arrhenius/Falloff/etc. detectors cannot recognize. Instead of
+        expanding to SymPy and hoping for a match, we return the function
+        metadata directly so the writer can emit a placeholder with the
+        original function call preserved.
         """
-        sympy_expr_str = registry_result["sympy_expr"]
-
-        try:
-            local_dict = {
-                'TEMP': self.T,
-                'T': self.T,
-                'M': self.M,
-                'H2O': self.H2O,
-                'RO2': self.RO2,
-                'SUN': self.SUN,
-                'K300_OVER_TEMP': self.definitions.get('K300_OVER_TEMP', 300.0 / self.T),
-                'TEMP_OVER_K300': self.definitions.get('TEMP_OVER_K300', self.T / 300.0),
-                'NUMDEN': self.M,
-                'EXP': exp,
-                'LOG': log,
-                'LOG10': lambda x: log(x) / log(10),
-                'SQRT': sqrt,
-                'COS': cos,
-                'SIN': sin,
-            }
-            sym_expr = sympy.sympify(sympy_expr_str, locals=local_dict)
-        except Exception as e:
-            logger.warning(
-                "Failed to sympify GEOS-Chem custom expression for %s: %s",
-                registry_result.get("function_name", "?"),
-                e,
-            )
-            return {
-                "type": "custom",
-                "params": {
-                    "expr": sympy_expr_str,
-                    "function_name": registry_result.get("function_name", "?"),
-                },
-            }
-
-        # Try the standard detector pipeline on the expanded expression
-        result = self._analyze_sympy_expr(sym_expr)
-
-        if result:
-            return result[0] if len(result) == 1 else {
-                "type": "multi_channel",
-                "params": {"channels": result},
-            }
-
-        # No detector matched — return as custom with the expression string
-        expr_display = str(sym_expr).replace('TEMP', 'T')
         return {
-            "type": "custom",
+            "type": "custom-geoschem",
             "params": {
-                "expr": expr_display,
                 "function_name": registry_result.get("function_name", "?"),
+                "args": registry_result.get("args", []),
+                "sympy_expr": registry_result.get("sympy_expr", ""),
             },
         }
 

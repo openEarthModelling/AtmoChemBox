@@ -1,6 +1,6 @@
 """Tests for the GEOS-Chem rate function registry.
 
-The registry maps 22 GEOS-Chem Fortran rate functions to their mathematical
+The registry maps 32 GEOS-Chem Fortran rate functions to their mathematical
 formulas and/or direct Cantera rate parameters.
 """
 
@@ -54,6 +54,13 @@ EXPECTED_FUNCTIONS = [
     "GCJPLAC_ababac",
     # JPL equilibrium (1)
     "GCJPLEQ_acabab",
+    # DMS / GLYX / GLYC / HAC custom (6)
+    "GC_DMSOH_acac",
+    "GC_GLYXNO3_ac",
+    "GC_GLYCOH_A_a",
+    "GC_GLYCOH_B_a",
+    "GC_HACOH_A_ac",
+    "GC_HACOH_B_ac",
     # NIT/ALK (2) -- too complex for template
     "GC_NIT",
     "GC_ALK",
@@ -433,6 +440,9 @@ class TestStructuralValidation:
             "GC_ISO1", "GC_ISO2", "GC_EPO_a",
             "ARRPLUS_ade", "ARRPLUS_abde", "TUNPLUS_abcde",
             "GCJPLAC_ababac", "GCJPLEQ_acabab",
+            "GC_DMSOH_acac", "GC_GLYXNO3_ac",
+            "GC_GLYCOH_A_a", "GC_GLYCOH_B_a",
+            "GC_HACOH_A_ac", "GC_HACOH_B_ac",
             "GC_NIT", "GC_ALK",
         ]
         for name in custom_names:
@@ -457,3 +467,61 @@ class TestStructuralValidation:
             assert "T3" in result["Troe"]
             assert "T1" in result["Troe"]
             assert "T2" in result["Troe"]
+
+
+# ── New custom functions (DMS / GLYX / GLYC / HAC) ──────────────────
+
+NEW_CUSTOM_FUNCTIONS = [
+    "GC_DMSOH_acac", "GC_GLYXNO3_ac", "GC_GLYCOH_A_a",
+    "GC_GLYCOH_B_a", "GC_HACOH_A_ac", "GC_HACOH_B_ac",
+]
+
+
+class TestNewCustomFunctions:
+    """Tests for the 6 newly added GEOS-Chem custom rate functions."""
+
+    def test_registry_has_all_new_functions(self):
+        for name in NEW_CUSTOM_FUNCTIONS:
+            assert name in REGISTRY, f"Missing {name}"
+
+    def test_all_new_are_custom_type(self):
+        for name in NEW_CUSTOM_FUNCTIONS:
+            assert REGISTRY[name].cantera_type == "custom", (
+                f"{name} should be custom type"
+            )
+
+    def test_gc_dmsoh_acac_is_custom(self):
+        result = lookup_function("GC_DMSOH_acac", [1.0e-11, 250.0, 1.0e-11, 250.0])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "0.2095" in result["sympy_expr"]
+
+    def test_gc_glyxno3_ac_is_custom(self):
+        result = lookup_function("GC_GLYXNO3_ac", [1.5e-12, -500.0])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "3.5E+18" in result["sympy_expr"]
+
+    def test_gc_glycoh_a_a_is_custom(self):
+        result = lookup_function("GC_GLYCOH_A_a", [8.0e-12])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "11.0729" in result["sympy_expr"]
+
+    def test_gc_glycoh_b_a_is_custom(self):
+        result = lookup_function("GC_GLYCOH_B_a", [8.0e-12])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "11.0729" in result["sympy_expr"]
+
+    def test_gc_hacoh_a_ac_is_custom(self):
+        result = lookup_function("GC_HACOH_A_ac", [5.0e-12, -400.0])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "23.7" in result["sympy_expr"]
+
+    def test_gc_hacoh_b_ac_is_custom(self):
+        result = lookup_function("GC_HACOH_B_ac", [5.0e-12, -400.0])
+        assert result["cantera_type"] == "custom"
+        assert "sympy_expr" in result
+        assert "23.7" in result["sympy_expr"]

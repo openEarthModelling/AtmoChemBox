@@ -365,6 +365,62 @@ REGISTRY["GCJPLEQ_acabab"] = GCRateFunction(
     ),
 )
 
+# ── DMS / GLYX / GLYC / HAC custom functions (6) ──────────────────────
+
+REGISTRY["GC_DMSOH_acac"] = GCRateFunction(
+    name="GC_DMSOH_acac",
+    arg_names=["a0", "c0", "a1", "c1"],
+    cantera_type="custom",
+    sympy_template=(
+        "({a0}*EXP({c0}/T)*M*0.2095)"
+        " / (1.0 + {a1}*EXP({c1}/T)*0.2095)"
+    ),
+)
+
+REGISTRY["GC_GLYXNO3_ac"] = GCRateFunction(
+    name="GC_GLYXNO3_ac",
+    arg_names=["a0", "c0"],
+    cantera_type="custom",
+    sympy_template=(
+        "{a0}*EXP({c0}/T)"
+        " * (M*0.2095 + 3.5E+18) / (2.0*M*0.2095 + 3.5E+18)"
+    ),
+)
+
+REGISTRY["GC_GLYCOH_A_a"] = GCRateFunction(
+    name="GC_GLYCOH_A_a",
+    arg_names=["a0"],
+    cantera_type="custom",
+    sympy_template="a0 * MAX(1.0 - 11.0729*EXP(-T/73.0), 0.0)",
+)
+
+REGISTRY["GC_GLYCOH_B_a"] = GCRateFunction(
+    name="GC_GLYCOH_B_a",
+    arg_names=["a0"],
+    cantera_type="custom",
+    sympy_template="a0 * (1.0 - MAX(1.0 - 11.0729*EXP(-T/73.0), 0.0))",
+)
+
+REGISTRY["GC_HACOH_A_ac"] = GCRateFunction(
+    name="GC_HACOH_A_ac",
+    arg_names=["a0", "c0"],
+    cantera_type="custom",
+    sympy_template=(
+        "{a0}*EXP({c0}/T)"
+        " * MAX(1.0 - 23.7*EXP(-T/60.0), 0.0)"
+    ),
+)
+
+REGISTRY["GC_HACOH_B_ac"] = GCRateFunction(
+    name="GC_HACOH_B_ac",
+    arg_names=["a0", "c0"],
+    cantera_type="custom",
+    sympy_template=(
+        "{a0}*EXP({c0}/T)"
+        " * (1.0 - MAX(1.0 - 23.7*EXP(-T/60.0), 0.0))"
+    ),
+)
+
 # ── Too complex for template (2) ──────────────────────────────────────
 
 REGISTRY["GC_NIT"] = GCRateFunction(

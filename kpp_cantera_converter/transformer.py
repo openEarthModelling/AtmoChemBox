@@ -554,17 +554,22 @@ class KPPtoCanteraDictTransformer:
                     'order': order
                 })
                 
-            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis', 'photo']:
-                 photo_index = None
-                 if info['type'] == 'photo' and 'params' in info:
-                     photo_index = info['params'].get('photolysis-index')
+            elif info['type'] == 'photo':
+                # GEOS-Chem photolysis: PHOTOL(N) -> photo type with index
+                photo_index = info.get('params', {}).get('photolysis-index')
+                cfg = {
+                    'type': 'photo',
+                    'photolysis-index': photo_index,
+                    'order': order,
+                }
+                configs.append(cfg)
+
+            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis']:
                  cfg = {
                     'is_unrecognized': True,
                     'type': 'arrhenius', # Fallback
                     'order': order
                  }
-                 if photo_index is not None:
-                     cfg['photo_index'] = photo_index
                  configs.append(cfg)
 
         return configs
