@@ -4,6 +4,26 @@ import re
 import warnings
 from typing import Set
 
+
+def _strip_file_header(content: str) -> str:
+    """
+    Strip a file-level header block that starts with '{' at the beginning
+    of the file. For example, GEOS-Chem .eqn files start with:
+        { fullchem_gas.eqn
+        #DEFVAR
+        ...
+    This function removes everything from the opening '{' to the first
+    newline, leaving the rest of the content intact.
+    """
+    if content.lstrip().startswith('{'):
+        # Find the end of the first line (the header line)
+        newline_pos = content.find('\n')
+        if newline_pos != -1:
+            return content[newline_pos + 1:]
+        # Entire content is on one line starting with { - return empty
+        return ''
+    return content
+
 def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> str:
     """
     Recursively reads KPP project files, processing #MODEL and #INCLUDE directives,
@@ -33,35 +53,53 @@ def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> str:
 
         print(f"  -> Reading: {file_path}")
         with open(abs_path, 'r', encoding=encoding) as f:
-            for line in f:
-                # Regex to match #INCLUDE and #MODEL directives (case-insensitive)
-                include_match = re.match(r'^\s*#INCLUDE\s+([\w.\-]+)', line, re.IGNORECASE)
-                model_match = re.match(r'^\s*#MODEL\s+([\w.\-]+)', line, re.IGNORECASE)
+            raw_content = f.read()
 
-                if include_match:
-                    included_filename = include_match.group(1)
-                    # Try to find the included file in the current directory
-                    included_filepath = os.path.join(base_dir, included_filename)
-                    if not os.path.exists(included_filepath):
-                        # Try adding .kpp extension
-                        if os.path.exists(included_filepath + '.kpp'):
-                            included_filepath += '.kpp'
-                        # Try searching in the 'input/' directory (assuming it's at the project root)
-                        elif os.path.exists(os.path.join('input', included_filename)):
-                            included_filepath = os.path.join('input', included_filename)
-                        elif os.path.exists(os.path.join('input', included_filename + '.kpp')):
-                            included_filepath = os.path.join('input', included_filename + '.kpp')
-                        
-                    content_parts.append(_process_file(included_filepath))
-                elif model_match:
-                    model_name = model_match.group(1)
-                    print(f"    -> Detected #MODEL '{model_name}', including its .def file.")
-                    # A #MODEL directive usually implies the inclusion of a corresponding .def file
-                    model_def_path = os.path.join(base_dir, f'{model_name}.def')
-                    content_parts.append(_process_file(model_def_path))
+        # Strip file-level header block (e.g., GEOS-Chem .eqn files starting with '{ filename')
+        raw_content = _strip_file_header(raw_content)
+
+        for line in raw_content.splitlines(True):
+            # Regex to match #INCLUDE and #MODEL directives (case-insensitive)
+            include_match = re.match(r'^\s*#INCLUDE\s+([\w.\-]+)', line, re.IGNORECASE)
+            model_match = re.match(r'^\s*#MODEL\s+([\w.\-]+)', line, re.IGNORECASE)
+            # Skip #AUTOREDUCE lines (GEOS-Chem specific)
+            autoreduce_match = re.match(r'^\s*#AUTOREDUCE', line, re.IGNORECASE)
+
+            if include_match:
+                included_filename = include_match.group(1)
+                # Try to find the included file in the current directory
+                included_filepath = os.path.join(base_dir, included_filename)
+                if not os.path.exists(included_filepath):
+                    # Try adding .kpp extension
+                    if os.path.exists(included_filepath + '.kpp'):
+                        included_filepath += '.kpp'
+                    # Try searching in the 'input/' directory (assuming it's at the project root)
+                    elif os.path.exists(os.path.join('input', included_filename)):
+                        included_filepath = os.path.join('input', included_filename)
+                    elif os.path.exists(os.path.join('input', included_filename + '.kpp')):
+                        included_filepath = os.path.join('input', included_filename + '.kpp')
+
+                # Gracefully handle missing included files (e.g., atoms.kpp in GEOS-Chem)
+                if not os.path.exists(included_filepath):
+                    warnings.warn(
+                        f"Included file not found, skipping: {included_filename} "
+                        f"(searched: {included_filepath})",
+                        UserWarning
+                    )
                 else:
-                    content_parts.append(line)
-                    
+                    content_parts.append(_process_file(included_filepath))
+            elif autoreduce_match:
+                # Skip #AUTOREDUCE lines (GEOS-Chem specific, not needed for conversion)
+                pass
+            elif model_match:
+                model_name = model_match.group(1)
+                print(f"    -> Detected #MODEL '{model_name}', including its .def file.")
+                # A #MODEL directive usually implies the inclusion of a corresponding .def file
+                model_def_path = os.path.join(base_dir, f'{model_name}.def')
+                content_parts.append(_process_file(model_def_path))
+            else:
+                content_parts.append(line)
+
         return "".join(content_parts)
 
     return _process_file(root_path)

@@ -15,9 +15,11 @@ section: "#ATOMS" atom_definition_list
        | "#INITVALUES" initvalues_list
        | "#MONITOR" semicolon_list
        | "#CHECK" semicolon_list
+       | "#FAMILIES" semicolon_list
 
 // --- COMMANDS ---
-command: "#CHECKALL"
+command: "#AUTOREDUCE" ("on" | "ON" | "off" | "OFF")?
+       | "#CHECKALL"
        | "#DECLARE" ("SYMBOL" | "VALUE")?
        | "#DOUBLE" _on_off
        | "#DRIVER" FILENAME
@@ -61,7 +63,7 @@ equation: ["<" (CNAME|SIGNED_NUMBER) ">"] expression "=" expression ":" rate ";"
 rate: /[^;]+/
 
 expression: term (("+"|"-") term)*
-term: [NUMBER] CNAME | "PROD" | "hv"
+term: [NUMBER] CNAME ["{" ("+"|"-") "M" "}"] | "PROD" | "hv"
 
 initvalues_assignment: (CNAME | "CFACTOR") "=" SIGNED_NUMBER ";"
 
@@ -72,7 +74,7 @@ CNAME: /[a-zA-Z_][a-zA-Z_0-9]*/
 %import common (SIGNED_NUMBER, NUMBER, NEWLINE)
 
 // --- IGNORES ---
-COMMENT: /\{[\s\S]*?\}/ | /\/\/.*/
+COMMENT: /\{(?![+-]\s*M\s*\})[^{][\s\S]*?\}(?:\s*,\s*\{[^{][\s\S]*?\})*/ | /\/\/.*/
 %ignore COMMENT
 %ignore /[ \t\r]+/
 %ignore NEWLINE
