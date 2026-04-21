@@ -48,8 +48,7 @@ class GCRateFunction:
     name: str
     arg_names: list[str]
     cantera_type: str
-    sympy_template: str | None = None
-    extract_params: Callable[[list[float]], dict] | None = field(default=None, repr=False)
+    extract_params: Callable[[list[float]], dict | list[dict]] | None = field(default=None, repr=False)
 
 
 # ---------------------------------------------------------------------------
@@ -155,6 +154,99 @@ def _extract_gc_pan_acac(args: list[float]) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# RO2+NO channel extractors
+# ---------------------------------------------------------------------------
+# GC_RO2NO_A1_ac: k = a0*exp(c0/T) * FYRNO3_C1  (channel A, primary)
+# GC_RO2NO_B1_ac: k = a0*exp(c0/T) * (1-FYRNO3_C1)  (channel B, primary)
+# FYRNO3_C1 is a constant yield = 3e-4 from GEOS-Chem.
+
+_FYRNO3_C1 = 3.0e-4
+_ONE_MINUS_FYRNO3_C1 = 1.0 - _FYRNO3_C1
+
+
+def _extract_ro2no_a1_ac(args: list[float]) -> dict:
+    """GC_RO2NO_A1_ac(a0, c0): k = a0*exp(c0/T)*3e-4."""
+    a0, c0 = args[0], args[1]
+    return {"cantera_type": "arrhenius", "A": a0 * _FYRNO3_C1, "b": 0.0, "Ea": -c0}
+
+
+def _extract_ro2no_b1_ac(args: list[float]) -> dict:
+    """GC_RO2NO_B1_ac(a0, c0): k = a0*exp(c0/T)*(1-3e-4)."""
+    a0, c0 = args[0], args[1]
+    return {"cantera_type": "arrhenius", "A": a0 * _ONE_MINUS_FYRNO3_C1, "b": 0.0, "Ea": -c0}
+
+
+# ---------------------------------------------------------------------------
+# Multi-channel extractors  (return list[dict])
+# ---------------------------------------------------------------------------
+
+def _extract_arrplus_ade(args: list[float]) -> list[dict]:
+    """ARRPLUS_ade(a0,d0,e0): k = a0*(d0+T*e0) -> 2 arrhenius channels."""
+    a0, d0, e0 = args[0], args[1], args[2]
+    ch = [
+        {"cantera_type": "arrhenius", "A": a0 * d0, "b": 0.0, "Ea": 0.0},
+        {"cantera_type": "arrhenius", "A": a0 * e0, "b": 1.0, "Ea": 0.0},
+    ]
+    for c in ch:
+        if c["A"] < 0:
+            c["negative-A"] = True
+    return ch
+
+
+def _extract_arrplus_abde(args: list[float]) -> list[dict]:
+    """ARRPLUS_abde(a0,b0,d0,e0): k = a0*(d0+T*e0)*exp(-b0/T) -> 2 channels."""
+    a0, b0, d0, e0 = args[0], args[1], args[2], args[3]
+    ch = [
+        {"cantera_type": "arrhenius", "A": a0 * d0, "b": 0.0, "Ea": b0},
+        {"cantera_type": "arrhenius", "A": a0 * e0, "b": 1.0, "Ea": b0},
+    ]
+    for c in ch:
+        if c["A"] < 0:
+            c["negative-A"] = True
+    return ch
+
+
+# ---------------------------------------------------------------------------
+# Custom-rate extractors  (return dict with class name + named params for Cantera)
+# ---------------------------------------------------------------------------
+
+def _custom_rate(class_name: str, arg_names: list[str], args: list[float],
+                 extra: dict | None = None) -> dict:
+    """Return a custom-rate dict with named params for Cantera YAML output.
+
+    Cantera extensible rates expect: type: <name>, param1: val, param2: val, ...
+    (no rate-constant wrapper).
+    """
+    d = {"cantera_type": "custom-rate", "class": class_name}
+    for name, val in zip(arg_names, args):
+        d[name] = val
+    if extra:
+        d.update(extra)
+    return d
+
+
+def _extract_gc_ho2ho2(args):      return _custom_rate("gc-ho2ho2", ["a0","c0","a1","c1"], args)
+def _extract_gc_tbranch(args):      return _custom_rate("gc-tbranch", ["a0","c0","a1","c1"], args)
+def _extract_gc_ro2ho2(args):       return _custom_rate("gc-ro2ho2", ["a0","c0","a1"], args)
+def _extract_gc_ro2no_a2(args):     return _custom_rate("gc-ro2no-aca", ["a0","c0","a1"], args, {"branch": "A"})
+def _extract_gc_ro2no_b2(args):     return _custom_rate("gc-ro2no-aca", ["a0","c0","a1"], args, {"branch": "B"})
+def _extract_gc_iso1(args):         return _custom_rate("gc-iso", ["a0","b0","c0","d0","e0","f0","g0"], args, {"branch": "1"})
+def _extract_gc_iso2(args):         return _custom_rate("gc-iso", ["a0","b0","c0","d0","e0","f0","g0"], args, {"branch": "2"})
+def _extract_gc_epo(args):          return _custom_rate("gc-epo", ["a1","e1","m1"], args)
+def _extract_gc_nit(args):          return _custom_rate("gc-nit-alk", ["a0","b0","c0","n","x0","y0"], args, {"branch": "nit"})
+def _extract_gc_alk(args):          return _custom_rate("gc-nit-alk", ["a0","b0","c0","n","x0","y0"], args, {"branch": "alk"})
+def _extract_tunplus(args):        return _custom_rate("tunplus", ["a0","b0","c0","d0","e0"], args)
+def _extract_gc_dmsoh(args):        return _custom_rate("gc-dmsoh", ["a0","c0","a1","c1"], args)
+def _extract_gc_glyxno3(args):      return _custom_rate("gc-glyxno3", ["a0","c0"], args)
+def _extract_gc_glycoh_a(args):     return _custom_rate("gc-glycoh", ["a0"], args, {"branch": "A"})
+def _extract_gc_glycoh_b(args):     return _custom_rate("gc-glycoh", ["a0"], args, {"branch": "B"})
+def _extract_gc_hacoh_a(args):      return _custom_rate("gc-hacoh", ["a0","c0"], args, {"branch": "A"})
+def _extract_gc_hacoh_b(args):      return _custom_rate("gc-hacoh", ["a0","c0"], args, {"branch": "B"})
+def _extract_gcjplac(args):         return _custom_rate("gc-jplac", ["a1","b1","a2","b2","a3","c3","fv"], args)
+def _extract_gcjpleq(args):         return _custom_rate("gc-jpleq", ["a0","c0","a1","b1","a2","b2","fv"], args)
+
+
+# ---------------------------------------------------------------------------
 # REGISTRY: all 26 functions
 # ---------------------------------------------------------------------------
 
@@ -234,135 +326,106 @@ REGISTRY["GC_PAN_acac"] = GCRateFunction(
 REGISTRY["GC_HO2HO2_acac"] = GCRateFunction(
     name="GC_HO2HO2_acac",
     arg_names=["a0", "c0", "a1", "c1"],
-    cantera_type="custom",
-    sympy_template=(
-        "({a0}*exp({c0}/TEMP) + {a1}*exp({c1}/TEMP)*M)"
-        " * (1 + 1.4e-21*H2O*exp(2200.0/TEMP))"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_ho2ho2,
 )
 
 REGISTRY["GC_TBRANCH_1_acac"] = GCRateFunction(
     name="GC_TBRANCH_1_acac",
     arg_names=["a0", "c0", "a1", "c1"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP) / (1 + {a1}*exp({c1}/TEMP))",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_tbranch,
 )
 
 REGISTRY["GC_RO2HO2_aca"] = GCRateFunction(
     name="GC_RO2HO2_aca",
     arg_names=["a0", "c0", "a1"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP) * (1 - exp(-0.245*{a1}))",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_ro2ho2,
 )
 
 REGISTRY["GC_RO2NO_A1_ac"] = GCRateFunction(
     name="GC_RO2NO_A1_ac",
     arg_names=["a0", "c0"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP)",
+    cantera_type="arrhenius",
+    extract_params=_extract_ro2no_a1_ac,
 )
 
 REGISTRY["GC_RO2NO_B1_ac"] = GCRateFunction(
     name="GC_RO2NO_B1_ac",
     arg_names=["a0", "c0"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP)",
+    cantera_type="arrhenius",
+    extract_params=_extract_ro2no_b1_ac,
 )
 
 REGISTRY["GC_RO2NO_A2_aca"] = GCRateFunction(
     name="GC_RO2NO_A2_aca",
     arg_names=["a0", "c0", "a1"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP)",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_ro2no_a2,
 )
 
 REGISTRY["GC_RO2NO_B2_aca"] = GCRateFunction(
     name="GC_RO2NO_B2_aca",
     arg_names=["a0", "c0", "a1"],
-    cantera_type="custom",
-    sympy_template="{a0}*exp({c0}/TEMP)",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_ro2no_b2,
 )
 
 REGISTRY["GC_ISO1"] = GCRateFunction(
     name="GC_ISO1",
     arg_names=["a0", "b0", "c0", "d0", "e0", "f0", "g0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0}*exp({b0}/TEMP)"
-        " * (1 - {c0}*{d0}*exp({e0}/TEMP)*exp(1.0e8/TEMP**3)"
-        " / ({d0}*exp({e0}/TEMP)*exp(1.0e8/TEMP**3)"
-        " + {f0}*exp({g0}/TEMP)))"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_iso1,
 )
 
 REGISTRY["GC_ISO2"] = GCRateFunction(
     name="GC_ISO2",
     arg_names=["a0", "b0", "c0", "d0", "e0", "f0", "g0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0}*exp({b0}/TEMP)"
-        " * {c0}*{d0}*exp({e0}/TEMP)*exp(1.0e8/TEMP**3)"
-        " / ({d0}*exp({e0}/TEMP)*exp(1.0e8/TEMP**3)"
-        " + {f0}*exp({g0}/TEMP))"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_iso2,
 )
 
 REGISTRY["GC_EPO_a"] = GCRateFunction(
     name="GC_EPO_a",
     arg_names=["a1", "e1", "m1"],
-    cantera_type="custom",
-    sympy_template="{a1}*exp({e1}/TEMP) / (1 + {m1}*M)",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_epo,
 )
 
 REGISTRY["ARRPLUS_ade"] = GCRateFunction(
     name="ARRPLUS_ade",
     arg_names=["a0", "d0", "e0"],
-    cantera_type="custom",
-    sympy_template="{a0} * ({d0} + TEMP*{e0})",
+    cantera_type="arrhenius",
+    extract_params=_extract_arrplus_ade,
 )
 
 REGISTRY["ARRPLUS_abde"] = GCRateFunction(
     name="ARRPLUS_abde",
     arg_names=["a0", "b0", "d0", "e0"],
-    cantera_type="custom",
-    sympy_template="{a0} * ({d0} + TEMP*{e0}) * exp(-{b0}/TEMP)",
+    cantera_type="arrhenius",
+    extract_params=_extract_arrplus_abde,
 )
 
 REGISTRY["TUNPLUS_abcde"] = GCRateFunction(
     name="TUNPLUS_abcde",
     arg_names=["a0", "b0", "c0", "d0", "e0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0} * ({d0} + TEMP*{e0}) * exp({b0}/TEMP) * exp({c0}/TEMP**3)"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_tunplus,
 )
 
 REGISTRY["GCJPLAC_ababac"] = GCRateFunction(
     name="GCJPLAC_ababac",
     arg_names=["a1", "b1", "a2", "b2", "a3", "c3", "fv"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a3}*exp({c3}/TEMP)"
-        " * (1 - {a1}*(300/TEMP)**{b1}*M"
-        " * (0.6)**(1/(1 + (log10({a1}*(300/TEMP)**{b1}*M"
-        " / {a2}*(300/TEMP)**{b2}))**2))"
-        " / (1 + {a1}*(300/TEMP)**{b1}*M"
-        " / {a2}*(300/TEMP)**{b2})"
-        " / {a2}*(300/TEMP)**{b2})"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gcjplac,
 )
 
 REGISTRY["GCJPLEQ_acabab"] = GCRateFunction(
     name="GCJPLEQ_acabab",
     arg_names=["a0", "c0", "a1", "b1", "a2", "b2", "fv"],
-    cantera_type="custom",
-    sympy_template=(
-        "({a1}*(300/TEMP)**{b1}*M"
-        " * {fv}**(1/(1 + (log10({a1}*(300/TEMP)**{b1}*M"
-        " / {a2}*(300/TEMP)**{b2}))**2))"
-        " / (1 + {a1}*(300/TEMP)**{b1}*M/{a2}*(300/TEMP)**{b2}))"
-        " / ({a0}*exp({c0}/TEMP))"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gcjpleq,
 )
 
 # ── DMS / GLYX / GLYC / HAC custom functions (6) ──────────────────────
@@ -370,55 +433,43 @@ REGISTRY["GCJPLEQ_acabab"] = GCRateFunction(
 REGISTRY["GC_DMSOH_acac"] = GCRateFunction(
     name="GC_DMSOH_acac",
     arg_names=["a0", "c0", "a1", "c1"],
-    cantera_type="custom",
-    sympy_template=(
-        "({a0}*EXP({c0}/T)*M*0.2095)"
-        " / (1.0 + {a1}*EXP({c1}/T)*0.2095)"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_dmsoh,
 )
 
 REGISTRY["GC_GLYXNO3_ac"] = GCRateFunction(
     name="GC_GLYXNO3_ac",
     arg_names=["a0", "c0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0}*EXP({c0}/T)"
-        " * (M*0.2095 + 3.5E+18) / (2.0*M*0.2095 + 3.5E+18)"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_glyxno3,
 )
 
 REGISTRY["GC_GLYCOH_A_a"] = GCRateFunction(
     name="GC_GLYCOH_A_a",
     arg_names=["a0"],
-    cantera_type="custom",
-    sympy_template="a0 * MAX(1.0 - 11.0729*EXP(-T/73.0), 0.0)",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_glycoh_a,
 )
 
 REGISTRY["GC_GLYCOH_B_a"] = GCRateFunction(
     name="GC_GLYCOH_B_a",
     arg_names=["a0"],
-    cantera_type="custom",
-    sympy_template="a0 * (1.0 - MAX(1.0 - 11.0729*EXP(-T/73.0), 0.0))",
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_glycoh_b,
 )
 
 REGISTRY["GC_HACOH_A_ac"] = GCRateFunction(
     name="GC_HACOH_A_ac",
     arg_names=["a0", "c0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0}*EXP({c0}/T)"
-        " * MAX(1.0 - 23.7*EXP(-T/60.0), 0.0)"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_hacoh_a,
 )
 
 REGISTRY["GC_HACOH_B_ac"] = GCRateFunction(
     name="GC_HACOH_B_ac",
     arg_names=["a0", "c0"],
-    cantera_type="custom",
-    sympy_template=(
-        "{a0}*EXP({c0}/T)"
-        " * (1.0 - MAX(1.0 - 23.7*EXP(-T/60.0), 0.0))"
-    ),
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_hacoh_b,
 )
 
 # ── Too complex for template (2) ──────────────────────────────────────
@@ -426,15 +477,15 @@ REGISTRY["GC_HACOH_B_ac"] = GCRateFunction(
 REGISTRY["GC_NIT"] = GCRateFunction(
     name="GC_NIT",
     arg_names=["a0", "b0", "c0", "n", "x0", "y0"],
-    cantera_type="custom",
-    sympy_template=None,
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_nit,
 )
 
 REGISTRY["GC_ALK"] = GCRateFunction(
     name="GC_ALK",
     arg_names=["a0", "b0", "c0", "n", "x0", "y0"],
-    cantera_type="custom",
-    sympy_template=None,
+    cantera_type="custom-rate",
+    extract_params=_extract_gc_alk,
 )
 
 
@@ -442,17 +493,7 @@ REGISTRY["GC_ALK"] = GCRateFunction(
 # Public API
 # ---------------------------------------------------------------------------
 
-def _format_float(value: float) -> str:
-    """Format a float for insertion into a SymPy expression.
-
-    Uses sufficient precision to avoid loss, but avoids unnecessary trailing
-    zeros or scientific notation for simple values.
-    """
-    # Use repr for full precision, then clean up
-    return repr(value)
-
-
-def lookup_function(name: str, args: list[float]) -> dict:
+def lookup_function(name: str, args: list[float]) -> dict | list[dict]:
     """Look up a GEOS-Chem rate function and convert to Cantera parameters.
 
     Parameters
@@ -464,11 +505,11 @@ def lookup_function(name: str, args: list[float]) -> dict:
 
     Returns
     -------
-    dict
+    dict or list[dict]
         For ``arrhenius``: ``{"cantera_type": "arrhenius", "A": ..., "b": ..., "Ea": ...}``
         For ``falloff``: ``{"cantera_type": "falloff", "low": {...}, "high": {...}, "Troe": {...}}``
-        For ``custom`` with template: ``{"cantera_type": "custom", "function_name": ..., "sympy_expr": ...}``
-        For ``custom`` without template: ``{"cantera_type": "custom", "function_name": ..., "args": [...], "original": ...}``
+        For ``custom-rate``: ``{"cantera_type": "custom-rate", "class": ..., "args": [...], ...}``
+        For multi-channel (e.g. ARRPLUS): ``[{...channel1}, {...channel2}]``
 
     Raises
     ------
@@ -491,30 +532,14 @@ def lookup_function(name: str, args: list[float]) -> dict:
             f"({', '.join(func.arg_names)}), but got {len(args)}"
         )
 
-    # Direct extraction for arrhenius and falloff
+    # All registered functions now use extract_params
     if func.extract_params is not None:
         return func.extract_params(args)
 
-    # Custom function
-    original = f"{name}({', '.join(func.arg_names)})"
-
-    if func.sympy_template is not None:
-        # Build a mapping from arg_names to formatted values
-        fmt_map = {
-            arg_name: _format_float(val)
-            for arg_name, val in zip(func.arg_names, args)
-        }
-        sympy_expr = func.sympy_template.format(**fmt_map)
-        return {
-            "cantera_type": "custom",
-            "function_name": name,
-            "sympy_expr": sympy_expr,
-        }
-
-    # Too complex for template
-    return {
-        "cantera_type": "custom",
-        "function_name": name,
-        "args": list(args),
-        "original": original,
-    }
+    # Fallback (should not be reached with current registry)
+    import warnings
+    warnings.warn(
+        f"Rate function '{name}' has no extract_params — returning generic custom dict",
+        stacklevel=2,
+    )
+    return {"cantera_type": "custom", "function_name": name, "args": list(args)}
