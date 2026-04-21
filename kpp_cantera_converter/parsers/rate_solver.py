@@ -226,10 +226,25 @@ class RateEquationSolver:
                     )
                     return None
 
+                # Handle multi-channel (list return from extract_params)
+                if isinstance(result, list):
+                    for channel in result:
+                        channels.append(self._normalize_geoschem_result(channel))
+                    continue
+
                 ct = result.get("cantera_type", "custom")
 
                 if ct in ("arrhenius", "falloff"):
                     channels.append(self._normalize_geoschem_result(result))
+
+                elif ct == "custom-rate":
+                    # Extensible-rate class with named params for the writer
+                    params = {"class": result.get("class", call.name)}
+                    for k, v in result.items():
+                        if k in ("cantera_type", "class"):
+                            continue
+                        params[k] = v
+                    channels.append({"type": "custom-rate", "params": params})
 
                 elif ct == "custom" and "sympy_expr" in result:
                     # Expand into SymPy and analyze with existing detectors
@@ -238,13 +253,13 @@ class RateEquationSolver:
                     )
 
                 else:
-                    # Too complex for template (GC_NIT, GC_ALK, etc.)
+                    # Fallback for custom functions
                     channels.append({
-                        "type": "custom",
+                        "type": "custom-geoschem",
                         "params": {
-                            "expr": result.get("original", ""),
                             "function_name": result.get("function_name", call.name),
                             "args": result.get("args", []),
+                            "sympy_expr": "",
                         },
                     })
 
@@ -268,14 +283,15 @@ class RateEquationSolver:
         ct = registry_result["cantera_type"]
 
         if ct == "arrhenius":
-            return {
-                "type": "arrhenius",
-                "params": {
+            params = {
                     "A": float(registry_result["A"]),
                     "b": float(registry_result["b"]),
                     "Ea_R": float(registry_result["Ea"]),
-                },
-            }
+                }
+            result = {"type": "arrhenius", "params": params}
+            if registry_result.get("negative-A"):
+                result["negative-A"] = True
+            return result
 
         if ct == "falloff":
             low = registry_result["low"]
