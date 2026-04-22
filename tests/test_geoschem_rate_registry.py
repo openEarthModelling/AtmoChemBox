@@ -302,7 +302,7 @@ class TestCustomFunctions:
             "GC_TBRANCH_1_acac", [1.2e-11, -500.0, 3.0e-12, -1000.0]
         )
         assert result["cantera_type"] == "custom-rate"
-        assert result["class"] == "gc-tbranch"
+        assert result["class"] == "gc-temperature-branch"
 
     def test_ro2ho2_is_custom_rate(self):
         result = lookup_function(
@@ -323,7 +323,7 @@ class TestCustomFunctions:
     def test_ro2no_aca(self):
         result = lookup_function("GC_RO2NO_A2_aca", [2.5e-12, -400.0, 0.5])
         assert result["cantera_type"] == "custom-rate"
-        assert result["class"] == "gc-ro2no-aca"
+        assert result["class"] == "gc-ro2-no-additional-carbon"
         assert result["branch"] == "A"
 
     def test_iso1_is_custom_rate(self):
@@ -370,7 +370,7 @@ class TestCustomFunctions:
             "TUNPLUS_abcde", [1.2e-34, -2.0, -100.0, 1.8, 0.003]
         )
         assert result["cantera_type"] == "custom-rate"
-        assert result["class"] == "tunplus"
+        assert result["class"] == "gc-tunneling-plus"
 
     def test_gcjplac_ababac_is_custom_rate(self):
         result = lookup_function(
