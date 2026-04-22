@@ -56,15 +56,15 @@ def _extract_gcarr_ac(args: list[float]) -> dict:
 
 
 def _extract_gcarr_ab(args: list[float]) -> dict:
-    """GCARR_ab(a, b): k = a*(300/T)^b => A=a, b=-b, Ea=0."""
+    """GCARR_ab(a, b): k = a*(300/T)^b => A=a*300^b, b=-b, Ea=0."""
     a, b = args[0], args[1]
-    return {"cantera_type": "arrhenius", "A": a, "b": -b, "Ea": 0.0}
+    return {"cantera_type": "arrhenius", "A": a * (300.0 ** b), "b": -b, "Ea": 0.0}
 
 
 def _extract_gcarr_abc(args: list[float]) -> dict:
-    """GCARR_abc(a, b, c): k = a*(300/T)^b*exp(c/T) => A=a, b=-b, Ea=-c."""
+    """GCARR_abc(a, b, c): k = a*(300/T)^b*exp(c/T) => A=a*300^b, b=-b, Ea=-c."""
     a, b, c = args[0], args[1], args[2]
-    return {"cantera_type": "arrhenius", "A": a, "b": -b, "Ea": -c}
+    return {"cantera_type": "arrhenius", "A": a * (300.0 ** b), "b": -b, "Ea": -c}
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ def _extract_gcjplpr_aa(args: list[float]) -> dict:
 def _extract_gcjplpr_aba(args: list[float]) -> dict:
     """GCJPLPR_aba(a1, b1, a2, fv): k0=a1*(300/T)^b1*M, k_inf=a2."""
     a1, b1, a2, fv = args[0], args[1], args[2], args[3]
-    low = {"A": a1, "b": -b1, "Ea": 0.0}
+    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": 0.0}
     high = {"A": a2, "b": 0.0, "Ea": 0.0}
     return _falloff_dict(low, high, fv)
 
@@ -112,8 +112,8 @@ def _extract_gcjplpr_aba(args: list[float]) -> dict:
 def _extract_gcjplpr_abab(args: list[float]) -> dict:
     """GCJPLPR_abab(a1,b1,a2,b2,fv): k0=a1*(300/T)^b1*M, k_inf=a2*(300/T)^b2."""
     a1, b1, a2, b2, fv = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a1, "b": -b1, "Ea": 0.0}
-    high = {"A": a2, "b": -b2, "Ea": 0.0}
+    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": 0.0}
+    high = {"A": a2 * (300.0 ** b2), "b": -b2, "Ea": 0.0}
     return _falloff_dict(low, high, fv)
 
 
@@ -123,8 +123,8 @@ def _extract_gcjplpr_abcabc(args: list[float]) -> dict:
     a1, b1, c1, a2, b2, c2, fv = (
         args[0], args[1], args[2], args[3], args[4], args[5], args[6],
     )
-    low = {"A": a1, "b": -b1, "Ea": -c1}
-    high = {"A": a2, "b": -b2, "Ea": -c2}
+    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": -c1}
+    high = {"A": a2 * (300.0 ** b2), "b": -b2, "Ea": -c2}
     return _falloff_dict(low, high, fv)
 
 

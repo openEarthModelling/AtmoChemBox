@@ -148,13 +148,14 @@ class TestGCARR_ab:
     def test_direct_extraction(self):
         result = lookup_function("GCARR_ab", [2.5e-12, 1.5])
         assert result["cantera_type"] == "arrhenius"
-        assert result["A"] == 2.5e-12
+        assert result["A"] == 2.5e-12 * (300.0 ** 1.5)
         # Cantera b = -GC_b
         assert result["b"] == -1.5
         assert result["Ea"] == 0.0
 
     def test_negative_b(self):
         result = lookup_function("GCARR_ab", [1.0e-10, -2.0])
+        assert result["A"] == 1.0e-10 * (300.0 ** (-2.0))
         assert result["b"] == 2.0  # -(-2)
 
 
@@ -166,7 +167,7 @@ class TestGCARR_abc:
     def test_direct_extraction(self):
         result = lookup_function("GCARR_abc", [1.2e-11, -1.5, -300.0])
         assert result["cantera_type"] == "arrhenius"
-        assert result["A"] == 1.2e-11
+        assert result["A"] == 1.2e-11 * (300.0 ** (-1.5))
         assert result["b"] == 1.5  # -(-1.5)
         assert result["Ea"] == 300.0  # -(-300)
 
@@ -198,7 +199,7 @@ class TestGCJPLPR_aba:
             "GCJPLPR_aba", [6.0e-34, 3.0, 2.0e-11, 0.6]
         )
         assert result["cantera_type"] == "falloff"
-        assert result["low"]["A"] == 6.0e-34
+        assert result["low"]["A"] == 6.0e-34 * (300.0 ** 3.0)
         assert result["low"]["b"] == -3.0  # negated
         assert result["low"]["Ea"] == 0.0  # no c
         assert result["high"]["A"] == 2.0e-11
@@ -216,10 +217,10 @@ class TestGCJPLPR_abab:
             "GCJPLPR_abab", [1.90e-31, 3.4, 4.0e-12, 0.3, 0.6]
         )
         assert result["cantera_type"] == "falloff"
-        assert result["low"]["A"] == 1.90e-31
+        assert result["low"]["A"] == 1.90e-31 * (300.0 ** 3.4)
         assert result["low"]["b"] == -3.4  # negated for Cantera
         assert result["low"]["Ea"] == 0.0
-        assert result["high"]["A"] == 4.0e-12
+        assert result["high"]["A"] == 4.0e-12 * (300.0 ** 0.3)
         assert result["high"]["b"] == -0.3  # negated for Cantera
         assert result["high"]["Ea"] == 0.0
         assert result["Troe"]["A"] == 0.6
@@ -236,10 +237,10 @@ class TestGCJPLPR_abcabc:
             [9.05e-05, 3.4, -10900.0, 1.90e15, 0.3, -10900.0, 0.6],
         )
         assert result["cantera_type"] == "falloff"
-        assert result["low"]["A"] == 9.05e-05
+        assert result["low"]["A"] == 9.05e-05 * (300.0 ** 3.4)
         assert result["low"]["b"] == -3.4
         assert result["low"]["Ea"] == 10900.0  # -(-10900)
-        assert result["high"]["A"] == 1.90e15
+        assert result["high"]["A"] == 1.90e15 * (300.0 ** 0.3)
         assert result["high"]["b"] == -0.3
         assert result["high"]["Ea"] == 10900.0
         assert result["Troe"]["A"] == 0.6
