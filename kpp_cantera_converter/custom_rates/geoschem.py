@@ -50,8 +50,8 @@ def cgs_to_si_rate_factor(order):
 # ==============================================================================
 
 # ── GC_NIT / GC_ALK: Nitrate/alkyl nitrate branching (34 reactions) ──
-# Fortran: GC_NIT(a0, b0, c0, n, x0, y0, T, NUMDEN)
-#          GC_ALK(a0, b0, c0, n, x0, y0, T, NUMDEN)
+# Fortran: GC_NIT(a0, b0, c0, n, x0, y0)          [T, NUMDEN from gckpp_Global]
+#          GC_ALK(a0, b0, c0, n, x0, y0)          [T, NUMDEN from gckpp_Global]
 # F90: k = MAX(a0*(x0-T*y0)*exp(b0/T) * k2/(k2+c0), 0)
 #      k = MAX(a0*(x0-T*y0)*exp(b0/T) * c0/(k2+c0), 0)
 
@@ -109,7 +109,7 @@ class GCNitAlkRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_EPO_a: Epoxy radical + OH reaction (12 reactions) ──
-# Fortran: GC_EPO_a(a1, e1, m1, T, NUMDEN)
+# Fortran: GC_EPO_a(a1, e1, m1)                    [T, NUMDEN from gckpp_Global]
 # F90: k = a1*exp(e1/T) / (1 + m1*NUMDEN)
 
 class GCEpoData(ct.ExtensibleRateData):
@@ -146,8 +146,8 @@ class GCEpoRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_RO2NO_A2_aca / GC_RO2NO_B2_aca: RO2+NO additional carbon branching (4 reactions) ──
-# Fortran: GC_RO2NO_A2_aca(a0, c0, a1, T, NUMDEN)
-#          GC_RO2NO_B2_aca(a0, c0, a1, T, NUMDEN)
+# Fortran: GC_RO2NO_A2_aca(a0, c0, a1)             [T, NUMDEN from gckpp_Global]
+#          GC_RO2NO_B2_aca(a0, c0, a1)             [T, NUMDEN from gckpp_Global]
 # F90: A2: k = k0*fyrno3
 #      B2: k = k0*(1-fyrno3)
 #      where k0 = a0*exp(c0/T), fyrno3 from falloff computation.
@@ -202,7 +202,7 @@ class GCRO2NoAdditionalCarbonRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_RO2HO2_aca: RO2+HO2 acetaldehyde pathway (5 reactions) ──
-# Fortran: GC_RO2HO2_aca(a0, c0, a1, T)
+# Fortran: GC_RO2HO2_aca(a0, c0, a1)                [T from gckpp_Global]
 # F90: k = a0*exp(c0/T) * (1 - exp(-0.245*a1))
 
 class GCRO2HO2Data(ct.ExtensibleRateData):
@@ -238,7 +238,7 @@ class GCRO2HO2Rate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_HO2HO2_acac: HO2+HO2 with H2O enhancement (1 reaction) ──
-# Fortran: GC_HO2HO2_acac(a0, c0, a1, c1, T, NUMDEN, H2O_X)
+# Fortran: GC_HO2HO2_acac(a0, c0, a1, c1)         [T, NUMDEN, H2O from gckpp_Global]
 # F90: k = (a0*exp(c0/T) + a1*exp(c1/T)*NUMDEN) * (1 + 1.4e-21*H2O*exp(2200/T))
 
 class GCHO2HO2Data(ct.ExtensibleRateData):
@@ -285,7 +285,7 @@ class GCHO2HO2Rate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_TBRANCH_1_acac: Temperature-branching rate (2 reactions) ──
-# Fortran: GC_TBRANCH_1_acac(a0, c0, a1, c1, T)
+# Fortran: GC_TBRANCH_1_acac(a0, c0, a1, c1)         [T from gckpp_Global]
 # F90: k = a0*exp(c0/T) / (1 + a1*exp(c1/T))
 
 class GCTemperatureBranchData(ct.ExtensibleRateData):
@@ -322,7 +322,7 @@ class GCTemperatureBranchRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── TUNPLUS_abcde: Tunneling + Wigner correction rate (2 reactions) ──
-# Fortran: TUNPLUS_abcde(a0, b0, c0, d0, e0, T)
+# Fortran: TUNPLUS_abcde(a0, b0, c0, d0, e0)          [T from gckpp_Global]
 # F90: k = MAX(a0*(d0+T*e0)*exp(b0/T)*exp(c0/T^3), 0)
 
 class GCTunnelingPlusData(ct.ExtensibleRateData):
@@ -360,8 +360,8 @@ class GCTunnelingPlusRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_ISO1 / GC_ISO2: Isoprene OH adduct branching (4 reactions) ──
-# Fortran: GC_ISO1(a0, b0, c0, d0, e0, f0, g0, T)
-#          GC_ISO2(a0, b0, c0, d0, e0, f0, g0, T)
+# Fortran: GC_ISO1(a0, b0, c0, d0, e0, f0, g0)      [T from gckpp_Global]
+#          GC_ISO2(a0, b0, c0, d0, e0, f0, g0)      [T from gckpp_Global]
 # F90: ISO1: k = a0*exp(b0/T)*(1-k2)
 #      ISO2: k = a0*exp(b0/T)*k2
 #      where k0 = d0*exp(e0/T)*exp(1e8/T^3), k1 = f0*exp(g0/T),
@@ -417,7 +417,7 @@ class GCISORate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GCJPLAC_ababac: JPL acetic acid formation channel (3 reactions) ──
-# Fortran: GCJPLAC_ababac(a1, b1, a2, b2, a3, c3, fv, T, NUMDEN)
+# Fortran: GCJPLAC_ababac(a1, b1, a2, b2, a3, c3, fv)  [T, NUMDEN from gckpp_Global]
 # F90: rlow = a1*(300/T)^b1*NUMDEN, rhigh = a2*(300/T)^b2
 #      xyrat = rlow/rhigh, blog = log10(xyrat)
 #      fexp = 1/(1+blog^2)
@@ -479,7 +479,7 @@ class GCJPLAcRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GCJPLEQ_acabab: JPL equilibrium constant (9 reactions) ──
-# Fortran: GCJPLEQ_acabab(a0, c0, a1, b1, a2, b2, fv, T, NUMDEN)
+# Fortran: GCJPLEQ_acabab(a0, c0, a1, b1, a2, b2, fv)  [T, NUMDEN from gckpp_Global]
 # F90: k0 = a0*exp(c0/T)          # backwards
 #      k1 = GCJPLPR_abab(a1,b1,a2,b2,fv)  # forwards (falloff)
 #      k = k1/k0
@@ -535,7 +535,7 @@ class GCJPLEqRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_DMSOH_acac: DMS+OH abstraction channel (1 reaction) ──
-# Fortran: GC_DMSOH_acac(a0, c0, a1, c1, T, NUMDEN)
+# Fortran: GC_DMSOH_acac(a0, c0, a1, c1)             [T, NUMDEN from gckpp_Global]
 # F90: k = (a0*exp(c0/T)*NUMDEN*0.2095) / (1 + a1*exp(c1/T)*0.2095)
 
 class GCDMSOhData(ct.ExtensibleRateData):
@@ -575,7 +575,7 @@ class GCDMSOhRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_GLYXNO3_ac: Glyoxal+NO3 reaction (1 reaction) ──
-# Fortran: GC_GLYXNO3_ac(a0, c0, T, NUMDEN)
+# Fortran: GC_GLYXNO3_ac(a0, c0)                    [T, NUMDEN from gckpp_Global]
 # F90: k = a0*exp(c0/T) * (O2+3.5e18)/(2*O2+3.5e18), O2=NUMDEN*0.2095
 
 class GCGlyxNO3Data(ct.ExtensibleRateData):
@@ -612,8 +612,8 @@ class GCGlyxNO3Rate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_GLYCOH_A_a / GC_GLYCOH_B_a: Glycolaldehyde+OH branching (2 reactions) ──
-# Fortran: GC_GLYCOH_A_a(a0, T)
-#          GC_GLYCOH_B_a(a0, T)
+# Fortran: GC_GLYCOH_A_a(a0)                        [T from gckpp_Global]
+#          GC_GLYCOH_B_a(a0)                        [T from gckpp_Global]
 # F90: frac = MAX(1-11.0729*exp(-T/73), 0). A: k=a0*frac, B: k=a0*(1-frac)
 
 class GCGlycohData(ct.ExtensibleRateData):
@@ -652,8 +652,8 @@ class GCGlycohRate(ct.ExtensibleRate):
 # ==============================================================================
 
 # ── GC_HACOH_A_ac / GC_HACOH_B_ac: Hydroxyacetone+OH branching (2 reactions) ──
-# Fortran: GC_HACOH_A_ac(a0, c0, T)
-#          GC_HACOH_B_ac(a0, c0, T)
+# Fortran: GC_HACOH_A_ac(a0, c0)                    [T from gckpp_Global]
+#          GC_HACOH_B_ac(a0, c0)                    [T from gckpp_Global]
 # F90: k0=a0*exp(c0/T), frac=MAX(1-23.7*exp(-T/60), 0). A: k=k0*frac, B: k=k0*(1-frac)
 
 class GCHacohData(ct.ExtensibleRateData):
