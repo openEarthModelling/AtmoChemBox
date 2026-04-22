@@ -248,7 +248,7 @@ class TestGCJPLPR_abcabc:
 # ── Falloff: GC_PAN_abab ─────────────────────────────────────────────
 
 class TestGC_PAN_abab:
-    """Same structure as GCJPLPR_abab but uses NUMDEN (~M)."""
+    """PAN thermal decomposition: k0=a0*exp(b0/T)*M, k_inf=a1*exp(b1/T)."""
 
     def test_direct_extraction(self):
         result = lookup_function(
@@ -256,31 +256,32 @@ class TestGC_PAN_abab:
         )
         assert result["cantera_type"] == "falloff"
         assert result["low"]["A"] == 3.0e-28
-        assert result["low"]["b"] == -5.0
+        assert result["low"]["b"] == 0.0
+        assert result["low"]["Ea"] == -5.0
         assert result["high"]["A"] == 1.5e-12
-        assert result["high"]["b"] == -1.0
+        assert result["high"]["b"] == 0.0
+        assert result["high"]["Ea"] == -1.0
         assert result["Troe"]["A"] == 0.5
 
 
 # ── Falloff: GC_PAN_acac ─────────────────────────────────────────────
 
 class TestGC_PAN_acac:
-    """Uses TEMP_OVER_K300 instead of b parameter.
-    k0 = a0*(300/T)^0*exp(c0/T)*M = a0*exp(c0/T)*M
-    k_inf = a1*(300/T)^0*exp(c1/T) = a1*exp(c1/T)
-    """
+    """PAN formation: k0=a0*(T/300)^c0*M, k_inf=a1*(T/300)^c1."""
 
     def test_direct_extraction(self):
         result = lookup_function(
-            "GC_PAN_acac", [3.0e-28, -5000.0, 1.5e-12, 1000.0, 0.5]
+            "GC_PAN_acac", [3.0e-28, -2.5, 1.5e-12, 1.8, 0.5]
         )
         assert result["cantera_type"] == "falloff"
-        assert result["low"]["A"] == 3.0e-28
-        assert result["low"]["b"] == 0.0  # no b param
-        assert result["low"]["Ea"] == 5000.0  # -(-5000)
-        assert result["high"]["A"] == 1.5e-12
-        assert result["high"]["b"] == 0.0
-        assert result["high"]["Ea"] == -1000.0  # -(1000)
+        expected_A_low = 3.0e-28 * (300.0 ** 2.5)
+        expected_A_high = 1.5e-12 * (300.0 ** (-1.8))
+        assert result["low"]["A"] == expected_A_low
+        assert result["low"]["b"] == -2.5
+        assert result["low"]["Ea"] == 0.0
+        assert result["high"]["A"] == expected_A_high
+        assert result["high"]["b"] == 1.8
+        assert result["high"]["Ea"] == 0.0
 
 
 # ── Custom: GC_HO2HO2_acac ───────────────────────────────────────────
