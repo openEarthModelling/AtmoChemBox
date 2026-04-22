@@ -129,19 +129,19 @@ def _extract_gcjplpr_abcabc(args: list[float]) -> dict:
 
 
 def _extract_gc_pan_abab(args: list[float]) -> dict:
-    """GC_PAN_abab(a0,b0,a1,b1,cf): Same structure as GCJPLPR_abab."""
+    """GC_PAN_abab(a0,b0,a1,b1,cf): k0=a0*exp(b0/T)*M, k_inf=a1*exp(b1/T)."""
     a0, b0, a1, b1, cf = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a0, "b": -b0, "Ea": 0.0}
-    high = {"A": a1, "b": -b1, "Ea": 0.0}
+    low = {"A": a0, "b": 0.0, "Ea": -b0}
+    high = {"A": a1, "b": 0.0, "Ea": -b1}
     return _falloff_dict(low, high, cf)
 
 
 def _extract_gc_pan_acac(args: list[float]) -> dict:
     """GC_PAN_acac(a0,c0,a1,c1,cf):
-    k0=a0*exp(c0/T)*M, k_inf=a1*exp(c1/T)."""
+    k0=a0*(T/300)^c0*M, k_inf=a1*(T/300)^c1."""
     a0, c0, a1, c1, cf = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a0, "b": 0.0, "Ea": -c0}
-    high = {"A": a1, "b": 0.0, "Ea": -c1}
+    low = {"A": a0 * (300.0 ** (-c0)), "b": c0, "Ea": 0.0}
+    high = {"A": a1 * (300.0 ** (-c1)), "b": c1, "Ea": 0.0}
     return _falloff_dict(low, high, cf)
 
 
