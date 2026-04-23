@@ -233,8 +233,11 @@ def lookup_function(name: str, args: list[float]) -> dict | list[dict]:
 
     func = REGISTRY[name]
 
-    # Validate argument count
-    if len(args) != len(func.arg_names):
+    # Validate argument count.
+    # Functions with empty arg_names accept any number of arguments
+    # (used for heterogeneous functions whose real parameters are
+    # hardcoded inside the Fortran implementation).
+    if func.arg_names and len(args) != len(func.arg_names):
         raise ValueError(
             f"{name} expects {len(func.arg_names)} arguments "
             f"({', '.join(func.arg_names)}), but got {len(args)}"

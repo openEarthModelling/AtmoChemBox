@@ -75,7 +75,9 @@ class TestRegistryCompleteness:
             assert name in REGISTRY, f"{name} missing from REGISTRY"
 
     def test_registry_count(self):
-        assert len(REGISTRY) == len(EXPECTED_FUNCTIONS)
+        # Registry now includes both gas-phase and heterogeneous functions.
+        # Ensure at least all EXPECTED gas-phase functions are present.
+        assert len(REGISTRY) >= len(EXPECTED_FUNCTIONS)
 
     def test_all_entries_are_gcratefunction(self):
         for name, entry in REGISTRY.items():
