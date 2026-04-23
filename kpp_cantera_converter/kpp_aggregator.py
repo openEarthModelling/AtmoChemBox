@@ -8,21 +8,34 @@ from typing import Set
 def _strip_file_header(content: str) -> str:
     """
     Strip a file-level header block that starts with '{' at the beginning
-    of the file. For example, GEOS-Chem .eqn files start with:
-        { fullchem_gas.eqn
-        #DEFVAR
+    of the file.
+
+    GEOS-Chem .eqn files start with a header like::
+
+        { fullchem.eqn
+
+        DESCRIPTION
         ...
-    This function removes everything from the opening '{' to the first
-    newline, leaving the rest of the content intact.
+        (free-text documentation)
+
+        #DEFVAR
+
+    The opening ``{ filename`` line and any subsequent free-text before
+    the first KPP directive (a line starting with ``#``) are stripped.
+
+    Files that do *not* start with ``{`` are returned unchanged.
     """
-    if content.lstrip().startswith('{'):
-        # Find the end of the first line (the header line)
-        newline_pos = content.find('\n')
-        if newline_pos != -1:
-            return content[newline_pos + 1:]
-        # Entire content is on one line starting with { - return empty
-        return ''
-    return content
+    if not content.lstrip().startswith('{'):
+        return content
+
+    # Find the first line that starts with '#' (a KPP directive)
+    for line in content.splitlines(True):
+        if line.lstrip().startswith('#'):
+            # Return everything from this line onward
+            return content[content.index(line):]
+
+    # No directive found — return empty
+    return ''
 
 def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> str:
     """
