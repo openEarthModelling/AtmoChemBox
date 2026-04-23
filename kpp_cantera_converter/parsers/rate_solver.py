@@ -193,6 +193,49 @@ class RateEquationSolver:
         list[dict] | None
             A list of channel dicts when resolved, ``None`` otherwise.
         """
+        from .het_reaction_classifier import classify_rate
+        rate_type = classify_rate(rate_str)
+
+        if rate_type in ("het_function", "k_mt", "k_cld"):
+            from .function_call_parser import parse_rate_expression
+            from .rate_registry import lookup_function
+
+            try:
+                parsed = parse_rate_expression(rate_str)
+            except (ValueError, IndexError):
+                return None
+            if parsed["type"] != "function_calls":
+                return None
+
+            channels: list[dict] = []
+            for call in parsed["calls"]:
+                numeric_args = [a for a in call.args if a is not None]
+                try:
+                    result = lookup_function(call.name, numeric_args)
+                except ValueError:
+                    logger.warning("Unknown heterogeneous rate function: %s", call.name)
+                    return None
+
+                # Handle multi-channel (list return)
+                if isinstance(result, list):
+                    for ch in result:
+                        channels.append(self._normalize_geoschem_result(ch))
+                    continue
+
+                ct = result.get("cantera_type", "custom")
+                if ct == "custom-rate":
+                    params = {"class": result.get("class", call.name)}
+                    for k, v in result.items():
+                        if k in ("cantera_type", "class"):
+                            continue
+                        params[k] = v
+                    channels.append({"type": "custom-rate", "params": params})
+                else:
+                    channels.append(self._normalize_geoschem_result(result))
+
+            return channels if channels else None
+
+        # --- Gas-phase path (existing logic) ---
         from .function_call_parser import parse_rate_expression
         from .rate_registry import lookup_function
 

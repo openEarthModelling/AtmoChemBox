@@ -16,7 +16,7 @@ class FunctionCall:
     """A Fortran function call with a name and numeric arguments."""
 
     name: str
-    args: list[float]
+    args: list[float | None]
 
 
 # ---------------------------------------------------------------------------
@@ -41,13 +41,25 @@ def _convert_d_notation(s: str) -> str:
     return _D_NOTATION_RE.sub("e", s)
 
 
-def _parse_args(arg_str: str) -> list[float]:
+def _parse_args(arg_str: str) -> list[float | None]:
     """Split a comma-separated argument string and convert to floats.
+
+    Returns ``None`` for any argument that cannot be converted to a float
+    (e.g. ``State_Het``, ``.TRUE.``, ``.FALSE.``, ``SR_MW(ind_HI)``).
+    This allows the parser to handle heterogeneous rate expressions whose
+    arguments include Fortran variables and logical constants.
 
     The string should already have ``d``/``D`` notation converted to ``e``/``E``.
     """
     parts = arg_str.split(",")
-    return [float(part.strip()) for part in parts]
+    result: list[float | None] = []
+    for part in parts:
+        stripped = part.strip()
+        try:
+            result.append(float(stripped))
+        except ValueError:
+            result.append(None)
+    return result
 
 
 def _find_function_calls(expr: str) -> list[tuple[str, str]]:
