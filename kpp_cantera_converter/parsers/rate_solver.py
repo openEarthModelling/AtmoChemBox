@@ -10,6 +10,32 @@ from ..rate_detectors import (
 
 logger = logging.getLogger(__name__)
 
+# ---------------------------------------------------------------------------
+# Heterogeneous reaction pre-check (runs before SymPy expansion)
+# ---------------------------------------------------------------------------
+_RE_K_MT = re.compile(r"\bK_MT\s*\(", re.IGNORECASE)
+_RE_K_CLD = re.compile(r"\bK_CLD\s*\(", re.IGNORECASE)
+_RE_FUNC_NAME = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+
+
+def _is_heterogeneous(rate_str: str) -> bool:
+    """Return True if *rate_str* is a heterogeneous/aqueous reaction.
+
+    Checks for K_MT/K_CLD array patterns, known heterogeneous function names
+    (from the registry), or the ``State_Het`` catch-all.
+    """
+    if _RE_K_MT.search(rate_str):
+        return True
+    if _RE_K_CLD.search(rate_str):
+        return True
+    from .rate_registry.heterogeneous import ALL_HET_FUNCTION_NAMES
+    for func_name in _RE_FUNC_NAME.findall(rate_str):
+        if func_name in ALL_HET_FUNCTION_NAMES:
+            return True
+    if "State_Het" in rate_str:
+        return True
+    return False
+
 class RateEquationSolver:
     """
     Core Logic for resolving and analyzing chemical reaction rates using Symbolic Mathematics (SymPy).
@@ -193,10 +219,7 @@ class RateEquationSolver:
         list[dict] | None
             A list of channel dicts when resolved, ``None`` otherwise.
         """
-        from .het_reaction_classifier import classify_rate
-        rate_type = classify_rate(rate_str)
-
-        if rate_type in ("het_function", "k_mt", "k_cld"):
+        if _is_heterogeneous(rate_str):
             from .function_call_parser import parse_rate_expression
             from .rate_registry import lookup_function
 
