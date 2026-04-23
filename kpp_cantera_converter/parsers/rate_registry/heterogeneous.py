@@ -101,38 +101,19 @@ _HET_HALIDE_FUNCTIONS: frozenset[str] = frozenset({
 # Extractors
 # ---------------------------------------------------------------------------
 
-def _extract_het_uptake(args: list[float]) -> dict:
-    """Return a gc-het-uptake custom-rate dict.
+# The uptake/halide/n2o5/iepox families use _make_vararg_extractor() closures
+# (see registration section below) — no standalone extractor functions needed.
 
-    The ``function_name`` field preserves the original Fortran function
-    name so that the custom-rate class can dispatch to the correct
-    physics implementation at simulation time.
-    """
-    # The caller is ``lookup_function`` which wraps us.  We receive the
-    # function name via the outer scope, but we do not have it here.
-    # Instead, we return a dict that the caller will augment with
-    # ``function_name`` through a post-processing step in
-    # ``lookup_function`` -- but that is not how the API works.
-    #
-    # To keep the extractor self-contained, we accept that each
-    # function gets its *own* ``extract_params`` closure (see the
-    # registration loop below) which captures ``name``.
-    raise AssertionError("should not be called directly; use per-name closures")
+_HET_SINGLETON_FUNCTIONS: frozenset[str] = frozenset({
+    "N2O5_InorgOrg",
+    "EpoxUptkGamma",
+})
 
-
-def _extract_het_halide(args: list[float]) -> dict:
-    """Return a gc-het-halide-uptake custom-rate dict."""
-    raise AssertionError("should not be called directly; use per-name closures")
-
-
-def _extract_het_n2o5(args: list[float]) -> dict:
-    """Return a gc-het-n2o5 custom-rate dict."""
-    raise AssertionError("should not be called directly; use per-name closures")
-
-
-def _extract_het_iepox(args: list[float]) -> dict:
-    """Return a gc-het-iepox custom-rate dict."""
-    raise AssertionError("should not be called directly; use per-name closures")
+# Union of all heterogeneous function names — consumed by het_reaction_classifier
+# to avoid maintaining a duplicate list.
+ALL_HET_FUNCTION_NAMES: frozenset[str] = (
+    _HET_UPTAKE_FUNCTIONS | _HET_HALIDE_FUNCTIONS | _HET_SINGLETON_FUNCTIONS
+)
 
 
 def _extract_k_mt(args: list[float]) -> dict:

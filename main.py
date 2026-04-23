@@ -250,16 +250,23 @@ def main():
         num_species = len(cantera_dict['species'])
         num_reactions = len(cantera_dict['reactions'])
         num_unrecognized = len(transformer.unrecognized_reactions)
-        
+        num_het = sum(
+            1 for r in cantera_dict['reactions']
+            if isinstance(r.get('rate-constant'), dict)
+            and 'function_name' in r['rate-constant']
+        )
+        num_gas = num_reactions - num_het - num_unrecognized
+
         console.print()
-        console.print(Panel(
+        summary_lines = (
             f"[bold]Conversion Complete![/bold]\n\n"
             f"Species: {num_species}\n"
-            f"Reactions: {num_reactions}\n"
-            f"Unrecognized/Complex: {num_unrecognized}",
-            title="Summary",
-            border_style="green"
-        ))
+            f"Gas-phase reactions: {num_gas}\n"
+            f"Heterogeneous/aqueous: {num_het}\n"
+            f"Unrecognized/Complex: {num_unrecognized}\n"
+            f"[dim]Total reactions: {num_reactions}[/dim]"
+        )
+        console.print(Panel(summary_lines, title="Summary", border_style="green"))
         
         if num_unrecognized > 0:
             console.print("[yellow]Warning: Some reactions were not fully recognized. See logs or output comments.[/yellow]")

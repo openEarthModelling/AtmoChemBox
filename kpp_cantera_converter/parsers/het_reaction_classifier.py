@@ -11,77 +11,12 @@ from __future__ import annotations
 
 import re
 
+from .rate_registry.heterogeneous import ALL_HET_FUNCTION_NAMES
+
 __all__ = ["classify_rate"]
 
-# ---------------------------------------------------------------------------
-# Known heterogeneous function names from GEOS-Chem heterogeneous chemistry
-# ---------------------------------------------------------------------------
-_HET_FUNCTIONS: frozenset[str] = frozenset(
-    {
-        "HO2uptk1stOrd",
-        "NO2uptk1stOrdAndCloud",
-        "NO3uptk1stOrdAndCloud",
-        "NO3hypsisClonSALA",
-        "NO3hypsisClonSALC",
-        "N2O5uptkByH2O",
-        "N2O5uptkByStratHCl",
-        "N2O5uptkByCloud",
-        "N2O5uptkBySALACl",
-        "N2O5uptkBySALCCl",
-        "OHuptkBySALACl",
-        "OHuptkBySALCCl",
-        "GLYXuptk1stOrd",
-        "MGLYuptk1stOrd",
-        "IEPOXuptk1stOrd",
-        "VOCuptk1stOrd",
-        "BrNO3uptkByH2O",
-        "BrNO3uptkByHCl",
-        "ClNO3uptkByH2O",
-        "ClNO3uptkByHBr",
-        "ClNO3uptkByHCl",
-        "ClNO3uptkByBrSALA",
-        "ClNO3uptkByBrSALC",
-        "ClNO3uptkBySALACL",
-        "ClNO3uptkBySALCCL",
-        "ClNO2uptkByBrSALA",
-        "ClNO2uptkByBrSALC",
-        "ClNO2uptkByHBr",
-        "ClNO2uptkByHCl",
-        "ClNO2uptkBySALACL",
-        "ClNO2uptkBySALCCL",
-        "HOClUptkByHBr",
-        "HOClUptkByHCl",
-        "HOClUptkBySALACL",
-        "HOClUptkBySALCCL",
-        "HOClUptkByHSO3m",
-        "HOClUptkBySO3mm",
-        "HOBrUptkByHBr",
-        "HOBrUptkByHCl",
-        "HOBrUptkByBrSALA",
-        "HOBrUptkByBrSALC",
-        "HOBrUptkBySALACL",
-        "HOBrUptkBySALCCL",
-        "HOBrUptkByHSO3m",
-        "HOBrUptkBySO3mm",
-        "O3uptkByHBr",
-        "O3uptkByBrSALA",
-        "O3uptkByBrSALC",
-        "HBrUptkBySALA",
-        "HBrUptkBySALC",
-        "IuptkBySulf1stOrd",
-        "IuptkBySALA1stOrd",
-        "IuptkBySALC1stOrd",
-        "IuptkByAlkSALA1stOrd",
-        "IuptkByAlkSALC1stOrd",
-        "IbrkdnByAcidBrSALA",
-        "IbrkdnByAcidBrSALC",
-        "IbrkdnByAcidSALACl",
-        "IbrkdnByAcidSALCCl",
-        "IONO2uptkByH2O",
-        "N2O5_InorgOrg",
-        "EpoxUptkGamma",
-    }
-)
+# The set of known heterogeneous function names is imported from the registry
+# (single source of truth) to avoid maintaining a duplicate list here.
 
 # Regex patterns for array-style rate references
 _RE_K_MT = re.compile(r"\bK_MT\s*\(", re.IGNORECASE)
@@ -122,7 +57,7 @@ def classify_rate(rate_str: str) -> str:
 
     # 2. Check for known heterogeneous function names anywhere in the string
     for func_name in _RE_FUNC_NAME.findall(rate_str):
-        if func_name in _HET_FUNCTIONS:
+        if func_name in ALL_HET_FUNCTION_NAMES:
             return "het_function"
 
     # 3. Catch-all: if State_Het appears, treat as heterogeneous
