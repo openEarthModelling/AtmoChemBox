@@ -297,17 +297,31 @@ class CanteraYamlWriter:
             elif r_type == 'custom-rate':
                 # Cantera extensible-rate: type=<name>, params as top-level keys
                 func_name = rate_const.get('rate_class', '?')
-                rxn['type'] = func_name
-                for k, v in rate_const.items():
-                    if k in ('type', 'rate_class', 'cantera_type'):
-                        continue
-                    if k == 'order':
-                        rxn[k] = v
-                    else:
-                        try:
-                            rxn[k] = ScientificFloat(float(v))
-                        except (ValueError, TypeError):
+
+                if 'function_name' in rate_const:
+                    # Heterogeneous reaction: output type + het-params section
+                    rxn['type'] = func_name
+                    het_params = CommentedMap()
+                    het_params['function'] = rate_const['function_name']
+                    for k, v in rate_const.items():
+                        if k in ('type', 'rate_class', 'cantera_type', 'function_name', 'order'):
+                            continue
+                        het_params[k] = v
+                    het_params.fa.set_flow_style()
+                    rxn['het-params'] = het_params
+                else:
+                    # Standard gas-phase custom-rate: flatten params as top-level keys
+                    rxn['type'] = func_name
+                    for k, v in rate_const.items():
+                        if k in ('type', 'rate_class', 'cantera_type'):
+                            continue
+                        if k == 'order':
                             rxn[k] = v
+                        else:
+                            try:
+                                rxn[k] = ScientificFloat(float(v))
+                            except (ValueError, TypeError):
+                                rxn[k] = v
 
             elif r_type == 'custom-geoschem':
                 # GEOS-Chem custom rate function — placeholder for extensible-rate implementation
@@ -348,6 +362,34 @@ class CanteraYamlWriter:
         for r in final_reactions:
             if eq_counts.get(r.get('equation', ''), 0) > 1:
                 r['duplicate'] = True
+
+        # Append HetState schema to description if heterogeneous reactions are present
+        has_het = any('het-params' in r for r in final_reactions)
+        if has_het:
+            het_schema = (
+                "\n"
+                "HetState external fields required for heterogeneous reactions:\n"
+                "  NUMDEN: float [molec/cm3] — Air number density\n"
+                "  SUNCOS: float [cos(zenith)] — Solar zenith angle cosine\n"
+                "  Area_SSA: float [cm2/cm3] — SSA aerosol surface area\n"
+                "  AerRad: float [cm] — Aerosol radius\n"
+                "  xH2O: float — Aerosol water mass fraction\n"
+                "  pHSSA: float — SSA pH\n"
+                "  f_Alk_Dust: float — Alkaline dust fraction\n"
+                "  f_Alk_SALA: float — Alkaline sea-salt fraction\n"
+                "  HCl_theta: float — HCl equilibrium uptake coefficient\n"
+                "  HBr_theta: float — HBr equilibrium uptake coefficient\n"
+                "  HNO3_theta: float — HNO3 equilibrium uptake coefficient\n"
+                "  KHETI_SLA: float — Sulfate/sea-salt uptake scaling\n"
+                "  f_Acid_SALA: float — Acidified sea-salt fraction\n"
+                "  f_Acid_SS: float — Acidified sulfate fraction\n"
+                "  SSA_is_Nitrate: bool — Whether SSA contains nitrate\n"
+                "  SSA_is_Chloride: bool — Whether SSA contains chloride\n"
+                "  frac_Br_Cld: float — Fraction of Br in cloud\n"
+            )
+            description = ruamel.yaml.scalarstring.LiteralScalarString(
+                str(description) + het_schema
+            )
 
         return {
             'description': description,

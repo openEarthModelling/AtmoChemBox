@@ -284,3 +284,63 @@ class TestGasPhaseRegression:
         result = lookup_function("GC_NIT", args)
         assert result["cantera_type"] == "custom-rate"
         assert result["class"] == "gc-nit-alk"
+
+
+# ── Writer: het-params output and HetState schema ────────────────────
+
+class TestWriterHetParams:
+    """Writer outputs het-params section for heterogeneous reactions."""
+
+    def test_writer_outputs_het_params_for_heterogeneous_reaction(self):
+        from kpp_cantera_converter.writer import CanteraYamlWriter
+        writer = CanteraYamlWriter()
+        cantera_dict = {
+            'species': [{'name': 'HO2', 'composition': {'H': 2, 'O': 2}}],
+            'reactions': [{
+                'equation': 'HO2 => H2O',
+                'rate-constant': {
+                    'type': 'custom-rate',
+                    'rate_class': 'gc-het-uptake',
+                    'function_name': 'HO2uptk1stOrd',
+                    'order': 1,
+                },
+            }],
+        }
+        yaml_str = writer.to_yaml(cantera_dict)
+        assert 'het-params' in yaml_str
+        assert 'HO2uptk1stOrd' in yaml_str
+        assert 'gc-het-uptake' in yaml_str
+
+    def test_writer_outputs_hetstate_schema_comment(self):
+        from kpp_cantera_converter.writer import CanteraYamlWriter
+        writer = CanteraYamlWriter()
+        cantera_dict = {
+            'species': [{'name': 'HO2', 'composition': {'H': 2, 'O': 2}}],
+            'reactions': [{
+                'equation': 'HO2 => H2O',
+                'rate-constant': {
+                    'type': 'custom-rate',
+                    'rate_class': 'gc-het-uptake',
+                    'function_name': 'HO2uptk1stOrd',
+                    'order': 1,
+                },
+            }],
+        }
+        yaml_str = writer.to_yaml(cantera_dict)
+        assert 'HetState' in yaml_str
+        assert 'NUMDEN' in yaml_str
+
+    def test_writer_no_hetstate_for_gas_only(self):
+        from kpp_cantera_converter.writer import CanteraYamlWriter
+        writer = CanteraYamlWriter()
+        cantera_dict = {
+            'species': [{'name': 'HO2', 'composition': {'H': 2, 'O': 2}}],
+            'reactions': [{
+                'equation': 'HO2 => H2O',
+                'rate-constant': {'type': 'arrhenius', 'A': 1e-12, 'b': 0, 'Ea': 0},
+                'orders': {'HO2': 1.0},
+            }],
+        }
+        yaml_str = writer.to_yaml(cantera_dict)
+        # Should NOT have het-params or HetState schema for gas-only
+        assert 'het-params' not in yaml_str
