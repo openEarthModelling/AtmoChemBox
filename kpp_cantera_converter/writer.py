@@ -354,7 +354,15 @@ class CanteraYamlWriter:
                     comment += f"\nOriginal Rate Expression: {r['rate_str']}"
                 if 'expanded_rate_str' in r:
                     comment += f"\nExpanded Rate Expression: {r['expanded_rate_str']}"
+                kpp_comment = r.pop('kpp-comment', None)
+                if kpp_comment:
+                    comment += f"\nReference: {kpp_comment}"
                 rxn.yaml_set_start_comment(comment)
+            else:
+                # No label but might have kpp-comment
+                kpp_comment = r.pop('kpp-comment', None)
+                if kpp_comment:
+                    rxn.yaml_set_start_comment(f"Reference: {kpp_comment}")
 
         # Mark duplicate equations across reactions (Cantera requires explicit declaration)
         from collections import Counter
@@ -391,11 +399,22 @@ class CanteraYamlWriter:
                 str(description) + het_schema
             )
 
+        # Add KPP species description comments to YAML output
+        final_species = CommentedSeq()
+        for s in cantera_dict['species']:
+            kpp_comment = s.pop('kpp-comment', None)
+            if kpp_comment:
+                cm = CommentedMap(s.items())
+                cm.yaml_set_start_comment(kpp_comment)
+                final_species.append(cm)
+            else:
+                final_species.append(s)
+
         return {
             'description': description,
             'units': units,
             'phases': [phase_dict],
-            'species': cantera_dict['species'],
+            'species': final_species,
             'reactions': final_reactions,
 
         }
