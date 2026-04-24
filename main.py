@@ -182,7 +182,7 @@ def main():
     try:
         # --- Step 1: Aggregation ---
         with console.status("[bold green]Aggregating KPP files...", spinner="dots"):
-            kpp_content = aggregate_kpp_files(input_path, encoding=encoding)
+            kpp_content, species_comments, reaction_comments = aggregate_kpp_files(input_path, encoding=encoding)
         console.print(f"[green]✔[/green] Aggregated KPP files")
         
         if config.get('save_agg'):
@@ -224,7 +224,7 @@ def main():
             def update_progress(current, total, description):
                 progress.update(task_id, total=total, completed=current, description=description)
             
-            cantera_dict = transformer.process(parse_tree, progress_callback=update_progress)
+            cantera_dict = transformer.process(parse_tree, progress_callback=update_progress, species_comments=species_comments, reaction_comments=reaction_comments)
             
         console.print(f"[green]✔[/green] Transformed to internal representation")
         

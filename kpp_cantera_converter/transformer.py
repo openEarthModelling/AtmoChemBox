@@ -35,14 +35,23 @@ class KPPtoCanteraDictTransformer:
         self.synthetic_rates_map = {} # Maps original rate strings to synthetic variable names
         self.unrecognized_reactions = []
 
-    def process(self, tree: Tree, progress_callback=None) -> dict:
+    def process(self, tree: Tree, progress_callback=None, species_comments=None, reaction_comments=None) -> dict:
         """
         Main entry point for processing the parse tree.
         Orchestrates extracting constants, parsing inline rates, and generating species/reaction lists.
-        
+
         :param tree: The Lark parse tree.
         :param progress_callback: Optional callable(current, total, description) for progress updates.
+        :param species_comments: Optional dict mapping species names to inline comment strings.
+        :param reaction_comments: Optional dict mapping reaction labels to inline comment strings.
         """
+        if species_comments is None:
+            species_comments = {}
+        if reaction_comments is None:
+            reaction_comments = {}
+        self.species_comments = species_comments
+        self.reaction_comments = reaction_comments
+
         # 0. Extract RO2 species (MCM specific peroxy radicals)
         self._load_ro2_species(tree)
         

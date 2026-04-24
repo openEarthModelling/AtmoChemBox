@@ -36,7 +36,7 @@ def convert_kpp_to_cantera(
     # --- Step 1: Aggregate KPP files ---
     print("Step 1: Aggregating KPP files...")
     try:
-        kpp_content = aggregate_kpp_files(kpp_input_path, encoding=encoding)
+        kpp_content, species_comments, reaction_comments = aggregate_kpp_files(kpp_input_path, encoding=encoding)
     except FileNotFoundError:
         print(f"Error: Input file not found at {kpp_input_path}")
         raise
@@ -68,7 +68,7 @@ def convert_kpp_to_cantera(
     # root_dir='.' assumes the script is run from the project root, which is relevant
     # for locating default configuration files if fortran_file is not provided.
     transformer = KPPtoCanteraDictTransformer(root_dir='.', fortran_path=fortran_file)
-    cantera_dict = transformer.process(parse_tree)
+    cantera_dict = transformer.process(parse_tree, species_comments=species_comments, reaction_comments=reaction_comments)
 
     if save_ir:
         ir_path = output_base.with_suffix('.ir.txt')

@@ -22,7 +22,7 @@ def test_fullchem_eqn_produces_valid_yaml_with_het_reactions():
 
     # Stage 1: Aggregate -- fullchem.eqn is standalone (no includes)
     eqn_path = Path("examples/geoschem_fullchem/fullchem.eqn")
-    kpp_content = aggregate_kpp_files(str(eqn_path), encoding="utf-8")
+    kpp_content, species_comments, reaction_comments = aggregate_kpp_files(str(eqn_path), encoding="utf-8")
 
     # Stage 2: Parse
     grammar_path = Path("kpp_cantera_converter/KPP.lark")
@@ -32,7 +32,7 @@ def test_fullchem_eqn_produces_valid_yaml_with_het_reactions():
 
     # Stage 3: Transform
     transformer = KPPtoCanteraDictTransformer(root_dir=".")
-    cantera_dict = transformer.process(tree)
+    cantera_dict = transformer.process(tree, species_comments=species_comments, reaction_comments=reaction_comments)
 
     # Count heterogeneous vs gas-phase reactions
     het_reactions = [
@@ -95,14 +95,14 @@ def test_fullchem_gas_kpp_still_works():
     if not gas_path.exists():
         pytest.skip("fullchem_gas.kpp not found")
 
-    kpp_content = aggregate_kpp_files(str(gas_path), encoding="utf-8")
+    kpp_content, species_comments, reaction_comments = aggregate_kpp_files(str(gas_path), encoding="utf-8")
     grammar_path = Path("kpp_cantera_converter/KPP.lark")
     with open(grammar_path) as f:
         parser = Lark(f.read(), parser="lalr", start="program")
     tree = parser.parse(kpp_content)
 
     transformer = KPPtoCanteraDictTransformer(root_dir=".")
-    cantera_dict = transformer.process(tree)
+    cantera_dict = transformer.process(tree, species_comments=species_comments, reaction_comments=reaction_comments)
 
     # No heterogeneous reactions in gas-only file
     het_reactions = [
