@@ -2,7 +2,7 @@
 import os
 import re
 import warnings
-from typing import Set
+from typing import Dict, Set, Tuple
 
 
 def _strip_file_header(content: str) -> str:
@@ -37,14 +37,17 @@ def _strip_file_header(content: str) -> str:
     # No directive found — return empty
     return ''
 
-def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> str:
+def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> Tuple[str, Dict[str, str], Dict[str, str]]:
     """
     Recursively reads KPP project files, processing #MODEL and #INCLUDE directives,
-    and aggregates them into a single string.
+    and aggregates them into a single string.  Also extracts inline comments for
+    species and reactions from the aggregated text.
 
     :param root_path: Path to the root project file (usually a .kpp file).
     :param encoding: Encoding used for reading files.
-    :return: A single string containing the content of all files.
+    :return: A tuple of ``(aggregated_text, species_comments, reaction_comments)``
+        where *species_comments* maps species names to their description strings
+        and *reaction_comments* maps normalised equation strings to metadata.
     """
     processed_files: Set[str] = set()
 
@@ -115,4 +118,8 @@ def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> str:
 
         return "".join(content_parts)
 
-    return _process_file(root_path)
+    from .parsers.comment_extractor import extract_comments_from_kpp
+
+    kpp_content = _process_file(root_path)
+    species_comments, reaction_comments = extract_comments_from_kpp(kpp_content)
+    return kpp_content, species_comments, reaction_comments
