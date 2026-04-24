@@ -399,13 +399,13 @@ class CanteraYamlWriter:
                 str(description) + het_schema
             )
 
-        # Add KPP species description comments to YAML output
+        # Add KPP species description comments as inline end-of-line comments
         final_species = CommentedSeq()
         for s in cantera_dict['species']:
             kpp_comment = s.pop('kpp-comment', None)
             if kpp_comment:
                 cm = CommentedMap(s.items())
-                cm.yaml_set_start_comment(kpp_comment)
+                cm.yaml_add_eol_comment(kpp_comment, key='name')
                 final_species.append(cm)
             else:
                 final_species.append(s)
