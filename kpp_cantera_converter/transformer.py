@@ -205,8 +205,11 @@ class KPPtoCanteraDictTransformer:
                             if atom_name:
                                 composition[atom_name] = composition.get(atom_name, 0.0) + count
 
-            species_list.append({'name': name, 'composition': composition})
-            
+            sp_dict = {'name': name, 'composition': composition}
+            if hasattr(self, 'species_comments') and name in self.species_comments:
+                sp_dict['kpp-comment'] = self.species_comments[name]
+            species_list.append(sp_dict)
+
         # Ensure common species exist even if not explicitly defined in the KPP file
         known_species = {s['name'] for s in species_list}
         for extra in ['O2', 'N2', 'H2O', 'M', 'PROD']:
@@ -388,6 +391,8 @@ class KPPtoCanteraDictTransformer:
                         'rate_str': rate_str_original,
                         'expanded_rate_str': expanded_rate_str
                     }
+                    if kpp_equation_str in self.reaction_comments:
+                        rxn_dict['kpp-comment'] = self.reaction_comments[kpp_equation_str]
                 else:
                     rxn_dict = {
                         'equation': current_equation_str,
@@ -400,7 +405,9 @@ class KPPtoCanteraDictTransformer:
                     }
                     if negative_A_flag:
                         rxn_dict['negative-A'] = True
-                
+                    if kpp_equation_str in self.reaction_comments:
+                        rxn_dict['kpp-comment'] = self.reaction_comments[kpp_equation_str]
+
                 if 'note' in rxn_dict:
                     self.unrecognized_reactions.append({
                         'label': rxn_dict['label'],
