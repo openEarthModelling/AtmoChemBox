@@ -207,8 +207,8 @@ class CanteraSimulator:
         env_state = {}
         if self.custom_rates and hasattr(self.custom_rates, 'ENV_STATE'):
             env_state = self.custom_rates.ENV_STATE
-        elif 'kpp_cantera_converter.custom_rates' in sys.modules:
-            mod = sys.modules['kpp_cantera_converter.custom_rates']
+        elif 'custom_rates' in sys.modules:
+            mod = sys.modules['custom_rates']
             if hasattr(mod, 'ENV_STATE'):
                 env_state = mod.ENV_STATE
         

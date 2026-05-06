@@ -53,7 +53,7 @@ class MCMDiurnalEnvironment(EnvironmentModel):
             targets.append(self.custom_rates)
         
         # Also check common module names in sys.modules for robustness
-        for name in ['kpp_cantera_converter.custom_rates', 'custom_rates']:
+        for name in ['custom_rates']:
             if name in sys.modules and sys.modules[name] not in targets:
                 targets.append(sys.modules[name])
 
