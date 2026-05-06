@@ -4,3 +4,4 @@ ruamel.yaml
 cantera>=3.0.0
 pandas
 matplotlib
+numpy
