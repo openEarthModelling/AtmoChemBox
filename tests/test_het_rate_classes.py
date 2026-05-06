@@ -1,5 +1,5 @@
 import pytest
-from kpp_cantera_converter.custom_rates.geoschem_heterogeneous.rate_classes import (
+from custom_rates.geoschem_heterogeneous.rate_classes import (
     GCHetUptakeData, GCHetUptakeRate,
     GCHetHalideUptakeData, GCHetHalideUptakeRate,
     GCHetN2O5Data, GCHetN2O5Rate,
@@ -65,7 +65,7 @@ class TestGCHetAqueous:
 
 def test_all_six_data_classes_exist():
     """All 6 data classes are importable."""
-    from kpp_cantera_converter.custom_rates.geoschem_heterogeneous import (
+    from custom_rates.geoschem_heterogeneous import (
         GCHetUptakeData, GCHetHalideUptakeData, GCHetN2O5Data,
         GCHetIEPOXData, GCHetSulfateSeasaltData, GCHetAqueousData,
     )

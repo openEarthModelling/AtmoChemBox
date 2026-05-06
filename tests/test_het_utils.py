@@ -1,5 +1,5 @@
 import pytest
-from kpp_cantera_converter.custom_rates.geoschem_heterogeneous.het_utils import (
+from custom_rates.geoschem_heterogeneous.het_utils import (
     ars_l1k, dfk_gas, gamma_schwartz,
 )
 

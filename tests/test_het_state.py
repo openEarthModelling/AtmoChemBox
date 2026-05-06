@@ -1,5 +1,5 @@
 import pytest
-from kpp_cantera_converter.custom_rates.geoschem_heterogeneous.het_state import HetState, set_het_state
+from custom_rates.geoschem_heterogeneous.het_state import HetState, set_het_state
 
 
 def test_het_state_default_values():
