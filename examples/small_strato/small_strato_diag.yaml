@@ -1,0 +1,55 @@
+mode: "full"
+
+sim:
+  output_dir: "./sim_output_small_strato_diag"
+  yaml_file: "examples/small_strato/small_strato_test.yaml"
+  custom_rates_module: "custom_rates"
+  
+  T: 298.0
+  pressure_mode: "air_density_cgs_derived"
+  air_density_cgs: 8.120e16
+  
+  t_start: 0.0
+  t_end: 2592000.0 # 3 days
+  dt_output: 3600.0 # every 1 hour
+  dt_step: 5.0
+  linear_solver: "DENSE"
+  rtol: 1e-6
+  atol: 1e-12
+  
+  output_units: "cgs"
+  output_index_mode: "kpp_id"
+  
+  output_files:
+    all_species: "all_species_concentrations.csv"
+    all_rates: "all_reaction_rates.csv"
+    selected_species: "selected_species_concentrations.csv"
+    photolysis_rates: "all_photolysis_rates.csv"
+    selected_rates: "selected_reaction_rates.csv"
+
+  X_init:
+    O1D: 1.220e-15
+    O: 8.158e-09
+    O3: 6.559e-06
+    O2: 0.2090
+    NO: 1.0745e-08
+    NO2: 2.758e-09
+    N2: 0.7910
+    
+  monitor_species_names: ["O3", "O", "O1D", "NO", "NO2"]
+  monitor_reaction_eqs: []
+  save_all_species: true
+  save_all_rates: true
+  save_selected_species: true
+  save_photolysis_rates: true
+  save_selected_rates: true
+
+plot:
+  input_dir: "./sim_output_small_strato_diag"
+  output_dir: "./sim_output_small_strato_diag"
+  mappings:
+    "selected_species_concentrations.csv":
+      out: "diag_species_3days.pdf"
+      title: "Small Strato Diagnostic (3 Days)"
+      ylabel: "Mole Fraction"
+      type: "species"

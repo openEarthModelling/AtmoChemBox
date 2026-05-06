@@ -1,0 +1,138 @@
+description: |-
+  Mechanism converted from KPP.
+  Units: {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
+  Note: 'hv' is removed from reactants as it is not a mass species.
+  Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
+  Photolysis rates should be adjusted in the simulation code.
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+  - name: gas
+    thermo: ideal-gas
+    kinetics: gas
+    species: [H2O, N2, NO, NO2, O, O1D, O2, O3]
+species:
+  - name: H2O
+    composition: {H: 2, O: 1}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2
+    composition: {N: 2}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO
+    composition: {N: 1, O: 1}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO2
+    composition: {N: 1, O: 2}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O
+    composition: {O: 1}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O1D
+    composition: {O: 1}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O2
+    composition: {O: 2}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O3
+    composition: {O: 3}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# R1: O2 = 2 O
+# Original Rate Expression: (2.643E-10) * SUN*SUN*SUN
+# Expanded Rate Expression: 2.643e-10*SUN**3
+  - equation: O2 => 2 O
+    orders: {O2: 1.0}
+    order: 1
+    type: sun-power-photolysis
+    C: 2.6430e-10
+    n: 3.0000e+00
+# R2: O + O2 = O3
+# Original Rate Expression: (8.018E-17)
+# Expanded Rate Expression: 8.01800000000000e-17
+  - equation: O + O2 => O3
+    orders: {O: 1.0, O2: 1.0}
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 8.0180e-17
+      b: 0.0
+      Ea: 0.0
+# R3: O3 = O + O2
+# Original Rate Expression: (6.120E-04) * SUN
+# Expanded Rate Expression: 0.000612*SUN
+  - equation: O3 => O + O2
+    orders: {O3: 1.0}
+    order: 1
+    type: sun-power-photolysis
+    C: 6.1200e-04
+    n: 1.0000e+00
+# R4: O + O3 = 2 O2
+# Original Rate Expression: (1.576E-15)
+# Expanded Rate Expression: 1.57600000000000e-15
+  - equation: O + O3 => 2 O2
+    orders: {O: 1.0, O3: 1.0}
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.5760e-15
+      b: 0.0
+      Ea: 0.0
+# R5: O3 = O1D + O2
+# Original Rate Expression: (1.070E-03) * SUN*SUN
+# Expanded Rate Expression: 0.00107*SUN**2
+  - equation: O3 => O1D + O2
+    orders: {O3: 1.0}
+    order: 1
+    type: sun-power-photolysis
+    C: 1.0700e-03
+    n: 2.0000e+00
+# R6: O1D + M = O + M
+# Original Rate Expression: (7.110E-11)
+# Expanded Rate Expression: 7.11000000000000e-11
+  - equation: O1D + M => O + M
+    type: three-body
+    rate-constant:
+      A: 7.1100e-11
+      b: 0.0
+      Ea: 0.0
+# R7: O1D + O3 = 2 O2
+# Original Rate Expression: (1.200E-10)
+# Expanded Rate Expression: 1.20000000000000e-10
+  - equation: O1D + O3 => 2 O2
+    orders: {O1D: 1.0, O3: 1.0}
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.2000e-10
+      b: 0.0
+      Ea: 0.0
+# R8: NO + O3 = NO2 + O2
+# Original Rate Expression: (6.062E-15)
+# Expanded Rate Expression: 6.06200000000000e-15
+  - equation: NO + O3 => NO2 + O2
+    orders: {NO: 1.0, O3: 1.0}
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0620e-15
+      b: 0.0
+      Ea: 0.0
+# R9: NO2 + O = NO + O2
+# Original Rate Expression: (1.069E-11)
+# Expanded Rate Expression: 1.06900000000000e-11
+  - equation: NO2 + O => NO + O2
+    orders: {NO2: 1.0, O: 1.0}
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.0690e-11
+      b: 0.0
+      Ea: 0.0
+# R10: NO2 = NO + O
+# Original Rate Expression: (1.289E-02) * SUN
+# Expanded Rate Expression: 0.01289*SUN
+  - equation: NO2 => NO + O
+    orders: {NO2: 1.0}
+    order: 1
+    type: sun-power-photolysis
+    C: 1.2890e-02
+    n: 1.0000e+00
