@@ -11,8 +11,9 @@ namespace geoschem {
 // Caches temperature, logT, recipT (from base) plus C_SI (molar density)
 // and H2O_X (H2O mole fraction, used by GCHO2HO2Rate).
 struct GeoschemRateData : public Cantera::ReactionData {
-    double C_SI = 0.0;      // molar density [kmol/m^3]
-    double H2O_X = 0.0;     // H2O mole fraction (0 if H2O absent)
+    double C_SI = 0.0;              // molar density [kmol/m^3]
+    double H2O_X = 0.0;             // H2O mole fraction (0 if H2O absent)
+    size_t kH2O = Cantera::npos;    // cached H2O species index
 
     bool update(const Cantera::ThermoPhase& phase,
                 const Cantera::Kinetics& kin) override;
