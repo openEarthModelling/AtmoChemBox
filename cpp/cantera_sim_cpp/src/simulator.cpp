@@ -67,6 +67,8 @@ CanteraSimulator::CanteraSimulator(const SimConfig& cfg)
     m_env = std::make_unique<Environment>(m_cfg);
 
     findMonitorIndices();
+
+    // ReactorNet is auto-initialized on first advance() call
 }
 
 void CanteraSimulator::findMonitorIndices()
@@ -166,26 +168,36 @@ void CanteraSimulator::run()
     while (t < t_end) {
         t_next_out = std::min(t_next_out, t_end);
 
-        try {
-            m_net.advance(t_next_out);
-        } catch (const Cantera::CanteraError& e) {
-            std::cerr << "Cantera error at t=" << t << ": " << e.what() << "\n";
-            break;
+        // Sub-stepping loop matching Python behavior
+        while (t < t_next_out - 1e-9) {
+            double time_remaining = t_next_out - t;
+            double current_step = std::min(m_cfg.dt_step, time_remaining);
+            double t_target = t + current_step - m_cfg.t_start;
+
+            // Update environment before integration
+            m_env->update(t + current_step, m_gas);
+
+            try {
+                m_net.advance(t_target);
+            } catch (const std::exception& e) {
+                std::cerr << "Cantera error at t=" << t << ": " << e.what() << "\n";
+                break;
+            }
+
+            t = m_net.time() + m_cfg.t_start;
         }
 
-        t = m_net.time();
-
-        // Update environment
-        m_env->update(t, m_gas);
-
-        // Write output
+        // Write output at output interval
         writeRow(t);
 
-        t_next_out += dt_out;
-
-        if (std::fmod(t, 3600.0) < dt_out) {
-            std::cout << "  t = " << (t / 3600.0) << " h\n";
+        // Progress reporting (hourly)
+        int hour = static_cast<int>(t / 3600.0);
+        int prev_hour = static_cast<int>((t - dt_out) / 3600.0);
+        if (hour > prev_hour) {
+            std::cout << "  t = " << hour << " h\n";
         }
+
+        t_next_out += dt_out;
     }
 
     std::cout << "Simulation complete.\n";
@@ -193,5 +205,8 @@ void CanteraSimulator::run()
 
 void CanteraSimulator::save()
 {
-    // CSV files are written incrementally in run(); this is a no-op
+    if (m_fAllSpecies.is_open()) m_fAllSpecies.close();
+    if (m_fSelectedSpecies.is_open()) m_fSelectedSpecies.close();
+    if (m_fAllRates.is_open()) m_fAllRates.close();
+    if (m_fEnv.is_open()) m_fEnv.close();
 }

@@ -17,6 +17,7 @@ public:
 
 private:
     SimConfig m_cfg;
+    double m_max_sza_rad;
     double m_zenith = 0.0;
     double m_sun = 1.0;
 };
