@@ -1,5 +1,6 @@
 # Collect all source files
 set(GEOSCHEM_RATES_SRC
+    src/GeoschemRateData.cpp
     src/GCNitAlkRate.cpp
     src/GCEpoRate.cpp
     src/GCRO2NoAdditionalCarbonRate.cpp
