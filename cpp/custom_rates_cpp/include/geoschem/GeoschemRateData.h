@@ -15,6 +15,8 @@ struct GeoschemRateData : public Cantera::ReactionData {
     double H2O_X = 0.0;             // H2O mole fraction (0 if H2O absent)
     size_t kH2O = Cantera::npos;    // cached H2O species index
 
+    using Cantera::ReactionData::update;
+
     bool update(const Cantera::ThermoPhase& phase,
                 const Cantera::Kinetics& kin) override;
 };
