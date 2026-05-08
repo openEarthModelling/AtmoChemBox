@@ -98,12 +98,15 @@ class CanteraSimulator:
         if self.cfg.save_photolysis_rates:
             print("Auto-detecting photolysis reactions...")
             for i, r in enumerate(self.gas.reactions()):
-                r_type = r.reaction_type.lower()
-                rate_type = str(type(r.rate)).lower()
-                if "photolysis" in r_type or "photolysis" in rate_type:
-                    self._idx_photolysis.append(i)
-                    clean_eq = r.equation.replace(" ", "").replace("=>", "=").replace("<=>", "=")
-                    self._names_photolysis.append(f"J_{i}_{clean_eq}")
+                try:
+                    data = r.input_data
+                    if "photolysis-index" in data:
+                        self._idx_photolysis.append(i)
+                        clean_eq = r.equation.replace(" ", "").replace("=>", "=").replace("<=>", "=")
+                        self._names_photolysis.append(f"J_{i}_{clean_eq}")
+                except NotImplementedError:
+                    # Custom rates without get_parameters() skip input_data access
+                    pass
             print(f"  Found {len(self._idx_photolysis)} photolysis reactions.")
 
         # 3. Monitored Reactions
