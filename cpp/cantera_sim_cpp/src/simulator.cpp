@@ -6,11 +6,12 @@
 #include <iostream>
 #include <filesystem>
 #include <cmath>
+#include <unordered_map>
 
 namespace fs = std::filesystem;
 
 CanteraSimulator::CanteraSimulator(const SimConfig& cfg)
-    : m_cfg(cfg), m_reactor("reactor")
+    : m_cfg(cfg)
 {
     // Register custom rates
     geoschem::registerAllGeoschemRates();
@@ -48,10 +49,10 @@ CanteraSimulator::CanteraSimulator(const SimConfig& cfg)
               << " Pa, M=" << thermo.molarDensity() * 6.02214076e20
               << " molec/cm3\n";
 
-    // Setup reactor
-    m_reactor.setSolution(m_gas);
-    m_reactor.setEnergy(false);  // energy='off'
-    m_net.addReactor(m_reactor);
+    // Setup reactor with clone=false to preserve custom rate cache state
+    m_reactor = std::make_unique<Cantera::IdealGasConstPressureReactor>(m_gas, false, "reactor");
+    m_reactor->setEnergyEnabled(false);  // energy='off'
+    m_net.addReactor(*m_reactor);
     m_net.setTolerances(m_cfg.rtol, m_cfg.atol);
     m_net.setMaxTimeStep(std::min(100.0, m_cfg.dt_step));
 
@@ -71,6 +72,16 @@ CanteraSimulator::CanteraSimulator(const SimConfig& cfg)
     // ReactorNet is auto-initialized on first advance() call
 }
 
+static std::string cleanEquation(const std::string& eq)
+{
+    std::string out;
+    out.reserve(eq.size());
+    for (char c : eq) {
+        if (c != ' ') out += c;
+    }
+    return out;
+}
+
 void CanteraSimulator::findMonitorIndices()
 {
     auto& thermo = *m_gas->thermo();
@@ -82,7 +93,48 @@ void CanteraSimulator::findMonitorIndices()
             m_monitorSpeciesIdx.push_back(k);
         }
     }
-    // Reaction monitoring by equation string is complex; skip for now
+
+    // Detect photolysis reactions by photolysis-index metadata
+    if (m_cfg.save_photolysis_rates) {
+        for (size_t i = 0; i < kin.nReactions(); ++i) {
+            const auto& r = *kin.reaction(i);
+            if (r.input.hasKey("photolysis-index")) {
+                m_photolysisIdx.push_back(i);
+                m_photolysisNames.push_back("J_" + std::to_string(i) + "_" + cleanEquation(r.equation()));
+            }
+        }
+        if (!m_photolysisIdx.empty()) {
+            std::cout << "Found " << m_photolysisIdx.size() << " photolysis reactions.\n";
+        }
+    }
+
+    // Map monitored reactions by equation string
+    if (m_cfg.save_selected_rates && !m_cfg.monitor_reaction_eqs.empty()) {
+        // Build equation -> index map
+        std::unordered_map<std::string, size_t> eqMap;
+        for (size_t i = 0; i < kin.nReactions(); ++i) {
+            std::string eq = cleanEquation(kin.reaction(i)->equation());
+            // Normalize reversible arrows
+            size_t pos;
+            while ((pos = eq.find("<=>")) != std::string::npos) {
+                eq.replace(pos, 3, "=>");
+            }
+            eqMap[eq] = i;
+        }
+
+        for (const auto& target : m_cfg.monitor_reaction_eqs) {
+            std::string norm = cleanEquation(target);
+            size_t pos;
+            while ((pos = norm.find("<=>")) != std::string::npos) {
+                norm.replace(pos, 3, "=>");
+            }
+            auto it = eqMap.find(norm);
+            if (it != eqMap.end()) {
+                m_monitorReactionIdx.push_back(it->second);
+                m_reactionEqs.push_back(cleanEquation(kin.reaction(it->second)->equation()));
+            }
+        }
+    }
 }
 
 void CanteraSimulator::setupOutputFiles()
@@ -110,7 +162,31 @@ void CanteraSimulator::setupOutputFiles()
 
     if (m_cfg.save_all_rates) {
         m_fAllRates.open(m_cfg.output_dir + "/" + m_cfg.all_rates_file);
-        m_fAllRates << "time,header_skipped\n";
+        auto& kin = *m_gas->kinetics();
+        m_fAllRates << "time";
+        for (size_t i = 0; i < kin.nReactions(); ++i) {
+            std::string eq = cleanEquation(kin.reaction(i)->equation());
+            m_fAllRates << ",ROP_Rxn_" << i << "_" << eq << ",k_Rxn_" << i << "_" << eq;
+        }
+        m_fAllRates << "\n";
+    }
+
+    if (m_cfg.save_photolysis_rates && !m_photolysisIdx.empty()) {
+        m_fPhotolysisRates.open(m_cfg.output_dir + "/" + m_cfg.photolysis_rates_file);
+        m_fPhotolysisRates << "time";
+        for (const auto& name : m_photolysisNames) {
+            m_fPhotolysisRates << ",ROP_" << name << ",k_" << name;
+        }
+        m_fPhotolysisRates << "\n";
+    }
+
+    if (m_cfg.save_selected_rates && !m_monitorReactionIdx.empty()) {
+        m_fSelectedRates.open(m_cfg.output_dir + "/" + m_cfg.selected_rates_file);
+        m_fSelectedRates << "time";
+        for (const auto& eq : m_reactionEqs) {
+            m_fSelectedRates << ",ROP_" << eq << ",k_" << eq;
+        }
+        m_fSelectedRates << "\n";
     }
 
     m_fEnv.open(m_cfg.output_dir + "/environment_variables.csv");
@@ -146,9 +222,86 @@ void CanteraSimulator::writeRow(double t)
         m_fSelectedSpecies << "\n";
     }
 
+    if (m_cfg.save_all_rates && m_fAllRates.is_open()) {
+        m_fAllRates << t;
+        size_t nRxn = kin.nReactions();
+        std::vector<double> rop(nRxn);
+        std::vector<double> kfwd(nRxn);
+        kin.getNetRatesOfProgress(&rop[0]);
+        kin.getFwdRateConstants(&kfwd[0]);
+        double f_conc = 6.02214076e14;  // N_A * 1e-6 for CGS conversion
+        for (size_t i = 0; i < nRxn; ++i) {
+            double order = 0.0;
+            for (const auto& [_, stoich] : kin.reaction(i)->reactants) {
+                order += stoich;
+            }
+            double rop_cgs = rop[i] * f_conc;
+            double k_cgs = kfwd[i];
+            if (order > 1.0) {
+                k_cgs /= std::pow(f_conc, order - 1.0);
+            }
+            m_fAllRates << "," << rop_cgs << "," << k_cgs;
+        }
+        m_fAllRates << "\n";
+    }
+
+    if (m_cfg.save_photolysis_rates && m_fPhotolysisRates.is_open()) {
+        m_fPhotolysisRates << t;
+        size_t nRxn = kin.nReactions();
+        std::vector<double> rop(nRxn);
+        std::vector<double> kfwd(nRxn);
+        kin.getNetRatesOfProgress(&rop[0]);
+        kin.getFwdRateConstants(&kfwd[0]);
+        double f_conc = 6.02214076e14;
+        for (size_t idx : m_photolysisIdx) {
+            double order = 0.0;
+            for (const auto& [_, stoich] : kin.reaction(idx)->reactants) {
+                order += stoich;
+            }
+            double rop_cgs = rop[idx] * f_conc;
+            double k_cgs = kfwd[idx];
+            if (order > 1.0) {
+                k_cgs /= std::pow(f_conc, order - 1.0);
+            }
+            m_fPhotolysisRates << "," << rop_cgs << "," << k_cgs;
+        }
+        m_fPhotolysisRates << "\n";
+    }
+
+    if (m_cfg.save_selected_rates && m_fSelectedRates.is_open()) {
+        m_fSelectedRates << t;
+        size_t nRxn = kin.nReactions();
+        std::vector<double> rop(nRxn);
+        std::vector<double> kfwd(nRxn);
+        kin.getNetRatesOfProgress(&rop[0]);
+        kin.getFwdRateConstants(&kfwd[0]);
+        double f_conc = 6.02214076e14;
+        for (size_t idx : m_monitorReactionIdx) {
+            double order = 0.0;
+            for (const auto& [_, stoich] : kin.reaction(idx)->reactants) {
+                order += stoich;
+            }
+            double rop_cgs = rop[idx] * f_conc;
+            double k_cgs = kfwd[idx];
+            if (order > 1.0) {
+                k_cgs /= std::pow(f_conc, order - 1.0);
+            }
+            m_fSelectedRates << "," << rop_cgs << "," << k_cgs;
+        }
+        m_fSelectedRates << "\n";
+    }
+
     if (m_fEnv.is_open()) {
         m_fEnv << t << "," << m_env->zenith() << "," << m_env->sun() << "\n";
     }
+
+    // Flush all open streams to prevent data loss on crash
+    if (m_fAllSpecies.is_open()) m_fAllSpecies.flush();
+    if (m_fSelectedSpecies.is_open()) m_fSelectedSpecies.flush();
+    if (m_fAllRates.is_open()) m_fAllRates.flush();
+    if (m_fPhotolysisRates.is_open()) m_fPhotolysisRates.flush();
+    if (m_fSelectedRates.is_open()) m_fSelectedRates.flush();
+    if (m_fEnv.is_open()) m_fEnv.flush();
 }
 
 void CanteraSimulator::run()
@@ -208,5 +361,7 @@ void CanteraSimulator::save()
     if (m_fAllSpecies.is_open()) m_fAllSpecies.close();
     if (m_fSelectedSpecies.is_open()) m_fSelectedSpecies.close();
     if (m_fAllRates.is_open()) m_fAllRates.close();
+    if (m_fPhotolysisRates.is_open()) m_fPhotolysisRates.close();
+    if (m_fSelectedRates.is_open()) m_fSelectedRates.close();
     if (m_fEnv.is_open()) m_fEnv.close();
 }
