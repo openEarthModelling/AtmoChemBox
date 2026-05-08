@@ -17,6 +17,7 @@ void GCISORate::setParameters(const Cantera::AnyMap& node,
     m_branch = node.getString("branch", "1");
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCISORate::getParameters(Cantera::AnyMap& node) const

@@ -16,6 +16,7 @@ void GCNitAlkRate::setParameters(const Cantera::AnyMap& node,
     m_branch = node.getString("branch", "nit");
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCNitAlkRate::getParameters(Cantera::AnyMap& node) const

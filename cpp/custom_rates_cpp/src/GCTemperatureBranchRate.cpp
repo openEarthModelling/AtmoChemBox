@@ -13,6 +13,7 @@ void GCTemperatureBranchRate::setParameters(const Cantera::AnyMap& node,
     m_c1 = node.getDouble("c1", 0.0);
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCTemperatureBranchRate::getParameters(Cantera::AnyMap& node) const

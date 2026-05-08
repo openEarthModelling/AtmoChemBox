@@ -12,6 +12,7 @@ void GCEpoRate::setParameters(const Cantera::AnyMap& node,
     m_m1 = node.getDouble("m1", 0.0);
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCEpoRate::getParameters(Cantera::AnyMap& node) const

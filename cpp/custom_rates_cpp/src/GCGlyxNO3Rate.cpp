@@ -11,6 +11,7 @@ void GCGlyxNO3Rate::setParameters(const Cantera::AnyMap& node,
     m_c0 = node.getDouble("c0", 0.0);
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCGlyxNO3Rate::getParameters(Cantera::AnyMap& node) const

@@ -14,6 +14,7 @@ void GCTunnelingPlusRate::setParameters(const Cantera::AnyMap& node,
     m_e0 = node.getDouble("e0", 0.0);
     int order = node.getInt("order", 2);
     m_conversion_factor = cgs_to_si_rate_factor(order);
+    m_valid = true;
 }
 
 void GCTunnelingPlusRate::getParameters(Cantera::AnyMap& node) const
