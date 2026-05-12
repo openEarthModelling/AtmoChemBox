@@ -1,3 +1,4 @@
+"""Quick manual validation script for icarus_loader.py — not a pytest test."""
 from pathlib import Path
 from icarus_loader import load_icarus_file
 

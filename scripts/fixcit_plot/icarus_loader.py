@@ -1,7 +1,10 @@
 """Parse ICARUS-format data files: YAML header + CSV body."""
+import io
 import yaml
 import pandas as pd
 from pathlib import Path
+
+NA_VALUES = ['-9999', '-9999.0', '-9999.00', '-9999.000', '-9999.0000']
 
 
 def load_icarus_file(filepath: str | Path) -> dict:
@@ -16,11 +19,12 @@ def load_icarus_file(filepath: str | Path) -> dict:
     with open(filepath, 'r', encoding='utf-8') as f:
         content = f.read()
 
-    # Split on '---' which delimits YAML frontmatter
-    parts = content.split('---')
+    # Split on line-aware '---' delimiter for YAML frontmatter
+    import re
+    parts = re.split(r'^---\s*\n', content, flags=re.MULTILINE)
     if len(parts) >= 3:
         yaml_text = parts[1]
-        csv_text = '---'.join(parts[2:])  # rest is CSV
+        csv_text = ''.join(parts[2:])  # rest is CSV
     else:
         # No YAML header — treat entire file as CSV
         yaml_text = ''
@@ -34,22 +38,32 @@ def load_icarus_file(filepath: str | Path) -> dict:
         data = pd.DataFrame()
     else:
         # Respect skip_headers from YAML header (e.g., CSV has a header row)
-        skip_headers = int(header.get('skip_headers', 0))
+        skip_headers_raw = header.get('skip_headers', 0)
+        try:
+            skip_headers = int(skip_headers_raw)
+        except (ValueError, TypeError) as exc:
+            raise ValueError(
+                f"Invalid skip_headers value in {filepath}: {skip_headers_raw!r}"
+            ) from exc
+        if skip_headers < 0:
+            raise ValueError(
+                f"Invalid skip_headers value in {filepath}: {skip_headers} (must be >= 0)"
+            )
         if skip_headers > 0:
             csv_lines = csv_lines[skip_headers:]
 
         col_names = header.get('headers', None)
         if col_names:
             data = pd.read_csv(
-                pd.io.common.StringIO('\n'.join(csv_lines)),
+                io.StringIO('\n'.join(csv_lines)),
                 header=None,
                 names=col_names,
-                na_values=['-9999', '-9999.0', '-9999.00', '-9999.000', '-9999.0000'],
+                na_values=NA_VALUES,
             )
         else:
             data = pd.read_csv(
-                pd.io.common.StringIO('\n'.join(csv_lines)),
-                na_values=['-9999', '-9999.0', '-9999.00', '-9999.000', '-9999.0000'],
+                io.StringIO('\n'.join(csv_lines)),
+                na_values=NA_VALUES,
             )
 
     return {'header': header, 'data': data, 'filepath': filepath}
