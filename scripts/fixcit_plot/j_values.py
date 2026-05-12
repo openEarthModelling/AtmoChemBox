@@ -5,6 +5,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+try:
+    from icarus_loader import load_icarus_file
+except ImportError:
+    from scripts.fixcit_plot.icarus_loader import load_icarus_file
+
+__all__ = ["compute_j_h2o2", "get_j_h2o2_timeseries"]
+
 
 # H2O2 absorption cross sections (cm^2 / molecule) from JPL 2011 at 298 K
 H2O2_XSEC = {
@@ -37,37 +44,10 @@ DOY_STEP = 0.01  # ~15-minute resolution
 
 def _load_flux_spectrum(filepath: Path | str) -> pd.DataFrame:
     """Load actinic flux spectrum from ICARUS YAML+CSV file."""
-    filepath = Path(filepath)
-    with open(filepath, "r") as f:
-        lines = f.readlines()
-
-    # Find the CSV header line (first line after the YAML frontmatter)
-    csv_start = None
-    for i, line in enumerate(lines):
-        if line.strip().startswith("nm,ph/nm/cm2/s"):
-            csv_start = i
-            break
-
-    if csv_start is None:
-        raise ValueError(f"Could not find CSV header in {filepath}")
-
-    # Parse CSV data
-    data = []
-    for line in lines[csv_start + 1 :]:
-        line = line.strip()
-        if not line:
-            continue
-        parts = line.split(",")
-        if len(parts) != 2:
-            continue
-        try:
-            wavelength = float(parts[0])
-            flux = float(parts[1])
-            data.append((wavelength, flux))
-        except ValueError:
-            continue
-
-    return pd.DataFrame(data, columns=["nm", "ph_nm_cm2_s"])
+    result = load_icarus_file(filepath)
+    df = result["data"].copy()
+    df.columns = ["nm", "ph_nm_cm2_s"]
+    return df
 
 
 def compute_j_h2o2(flux_file: Path | str | None = None) -> float:
@@ -86,6 +66,14 @@ def compute_j_h2o2(flux_file: Path | str | None = None) -> float:
 
     Returns:
         J in s^-1.
+
+    Notes:
+        The actinic flux values in the characterization file may have been
+        pre-processed or calibrated using H2O2 cross sections (the YAML header
+        notes they were "scaled by the H2O2 photolysis in a modeling program").
+        The computed J value should therefore be treated as an estimate for
+        plotting purposes only.  Cross-section data is sparse (12 points), which
+        may introduce ~10--30% uncertainty.
     """
     if flux_file is None:
         flux_file = DEFAULT_FLUX_FILE
