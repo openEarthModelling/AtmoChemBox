@@ -7,8 +7,10 @@ import pandas as pd
 
 try:
     from icarus_loader import load_icarus_file, utc_seconds_to_doy
+    from j_values import get_j_h2o2_timeseries
 except ImportError:
     from scripts.fixcit_plot.icarus_loader import load_icarus_file, utc_seconds_to_doy
+    from scripts.fixcit_plot.j_values import get_j_h2o2_timeseries
 
 
 # Mapping: species_key -> (source_file, time_column, value_column)
@@ -81,6 +83,9 @@ def extract_figure4_data(data_dir: Path | None = None) -> dict[str, pd.DataFrame
         df = df[["doy", value_col]].dropna()
 
         result[species_key] = df
+
+    # Add J_H2O2 timeseries
+    result["j_h2o2"] = get_j_h2o2_timeseries()
 
     return result
 
