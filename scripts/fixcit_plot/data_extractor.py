@@ -1,11 +1,15 @@
 """Extract species time series for Figure 4 panels from FIXCIT d789025 data."""
 
+import os
 from pathlib import Path
+
 import pandas as pd
 
-from scripts.fixcit_plot.icarus_loader import load_icarus_file, utc_seconds_to_doy
+try:
+    from icarus_loader import load_icarus_file, utc_seconds_to_doy
+except ImportError:
+    from scripts.fixcit_plot.icarus_loader import load_icarus_file, utc_seconds_to_doy
 
-DATA_DIR = Path("/home/zhangfan/Project/20251130_KPP2Cantera/KPP2Cantera/REPOS/cantera-simulator/data/fixcit/d789025/Datasets")
 
 # Mapping: species_key -> (source_file, time_column, value_column)
 SPECIES_CONFIG: dict[str, tuple[str, str, str]] = {
@@ -26,18 +30,49 @@ SPECIES_CONFIG: dict[str, tuple[str, str, str]] = {
 }
 
 
-def extract_figure4_data() -> dict[str, pd.DataFrame]:
+def _default_data_dir() -> Path:
+    env_path = os.environ.get("FIXCIT_D789025_DATA_DIR")
+    if env_path:
+        return Path(env_path)
+    return Path(
+        "/home/zhangfan/Project/20251130_KPP2Cantera/KPP2Cantera/REPOS/cantera-simulator"
+        "/data/fixcit/d789025/Datasets"
+    )
+
+
+def extract_figure4_data(data_dir: Path | None = None) -> dict[str, pd.DataFrame]:
     """Extract all species time series needed for Figure 4.
 
-    Returns a dict mapping species_key -> DataFrame with at least
-    columns ['doy', '<value_column>'].
+    Args:
+        data_dir: Directory containing the raw FIXCIT d789025 dataset files.
+            Defaults to the path given by the ``FIXCIT_D789025_DATA_DIR``
+            environment variable, or a hard-coded repository path if unset.
+
+    Returns:
+        Dict mapping species_key -> DataFrame with at least columns
+        ``['doy', '<value_column>']``.
     """
+    if data_dir is None:
+        data_dir = _default_data_dir()
+
     result: dict[str, pd.DataFrame] = {}
+    file_cache: dict[Path, dict] = {}
 
     for species_key, (filename, time_col, value_col) in SPECIES_CONFIG.items():
-        filepath = DATA_DIR / filename
-        loaded = load_icarus_file(filepath)
+        filepath = data_dir / filename
+
+        if filepath not in file_cache:
+            file_cache[filepath] = load_icarus_file(filepath)
+        loaded = file_cache[filepath]
         df = loaded["data"].copy()
+
+        # Validate expected columns exist
+        missing = {time_col, value_col} - set(df.columns)
+        if missing:
+            raise ValueError(
+                f"Species '{species_key}': missing columns {missing} in "
+                f"{filename}. Available: {list(df.columns)}"
+            )
 
         # Convert time to DOY
         df["doy"] = utc_seconds_to_doy(df[time_col])
