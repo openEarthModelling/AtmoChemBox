@@ -26,15 +26,11 @@ def plot_figure4():
     print(f"OH_chem min={oh_min:.4e}, max={oh_max:.4e}, mean={oh_mean:.4e}")
 
     if oh_max > 1e3:
-        # raw molec/cm3 -> divide by 1e6
+        # raw molec/cm3 -> divide by 1e6 to get 10^6 cm^-3
         oh_factor = 1e-6
         oh_label = "OH (10⁶ cm⁻³)"
-    elif oh_max > 10:
-        # probably already in 10^6 cm^-3
-        oh_factor = 1.0
-        oh_label = "OH (10⁶ cm⁻³)"
     else:
-        # values ~0.1–1, likely already in 10^6 cm^-3 or ppt-like
+        # values already in 10^6 cm^-3 (typical range 0.1–10)
         oh_factor = 1.0
         oh_label = "OH (10⁶ cm⁻³)"
 
