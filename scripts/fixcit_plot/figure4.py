@@ -1,13 +1,30 @@
-"""Generate Figure 4 (12-panel time series) for FIXCIT d789025."""
+"""Generate Figure 4 (12-panel time series) for FIXCIT d789025.
+
+Reads pre-processed CSV files (raw or smoothed) and produces the
+12-panel figure matching Brune et al. 2024 Figure 4.
+"""
+
+from pathlib import Path
 
 import matplotlib.pyplot as plt
+import pandas as pd
 from matplotlib.gridspec import GridSpec
 
 
-try:
-    from data_extractor import extract_figure4_data
-except ImportError:
-    from scripts.fixcit_plot.data_extractor import extract_figure4_data
+def load_from_csv(csv_path: Path | str) -> dict[str, pd.DataFrame]:
+    """Load species data from a long-format CSV file.
+
+    Returns a dict mapping species_key -> DataFrame with columns
+    ['doy', 'value'].
+    """
+    csv_path = Path(csv_path)
+    df = pd.read_csv(csv_path)
+
+    data: dict[str, pd.DataFrame] = {}
+    for species_key in df["species"].unique():
+        sub = df.loc[df["species"] == species_key, ["doy", "value"]].copy()
+        data[species_key] = sub.reset_index(drop=True)
+    return data
 
 
 def _filter_range(df, xcol="doy", xmin=21.9, xmax=22.3):
@@ -15,29 +32,44 @@ def _filter_range(df, xcol="doy", xmin=21.9, xmax=22.3):
     return df[(df[xcol] >= xmin) & (df[xcol] <= xmax)]
 
 
-def plot_figure4():
-    data = extract_figure4_data()
+def plot_figure4(data: dict[str, pd.DataFrame] | None = None):
+    if data is None:
+        # Default: read smoothed CSV
+        script_dir = Path(__file__).parent
+        csv_path = script_dir / "output" / "d789025_smoothed.csv"
+        if csv_path.exists():
+            data = load_from_csv(csv_path)
+            print(f"Loaded smoothed data from {csv_path}")
+        else:
+            # Fallback: extract directly
+            try:
+                from data_extractor import extract_figure4_data, smooth_all_species
+            except ImportError:
+                from scripts.fixcit_plot.data_extractor import (
+                    extract_figure4_data,
+                    smooth_all_species,
+                )
+            raw = extract_figure4_data()
+            data = smooth_all_species(raw, target_dt_sec=60.0)
+            print("Extracted and smoothed data on-the-fly")
 
     # --- OH unit check ----------------------------------------------------
-    oh_vals = data["oh"]["OH_chem"]
+    oh_vals = data["oh"]["value"]
     oh_min = oh_vals.min()
     oh_max = oh_vals.max()
     oh_mean = oh_vals.mean()
     print(f"OH_chem min={oh_min:.4e}, max={oh_max:.4e}, mean={oh_mean:.4e}")
 
     if oh_max > 1e3:
-        # raw molec/cm3 -> divide by 1e6 to get 10^6 cm^-3
         oh_factor = 1e-6
         oh_label = "OH (10⁶ cm⁻³)"
     else:
-        # values already in 10^6 cm^-3 (typical range 0.1–10)
         oh_factor = 1.0
         oh_label = "OH (10⁶ cm⁻³)"
 
     fig = plt.figure(figsize=(12, 16))
     gs = GridSpec(6, 2, figure=fig, hspace=0.08, wspace=0.15)
 
-    # Panel mapping: left column a-f, right column g-l
     panels = {
         "a": fig.add_subplot(gs[0, 0]),
         "b": fig.add_subplot(gs[1, 0]),
@@ -60,24 +92,22 @@ def plot_figure4():
     # Panel a: J_H2O2, T, H2O
     ax = panels["a"]
     df_j = _filter_range(data["j_h2o2"])
-    ax.plot(df_j["doy"], df_j["j_h2o2_1e4s"], "k-", lw=lw)
+    ax.plot(df_j["doy"], df_j["value"], "k-", lw=lw)
     ax.set_ylabel("J$_{H2O2}$ (10⁻⁴ s⁻¹)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
     ax.set_title("a", loc="left", fontweight="bold")
 
-    # Twin for Temperature (red)
     ax_t = ax.twinx()
     df_t = _filter_range(data["temperature"])
-    ax_t.plot(df_t["doy"], df_t["NearT_C"], "r-", lw=lw)
+    ax_t.plot(df_t["doy"], df_t["value"], "r-", lw=lw)
     ax_t.set_ylabel("T (°C)", color="red")
     ax_t.tick_params(axis="y", labelcolor="red")
 
-    # Second twin for H2O fraction = RH/10 (blue, offset)
     ax_h2o = ax.twinx()
     ax_h2o.spines["right"].set_position(("axes", 1.15))
     df_rh = _filter_range(data["rh"])
-    ax_h2o.plot(df_rh["doy"], df_rh["NearRH_Percent"] / 10.0, "b-", lw=lw)
+    ax_h2o.plot(df_rh["doy"], df_rh["value"] / 10.0, "b-", lw=lw)
     ax_h2o.set_ylabel("H₂O fraction (%×10)", color="blue")
     ax_h2o.tick_params(axis="y", labelcolor="blue")
 
@@ -85,7 +115,7 @@ def plot_figure4():
     # Panel b: Isoprene
     ax = panels["b"]
     df = _filter_range(data["isoprene"])
-    ax.plot(df["doy"], df["isoprene"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("Isoprene (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -95,7 +125,7 @@ def plot_figure4():
     # Panel c: HCHO
     ax = panels["c"]
     df = _filter_range(data["hcho"])
-    ax.plot(df["doy"], df["HCHO_ppb"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("HCHO (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -105,7 +135,7 @@ def plot_figure4():
     # Panel d: IEPOX
     ax = panels["d"]
     df = _filter_range(data["iepox"])
-    ax.plot(df["doy"], df["IEPOX"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("IEPOX (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -115,7 +145,7 @@ def plot_figure4():
     # Panel e: MACR
     ax = panels["e"]
     df = _filter_range(data["macr"])
-    ax.plot(df["doy"], df["MAC"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("MACR (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -125,7 +155,7 @@ def plot_figure4():
     # Panel f: OH
     ax = panels["f"]
     df = _filter_range(data["oh"])
-    ax.plot(df["doy"], df["OH_chem"] * oh_factor, "k-", lw=lw)
+    ax.plot(df["doy"], df["value"] * oh_factor, "k-", lw=lw)
     ax.set_ylabel(oh_label)
     ax.set_xlim(xlim)
     ax.set_xlabel("day")
@@ -135,7 +165,7 @@ def plot_figure4():
     # Panel g: NO
     ax = panels["g"]
     df = _filter_range(data["no"])
-    ax.plot(df["doy"], df["NO_ppb"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("NO (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -145,7 +175,7 @@ def plot_figure4():
     # Panel h: O3
     ax = panels["h"]
     df = _filter_range(data["o3"])
-    ax.plot(df["doy"], df["O3_ppb"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("O₃ (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -155,7 +185,7 @@ def plot_figure4():
     # Panel i: ISOPOOH
     ax = panels["i"]
     df = _filter_range(data["isopooh"])
-    ax.plot(df["doy"], df["ISOPOOH"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("ISOPOOH (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -165,7 +195,7 @@ def plot_figure4():
     # Panel j: HAC
     ax = panels["j"]
     df = _filter_range(data["hac"])
-    ax.plot(df["doy"], df["HAC"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("HAC (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -175,7 +205,7 @@ def plot_figure4():
     # Panel k: MVK
     ax = panels["k"]
     df = _filter_range(data["mvk"])
-    ax.plot(df["doy"], df["MVK"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("MVK (ppbv)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
@@ -185,7 +215,7 @@ def plot_figure4():
     # Panel l: HO2
     ax = panels["l"]
     df = _filter_range(data["ho2"])
-    ax.plot(df["doy"], df["HO2_pptv"], "k-", lw=lw)
+    ax.plot(df["doy"], df["value"], "k-", lw=lw)
     ax.set_ylabel("HO₂ (pptv)")
     ax.set_xlim(xlim)
     ax.set_xlabel("day")
