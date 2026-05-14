@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.integrate import trapezoid
 
 try:
     from icarus_loader import load_icarus_file
@@ -102,7 +103,7 @@ def compute_j_h2o2(flux_file: Path | str | None = None) -> float:
 
     # Integrate: J = sum(sigma * phi * F * d_wl)
     # Use trapezoidal rule
-    j_value = np.trapz(sigma_sub * phi * flux_sub, wl_sub)
+    j_value = trapezoid(sigma_sub * phi * flux_sub, wl_sub)
 
     return float(j_value)
 

@@ -59,6 +59,10 @@ class CanteraSimulator:
             f"M={self.gas.density_mole * (ct.avogadro / 1e6):.3e} molec/cm3"
         )
 
+        # Bind gas to environment (for chamber experiments)
+        if self.env and hasattr(self.env, 'set_gas'):
+            self.env.set_gas(self.gas)
+
         # Setup Reactor
         self.reactor = ct.IdealGasConstPressureReactor(self.gas, energy='off', clone=False)
         self.sim = ct.ReactorNet([self.reactor])
@@ -98,15 +102,21 @@ class CanteraSimulator:
         if self.cfg.save_photolysis_rates:
             print("Auto-detecting photolysis reactions...")
             for i, r in enumerate(self.gas.reactions()):
+                is_photo = False
                 try:
                     data = r.input_data
                     if "photolysis-index" in data:
-                        self._idx_photolysis.append(i)
-                        clean_eq = r.equation.replace(" ", "").replace("=>", "=").replace("<=>", "=")
-                        self._names_photolysis.append(f"J_{i}_{clean_eq}")
+                        is_photo = True
                 except NotImplementedError:
-                    # Custom rates without get_parameters() skip input_data access
                     pass
+                # Also detect by rate type for custom extensible rates
+                rate_type = str(type(r.rate)).lower()
+                if "photolysis" in rate_type:
+                    is_photo = True
+                if is_photo:
+                    self._idx_photolysis.append(i)
+                    clean_eq = r.equation.replace(" ", "").replace("=>", "=").replace("<=>", "=")
+                    self._names_photolysis.append(f"J_{i}_{clean_eq}")
             print(f"  Found {len(self._idx_photolysis)} photolysis reactions.")
 
         # 3. Monitored Reactions
