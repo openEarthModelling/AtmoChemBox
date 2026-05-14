@@ -87,7 +87,20 @@ class CanteraYamlWriter:
         """Assembles the final YAML structure, including headers, phase info, and reaction list."""
         
         species_names = [s['name'] for s in cantera_dict['species']]
-        
+
+        # Fill missing species compositions with a default proxy (C2H5, MW ~29)
+        # This ensures air_density_cgs_derived pressure mode works correctly
+        # when the original KPP file does not provide element compositions.
+        default_composition = {'C': 2, 'H': 5}
+        filled_count = 0
+        for s in cantera_dict['species']:
+            if not s.get('composition'):
+                s['composition'] = default_composition.copy()
+                filled_count += 1
+        if filled_count:
+            print(f"[Writer] Filled default composition {default_composition} for {filled_count} species "
+                  f"(missing in original KPP file).")
+
         # Auto-detect elements based on species composition
         elements = set()
         for s in cantera_dict['species']:
