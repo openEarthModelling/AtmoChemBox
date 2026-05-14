@@ -141,11 +141,15 @@ class ChamberEnvironment(EnvironmentModel):
         """Bind gas object and identify photolysis reactions."""
         self.gas = gas
         self._photo_indices = []
+        self._h2o2_photo_idx = None
 
         for i, r in enumerate(gas.reactions()):
             rate_type = type(r.rate).__name__
             if "zenith" in rate_type.lower() or "photolysis" in rate_type.lower():
                 self._photo_indices.append(i)
+                # Match H2O2 as a standalone reactant, not as a substring (e.g., CH2CHCH2O2)
+                if r.equation.startswith("H2O2 =>"):
+                    self._h2o2_photo_idx = i
 
         # Compute J_H2O2 at solar noon using YAML parameters
         self._j_h2o2_noon = self._compute_noon_j_h2o2(gas)
@@ -154,17 +158,25 @@ class ChamberEnvironment(EnvironmentModel):
         else:
             self._multiplier = 0.0
 
+        # Disable all non-H2O2 photolysis reactions (chamber UV only targets H2O2)
+        self._other_photo_indices = [idx for idx in self._photo_indices
+                                      if idx != self._h2o2_photo_idx]
+        for idx in self._other_photo_indices:
+            gas.set_multiplier(0.0, idx)
+
         print(f"[ChamberEnvironment] Photolysis reactions: {len(self._photo_indices)}")
+        print(f"[ChamberEnvironment] H2O2 photo index: {self._h2o2_photo_idx}")
+        print(f"[ChamberEnvironment] Non-H2O2 photo disabled: {len(self._other_photo_indices)}")
         print(f"[ChamberEnvironment] J_H2O2 observed: {self._j_h2o2_obs:.4e} s^-1")
         print(f"[ChamberEnvironment] J_H2O2 noon (MCM): {self._j_h2o2_noon:.4e} s^-1")
-        print(f"[ChamberEnvironment] Multiplier: {self._multiplier:.4e}")
+        print(f"[ChamberEnvironment] Multiplier: {self._multiplier:.4f}")
 
     def _compute_noon_j_h2o2(self, gas: ct.Solution) -> float:
         """Compute H2O2 photolysis rate at solar noon (zenith=0)."""
         # Find the H2O2 photolysis reaction
         h2o2_idx = None
         for idx in self._photo_indices:
-            if "H2O2" in gas.reaction(idx).equation:
+            if gas.reaction(idx).equation.startswith("H2O2 =>"):
                 h2o2_idx = idx
                 break
 
@@ -200,6 +212,27 @@ class ChamberEnvironment(EnvironmentModel):
         T_kelvin = T_celsius + 273.15
         gas.TP = T_kelvin, gas.P
 
-        # --- Photolysis scaling ---
-        for idx in self._photo_indices:
-            gas.set_multiplier(self._multiplier, idx)
+        # --- Relative Humidity -> H2O mole fraction ---
+        if hasattr(self, '_interp_RH'):
+            rh_percent = float(self._interp_RH(current_doy))
+            rh_percent = max(0.0, rh_percent)  # clip negative RH
+            # Magnus formula for saturation vapor pressure (T in °C, es in hPa)
+            es = 6.112 * math.exp(17.67 * T_celsius / (T_celsius + 243.5))
+            e = es * rh_percent / 100.0  # actual vapor pressure (hPa)
+            P_hPa = gas.P / 100.0  # Pa -> hPa
+            X_h2o = e / P_hPa if P_hPa > 0 else 0.0
+            # Update H2O mole fraction without changing other species
+            if 'H2O' in gas.species_names:
+                X = gas.X
+                idx_h2o = gas.species_index('H2O')
+                # Normalize remaining species to preserve sum = 1
+                sum_other = X.sum() - X[idx_h2o]
+                if sum_other > 0:
+                    scale = (1.0 - X_h2o) / sum_other
+                    X = X * scale
+                X[idx_h2o] = X_h2o
+                gas.X = X
+
+        # --- Photolysis scaling: only H2O2 photolysis ---
+        if self._h2o2_photo_idx is not None:
+            gas.set_multiplier(self._multiplier, self._h2o2_photo_idx)
