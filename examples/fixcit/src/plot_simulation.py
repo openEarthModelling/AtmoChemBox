@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 
 import numpy as np
@@ -74,8 +74,7 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
         # Plot observation
         if obs_key and obs_key in obs_data:
             df_obs = obs_data[obs_key]
-            value_col = [c for c in df_obs.columns if c != "doy"][0]
-            ax.scatter(df_obs["doy"], df_obs[value_col], c="gray", s=3, alpha=0.5, label="Obs")
+            ax.scatter(df_obs["doy"], df_obs["value"], c="gray", s=3, alpha=0.5, label="Obs")
 
         # Plot simulation
         if sim_col and sim_col in df_sim.columns:
@@ -124,17 +123,18 @@ def _get_unit(obs_key: str) -> str:
 
 
 def main():
-    data_dir = Path(__file__).parent.parent / "data" / "d789025" / "Datasets"
-    sim_csv = Path(__file__).parent.parent / "results" / "sim_output" / "selected_species_concentrations.csv"
+    sim_csv = Path(__file__).resolve().parents[3] / "results" / "sim_output" / "selected_species_concentrations.csv"
+    output_dir = Path(__file__).parent.parent / "results"
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     print("Loading observational data...")
-    obs_data = extract_figure4_data(data_dir)
+    obs_data = extract_figure4_data()
 
     print("Loading simulation data...")
     df_sim = load_simulation(sim_csv)
 
     print("Generating comparison plot...")
-    plot_comparison(obs_data, df_sim, output_path="results/sim_vs_obs.pdf")
+    plot_comparison(obs_data, df_sim, output_path=str(output_dir / "sim_vs_obs.png"))
 
 
 if __name__ == "__main__":
