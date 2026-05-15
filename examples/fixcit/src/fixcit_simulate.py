@@ -46,27 +46,25 @@ def _convert_to_mole_fraction(value: float, unit: str, M_air: float) -> float:
         return value * 1e-9
     elif unit in ("pptv", "ppt"):
         return value * 1e-12
-    elif unit in ("molec/cm3", "molec/cm^3", "molecules/cm3", "molecules/cm^3"):
+    elif unit in ("1e6_cm-3", "1e6cm-3", "10^6_cm-3"):
+        return value * 1e6 / M_air
+    elif unit in ("molec/cm3", "molecules/cm3", "molecules/cm^3"):
         return value / M_air
     else:
         raise ValueError(f"Unknown unit: {unit}")
 
 
-def _get_unit(value_col: str) -> str:
-    """Infer unit from column name."""
-    col = value_col.lower()
-    if "ppbv" in col or "ppb" in col:
-        return "ppbv"
-    elif "pptv" in col or "ppt" in col:
+def _get_unit(species_key: str) -> str:
+    """Infer unit from species key."""
+    if species_key == "oh":
+        return "1e6_cm-3"
+    elif species_key in ("ho2", "h2o2"):
         return "pptv"
-    elif "chem" in col and "oh" in col:
-        return "molec/cm3"
     else:
         return "ppbv"
 
 
-def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22.0,
-                             h2o2_ppbv: float = 10.0):
+def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22.0):
     """Build X_init dict from observational data at experiment start."""
     M_air = gas.density_mole * ct.avogadro / 1e6  # molec/cm3
 
@@ -76,25 +74,31 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
     X_init["N2"] = 0.78
     X_init["O2"] = 0.21
 
-    # H2O2 from experimental setup (OH source, not measured in obs data)
-    X_init["H2O2"] = h2o2_ppbv * 1e-9
-    print(f"  Initial H2O2: {h2o2_ppbv:.1f} ppbv (X={X_init['H2O2']:.3e})")
+    # H2O2 from observational data (if available)
+    if "h2o2" in data:
+        df = data["h2o2"]
+        idx = (df["doy"] - doy_start).abs().idxmin()
+        value = float(df.loc[idx, "value"])
+        if value < 0:
+            value = 0.0
+        unit = _get_unit("h2o2")
+        X_init["H2O2"] = _convert_to_mole_fraction(value, unit, M_air)
+        print(f"  Initial H2O2: {value:.1f} pptv (X={X_init['H2O2']:.3e})")
 
     # Map single-species observations
     for obs_name, mcm_name in SPECIES_MAP.items():
         if obs_name not in data:
             continue
         df = data[obs_name]
-        value_col = [c for c in df.columns if c != "doy"][0]
 
         # Find closest data point to doy_start
         idx = (df["doy"] - doy_start).abs().idxmin()
-        value = df.loc[idx, value_col]
+        value = df.loc[idx, "value"]
         # Filter negative values (measurement noise below detection limit)
         if float(value) < 0:
             print(f"  Warning: {obs_name} = {value} at DOY={df.loc[idx, 'doy']:.4f} is negative, setting to 0")
             value = 0.0
-        unit = _get_unit(value_col)
+        unit = _get_unit(obs_name)
 
         X_init[mcm_name] = _convert_to_mole_fraction(float(value), unit, M_air)
 
@@ -103,13 +107,12 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
         if obs_name not in data:
             continue
         df = data[obs_name]
-        value_col = [c for c in df.columns if c != "doy"][0]
         idx = (df["doy"] - doy_start).abs().idxmin()
-        value = df.loc[idx, value_col]
+        value = df.loc[idx, "value"]
         if float(value) < 0:
             print(f"  Warning: {obs_name} = {value} at DOY={df.loc[idx, 'doy']:.4f} is negative, setting to 0")
             value = 0.0
-        unit = _get_unit(value_col)
+        unit = _get_unit(obs_name)
 
         total_mf = _convert_to_mole_fraction(float(value), unit, M_air)
         # Distribute equally among MCM species that exist in mechanism
@@ -119,40 +122,29 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
             for mcm_name in existing_mcm_names:
                 X_init[mcm_name] = total_mf / len(existing_mcm_names)
 
-    # --- H2O from RH ---
-    if "rh" in data and "temperature" in data:
-        df_rh = data["rh"]
-        df_t = data["temperature"]
-        rh_col = [c for c in df_rh.columns if c != "doy"][0]
-        t_col = [c for c in df_t.columns if c != "doy"][0]
-        idx_rh = (df_rh["doy"] - doy_start).abs().idxmin()
-        idx_t = (df_t["doy"] - doy_start).abs().idxmin()
-        rh = float(df_rh.loc[idx_rh, rh_col])
-        t_c = float(df_t.loc[idx_t, t_col])
-        # Magnus formula for saturation vapor pressure
-        import math
-        es = 6.112 * math.exp(17.67 * t_c / (t_c + 243.5))  # hPa
-        e = es * max(0.0, rh) / 100.0  # hPa
-        P_hPa = gas.P / 100.0  # Pa -> hPa
-        X_h2o = e / P_hPa
-        X_init["H2O"] = X_h2o
-        print(f"  Initial H2O from RH: T={t_c:.1f}°C, RH={rh:.1f}%, X_H2O={X_h2o:.3e}")
+    # --- H2O from wv (water vapor mixing ratio) ---
+    if "h2o" in data:
+        df_h2o = data["h2o"]
+        idx = (df_h2o["doy"] - doy_start).abs().idxmin()
+        wv = float(df_h2o.loc[idx, "value"])
+        if wv < 0:
+            wv = 0.0
+        X_init["H2O"] = wv
+        print(f"  Initial H2O from wv: X_H2O={wv:.3e}")
 
     return X_init
 
 
 def main():
-    data_dir = Path(__file__).parent.parent / "data" / "d789025" / "Datasets"
-
     # Load observational data
     print("Loading observational data...")
-    obs_data = extract_figure4_data(data_dir)
+    obs_data = extract_figure4_data()
 
     # Pre-load mechanism to get available species and build initial conditions
     print("Loading mechanism...")
     # Must import custom_rates first to register zenith-angle-photolysis type
     import custom_rates.generic  # noqa: F401
-    gas = ct.Solution("mcm_converted.yaml")
+    gas = ct.Solution("../../mcm/mcm_converted.yaml")
 
     print("Building initial conditions...")
     X_init = build_initial_conditions(obs_data, gas, doy_start=22.0)
@@ -166,14 +158,13 @@ def main():
 
     # Use observed temperature at DOY=22.0 for initial state
     df_t = obs_data["temperature"]
-    t_col = [c for c in df_t.columns if c != "doy"][0]
     idx_t = (df_t["doy"] - 22.0).abs().idxmin()
-    T_init = float(df_t.loc[idx_t, t_col]) + 273.15
+    T_init = float(df_t.loc[idx_t, "value"]) + 273.15
     print(f"Initial temperature: {T_init:.2f} K (from observation at DOY={df_t.loc[idx_t, 'doy']:.4f})")
 
     # Build config
     cfg = GenericConfig({
-        'yaml_file': 'mcm_converted.yaml',
+        'yaml_file': '../../mcm/mcm_converted.yaml',
         'output_dir': './results/sim_output',
         'custom_rates_module': 'custom_rates',
         'T': T_init,
@@ -201,7 +192,7 @@ def main():
 
     # Build environment
     env = ChamberEnvironment(
-        data_dir=data_dir,
+        obs_data=obs_data,
         t_start_doy=22.0,
         t_end_doy=22.25,
     )

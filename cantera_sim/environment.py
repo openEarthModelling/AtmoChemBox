@@ -8,6 +8,7 @@ import cantera as ct
 from abc import ABC, abstractmethod
 from pathlib import Path
 from scipy.interpolate import interp1d
+import pandas as pd
 
 class EnvironmentModel(ABC):
     @abstractmethod
@@ -78,8 +79,9 @@ class ChamberEnvironment(EnvironmentModel):
     """
     Chamber experiment environment driver.
 
-    Loads FIXCIT observational data (T, RH, J_H2O2), builds interpolation
-    functions, and updates the Cantera gas state at each time step.
+    Loads FIXCIT observational data (T, H2O, J_H2O2) from a .mat file,
+    builds interpolation functions, and updates the Cantera gas state
+    at each time step.
 
     Photolysis rates are scaled by a uniform multiplier derived from the
     observed J_H2O2 vs the MCM noon-maximum J_H2O2.
@@ -87,14 +89,14 @@ class ChamberEnvironment(EnvironmentModel):
 
     def __init__(
         self,
-        data_dir: str | Path,
+        obs_data: dict[str, pd.DataFrame],
         t_start_doy: float = 21.9,
         t_end_doy: float = 22.3,
         custom_rates_module=None,
     ):
         self.t_start_doy = t_start_doy
         self.t_end_doy = t_end_doy
-        self.data_dir = Path(data_dir)
+        self.obs_data = obs_data
         self.custom_rates = custom_rates_module
 
         self._photo_indices: list[int] = []
@@ -105,37 +107,32 @@ class ChamberEnvironment(EnvironmentModel):
         self._load_data()
 
     def _load_data(self):
-        """Load observational data and build interpolators."""
-        try:
-            from scripts.fixcit_plot.icarus_loader import load_icarus_file, utc_seconds_to_doy
-            from scripts.fixcit_plot.j_values import compute_j_h2o2
-        except ImportError:
-            from icarus_loader import load_icarus_file, utc_seconds_to_doy
-            from j_values import compute_j_h2o2
-
+        """Load observational data and build interpolators from obs_data dict."""
         # --- Temperature ---
-        rht_file = self.data_dir / "DataSet_1216_RHTO3NOx.txt"
-        rht = load_icarus_file(rht_file)
-        df_rht = rht["data"].copy()
-        df_rht["doy"] = utc_seconds_to_doy(df_rht["Mid_UTC"])
-        df_rht = df_rht.dropna(subset=["doy", "NearT_C"])
+        df_t = self.obs_data["temperature"].dropna()
         self._interp_T = interp1d(
-            df_rht["doy"], df_rht["NearT_C"],
+            df_t["doy"], df_t["value"],
             kind="linear", bounds_error=False, fill_value="extrapolate",
         )
 
-        # --- Relative Humidity ---
-        df_rh = rht["data"].copy()
-        df_rh["doy"] = utc_seconds_to_doy(df_rh["Mid_UTC"])
-        df_rh = df_rh.dropna(subset=["doy", "NearRH_Percent"])
-        self._interp_RH = interp1d(
-            df_rh["doy"], df_rh["NearRH_Percent"],
+        # --- H2O from wv (water vapor mixing ratio) ---
+        df_h2o = self.obs_data["h2o"].dropna()
+        self._interp_H2O = interp1d(
+            df_h2o["doy"], df_h2o["value"],
             kind="linear", bounds_error=False, fill_value="extrapolate",
         )
-        self._mean_RH = df_rh["NearRH_Percent"].mean()
 
-        # --- J_H2O2 ---
-        self._j_h2o2_obs = compute_j_h2o2()
+        # --- J_H2O2: use mean of non-zero values during the experiment period ---
+        df_j = self.obs_data["j_h2o2"]
+        mask = (
+            (df_j["doy"] >= self.t_start_doy)
+            & (df_j["doy"] <= self.t_end_doy)
+            & (df_j["value"] > 0)
+        )
+        if mask.sum() > 0:
+            self._j_h2o2_obs = float(df_j.loc[mask, "value"].mean())
+        else:
+            self._j_h2o2_obs = 0.0
 
     def set_gas(self, gas: ct.Solution):
         """Bind gas object and identify photolysis reactions."""
@@ -212,20 +209,13 @@ class ChamberEnvironment(EnvironmentModel):
         T_kelvin = T_celsius + 273.15
         gas.TP = T_kelvin, gas.P
 
-        # --- Relative Humidity -> H2O mole fraction ---
-        if hasattr(self, '_interp_RH'):
-            rh_percent = float(self._interp_RH(current_doy))
-            rh_percent = max(0.0, rh_percent)  # clip negative RH
-            # Magnus formula for saturation vapor pressure (T in °C, es in hPa)
-            es = 6.112 * math.exp(17.67 * T_celsius / (T_celsius + 243.5))
-            e = es * rh_percent / 100.0  # actual vapor pressure (hPa)
-            P_hPa = gas.P / 100.0  # Pa -> hPa
-            X_h2o = e / P_hPa if P_hPa > 0 else 0.0
-            # Update H2O mole fraction without changing other species
+        # --- H2O from wv (water vapor mixing ratio) ---
+        if hasattr(self, '_interp_H2O'):
+            X_h2o = float(self._interp_H2O(current_doy))
+            X_h2o = max(0.0, X_h2o)
             if 'H2O' in gas.species_names:
                 X = gas.X
                 idx_h2o = gas.species_index('H2O')
-                # Normalize remaining species to preserve sum = 1
                 sum_other = X.sum() - X[idx_h2o]
                 if sum_other > 0:
                     scale = (1.0 - X_h2o) / sum_other
