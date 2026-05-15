@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # Add repo root to path for imports
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 
 import cantera as ct
@@ -17,7 +17,7 @@ from data_extractor import extract_figure4_data
 
 
 # Path to the MCM mechanism file (relative to this script)
-MECH_PATH = Path(__file__).parent.parent / "mcm" / "mcm_converted.yaml"
+MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_converted.yaml"
 
 
 # --- Species mapping: observation name -> MCM name ---
