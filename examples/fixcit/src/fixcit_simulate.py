@@ -170,7 +170,7 @@ def main():
     # Build config
     cfg = GenericConfig({
         'yaml_file': str(MECH_PATH),
-        'output_dir': './results/sim_output',
+        'output_dir': str(Path(__file__).resolve().parent.parent / "results" / "sim_output"),
         'custom_rates_module': 'custom_rates',
         'T': T_init,
         'pressure_mode': 'given_pressure',

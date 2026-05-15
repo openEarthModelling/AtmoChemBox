@@ -123,7 +123,7 @@ def _get_unit(obs_key: str) -> str:
 
 
 def main():
-    sim_csv = Path(__file__).resolve().parents[3] / "results" / "sim_output" / "selected_species_concentrations.csv"
+    sim_csv = Path(__file__).resolve().parent.parent / "results" / "sim_output" / "selected_species_concentrations.csv"
     output_dir = Path(__file__).parent.parent / "results"
     output_dir.mkdir(parents=True, exist_ok=True)
 
