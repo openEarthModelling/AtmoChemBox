@@ -108,6 +108,13 @@ class ChamberEnvironment(EnvironmentModel):
 
     def _load_data(self):
         """Load observational data and build interpolators from obs_data dict."""
+        required_keys = ["temperature", "h2o", "j_h2o2"]
+        missing = [k for k in required_keys if k not in self.obs_data]
+        if missing:
+            raise KeyError(
+                f"ChamberEnvironment requires keys {missing} in obs_data"
+            )
+
         # --- Temperature ---
         df_t = self.obs_data["temperature"].dropna()
         self._interp_T = interp1d(

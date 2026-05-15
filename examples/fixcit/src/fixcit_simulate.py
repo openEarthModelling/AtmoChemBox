@@ -16,6 +16,10 @@ from cantera_sim.config import GenericConfig
 from data_extractor import extract_figure4_data
 
 
+# Path to the MCM mechanism file (relative to this script)
+MECH_PATH = Path(__file__).parent.parent / "mcm" / "mcm_converted.yaml"
+
+
 # --- Species mapping: observation name -> MCM name ---
 # NOTE: keys must match the names used in data_extractor.py / extract_figure4_data()
 SPECIES_MAP = {
@@ -74,16 +78,17 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
     X_init["N2"] = 0.78
     X_init["O2"] = 0.21
 
-    # H2O2 from observational data (if available)
-    if "h2o2" in data:
-        df = data["h2o2"]
-        idx = (df["doy"] - doy_start).abs().idxmin()
-        value = float(df.loc[idx, "value"])
-        if value < 0:
-            value = 0.0
-        unit = _get_unit("h2o2")
-        X_init["H2O2"] = _convert_to_mole_fraction(value, unit, M_air)
-        print(f"  Initial H2O2: {value:.1f} pptv (X={X_init['H2O2']:.3e})")
+    # H2O2 from observational data (required — photolytic OH source)
+    if "h2o2" not in data:
+        raise ValueError("H2O2 data required for chamber simulation (OH source)")
+    df = data["h2o2"]
+    idx = (df["doy"] - doy_start).abs().idxmin()
+    value = float(df.loc[idx, "value"])
+    if value < 0:
+        value = 0.0
+    unit = _get_unit("h2o2")
+    X_init["H2O2"] = _convert_to_mole_fraction(value, unit, M_air)
+    print(f"  Initial H2O2: {value:.1f} pptv (X={X_init['H2O2']:.3e})")
 
     # Map single-species observations
     for obs_name, mcm_name in SPECIES_MAP.items():
@@ -144,7 +149,7 @@ def main():
     print("Loading mechanism...")
     # Must import custom_rates first to register zenith-angle-photolysis type
     import custom_rates.generic  # noqa: F401
-    gas = ct.Solution("../../mcm/mcm_converted.yaml")
+    gas = ct.Solution(str(MECH_PATH))
 
     print("Building initial conditions...")
     X_init = build_initial_conditions(obs_data, gas, doy_start=22.0)
@@ -164,7 +169,7 @@ def main():
 
     # Build config
     cfg = GenericConfig({
-        'yaml_file': '../../mcm/mcm_converted.yaml',
+        'yaml_file': str(MECH_PATH),
         'output_dir': './results/sim_output',
         'custom_rates_module': 'custom_rates',
         'T': T_init,
