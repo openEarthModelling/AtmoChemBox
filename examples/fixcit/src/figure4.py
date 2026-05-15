@@ -34,18 +34,9 @@ def _filter_range(df, xcol="doy", xmin=21.9, xmax=22.3):
 
 def plot_figure4(data: dict[str, pd.DataFrame] | None = None):
     if data is None:
-        # Default: read smoothed CSV
-        script_dir = Path(__file__).parent.parent
-        csv_path = script_dir / "output" / "d789025_smoothed.csv"
-        if csv_path.exists():
-            data = load_from_csv(csv_path)
-            print(f"Loaded smoothed data from {csv_path}")
-        else:
-            # Fallback: extract directly
-            from data_extractor import extract_figure4_data, smooth_all_species
-            raw = extract_figure4_data()
-            data = smooth_all_species(raw, target_dt_sec=60.0)
-            print("Extracted and smoothed data on-the-fly")
+        from data_extractor import extract_figure4_data
+        data = extract_figure4_data()
+        print("Loaded data from .mat file")
 
     # --- OH unit check ----------------------------------------------------
     oh_vals = data["oh"]["value"]
@@ -86,7 +77,7 @@ def plot_figure4(data: dict[str, pd.DataFrame] | None = None):
     # Panel a: J_H2O2, T, H2O
     ax = panels["a"]
     df_j = _filter_range(data["j_h2o2"])
-    ax.plot(df_j["doy"], df_j["value"], "k-", lw=lw)
+    ax.plot(df_j["doy"], df_j["value"] * 1e4, "k-", lw=lw)
     ax.set_ylabel("J$_{H2O2}$ (10⁻⁴ s⁻¹)")
     ax.set_xlim(xlim)
     ax.tick_params(labelbottom=False)
