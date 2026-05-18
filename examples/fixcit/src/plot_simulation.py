@@ -13,13 +13,15 @@ import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 
 from data_extractor import extract_figure4_data
+from mat_loader import get_experiment_bounds
 
 
 def load_simulation(sim_csv: Path) -> pd.DataFrame:
     """Load simulation output and convert time to DOY."""
+    bounds = get_experiment_bounds()
+    doy_start = bounds[7][0]  # Exp 8 start DOY
     df = pd.read_csv(sim_csv)
-    # Simulation starts at t=0 corresponding to DOY=22.0
-    df["doy"] = 22.0 + df["time"] / 86400.0
+    df["doy"] = doy_start + df["time"] / 86400.0
     return df
 
 
@@ -44,7 +46,8 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
 
     # Summed species
     df_sim["IEPOX_sum"] = df_sim[["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"]].sum(axis=1)
-    df_sim["ISOPOOH_sum"] = df_sim["NISOPOOH"]
+    isopooh_cols = [c for c in ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"] if c in df_sim.columns]
+    df_sim["ISOPOOH_sum"] = df_sim[isopooh_cols].sum(axis=1)
 
     fig = plt.figure(figsize=(14, 18))
     gs = GridSpec(6, 2, figure=fig, hspace=0.35, wspace=0.25)
@@ -71,16 +74,36 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
         col = i % 2
         ax = fig.add_subplot(gs[row, col])
 
+        obs_ymin, obs_ymax = np.inf, -np.inf
+        sim_ymin, sim_ymax = np.inf, -np.inf
+
         # Plot observation
         if obs_key and obs_key in obs_data:
             df_obs = obs_data[obs_key]
+            vals = df_obs["value"].dropna()
+            if len(vals) > 0:
+                obs_ymin = vals.min()
+                obs_ymax = vals.max()
             ax.scatter(df_obs["doy"], df_obs["value"], c="gray", s=3, alpha=0.5, label="Obs")
 
         # Plot simulation
         if sim_col and sim_col in df_sim.columns:
             unit = _get_unit(obs_key)
             sim_values = convert_sim_units(df_sim, sim_col, unit, M_air)
+            valid = sim_values.dropna()
+            if len(valid) > 0:
+                sim_ymin = valid.min()
+                sim_ymax = valid.max()
             ax.plot(df_sim["doy"], sim_values, "r-", lw=1.5, label="Sim")
+
+        # Set ylim from actual data range with 10% padding
+        data_min = min(obs_ymin, sim_ymin)
+        data_max = max(obs_ymax, sim_ymax)
+        if data_max > -np.inf:
+            span = data_max - data_min
+            if span < 1e-30:
+                span = abs(data_max) * 0.1 if abs(data_max) > 0 else 1.0
+            ax.set_ylim(data_min - 0.08 * span, data_max + 0.12 * span)
 
         ax.set_ylabel(ylabel, fontsize=9)
         ax.set_xlim(xlim)

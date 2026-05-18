@@ -175,6 +175,9 @@ class CanteraSimulator:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         
         self._update_env(t)
+        if self.env and getattr(self.env, '_state_modified', False):
+            self.reactor.syncState()
+            self.sim.reinitialize()
         self._capture_state(t)
         
         next_output_time = t + dt_out
@@ -183,6 +186,10 @@ class CanteraSimulator:
                 time_remaining = next_output_time - t
                 current_step = min(dt_step, time_remaining)
                 self._update_env(t)
+                # Sync reactor state if environment modified gas (T, H2O, dilution, wall loss)
+                if self.env and getattr(self.env, '_state_modified', False):
+                    self.reactor.syncState()
+                    self.sim.reinitialize()
                 t_next_internal = t + current_step
                 self.sim.advance(t_next_internal - self.cfg.t_start)
                 t = t_next_internal

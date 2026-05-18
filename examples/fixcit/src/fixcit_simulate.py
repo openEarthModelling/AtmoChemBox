@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""FIXCIT d789025 chamber simulation entry point."""
+"""FIXCIT d789025 chamber simulation entry point.
+
+Single continuous simulation for FIXCIT chamber experiments:
+- Initialize once from observations at experiment start
+- Run freely for the entire experiment duration
+- T, H2O, J-values, dilution, IEPOX wall loss applied each step
+"""
 
 import sys
 from pathlib import Path
@@ -14,6 +20,7 @@ from cantera_sim.environment import ChamberEnvironment
 from cantera_sim.config import GenericConfig
 
 from data_extractor import extract_figure4_data
+from mat_loader import get_experiment_bounds
 
 
 # Path to the MCM mechanism file (relative to this script)
@@ -21,7 +28,6 @@ MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_converted.yaml"
 
 
 # --- Species mapping: observation name -> MCM name ---
-# NOTE: keys must match the names used in data_extractor.py / extract_figure4_data()
 SPECIES_MAP = {
     "isoprene": "C5H8",
     "hcho": "HCHO",
@@ -39,7 +45,7 @@ SPECIES_MAP = {
 # Species that need summation of multiple MCM species
 SPECIES_SUM = {
     "iepox": ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"],
-    "isopooh": ["NISOPOOH"],
+    "isopooh": ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"],
 }
 
 
@@ -68,7 +74,7 @@ def _get_unit(species_key: str) -> str:
         return "ppbv"
 
 
-def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22.0):
+def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
     """Build X_init dict from observational data at experiment start."""
     M_air = gas.density_mole * ct.avogadro / 1e6  # molec/cm3
 
@@ -78,33 +84,19 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
     X_init["N2"] = 0.78
     X_init["O2"] = 0.21
 
-    # H2O2 from observational data (required — photolytic OH source)
-    if "h2o2" not in data:
-        raise ValueError("H2O2 data required for chamber simulation (OH source)")
-    df = data["h2o2"]
-    idx = (df["doy"] - doy_start).abs().idxmin()
-    value = float(df.loc[idx, "value"])
-    if value < 0:
-        value = 0.0
-    unit = _get_unit("h2o2")
-    X_init["H2O2"] = _convert_to_mole_fraction(value, unit, M_air)
-    print(f"  Initial H2O2: {value:.1f} pptv (X={X_init['H2O2']:.3e})")
-
-    # Map single-species observations
+    # Set ALL observed species from measurements
     for obs_name, mcm_name in SPECIES_MAP.items():
         if obs_name not in data:
             continue
         df = data[obs_name]
-
-        # Find closest data point to doy_start
         idx = (df["doy"] - doy_start).abs().idxmin()
         value = df.loc[idx, "value"]
-        # Filter negative values (measurement noise below detection limit)
         if float(value) < 0:
-            print(f"  Warning: {obs_name} = {value} at DOY={df.loc[idx, 'doy']:.4f} is negative, setting to 0")
+            print(
+                f"  Warning: {obs_name} = {value} at DOY={df.loc[idx, 'doy']:.4f} is negative, setting to 0"
+            )
             value = 0.0
         unit = _get_unit(obs_name)
-
         X_init[mcm_name] = _convert_to_mole_fraction(float(value), unit, M_air)
 
     # Map summed species (IEPOX, ISOPOOH)
@@ -115,19 +107,17 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
         idx = (df["doy"] - doy_start).abs().idxmin()
         value = df.loc[idx, "value"]
         if float(value) < 0:
-            print(f"  Warning: {obs_name} = {value} at DOY={df.loc[idx, 'doy']:.4f} is negative, setting to 0")
             value = 0.0
         unit = _get_unit(obs_name)
 
         total_mf = _convert_to_mole_fraction(float(value), unit, M_air)
-        # Distribute equally among MCM species that exist in mechanism
         available_species = set(gas.species_names)
         existing_mcm_names = [s for s in mcm_names if s in available_species]
         if existing_mcm_names:
             for mcm_name in existing_mcm_names:
                 X_init[mcm_name] = total_mf / len(existing_mcm_names)
 
-    # --- H2O from wv (water vapor mixing ratio) ---
+    # H2O from wv (water vapor mixing ratio)
     if "h2o" in data:
         df_h2o = data["h2o"]
         idx = (df_h2o["doy"] - doy_start).abs().idxmin()
@@ -135,7 +125,6 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float = 22
         if wv < 0:
             wv = 0.0
         X_init["H2O"] = wv
-        print(f"  Initial H2O from wv: X_H2O={wv:.3e}")
 
     return X_init
 
@@ -145,38 +134,48 @@ def main():
     print("Loading observational data...")
     obs_data = extract_figure4_data()
 
-    # Pre-load mechanism to get available species and build initial conditions
-    print("Loading mechanism...")
-    # Must import custom_rates first to register zenith-angle-photolysis type
-    import custom_rates.generic  # noqa: F401
-    gas = ct.Solution(str(MECH_PATH))
+    # Get experiment bounds (Exp 8 = Figure 4)
+    bounds = get_experiment_bounds()
+    experiment_idx = 8
+    t_start_doy, t_end_doy = bounds[experiment_idx - 1]
+    exp_duration = (t_end_doy - t_start_doy) * 86400.0
 
-    print("Building initial conditions...")
-    X_init = build_initial_conditions(obs_data, gas, doy_start=22.0)
+    print(f"Experiment {experiment_idx}: DOY {t_start_doy:.4f} -> {t_end_doy:.4f} ({exp_duration/3600:.2f} h)")
+
+    # Pre-load mechanism
+    print("\nLoading mechanism...")
+    import custom_rates.generic  # noqa: F401
+    gas_template = ct.Solution(str(MECH_PATH))
+
+    # Build initial conditions at experiment start
+    X_init = build_initial_conditions(obs_data, gas_template, t_start_doy)
     print(f"Initial species ({len(X_init)}): {sorted(X_init.keys())}")
 
-    # Monitor all mapped species
+    # Temperature at start
+    df_t = obs_data["temperature"]
+    idx_t = (df_t["doy"] - t_start_doy).abs().idxmin()
+    T_init = float(df_t.loc[idx_t, "value"]) + 273.15
+    print(f"Initial temperature: {T_init:.2f} K")
+
+    # Monitor species (all species of interest)
     monitor_names = list(SPECIES_MAP.values())
     for sublist in SPECIES_SUM.values():
         monitor_names.extend(sublist)
     monitor_names = sorted(set(monitor_names))
 
-    # Use observed temperature at DOY=22.0 for initial state
-    df_t = obs_data["temperature"]
-    idx_t = (df_t["doy"] - 22.0).abs().idxmin()
-    T_init = float(df_t.loc[idx_t, "value"]) + 273.15
-    print(f"Initial temperature: {T_init:.2f} K (from observation at DOY={df_t.loc[idx_t, 'doy']:.4f})")
+    # Output directory
+    output_dir = Path(__file__).resolve().parent.parent / "results" / "sim_output"
 
-    # Build config
+    # Build config — single continuous run
     cfg = GenericConfig({
         'yaml_file': str(MECH_PATH),
-        'output_dir': str(Path(__file__).resolve().parent.parent / "results" / "sim_output"),
+        'output_dir': str(output_dir),
         'custom_rates_module': 'custom_rates',
         'T': T_init,
         'pressure_mode': 'given_pressure',
         'given_pressure_value': 101325.0,
         't_start': 0.0,
-        't_end': 0.25 * 86400.0,  # 6 hours (22.0 -> 22.25)
+        't_end': exp_duration,
         'dt_output': 60.0,
         'dt_step': 60.0,
         'linear_solver': 'DENSE',
@@ -195,20 +194,24 @@ def main():
         'output_files': {'selected_species': 'selected_species_concentrations.csv'},
     })
 
-    # Build environment
+    # Build environment (T, H2O, J-values, dilution, wall loss)
     env = ChamberEnvironment(
         obs_data=obs_data,
-        t_start_doy=22.0,
-        t_end_doy=22.25,
+        t_start_doy=t_start_doy,
+        t_end_doy=t_end_doy,
+        kdil=1.0 / (24.0 * 3600.0),
+        dt_step=60.0,
+        wall_loss_iepox=True,
     )
 
     # Run simulation
-    print("\nStarting simulation...")
+    print(f"\nRunning single continuous simulation: 0 -> {exp_duration:.0f} s ({exp_duration/3600:.2f} h)")
     sim = CanteraSimulator(cfg, cfg.output_dir, env_model=env)
+    env.set_gas(sim.gas)
     sim.run()
     sim.save()
 
-    print(f"\nSimulation complete. Output: {cfg.output_dir}")
+    print(f"\nSimulation complete. Output directory: {output_dir}")
 
 
 if __name__ == "__main__":
