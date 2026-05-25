@@ -124,6 +124,30 @@ class ChamberEnvironment(EnvironmentModel):
         "CH3ONO": ("j_ch3ono", None, None),
     }
 
+    # Species to constrain to observations at each timestep.
+    # Format: obs_data_key -> (MCM_species_name, unit, floor)
+    # floor_ppbv: minimum value (replaces negatives). 0 = no floor.
+    CONSTRAINED_SPECIES = {
+        "no": ("NO", "ppbv", 0.0),
+        "no2": ("NO2", "ppbv", 0.0),
+        "o3": ("O3", "ppbv", 0.0),
+        "co": ("CO", "ppbv", 0.0),
+        "h2o2": ("H2O2", "pptv", 0.0),
+        "hno3": ("HNO3", "ppbv", 0.0),
+        "pna": ("HO2NO2", "ppbv", 0.0),
+        "oh": ("OH", "pptv", 1e-5),
+        "ho2": ("HO2", "pptv", 1e-5),
+        "isoprene": ("C5H8", "ppbv", 0.0),
+        "hcho": ("HCHO", "ppbv", 0.0),
+        "mvk": ("MVK", "ppbv", 0.0),
+        "macr": ("MACR", "ppbv", 0.0),
+        "ch3ooh": ("CH3OOH", "ppbv", 0.0),
+        "acetic": ("CH3CO2H", "ppbv", 0.0),
+        "hcooh": ("HCOOH", "ppbv", 0.0),
+        "mglyox": ("MGLYOX", "ppbv", 0.0),
+        "hac": ("ACETOL", "ppbv", 0.0),
+    }
+
     def __init__(
         self,
         obs_data: dict[str, pd.DataFrame],
@@ -147,6 +171,8 @@ class ChamberEnvironment(EnvironmentModel):
         self._j_base: dict[str, float] = {}
         self._j_interpolators: dict[str, interp1d] = {}
         self._unmapped_photo_indices: list[int] = []
+        self._species_interpolators: dict[str, tuple] = {}
+        self._constrained_indices: dict[str, int] = {}
 
         self._state_modified = False
 
@@ -174,6 +200,24 @@ class ChamberEnvironment(EnvironmentModel):
             df_h2o["doy"], df_h2o["value"],
             kind="linear", bounds_error=False, fill_value="extrapolate",  # type: ignore[arg-type]
         )
+
+        # --- Constrained species interpolators ---
+        for obs_key, (mcm_name, unit, floor) in self.CONSTRAINED_SPECIES.items():
+            if obs_key in self.obs_data:
+                df_s = self.obs_data[obs_key].dropna()
+                if len(df_s) > 1:
+                    self._species_interpolators[obs_key] = (
+                        interp1d(
+                            df_s["doy"], df_s["value"],
+                            kind="linear", bounds_error=False, fill_value=0.0,
+                        ),
+                        unit,
+                        floor,
+                    )
+                else:
+                    print(f"[ChamberEnvironment] Warning: insufficient data for constrained species {obs_key}")
+            else:
+                print(f"[ChamberEnvironment] Warning: constrained species {obs_key} not in obs_data")
 
     def _parse_photolysis_jnames(self, gas: ct.Solution) -> dict[int, str]:
         """Parse YAML source to map reaction index -> j_name from comments."""
@@ -285,6 +329,17 @@ class ChamberEnvironment(EnvironmentModel):
         # Disable unmapped photolysis reactions (no observed J-value)
         for idx in self._unmapped_photo_indices:
             gas.set_multiplier(0.0, idx)
+
+        # --- Constrained species index mapping ---
+        self._constrained_indices = {}
+        for obs_key, (mcm_name, unit, floor) in self.CONSTRAINED_SPECIES.items():
+            if mcm_name in gas.species_names and obs_key in self._species_interpolators:
+                self._constrained_indices[obs_key] = gas.species_index(mcm_name)
+
+        print(f"[ChamberEnvironment] Constrained species: {len(self._constrained_indices)}/{len(self.CONSTRAINED_SPECIES)}")
+        for obs_key, idx in sorted(self._constrained_indices.items()):
+            mcm_name = self.CONSTRAINED_SPECIES[obs_key][0]
+            print(f"[ChamberEnvironment]   {obs_key} -> {mcm_name} (index {idx})")
 
         # Summary
         total_mapped = sum(len(v) for v in self._photo_groups.values())
