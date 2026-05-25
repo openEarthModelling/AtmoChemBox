@@ -24,7 +24,7 @@ from mat_loader import get_experiment_bounds
 
 
 # Path to the MCM mechanism file (relative to this script)
-MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_converted.yaml"
+MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_isoprene_converted.yaml"
 
 
 # --- Species mapping: observation name -> MCM name ---
