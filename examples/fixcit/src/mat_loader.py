@@ -73,6 +73,14 @@ FIELD_MAP = {
     "no": ("no", "ppbv"),
     "no2": ("no2", "ppbv"),
     "h2o2": ("h2o2", "pptv"),
+    # Additional species for constrained simulation
+    "co": ("co", "ppbv"),
+    "hno3": ("hno3", "ppbv"),
+    "pna": ("pna", "ppbv"),
+    "ch3ooh": ("ch3ooh", "ppbv"),
+    "acetic": ("acetic", "ppbv"),
+    "hcooh": ("hcooh", "ppbv"),
+    "mglyox": ("mglyox", "ppbv"),
 }
 
 J_FIELDS = [
