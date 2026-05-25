@@ -83,6 +83,118 @@ J_FIELDS = [
     "J51", "J52", "J53", "J54", "J55", "J56", "JCH3ONO",
 ]
 
+MAIN_SERIES_LENGTH = 11652
+
+NO_CLAMP_FIELDS = frozenset({
+    "doy",
+    "T", "CellTempAvg", "neart", "fart",
+    "C3F6FlowMeter_On", "FIXBagFlag", "NOFlowMeter_On",
+    "UVflag", "lamps", "filter_exp", "flag_o3_ohsi", "flag_propane",
+    "chx",
+    "isop_cd",
+})
+
+UNIT_MAP: dict[str, str] = {
+    # Time
+    "doy": "day_of_year",
+    # Environment
+    "T": "degC", "rh": "percent", "p": "hPa", "wv": "mixing_ratio",
+    "CellTempAvg": "K", "CellPressAvgCorr": "hPa",
+    # Near/far variants
+    "M_near": "molec_cm-3", "M_far": "molec_cm-3",
+    "es_near": "percent", "es_far": "percent",
+    "wv_near": "mixing_ratio", "wv_far": "mixing_ratio",
+    "neart": "degC", "nearrh": "percent",
+    "fart": "degC", "farrh": "percent",
+    "O3H2Oint_near": "ppbv", "O3H2Oint_far": "ppbv",
+    # Photolysis J-values
+    "J1": "s-1", "J2": "s-1", "J3": "s-1", "J4": "s-1",
+    "J5": "s-1", "J6": "s-1", "J7": "s-1", "J8": "s-1",
+    "J11": "s-1", "J12": "s-1", "J13": "s-1", "J14": "s-1",
+    "J15": "s-1", "J16": "s-1", "J17": "s-1", "J18": "s-1",
+    "J19": "s-1", "J20": "s-1", "J21": "s-1", "J22": "s-1",
+    "J23": "s-1", "J24": "s-1",
+    "J31": "s-1", "J32": "s-1", "J33": "s-1", "J34": "s-1",
+    "J35": "s-1", "J41": "s-1",
+    "J51": "s-1", "J52": "s-1", "J53": "s-1", "J54": "s-1",
+    "J55": "s-1", "J56": "s-1", "JCH3ONO": "s-1",
+    # Species observations
+    "isop": "ppbv", "hcho": "ppbv", "mac": "ppbv",
+    "mvk": "ppbv", "hac": "ppbv", "iepox": "ppbv",
+    "isopooh": "ppbv", "OH_chem": "pptv", "HO2": "pptv",
+    "o3": "ppbv", "no": "ppbv", "no2": "ppbv", "h2o2": "pptv",
+    # Additional species
+    "acetic": "ppbv", "apinene": "ppbv", "ch3ono": "ppbv",
+    "ch3ooh": "ppbv", "co": "ppbv", "glyc": "ppbv",
+    "hcooh": "ppbv", "hno3": "ppbv", "hoch2cho": "ppbv",
+    "isop_cd": "ppbv", "isopn": "ppbv", "m22c4": "ppbv",
+    "mboo2": "ppbv", "mglyox": "ppbv", "mhp": "ppbv",
+    "pinal": "ppbv", "pna": "ppbv",
+    # Instrument/flags
+    "es": "percent", "HO2i": "pptv",
+    "OHUVAvg": "V", "OH_int": "pptv", "OH_wave": "pptv",
+    "UVflag": "flag", "lamps": "flag", "chx": "count",
+    "filter_exp": "flag", "flag_o3_ohsi": "flag", "flag_propane": "flag",
+    "C3F6FlowMeter_On": "flag", "FIXBagFlag": "flag", "NOFlowMeter_On": "flag",
+}
+
+COL_ORDER = [
+    # Time
+    "doy",
+    # Environment
+    "T", "rh", "p", "wv", "CellTempAvg", "CellPressAvgCorr",
+    # Near/far variants
+    "M_near", "M_far", "es_near", "es_far", "wv_near", "wv_far",
+    "neart", "nearrh", "fart", "farrh", "O3H2Oint_near", "O3H2Oint_far",
+    # Photolysis J-values (numerical order)
+    "J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8",
+    "J11", "J12", "J13", "J14", "J15", "J16", "J17", "J18",
+    "J19", "J20", "J21", "J22", "J23", "J24",
+    "J31", "J32", "J33", "J34", "J35", "J41",
+    "J51", "J52", "J53", "J54", "J55", "J56", "JCH3ONO",
+    # Species observations
+    "isop", "hcho", "mac", "mvk", "hac", "iepox", "isopooh",
+    "OH_chem", "HO2", "o3", "no", "no2", "h2o2",
+    # Additional species
+    "acetic", "apinene", "ch3ono", "ch3ooh", "co", "glyc",
+    "hcooh", "hno3", "hoch2cho", "isop_cd", "isopn", "m22c4",
+    "mboo2", "mglyox", "mhp", "pinal", "pna",
+    # Instrument/flags
+    "es", "HO2i", "OHUVAvg", "OH_int", "OH_wave", "UVflag",
+    "lamps", "chx", "filter_exp", "flag_o3_ohsi", "flag_propane",
+    "C3F6FlowMeter_On", "FIXBagFlag", "NOFlowMeter_On",
+]
+
+
+def _load_raw_field_arrays(
+    mat_path: Path | str | None = None,
+) -> tuple[dict[str, np.ndarray], object]:
+    """Load all field arrays from the .mat file.
+
+    Returns:
+        Tuple of (field_arrays dict, raw fxc struct).
+        J-value anomaly filter (> 1.0 s-1 -> 0) is already applied.
+    """
+    if mat_path is None:
+        mat_path = DEFAULT_MAT_PATH
+    mat_path = Path(mat_path)
+
+    data = loadmat(str(mat_path), squeeze_me=True, struct_as_record=False)
+    fxc = data["fxc"]
+
+    field_arrays: dict[str, np.ndarray] = {}
+    for field_name in fxc._fieldnames:
+        arr = np.asarray(getattr(fxc, field_name), dtype=float).ravel()
+        field_arrays[field_name] = arr
+
+    for j_field in J_FIELDS:
+        if j_field in field_arrays:
+            arr = field_arrays[j_field]
+            arr[arr > 1.0] = 0.0
+            field_arrays[j_field] = arr
+
+    return field_arrays, fxc
+
 
 def load_mat_data(mat_path: Path | str | None = None) -> dict[str, pd.DataFrame]:
     """Load species time series from the FIXCIT .mat file.
@@ -97,27 +209,7 @@ def load_mat_data(mat_path: Path | str | None = None) -> dict[str, pd.DataFrame]
         (values > 1.0 s⁻¹) are zeroed, and negative values are clamped
         to 0 for all species except ``doy``.
     """
-    if mat_path is None:
-        mat_path = DEFAULT_MAT_PATH
-    mat_path = Path(mat_path)
-
-    data = loadmat(str(mat_path), squeeze_me=True, struct_as_record=False)
-    fxc = data["fxc"]
-
-    # Build a flat dict of all field arrays
-    field_arrays: dict[str, np.ndarray] = {}
-    for field_name in fxc._fieldnames:
-        arr = np.array(getattr(fxc, field_name))
-        # Ensure 1-D float array
-        arr = np.asarray(arr, dtype=float).ravel()
-        field_arrays[field_name] = arr
-
-    # J-value anomaly filter: any J > 1.0 s^-1 -> 0
-    for j_field in J_FIELDS:
-        if j_field in field_arrays:
-            arr = field_arrays[j_field]
-            arr[arr > 1.0] = 0.0
-            field_arrays[j_field] = arr
+    field_arrays, _fxc = _load_raw_field_arrays(mat_path)
 
     result: dict[str, pd.DataFrame] = {}
     for species_key, (mat_field, _unit) in FIELD_MAP.items():
@@ -148,15 +240,10 @@ def get_experiment_bounds(mat_path: Path | str | None = None) -> list[tuple[floa
     Returns:
         List of ``(t_start, t_end)`` tuples in fractional DOY.
     """
-    if mat_path is None:
-        mat_path = DEFAULT_MAT_PATH
-    mat_path = Path(mat_path)
+    field_arrays, _fxc = _load_raw_field_arrays(mat_path)
 
-    data = loadmat(str(mat_path), squeeze_me=True, struct_as_record=False)
-    fxc = data["fxc"]
-
-    t_start = np.asarray(fxc.t_start, dtype=float).ravel()
-    t_end = np.asarray(fxc.t_end, dtype=float).ravel()
+    t_start = field_arrays["t_start"]
+    t_end = field_arrays["t_end"]
 
     # Filter out NaN entries
     valid = ~np.isnan(t_start) & ~np.isnan(t_end)
@@ -164,6 +251,61 @@ def get_experiment_bounds(mat_path: Path | str | None = None) -> list[tuple[floa
     t_end = t_end[valid]
 
     return list(zip(t_start.tolist(), t_end.tolist()))
+
+
+def load_wide_dataframe(
+    mat_path: Path | str | None = None,
+) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Load ALL main time-series fields into a single wide DataFrame.
+
+    Args:
+        mat_path: Path to the .mat file. Defaults to DEFAULT_MAT_PATH.
+
+    Returns:
+        Tuple of (wide_df, units_map).
+        - wide_df: DataFrame with rows indexed by time. Column names are
+          the raw MATLAB field names (e.g. 'doy', 'T', 'J1', 'isop').
+        - units_map: Dict mapping column name -> unit string.
+    """
+    field_arrays, _fxc = _load_raw_field_arrays(mat_path)
+
+    columns: dict[str, np.ndarray] = {}
+    for name, arr in field_arrays.items():
+        if len(arr) != MAIN_SERIES_LENGTH:
+            continue
+        values = arr.copy()
+        if name not in NO_CLAMP_FIELDS:
+            values[values < 0] = 0.0
+        columns[name] = values
+
+    wide_df = pd.DataFrame(columns)
+
+    # Reorder columns to logical grouping
+    ordered = [c for c in COL_ORDER if c in wide_df.columns]
+    remaining = [c for c in wide_df.columns if c not in ordered]
+    wide_df = wide_df[ordered + remaining]
+
+    units_map = {col: UNIT_MAP.get(col, "unknown") for col in wide_df.columns}
+    return wide_df, units_map
+
+
+def load_metadata(
+    mat_path: Path | str | None = None,
+) -> dict[str, np.ndarray]:
+    """Load metadata arrays from the .mat file.
+
+    Returns:
+        Dict with keys: t_start, t_end (experiment bounds),
+        ch3ono_start, ch3ono_end, ch3ono_mr (CH3ONO addition metadata).
+    """
+    field_arrays, _fxc = _load_raw_field_arrays(mat_path)
+    return {
+        "t_start": field_arrays["t_start"],
+        "t_end": field_arrays["t_end"],
+        "ch3ono_start": field_arrays["ch3ono_start"],
+        "ch3ono_end": field_arrays["ch3ono_end"],
+        "ch3ono_mr": field_arrays["ch3ono_mr"],
+    }
 
 
 if __name__ == "__main__":
@@ -180,3 +322,11 @@ if __name__ == "__main__":
     print(f"\nExperiment bounds: {len(bounds)} experiments")
     for i, (t0, t1) in enumerate(bounds, start=1):
         print(f"  Exp {i:2d}: DOY {t0:.4f} -- {t1:.4f}")
+
+    wide_df, units_map = load_wide_dataframe()
+    print(f"\nWide DataFrame: {wide_df.shape[0]} rows x {wide_df.shape[1]} cols")
+    print(f"Columns: {list(wide_df.columns)}")
+
+    metadata = load_metadata()
+    print(f"\nMetadata: {len(metadata['t_start'])} experiments, "
+          f"{len(metadata['ch3ono_start'])} CH3ONO additions")

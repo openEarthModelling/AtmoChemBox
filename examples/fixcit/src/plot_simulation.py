@@ -44,6 +44,14 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
     """Generate 12-panel comparison plot."""
     M_air = 2.461e19  # molec/cm3 from initial state
 
+    # Filter obs data to simulation time window
+    doy_start = df_sim["doy"].min()
+    doy_end = df_sim["doy"].max()
+    obs_filtered = {}
+    for k, df in obs_data.items():
+        mask = (df["doy"] >= doy_start - 0.01) & (df["doy"] <= doy_end + 0.01)
+        obs_filtered[k] = df[mask].copy()
+
     # Summed species
     df_sim["IEPOX_sum"] = df_sim[["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"]].sum(axis=1)
     isopooh_cols = [c for c in ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"] if c in df_sim.columns]
@@ -78,8 +86,8 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
         sim_ymin, sim_ymax = np.inf, -np.inf
 
         # Plot observation
-        if obs_key and obs_key in obs_data:
-            df_obs = obs_data[obs_key]
+        if obs_key and obs_key in obs_filtered:
+            df_obs = obs_filtered[obs_key]
             vals = df_obs["value"].dropna()
             if len(vals) > 0:
                 obs_ymin = vals.min()
@@ -96,14 +104,18 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
                 sim_ymax = valid.max()
             ax.plot(df_sim["doy"], sim_values, "r-", lw=1.5, label="Sim")
 
-        # Set ylim from actual data range with 10% padding
-        data_min = min(obs_ymin, sim_ymin)
-        data_max = max(obs_ymax, sim_ymax)
-        if data_max > -np.inf:
-            span = data_max - data_min
-            if span < 1e-30:
-                span = abs(data_max) * 0.1 if abs(data_max) > 0 else 1.0
-            ax.set_ylim(data_min - 0.08 * span, data_max + 0.12 * span)
+        # Set ylim from data range with tight padding
+        all_vals = []
+        if obs_ymin < np.inf:
+            all_vals.append(df_obs["value"].dropna())
+        if sim_ymin < np.inf:
+            all_vals.append(sim_values.dropna())
+        if all_vals:
+            combined = pd.concat(all_vals)
+            lo = combined.quantile(0.01)
+            hi = combined.quantile(0.99)
+            span = hi - lo if hi > lo else abs(hi) * 0.1 if abs(hi) > 0 else 1.0
+            ax.set_ylim(lo - 0.05 * span, hi + 0.08 * span)
 
         ax.set_ylabel(ylabel, fontsize=9)
         ax.set_xlim(xlim)
