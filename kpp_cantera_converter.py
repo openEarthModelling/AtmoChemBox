@@ -84,6 +84,9 @@ def print_config(config):
     convert_units = config.get('convert_units')
     units_style = "green" if convert_units else "dim"
     table.add_row("Options", "Convert Units", f"[{units_style}]{convert_units}[/{units_style}]")
+    parse_compositions = config.get('parse_compositions')
+    comp_style = "green" if parse_compositions else "dim"
+    table.add_row("", "Parse Compositions", f"[{comp_style}]{parse_compositions}[/{comp_style}]")
     table.add_section()
 
     # Debug / Intermediate Files
@@ -130,10 +133,14 @@ def main():
 
     # Group: Conversion Options
     conv_group = parser.add_argument_group("Conversion Options")
-    conv_group.add_argument("--convert-units", action="store_true", default=None, 
+    conv_group.add_argument("--convert-units", action="store_true", default=None,
                            help=f"Enable unit conversion (default: {DEFAULT_CONFIG['convert_units']}).")
-    conv_group.add_argument("--no-convert-units", action="store_false", dest="convert_units", 
+    conv_group.add_argument("--no-convert-units", action="store_false", dest="convert_units",
                            help="Disable unit conversion.")
+    conv_group.add_argument("--parse-compositions", action="store_true", default=None,
+                           help=f"Parse species compositions from KPP #DEFVAR/#DEFFIX (default: {DEFAULT_CONFIG['parse_compositions']}).")
+    conv_group.add_argument("--no-parse-compositions", action="store_false", dest="parse_compositions",
+                           help="Skip species composition parsing (keeps empty compositions).")
 
     # Group: Debugging & Intermediate Outputs
     debug_group = parser.add_argument_group("Debugging & Outputs")
@@ -207,7 +214,10 @@ def main():
 
         # --- Step 3: Transformation (with Progress Bar) ---
         console.print("[bold]Analyzing reactions...[/bold]")
-        transformer = KPPtoCanteraDictTransformer(root_dir='.', fortran_path=fortran_path)
+        transformer = KPPtoCanteraDictTransformer(
+            root_dir='.', fortran_path=fortran_path,
+            parse_compositions=config.get('parse_compositions', False)
+        )
         
         # We need to hook into the transformer's process method
         # The transformer logic is complex, so we passed a callback mechanism.

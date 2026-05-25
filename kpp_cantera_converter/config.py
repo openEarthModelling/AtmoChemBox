@@ -13,7 +13,8 @@ DEFAULT_CONFIG = {
     
     # Conversion Options
     "convert_units": False,
-    
+    "parse_compositions": False,  # Parse species compositions from KPP (default: False for MCM compatibility)
+
     # Debugging & Outputs
     "debug": False,      # Corresponds to --debug
     "save_agg": False,   # Corresponds to --save-agg

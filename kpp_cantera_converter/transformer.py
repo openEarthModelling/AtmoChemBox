@@ -21,10 +21,11 @@ class KPPtoCanteraDictTransformer:
     Uses dedicated Reader, Extractor and Solver components.
     """
 
-    def __init__(self, root_dir='.', fortran_path=None):
+    def __init__(self, root_dir='.', fortran_path=None, parse_compositions=False):
         self.root_dir = root_dir
         self.fortran_path = fortran_path
-        
+        self.parse_compositions = parse_compositions
+
         # Instantiate Components
         self.solver = RateEquationSolver()
         self.fortran_reader = None
@@ -180,7 +181,7 @@ class KPPtoCanteraDictTransformer:
             
             # Check for species composition
             # structure: CNAME ["=" species_composition] ";"
-            if len(species_node.children) > 1:
+            if self.parse_compositions and len(species_node.children) > 1:
                 comp_node = species_node.children[1]
                 if isinstance(comp_node, Tree) and comp_node.data == 'species_composition':
                     # Check for "IGNORE" token which indicates variable species
@@ -189,19 +190,19 @@ class KPPtoCanteraDictTransformer:
                         if hasattr(child, 'type') and child.type == 'IGNORE':
                             is_ignored = True
                             break
-                    
+
                     if not is_ignored:
                         for atom_count in comp_node.find_data('atom_count'):
                             count = 1.0
                             atom_name = ""
-                            
+
                             for child in atom_count.children:
                                 if hasattr(child, 'type'):
                                     if child.type == 'NUMBER':
                                         count = float(child.value)
                                     elif child.type == 'CNAME':
                                         atom_name = child.value
-                            
+
                             if atom_name:
                                 composition[atom_name] = composition.get(atom_name, 0.0) + count
 
