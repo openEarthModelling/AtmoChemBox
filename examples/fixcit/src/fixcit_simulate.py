@@ -24,7 +24,7 @@ from mat_loader import get_experiment_bounds
 
 
 # Path to the MCM mechanism file (relative to this script)
-MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_isoprene_converted.yaml"
+MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_isoprene_ch3ono.yaml"
 
 
 # --- Species mapping: observation name -> MCM name ---
@@ -40,6 +40,7 @@ SPECIES_MAP = {
     "no": "NO",
     "no2": "NO2",
     "h2o2": "H2O2",
+    "ch3ono": "CH3ONO",
 }
 
 # Species that need summation of multiple MCM species

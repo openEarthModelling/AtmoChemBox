@@ -81,6 +81,7 @@ FIELD_MAP = {
     "acetic": ("acetic", "ppbv"),
     "hcooh": ("hcooh", "ppbv"),
     "mglyox": ("mglyox", "ppbv"),
+    "ch3ono": ("ch3ono", "ppbv"),
 }
 
 J_FIELDS = [
