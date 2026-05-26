@@ -193,6 +193,9 @@ class CanteraSimulator:
                 t_next_internal = t + current_step
                 self.sim.advance(t_next_internal - self.cfg.t_start)
                 t = t_next_internal
+                # Re-apply species constraints after chemistry to override post-integration values
+                if self.env and hasattr(self.env, 'apply_species_constraints'):
+                    self.env.apply_species_constraints(t, self.gas)
             
             t = next_output_time
             self._capture_state(t)
