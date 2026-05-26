@@ -87,41 +87,40 @@ class ChamberEnvironment(EnvironmentModel):
     - IEPOX wall loss (fast/slow depending on H2O)
     """
 
-    # Mapping: YAML j_name -> (obs_data key, base_I, base_n)
-    # Base parameters are from MCMv331_J.m; J_base = I * exp(-n) at zenith=0
-    J_NAME_TO_MAT_FIELD = {
-        "O3_O1D": ("j_o3_o1d", 6.073e-05, 0.474),
-        "O3_O3P": ("j_o3_o3p", 4.775e-04, 0.08),
-        "H2O2": ("j_h2o2", 1.041e-05, 0.279),
-        "NO2": ("j_no2", 0.01165, 0.267),
-        "NO3_NO": ("j_no3_no", 0.02485, 0.168),
-        "NO3_NO2": ("j_no3_no2", 0.1747, 0.155),
-        "HONO": ("j_hono", 0.002644, 0.288),
-        "HNO3": ("j_hno3", 9.312e-07, 0.307),
-        "HCHO_H": ("j_hcho_h", 4.642e-05, 0.353),
-        "HCHO_H2": ("j_hcho_h2", 6.853e-05, 0.323),
-        "CH3CHO": ("j_ch3cho", 7.344e-06, 0.417),
-        "CH3COCH3": ("j_ch3coch3", 7.992e-07, 0.271),
-        "C3H7CHO_HCO": ("j_c3h7cho_hco", 2.792e-05, 0.338),
-        "IPRCHO": ("j_iprcho", 7.914e-05, 0.364),
-        "MACR_H": ("j_macr_h", 1.482e-06, 0.298),
-        "MACR_HCO": ("j_macr_hco", 1.482e-06, 0.298),
-        "C5HPALD1": ("j_c5hpald1", 7.6e-04, 0.298),
-        "MEK": ("j_mek", 5.804e-06, 0.377),
-        "MVK_C2H3": ("j_mvk_c2h3", 2.425e-06, 0.296),
-        "MVK_CO": ("j_mvk_co", 2.425e-06, 0.296),
-        "GLYOX_H2": ("j_glyox_h2", 6.845e-05, 0.201),
-        "GLYOX_HCHO": ("j_glyox_hcho", 1.032e-05, 0.201),
-        "GLYOX_HCO": ("j_glyox_hco", 3.802e-05, 0.312),
-        "MGLYOX": ("j_mglyox", 1.537e-04, 0.208),
-        "BIACET": ("j_bi acet", 3.326e-04, 0.215),
-        "CH3OOH": ("j_ch3ooh", 7.649e-06, 0.279),
-        "CH3NO3": ("j_ch3no3", 1.588e-06, 0.318),
-        "IC3H7NO3": ("j_ic3h7no3", 4.095e-06, 0.316),
-        "NC3H7NO3": ("j_nc3h7no3", 2.485e-06, 0.328),
-        "TC4H9NO3": ("j_tc4h9no3", 1.135e-05, 0.309),
-        "NOA": ("j_noa", 4.365e-05, 0.323),
-        "CH3ONO": ("j_ch3ono", None, None),
+    # Mapping: YAML j_name -> obs_data key for J-value time series
+    J_NAME_TO_OBS_KEY = {
+        "O3_O1D": "j_o3_o1d",
+        "O3_O3P": "j_o3_o3p",
+        "H2O2": "j_h2o2",
+        "NO2": "j_no2",
+        "NO3_NO": "j_no3_no",
+        "NO3_NO2": "j_no3_no2",
+        "HONO": "j_hono",
+        "HNO3": "j_hno3",
+        "HCHO_H": "j_hcho_h",
+        "HCHO_H2": "j_hcho_h2",
+        "CH3CHO": "j_ch3cho",
+        "CH3COCH3": "j_ch3coch3",
+        "C3H7CHO_HCO": "j_c3h7cho_hco",
+        "IPRCHO": "j_iprcho",
+        "MACR_H": "j_macr_h",
+        "MACR_HCO": "j_macr_hco",
+        "C5HPALD1": "j_c5hpald1",
+        "MEK": "j_mek",
+        "MVK_C2H3": "j_mvk_c2h3",
+        "MVK_CO": "j_mvk_co",
+        "GLYOX_H2": "j_glyox_h2",
+        "GLYOX_HCHO": "j_glyox_hcho",
+        "GLYOX_HCO": "j_glyox_hco",
+        "MGLYOX": "j_mglyox",
+        "BIACET": "j_bi acet",
+        "CH3OOH": "j_ch3ooh",
+        "CH3NO3": "j_ch3no3",
+        "IC3H7NO3": "j_ic3h7no3",
+        "NC3H7NO3": "j_nc3h7no3",
+        "TC4H9NO3": "j_tc4h9no3",
+        "NOA": "j_noa",
+        "CH3ONO": "j_ch3ono",
     }
 
     # Species to constrain to observations at each timestep.
@@ -168,7 +167,6 @@ class ChamberEnvironment(EnvironmentModel):
 
         # Populated in set_gas()
         self._photo_groups: dict[str, list[int]] = {}
-        self._j_base: dict[str, float] = {}
         self._j_interpolators: dict[str, interp1d] = {}
         self._unmapped_photo_indices: list[int] = []
         self._species_interpolators: dict[str, tuple] = {}
@@ -278,7 +276,7 @@ class ChamberEnvironment(EnvironmentModel):
         self._unmapped_photo_indices = []
 
         for idx, j_name in index_to_jname.items():
-            if j_name in self.J_NAME_TO_MAT_FIELD:
+            if j_name in self.J_NAME_TO_OBS_KEY:
                 if j_name not in self._photo_groups:
                     self._photo_groups[j_name] = []
                 self._photo_groups[j_name].append(idx)
@@ -296,22 +294,11 @@ class ChamberEnvironment(EnvironmentModel):
             if idx not in index_to_jname:
                 self._unmapped_photo_indices.append(idx)
 
-        # Build J-value interpolators and base rates for each mapped group
-        self._j_base = {}
+        # Build J-value interpolators; rewrite rate params so k_intrinsic = 1.0
         self._j_interpolators = {}
 
         for j_name, indices in self._photo_groups.items():
-            obs_key, base_I, base_n = self.J_NAME_TO_MAT_FIELD[j_name]
-
-            # Compute base MCM rate at zenith=0
-            if base_I is not None and base_n is not None:
-                j_base = base_I * math.exp(-base_n)
-                self._j_base[j_name] = j_base
-            else:
-                # CH3ONO or other special cases: use first reaction's YAML params
-                r = gas.reaction(indices[0])
-                j_base = getattr(r.rate, 'l', 0.0) * math.exp(-getattr(r.rate, 'n', 0.0))
-                self._j_base[j_name] = j_base
+            obs_key = self.J_NAME_TO_OBS_KEY[j_name]
 
             # Build interpolator from obs_data
             if obs_key in self.obs_data:
@@ -321,10 +308,19 @@ class ChamberEnvironment(EnvironmentModel):
                         df_j["doy"], df_j["value"],
                         kind="linear", bounds_error=False, fill_value=0.0,
                     )
+                    # Rewrite rate params so k_intrinsic = l*exp(-n) = 1.0
+                    for idx in indices:
+                        r = gas.reaction(idx)
+                        r.rate.l = 1.0
+                        r.rate.n = 0.0
                 else:
                     print(f"[ChamberEnvironment] Warning: insufficient data for {obs_key}")
+                    for idx in indices:
+                        gas.set_multiplier(0.0, idx)
             else:
                 print(f"[ChamberEnvironment] Warning: {obs_key} not in obs_data")
+                for idx in indices:
+                    gas.set_multiplier(0.0, idx)
 
         # Disable unmapped photolysis reactions (no observed J-value)
         for idx in self._unmapped_photo_indices:
@@ -347,10 +343,9 @@ class ChamberEnvironment(EnvironmentModel):
         print(f"[ChamberEnvironment] Mapped to J-values: {total_mapped}")
         print(f"[ChamberEnvironment] Unmapped (disabled): {len(self._unmapped_photo_indices)}")
         for j_name, indices in sorted(self._photo_groups.items()):
-            obs_key = self.J_NAME_TO_MAT_FIELD[j_name][0]
-            j_base = self._j_base.get(j_name, 0.0)
+            obs_key = self.J_NAME_TO_OBS_KEY[j_name]
             has_data = "yes" if j_name in self._j_interpolators else "no"
-            print(f"[ChamberEnvironment]   {j_name}: {len(indices)} rxns, base={j_base:.4e}, data={has_data}")
+            print(f"[ChamberEnvironment]   {j_name}: {len(indices)} rxns, data={has_data}")
 
     def update(self, t: float, gas: ct.Solution):
         """Update gas state for the current simulation time.
