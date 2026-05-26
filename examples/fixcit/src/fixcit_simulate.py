@@ -157,11 +157,14 @@ def main():
     T_init = float(df_t.loc[idx_t, "value"]) + 273.15
     print(f"Initial temperature: {T_init:.2f} K")
 
-    # Monitor species (all species of interest)
-    monitor_names = list(SPECIES_MAP.values())
-    for sublist in SPECIES_SUM.values():
-        monitor_names.extend(sublist)
-    monitor_names = sorted(set(monitor_names))
+    # Monitor all species of interest (constrained + free-evolving)
+    monitor_names = sorted(set(
+        # Constrained species (will track observations exactly)
+        list(SPECIES_MAP.values()) +
+        # Free-evolving species (model-measurement comparison targets)
+        ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB",
+         "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH"]
+    ))
 
     # Output directory
     output_dir = Path(__file__).resolve().parent.parent / "results" / "sim_output"

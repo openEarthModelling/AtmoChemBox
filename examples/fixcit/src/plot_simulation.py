@@ -61,23 +61,23 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
     gs = GridSpec(6, 2, figure=fig, hspace=0.35, wspace=0.25)
 
     panels = {
-        "a": ("J_H2O2", None, "J$_{H2O2}$ (10$^{-4}$ s$^{-1}$)"),
-        "b": ("isoprene", "C5H8", "Isoprene (ppbv)"),
-        "c": ("hcho", "HCHO", "HCHO (ppbv)"),
-        "d": ("iepox", "IEPOX_sum", "IEPOX (ppbv)"),
-        "e": ("macr", "MACR", "MACR (ppbv)"),
-        "f": ("oh", "OH", "OH (10$^6$ cm$^{-3}$)"),
-        "g": ("no", "NO", "NO (ppbv)"),
-        "h": ("o3", "O3", "O$_3$ (ppbv)"),
-        "i": ("isopooh", "ISOPOOH_sum", "ISOPOOH (ppbv)"),
-        "j": ("hac", "ACETOL", "HAC (ppbv)"),
-        "k": ("mvk", "MVK", "MVK (ppbv)"),
-        "l": ("ho2", "HO2", "HO$_2$ (pptv)"),
+        "a": ("j_h2o2", None, "J$_{H2O2}$ (10$^{-4}$ s$^{-1}$)", "jvalue"),
+        "b": ("isoprene", "C5H8", "Isoprene (ppbv)", "constrained"),
+        "c": ("hcho", "HCHO", "HCHO (ppbv)", "constrained"),
+        "d": ("iepox", "IEPOX_sum", "IEPOX (ppbv)", "free"),
+        "e": ("macr", "MACR", "MACR (ppbv)", "constrained"),
+        "f": ("oh", "OH", "OH (10$^6$ cm$^{-3}$)", "constrained"),
+        "g": ("no", "NO", "NO (ppbv)", "constrained"),
+        "h": ("o3", "O3", "O$_3$ (ppbv)", "constrained"),
+        "i": ("isopooh", "ISOPOOH_sum", "ISOPOOH (ppbv)", "free"),
+        "j": ("hac", "ACETOL", "HAC (ppbv)", "constrained"),
+        "k": ("mvk", "MVK", "MVK (ppbv)", "constrained"),
+        "l": ("ho2", "HO2", "HO$_2$ (pptv)", "constrained"),
     }
 
     xlim = (22.0, 22.25)
 
-    for i, (label, (obs_key, sim_col, ylabel)) in enumerate(panels.items()):
+    for i, (label, (obs_key, sim_col, ylabel, status)) in enumerate(panels.items()):
         row = i // 2
         col = i % 2
         ax = fig.add_subplot(gs[row, col])
@@ -119,7 +119,8 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
 
         ax.set_ylabel(ylabel, fontsize=9)
         ax.set_xlim(xlim)
-        ax.set_title(f"({label})", loc="left", fontweight="bold", fontsize=10)
+        status_label = {"constrained": " [constrained]", "free": " [free]", "jvalue": ""}.get(status, "")
+        ax.set_title(f"({label}){status_label}", loc="left", fontweight="bold", fontsize=10)
         ax.tick_params(labelsize=8)
         ax.grid(True, linestyle="--", alpha=0.4)
 
@@ -130,8 +131,8 @@ def plot_comparison(obs_data: dict, df_sim: pd.DataFrame, output_path: str = "si
             ax.set_xlabel("Day of year", fontsize=9)
 
     fig.suptitle(
-        "FIXCIT d789025 — Simulation (red) vs Observations (gray)",
-        fontsize=14,
+        "FIXCIT d789025 — Simulation (red) vs Observations (gray)\n[free] = model prediction, [constrained] = forced to obs",
+        fontsize=13,
         y=0.995,
     )
 
