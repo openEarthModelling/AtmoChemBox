@@ -375,35 +375,53 @@ class ChamberEnvironment(EnvironmentModel):
             X[idx_h2o] = X_h2o
             gas.X = X
 
-        # --- Photolysis: time-series J-values for each mapped group ---
-        # Reference multiplier from H2O2 for species with zero observations
-        ref_j_name = 'H2O2'
-        ref_multiplier = 0.0
-        if ref_j_name in self._j_interpolators:
-            j_obs_ref = max(0.0, float(self._j_interpolators[ref_j_name](current_doy)))
-            j_base_ref = self._j_base.get(ref_j_name, 0.0)
-            ref_multiplier = j_obs_ref / j_base_ref if j_base_ref > 0 else 0.0
+        # --- Constrained species: reset to interpolated observations ---
+        if self._constrained_indices:
+            X = gas.X.copy()
+            for obs_key, sp_idx in self._constrained_indices.items():
+                if obs_key not in self._species_interpolators:
+                    continue
+                interp_fn, unit, floor_ppbv = self._species_interpolators[obs_key]
+                val = float(interp_fn(current_doy))
 
+                # Unit conversion to mole fraction
+                if unit == "ppbv":
+                    mf = val * 1e-9
+                elif unit == "pptv":
+                    mf = val * 1e-12
+                else:
+                    mf = max(0.0, val)  # direct mixing ratio (e.g. H2O)
+
+                # Apply floor (for radicals like OH, HO2)
+                if floor_ppbv > 0 and mf < floor_ppbv * 1e-9:
+                    mf = floor_ppbv * 1e-9
+                elif mf < 0:
+                    mf = 0.0
+
+                X[sp_idx] = mf
+
+            # Renormalize: scale unconstrained species to fill remaining space
+            constrained_sum = sum(X[idx] for idx in self._constrained_indices.values())
+            unconstrained_sum = X.sum() - constrained_sum
+            if unconstrained_sum > 0 and constrained_sum < 1.0:
+                scale = (1.0 - constrained_sum) / unconstrained_sum
+                constrained_set = set(self._constrained_indices.values())
+                for i in range(len(X)):
+                    if i not in constrained_set:
+                        X[i] *= scale
+            gas.X = X
+            self._state_modified = True
+
+        # --- Photolysis: directly set J-values from observations ---
         for j_name, indices in self._photo_groups.items():
             if j_name in self._j_interpolators:
                 j_obs = max(0.0, float(self._j_interpolators[j_name](current_doy)))
-                j_base = self._j_base.get(j_name, 0.0)
-                if j_obs > 0:
-                    multiplier = j_obs / j_base if j_base > 0 else 0.0
-                elif ref_multiplier > 0:
-                    multiplier = ref_multiplier
-                else:
-                    multiplier = 0.0
-            elif ref_multiplier > 0:
-                multiplier = ref_multiplier
             else:
-                multiplier = 0.0
-
+                j_obs = 0.0
             for idx in indices:
-                gas.set_multiplier(multiplier, idx)
+                gas.set_multiplier(j_obs, idx)
 
-        for idx in self._unmapped_photo_indices:
-            gas.set_multiplier(ref_multiplier if ref_multiplier > 0 else 0.0, idx)
+        # Unmapped photolysis stays disabled (set in set_gas)
 
         # --- Dilution (first-order loss for trace species) ---
         if self._kdil > 0:
