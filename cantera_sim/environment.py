@@ -375,43 +375,6 @@ class ChamberEnvironment(EnvironmentModel):
             X[idx_h2o] = X_h2o
             gas.X = X
 
-        # --- Constrained species: reset to interpolated observations ---
-        if self._constrained_indices:
-            X = gas.X.copy()
-            for obs_key, sp_idx in self._constrained_indices.items():
-                if obs_key not in self._species_interpolators:
-                    continue
-                interp_fn, unit, floor_ppbv = self._species_interpolators[obs_key]
-                val = float(interp_fn(current_doy))
-
-                # Unit conversion to mole fraction
-                if unit == "ppbv":
-                    mf = val * 1e-9
-                elif unit == "pptv":
-                    mf = val * 1e-12
-                else:
-                    mf = max(0.0, val)  # direct mixing ratio (e.g. H2O)
-
-                # Apply floor (for radicals like OH, HO2)
-                if floor_ppbv > 0 and mf < floor_ppbv * 1e-9:
-                    mf = floor_ppbv * 1e-9
-                elif mf < 0:
-                    mf = 0.0
-
-                X[sp_idx] = mf
-
-            # Renormalize: scale unconstrained species to fill remaining space
-            constrained_sum = sum(X[idx] for idx in self._constrained_indices.values())
-            unconstrained_sum = X.sum() - constrained_sum
-            if unconstrained_sum > 0 and constrained_sum < 1.0:
-                scale = (1.0 - constrained_sum) / unconstrained_sum
-                constrained_set = set(self._constrained_indices.values())
-                for i in range(len(X)):
-                    if i not in constrained_set:
-                        X[i] *= scale
-            gas.X = X
-            self._state_modified = True
-
         # --- Photolysis: directly set J-values from observations ---
         for j_name, indices in self._photo_groups.items():
             if j_name in self._j_interpolators:
@@ -454,39 +417,3 @@ class ChamberEnvironment(EnvironmentModel):
             if modified:
                 gas.X = X
                 self._state_modified = True
-
-    def apply_species_constraints(self, t: float, gas: ct.Solution):
-        """Re-apply species constraints after chemistry integration.
-
-        Called after sim.advance() to override post-chemistry values for
-        constrained species with interpolated observations.
-        """
-        if not self._constrained_indices:
-            return
-        current_doy = self.t_start_doy + t / 86400.0
-        X = gas.X.copy()
-        for obs_key, sp_idx in self._constrained_indices.items():
-            if obs_key not in self._species_interpolators:
-                continue
-            interp_fn, unit, floor_ppbv = self._species_interpolators[obs_key]
-            val = float(interp_fn(current_doy))
-            if unit == "ppbv":
-                mf = val * 1e-9
-            elif unit == "pptv":
-                mf = val * 1e-12
-            else:
-                mf = max(0.0, val)
-            if floor_ppbv > 0 and mf < floor_ppbv * 1e-9:
-                mf = floor_ppbv * 1e-9
-            elif mf < 0:
-                mf = 0.0
-            X[sp_idx] = mf
-        constrained_sum = sum(X[idx] for idx in self._constrained_indices.values())
-        unconstrained_sum = X.sum() - constrained_sum
-        if unconstrained_sum > 0 and constrained_sum < 1.0:
-            scale = (1.0 - constrained_sum) / unconstrained_sum
-            constrained_set = set(self._constrained_indices.values())
-            for i in range(len(X)):
-                if i not in constrained_set:
-                    X[i] *= scale
-        gas.X = X
