@@ -19,8 +19,7 @@ from cantera_sim.simulator import CanteraSimulator
 from cantera_sim.environment import ChamberEnvironment
 from cantera_sim.config import GenericConfig
 
-from data_extractor import extract_figure4_data
-from mat_loader import get_experiment_bounds
+from data_extractor import load_from_wide_csv, get_experiment_bounds_from_csv
 
 
 # Path to the MCM mechanism file (relative to this script)
@@ -68,7 +67,7 @@ def _convert_to_mole_fraction(value: float, unit: str, M_air: float) -> float:
 def _get_unit(species_key: str) -> str:
     """Infer unit from species key."""
     if species_key == "oh":
-        return "1e6_cm-3"
+        return "pptv"
     elif species_key in ("ho2", "h2o2"):
         return "pptv"
     else:
@@ -127,17 +126,22 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
             wv = 0.0
         X_init["H2O"] = wv
 
+    # HONO: not measured, set to typical chamber value (0.1 ppbv)
+    # This is the primary OH source via HONO + hv -> OH + NO
+    if "HONO" in gas.species_names:
+        X_init["HONO"] = 0.1e-9
+
     return X_init
 
 
 def main():
     # Load observational data
-    print("Loading observational data...")
-    obs_data = extract_figure4_data()
+    print("Loading observational data from wide CSV...")
+    obs_data = load_from_wide_csv()
 
-    # Get experiment bounds (Exp 8 = Figure 4)
-    bounds = get_experiment_bounds()
-    experiment_idx = 8
+    # Get experiment bounds (Exp 14 = Figure 2, Twenty-eight January moderate-NOx)
+    bounds = get_experiment_bounds_from_csv()
+    experiment_idx = 14
     t_start_doy, t_end_doy = bounds[experiment_idx - 1]
     exp_duration = (t_end_doy - t_start_doy) * 86400.0
 
