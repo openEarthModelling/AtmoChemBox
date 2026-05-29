@@ -5,9 +5,17 @@ Single continuous simulation for FIXCIT chamber experiments:
 - Initialize once from observations at experiment start
 - Run freely for the entire experiment duration
 - T, H2O, J-values, dilution, IEPOX wall loss applied each step
+
+Usage:
+    python fixcit_simulate.py                    # default: mcm_isoprene_ch3ono.yaml
+    python fixcit_simulate.py --mech fzj         # use mcm_isoprene_fzj.yaml
+    python fixcit_simulate.py --mech fzj_cit     # use mcm_isoprene_fzj_cit.yaml
+    python fixcit_simulate.py --mech noisom      # use mcm_isoprene_noisom.yaml
+    python fixcit_simulate.py --mech path/to/custom.yaml
 """
 
 import sys
+import argparse
 from pathlib import Path
 
 # Add repo root to path for imports
@@ -22,8 +30,16 @@ from cantera_sim.config import GenericConfig
 from data_extractor import load_from_wide_csv, get_experiment_bounds_from_csv
 
 
-# Path to the MCM mechanism file (relative to this script)
-MECH_PATH = Path(__file__).resolve().parents[2] / "mcm" / "mcm_isoprene_ch3ono.yaml"
+# Default path to the MCM mechanism file (relative to this script)
+MECH_DIR = Path(__file__).resolve().parents[2] / "mcm"
+DEFAULT_MECH = MECH_DIR / "mcm_isoprene_ch3ono.yaml"
+
+MECH_ALIASES = {
+    "ch3ono": MECH_DIR / "mcm_isoprene_ch3ono.yaml",
+    "fzj": MECH_DIR / "mcm_isoprene_fzj.yaml",
+    "fzj_cit": MECH_DIR / "mcm_isoprene_fzj_cit.yaml",
+    "noisom": MECH_DIR / "mcm_isoprene_noisom.yaml",
+}
 
 
 # --- Species mapping: observation name -> MCM name ---
@@ -40,6 +56,35 @@ SPECIES_MAP = {
     "no2": "NO2",
     "h2o2": "H2O2",
     "ch3ono": "CH3ONO",
+}
+
+# Species observed in FIXCIT data — initialized at experiment start (InitOnly mode)
+# Format: obs_data_key -> (MCM_species_name, unit, floor_value)
+OBSERVED_SPECIES = {
+    "no":         ("NO",       "ppbv", 0.0),
+    "no2":        ("NO2",      "ppbv", 0.0),
+    "o3":         ("O3",       "ppbv", 0.0),
+    "co":         ("CO",       "ppbv", 0.0),
+    "h2o2":       ("H2O2",     "pptv", 0.0),
+    "hno3":       ("HNO3",     "ppbv", 0.0),
+    "pna":        ("HO2NO2",   "ppbv", 0.0),
+    "oh":         ("OH",       "pptv", 1e-5),
+    "ho2":        ("HO2",      "pptv", 1e-5),
+    "isoprene":   ("C5H8",     "ppbv", 0.0),
+    "hcho":       ("HCHO",     "ppbv", 0.0),
+    "mvk":        ("MVK",      "ppbv", 0.0),
+    "macr":       ("MACR",     "ppbv", 0.0),
+    "ch3ooh":     ("CH3OOH",   "ppbv", 0.0),
+    "acetic":     ("CH3CO2H",  "ppbv", 0.0),
+    "hcooh":      ("HCOOH",    "ppbv", 0.0),
+    "mglyox":     ("MGLYOX",   "ppbv", 0.0),
+    "hac":        ("ACETOL",   "ppbv", 0.0),
+}
+
+# Species injected/filled during experiment — constrained per-step
+# Format: obs_data_key -> (MCM_species_name, unit, floor_value)
+INJECTED_SPECIES = {
+    "ch3ono":     ("CH3ONO",   "ppbv", 0.0),
 }
 
 # Species that need summation of multiple MCM species
@@ -135,8 +180,46 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="FIXCIT chamber simulation")
+    parser.add_argument(
+        "--mech", default="ch3ono",
+        help="Mechanism to use: ch3ono, fzj, fzj_cit, noisom, or a path to a YAML file"
+    )
+    parser.add_argument(
+        "--mode", choices=["per_step", "init_only"], default="per_step",
+        help=(
+            "Constraint mode: per_step (default) resets species to observations every timestep; "
+            "init_only initializes all observed species at experiment start then lets them evolve freely"
+        )
+    )
+    parser.add_argument(
+        "--output-dir", default=None,
+        help="Output directory (default: results/sim_OUTPUTNAME)"
+    )
+    args = parser.parse_args()
+
+    # Resolve mechanism path
+    if args.mech in MECH_ALIASES:
+        mech_path = MECH_ALIASES[args.mech]
+        mech_name = args.mech
+    else:
+        mech_path = Path(args.mech).resolve()
+        mech_name = mech_path.stem
+
+    if not mech_path.exists():
+        raise FileNotFoundError(f"Mechanism file not found: {mech_path}")
+
+    print(f"Mechanism: {mech_name}")
+    print(f"  Path: {mech_path}")
+
+    # Output directory
+    if args.output_dir:
+        output_dir = Path(args.output_dir)
+    else:
+        output_dir = Path(__file__).resolve().parent.parent / "results" / f"sim_{mech_name}"
+
     # Load observational data
-    print("Loading observational data from wide CSV...")
+    print("\nLoading observational data from wide CSV...")
     obs_data = load_from_wide_csv()
 
     # Get experiment bounds (Exp 14 = Figure 2, Twenty-eight January moderate-NOx)
@@ -150,7 +233,7 @@ def main():
     # Pre-load mechanism
     print("\nLoading mechanism...")
     import custom_rates.generic  # noqa: F401
-    gas_template = ct.Solution(str(MECH_PATH))
+    gas_template = ct.Solution(str(mech_path))
 
     # Build initial conditions at experiment start
     X_init = build_initial_conditions(obs_data, gas_template, t_start_doy)
@@ -171,12 +254,9 @@ def main():
          "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH"]
     ))
 
-    # Output directory
-    output_dir = Path(__file__).resolve().parent.parent / "results" / "sim_output"
-
     # Build config — single continuous run
     cfg = GenericConfig({
-        'yaml_file': str(MECH_PATH),
+        'yaml_file': str(mech_path),
         'output_dir': str(output_dir),
         'custom_rates_module': 'custom_rates',
         'T': T_init,
@@ -185,7 +265,7 @@ def main():
         't_start': 0.0,
         't_end': exp_duration,
         'dt_output': 60.0,
-        'dt_step': 60.0,
+        'dt_step': 10.0,
         'linear_solver': 'DENSE',
         'rtol': 1e-8,
         'atol': 1e-15,
@@ -202,7 +282,18 @@ def main():
         'output_files': {'selected_species': 'selected_species_concentrations.csv'},
     })
 
-    # Build environment (T, H2O, J-values, dilution, wall loss)
+    # Configure constraint mode
+    if args.mode == "per_step":
+        init_species = {}
+        constrained_species = {**OBSERVED_SPECIES, **INJECTED_SPECIES}
+        print(f"Mode: per_step — constraining {len(constrained_species)} species every timestep")
+    else:
+        init_species = OBSERVED_SPECIES
+        constrained_species = INJECTED_SPECIES
+        print(f"Mode: init_only — initializing {len(init_species)} species at start, "
+              f"per-step constraining {len(constrained_species)} injected species")
+
+    # Build environment (T, H2O, J-values, optional per-step constraints, dilution, wall loss)
     env = ChamberEnvironment(
         obs_data=obs_data,
         t_start_doy=t_start_doy,
@@ -210,6 +301,8 @@ def main():
         kdil=1.0 / (24.0 * 3600.0),
         dt_step=60.0,
         wall_loss_iepox=True,
+        init_species=init_species,
+        constrained_species=constrained_species,
     )
 
     # Run simulation

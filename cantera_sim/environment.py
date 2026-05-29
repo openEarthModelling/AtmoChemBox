@@ -123,30 +123,6 @@ class ChamberEnvironment(EnvironmentModel):
         "CH3ONO": "j_ch3ono",
     }
 
-    # Species to constrain to observations at each timestep.
-    # Format: obs_data_key -> (MCM_species_name, unit, floor)
-    # floor_ppbv: minimum value (replaces negatives). 0 = no floor.
-    CONSTRAINED_SPECIES = {
-        "no": ("NO", "ppbv", 0.0),
-        "no2": ("NO2", "ppbv", 0.0),
-        "o3": ("O3", "ppbv", 0.0),
-        "co": ("CO", "ppbv", 0.0),
-        "h2o2": ("H2O2", "pptv", 0.0),
-        "hno3": ("HNO3", "ppbv", 0.0),
-        "pna": ("HO2NO2", "ppbv", 0.0),
-        "oh": ("OH", "pptv", 1e-5),
-        "ho2": ("HO2", "pptv", 1e-5),
-        "isoprene": ("C5H8", "ppbv", 0.0),
-        "hcho": ("HCHO", "ppbv", 0.0),
-        "mvk": ("MVK", "ppbv", 0.0),
-        "macr": ("MACR", "ppbv", 0.0),
-        "ch3ooh": ("CH3OOH", "ppbv", 0.0),
-        "acetic": ("CH3CO2H", "ppbv", 0.0),
-        "hcooh": ("HCOOH", "ppbv", 0.0),
-        "mglyox": ("MGLYOX", "ppbv", 0.0),
-        "hac": ("ACETOL", "ppbv", 0.0),
-    }
-
     def __init__(
         self,
         obs_data: dict[str, pd.DataFrame],
@@ -156,7 +132,23 @@ class ChamberEnvironment(EnvironmentModel):
         dt_step: float = 60.0,
         wall_loss_iepox: bool = True,
         custom_rates_module=None,
+        init_species: dict[str, tuple[str, str, float]] | None = None,
+        constrained_species: dict[str, tuple[str, str, float]] | None = None,
     ):
+        """
+        Args:
+            obs_data: Observational data dict.
+            t_start_doy: Experiment start DOY.
+            t_end_doy: Experiment end DOY.
+            kdil: Dilution rate (s^-1).
+            dt_step: Timestep for dilution / wall loss (s).
+            wall_loss_iepox: Enable IEPOX wall loss.
+            custom_rates_module: Custom rates module.
+            init_species: Species to initialize from observations at experiment start only.
+                Format: obs_data_key -> (MCM_species_name, unit, floor).
+            constrained_species: Species to constrain per-step throughout the simulation.
+                Format: obs_data_key -> (MCM_species_name, unit, floor).
+        """
         self.t_start_doy = t_start_doy
         self.t_end_doy = t_end_doy
         self.obs_data = obs_data
@@ -164,6 +156,8 @@ class ChamberEnvironment(EnvironmentModel):
         self._kdil = kdil
         self._dt_step = dt_step
         self._wall_loss_iepox = wall_loss_iepox
+        self._init_species = init_species or {}
+        self._constrained_species = constrained_species or {}
 
         # Populated in set_gas()
         self._photo_groups: dict[str, list[int]] = {}
@@ -199,8 +193,9 @@ class ChamberEnvironment(EnvironmentModel):
             kind="linear", bounds_error=False, fill_value="extrapolate",  # type: ignore[arg-type]
         )
 
-        # --- Constrained species interpolators ---
-        for obs_key, (mcm_name, unit, floor) in self.CONSTRAINED_SPECIES.items():
+        # --- Species interpolators (for init + per-step constraints) ---
+        all_species = {**self._init_species, **self._constrained_species}
+        for obs_key, (mcm_name, unit, floor) in all_species.items():
             if obs_key in self.obs_data:
                 df_s = self.obs_data[obs_key].dropna()
                 if len(df_s) > 1:
@@ -213,9 +208,9 @@ class ChamberEnvironment(EnvironmentModel):
                         floor,
                     )
                 else:
-                    print(f"[ChamberEnvironment] Warning: insufficient data for constrained species {obs_key}")
+                    print(f"[ChamberEnvironment] Warning: insufficient data for species {obs_key}")
             else:
-                print(f"[ChamberEnvironment] Warning: constrained species {obs_key} not in obs_data")
+                print(f"[ChamberEnvironment] Warning: species {obs_key} not in obs_data")
 
     def _parse_photolysis_jnames(self, gas: ct.Solution) -> dict[int, str]:
         """Parse YAML source to map reaction index -> j_name from comments."""
@@ -328,13 +323,13 @@ class ChamberEnvironment(EnvironmentModel):
 
         # --- Constrained species index mapping ---
         self._constrained_indices = {}
-        for obs_key, (mcm_name, unit, floor) in self.CONSTRAINED_SPECIES.items():
+        for obs_key, (mcm_name, unit, floor) in self._constrained_species.items():
             if mcm_name in gas.species_names and obs_key in self._species_interpolators:
                 self._constrained_indices[obs_key] = gas.species_index(mcm_name)
 
-        print(f"[ChamberEnvironment] Constrained species: {len(self._constrained_indices)}/{len(self.CONSTRAINED_SPECIES)}")
+        print(f"[ChamberEnvironment] Per-step constrained species: {len(self._constrained_indices)}/{len(self._constrained_species)}")
         for obs_key, idx in sorted(self._constrained_indices.items()):
-            mcm_name = self.CONSTRAINED_SPECIES[obs_key][0]
+            mcm_name = self._constrained_species[obs_key][0]
             print(f"[ChamberEnvironment]   {obs_key} -> {mcm_name} (index {idx})")
 
         # Summary
@@ -347,10 +342,37 @@ class ChamberEnvironment(EnvironmentModel):
             has_data = "yes" if j_name in self._j_interpolators else "no"
             print(f"[ChamberEnvironment]   {j_name}: {len(indices)} rxns, data={has_data}")
 
+    def _apply_constraints(self, current_doy: float, gas: ct.Solution):
+        """Apply per-step constraints for species in self._constrained_species."""
+        if not self._constrained_species:
+            return
+
+        X = gas.X
+        modified = False
+        for obs_key in self._constrained_species:
+            if obs_key not in self._constrained_indices:
+                continue
+            if obs_key not in self._species_interpolators:
+                continue
+            interp, unit, floor = self._species_interpolators[obs_key]
+            value = float(interp(current_doy))
+            if value < floor:
+                value = floor
+            if unit == "pptv":
+                mf = value * 1e-12
+            else:
+                mf = value * 1e-9
+            idx = self._constrained_indices[obs_key]
+            X[idx] = mf
+            modified = True
+        if modified:
+            gas.X = X
+            self._state_modified = True
+
     def update(self, t: float, gas: ct.Solution):
         """Update gas state for the current simulation time.
 
-        Applies: T, H2O, J-values, dilution, IEPOX wall loss.
+        Applies: T, H2O, J-values, optional per-step constraints, dilution, IEPOX wall loss.
         Sets self._state_modified = True if gas.X or gas.TP changed
         (caller must sync reactor and reinitialize solver).
         """
@@ -385,6 +407,17 @@ class ChamberEnvironment(EnvironmentModel):
                 gas.set_multiplier(j_obs, idx)
 
         # Unmapped photolysis stays disabled (set in set_gas)
+
+        # --- Per-step constrained species ---
+        self._apply_constraints(current_doy, gas)
+
+        # --- HONO constraint (wall source proxy, fixed 0.1 ppbv) ---
+        if 'HONO' in gas.species_names:
+            idx_hono = gas.species_index('HONO')
+            X = gas.X
+            X[idx_hono] = 0.1e-9
+            gas.X = X
+            self._state_modified = True
 
         # --- Dilution (first-order loss for trace species) ---
         if self._kdil > 0:
