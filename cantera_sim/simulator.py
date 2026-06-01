@@ -195,6 +195,10 @@ class CanteraSimulator:
                 t = t_next_internal
             
             t = next_output_time
+            self._update_env(t)
+            if self.env and getattr(self.env, '_state_modified', False):
+                self.reactor.syncState()
+                self.sim.reinitialize()
             self._capture_state(t)
             if t % 3600 == 0:
                 print(f"  t = {t/3600:.1f} h")
