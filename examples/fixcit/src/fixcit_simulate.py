@@ -81,6 +81,17 @@ OBSERVED_SPECIES = {
     "hac":        ("ACETOL",   "ppbv", 0.0),
 }
 
+# Environment species: define the oxidant regime, must be constrained every timestep.
+# Without per-step constraint, NO is consumed by RO2+NO and NO+O3 within hours,
+# causing NOx collapse → HO2 accumulation → H2O2 explosion → wrong product distribution.
+# NO2 and O3 are similarly critical: they control the NOx-Ox photochemical steady state.
+ENVIRONMENT_SPECIES = {
+    "no":         ("NO",       "ppbv", 0.0),
+    "no2":        ("NO2",      "ppbv", 0.0),
+    "o3":         ("O3",       "ppbv", 0.0),
+    "h2o2":       ("H2O2",     "pptv", 0.0),
+}
+
 # Species injected/filled during experiment — constrained per-step
 # Format: obs_data_key -> (MCM_species_name, unit, floor_value)
 INJECTED_SPECIES = {
@@ -92,6 +103,82 @@ SPECIES_SUM = {
     "iepox": ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"],
     "isopooh": ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"],
 }
+
+
+# Key reactions to monitor for ROP debugging (verified against Cantera internal representation)
+MONITOR_REACTIONS = [
+    # === H2O2 formation (HO2 self-reaction, 4 channels) ===
+    "H2O + 2 HO2 + M => H2O + H2O2 + M",   # H2O-enhanced three-body
+    "2 HO2 + M => H2O2 + M",                 # M-enhanced three-body
+    "2 HO2 + H2O => H2O2 + H2O",             # H2O-catalyzed Arrhenius
+    "2 HO2 => H2O2",                          # pure Arrhenius
+    # === H2O2 loss ===
+    "H2O2 + OH => HO2",
+    # === CH3OOH formation (2 channels, duplicate) ===
+    "CH3O2 + HO2 => CH3OOH",
+    # === ISOPOOH formation (5 primary + 2 cis-isomer) ===
+    "HO2 + ISOPAO2 => ISOPAOOH",
+    "HO2 + ISOPBO2 => ISOPBOOH",
+    "HO2 + ISOPCO2 => ISOPCOOH",
+    "HO2 + ISOPDO2 => ISOPDOOH",
+    "HO2 + NISOPO2 => NISOPOOH",
+    "CISOPAO2 + HO2 => ISOPAOOH",
+    "CISOPCO2 + HO2 => ISOPCOOH",
+    # === Isoprene + OH initial oxidation (7 channels) ===
+    "C5H8 + OH => CISOPA",
+    "C5H8 + OH => TISOPA",
+    "C5H8 + OH => CISOPC",
+    "C5H8 + OH => TISOPC",
+    "C5H8 + OH => HO2 + PE4E2CO",
+    "C5H8 + OH => HO2 + ME3BU3ECHO",
+    "C5H8 + OH => ISOP34O2",
+    # === HO2 + NO cycle ===
+    "HO2 + NO => NO2 + OH",
+    # === CH3ONO photolysis ===
+    "CH3ONO => HCHO + HO2 + NO",
+    # === ISOPAO2: ALL consumption channels ===
+    "ISOPAO2 + NO => ISOPAO + NO2",
+    "ISOPAO2 + NO => ISOPANO3",
+    "HO2 + ISOPAO2 => ISOPAOOH",
+    "ISOPAO2 + M => ISOPAO + M",             # thermal decomposition → alkoxy
+    "ISOPAO2 + M => HC4ACHO + M",            # thermal → aldehyde
+    "ISOPAO2 + M => ISOPAOH + M",            # thermal → hydroxy
+    "ISOPAO2 => TISOPA",                     # unimolecular isomerization
+    # === ISOPBO2: ALL consumption channels ===
+    "ISOPBO2 + NO => ISOPBO + NO2",
+    "ISOPBO2 + NO => ISOPBNO3",
+    "HO2 + ISOPBO2 => ISOPBOOH",
+    "ISOPBO2 + M => ISOPBO + M",             # thermal decomposition → alkoxy
+    "ISOPBO2 + M => ISOPBOH + M",            # thermal → hydroxy alkoxy
+    "ISOPBO2 => CISOPA",                     # unimolecular isomerization
+    "ISOPBO2 => TISOPA",                     # unimolecular isomerization
+    "ISOPBO2 => HCHO + MVK + OH",           # direct MVK channel
+    # === ISOPCO2: ALL consumption channels ===
+    "ISOPCO2 + NO => CISOPCO + NO2",
+    "ISOPCO2 + NO => ISOPCNO3",
+    "HO2 + ISOPCO2 => ISOPCOOH",
+    "ISOPCO2 + M => CISOPCO + M",
+    "ISOPCO2 + M => HC4CCHO + M",
+    "ISOPCO2 + M => ISOPAOH + M",
+    "ISOPCO2 => TISOPC",
+    # === ISOPDO2: ALL consumption channels ===
+    "ISOPDO2 + NO => ISOPDO + NO2",
+    "ISOPDO2 + NO => ISOPDNO3",
+    "HO2 + ISOPDO2 => ISOPDOOH",
+    "ISOPDO2 + M => ISOPDO + M",
+    "ISOPDO2 + M => ISOPDOH + M",
+    "ISOPDO2 + M => HCOC5 + M",
+    "ISOPDO2 => CISOPC",
+    "ISOPDO2 => TISOPC",
+    "ISOPDO2 => HCHO + MACR + OH",
+    # === NISOPO2: ALL consumption channels ===
+    "NISOPO2 + NO => NISOPO + NO2",
+    "NISOPO2 + NO => NISOPNO3",
+    "HO2 + NISOPO2 => NISOPOOH",
+    "NISOPO2 + M => NISOPO + M",
+    "NISOPO2 + M => NC4CHO + M",
+    "NISOPO2 + M => ISOPCNO3 + M",
+]
 
 
 def _convert_to_mole_fraction(value: float, unit: str, M_air: float) -> float:
@@ -171,10 +258,8 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
             wv = 0.0
         X_init["H2O"] = wv
 
-    # HONO: not measured, set to typical chamber value (0.1 ppbv)
-    # This is the primary OH source via HONO + hv -> OH + NO
-    if "HONO" in gas.species_names:
-        X_init["HONO"] = 0.1e-9
+    # HONO: FIXCIT did not inject HONO; let it evolve from chemistry (NO+OH)
+    # or remain at zero if not present in initial conditions
 
     return X_init
 
@@ -186,10 +271,13 @@ def main():
         help="Mechanism to use: ch3ono, fzj, fzj_cit, noisom, or a path to a YAML file"
     )
     parser.add_argument(
-        "--mode", choices=["per_step", "init_only"], default="per_step",
+        "--mode", choices=["per_step", "init_only", "hybrid"], default="hybrid",
         help=(
-            "Constraint mode: per_step (default) resets species to observations every timestep; "
-            "init_only initializes all observed species at experiment start then lets them evolve freely"
+            "Constraint mode: "
+            "per_step resets ALL observed species to observations every timestep; "
+            "init_only initializes all species at start then lets them evolve freely; "
+            "hybrid (default) constrains NO/NO2/O3/CH3ONO every timestep, "
+            "everything else is init_only (free evolution of products and radicals)"
         )
     )
     parser.add_argument(
@@ -246,12 +334,21 @@ def main():
     print(f"Initial temperature: {T_init:.2f} K")
 
     # Monitor all species of interest (constrained + free-evolving)
+    # Must include all species from SPECIES_MAP + summed species components
+    # so plot_simulation.py can compare every observed species
     monitor_names = sorted(set(
-        # Constrained species (will track observations exactly)
+        # All species mapped from observations
         list(SPECIES_MAP.values()) +
-        # Free-evolving species (model-measurement comparison targets)
-        ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB",
-         "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH"]
+        # IEPOX sum components
+        ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"] +
+        # ISOPOOH sum components
+        ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"] +
+        # Additional observed species not in SPECIES_MAP
+        ["CO", "HNO3", "HO2NO2", "CH3OOH", "CH3CO2H", "HCOOH", "MGLYOX"] +
+        # RO2 radicals for ROP budget analysis
+        ["ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2", "NISOPO2",
+         "CISOPAO2", "CISOPCO2", "ISOP34O2",
+         "CH3O2"] if True else []
     ))
 
     # Build config — single continuous run
@@ -273,13 +370,16 @@ def main():
         'output_index_mode': 'sequential',
         'X_init': X_init,
         'monitor_species_names': monitor_names,
-        'monitor_reaction_eqs': [],
+        'monitor_reaction_eqs': MONITOR_REACTIONS,
         'save_all_species': False,
         'save_selected_species': True,
         'save_all_rates': False,
-        'save_selected_rates': False,
+        'save_selected_rates': True,
         'save_photolysis_rates': False,
-        'output_files': {'selected_species': 'selected_species_concentrations.csv'},
+        'output_files': {
+            'selected_species': 'selected_species_concentrations.csv',
+            'selected_rates': 'selected_reaction_rates.csv',
+        },
     })
 
     # Configure constraint mode
@@ -287,6 +387,15 @@ def main():
         init_species = {}
         constrained_species = {**OBSERVED_SPECIES, **INJECTED_SPECIES}
         print(f"Mode: per_step — constraining {len(constrained_species)} species every timestep")
+    elif args.mode == "hybrid":
+        # NO/NO2/O3 define the oxidant regime → per-step constraint
+        # CH3ONO is injected → per-step constraint
+        # Products and radicals → init-only, free evolution
+        constrained_species = {**ENVIRONMENT_SPECIES, **INJECTED_SPECIES}
+        init_species = {k: v for k, v in OBSERVED_SPECIES.items() if k not in ENVIRONMENT_SPECIES}
+        print(f"Mode: hybrid — per-step constraining {len(constrained_species)} env+injected species "
+              f"({', '.join(constrained_species.keys())}), "
+              f"init-only {len(init_species)} product/radical species")
     else:
         init_species = OBSERVED_SPECIES
         constrained_species = INJECTED_SPECIES
