@@ -123,6 +123,21 @@ class ChamberEnvironment(EnvironmentModel):
         "CH3ONO": "j_ch3ono",
     }
 
+    # Primary photolysis reactants: only photolysis of these species are
+    # handled with observed J-values in chamber simulations.
+    # MCM groups many intermediate species under the same J-value (e.g.
+    # 139 different organic peroxides all use J_CH3OOH). In chamber
+    # conditions, only the primary species photolysis matters; intermediate
+    # photolysis is negligible and should be disabled.
+    PRIMARY_PHOTOLYSIS_REACTANTS = {
+        "O3", "H2O2", "NO2", "NO3", "HONO", "HNO3",
+        "HCHO", "CH3CHO", "CH3COCH3",
+        "CH3NO3", "CH3OOH", "CH3ONO",
+        "BIACET", "C3H7CHO", "C5HPALD1", "C5HPALD2",
+        "GLYOX", "IPRCHO", "MACR", "MEK", "MGLYOX", "MVK",
+        "NOA", "IC3H7NO3", "NC3H7NO3", "TC4H9NO3",
+    }
+
     def __init__(
         self,
         obs_data: dict[str, pd.DataFrame],
@@ -213,7 +228,13 @@ class ChamberEnvironment(EnvironmentModel):
                 print(f"[ChamberEnvironment] Warning: species {obs_key} not in obs_data")
 
     def _parse_photolysis_jnames(self, gas: ct.Solution) -> dict[int, str]:
-        """Parse YAML source to map reaction index -> j_name from comments."""
+        """Parse YAML source to map reaction index -> j_name from comments.
+
+        Only returns photolysis reactions whose reactant is in
+        PRIMARY_PHOTOLYSIS_REACTANTS. MCM groups many intermediates under
+        the same J-value (e.g. 139 species share J_CH3OOH); in chamber
+        simulations only the primary species photolysis should be handled.
+        """
         yaml_path = Path(gas.source)
         if not yaml_path.exists():
             print(f"[ChamberEnvironment] Warning: YAML source not found: {yaml_path}")
@@ -243,12 +264,14 @@ class ChamberEnvironment(EnvironmentModel):
                     if m and j_name is None:
                         j_name = m.group(1)
 
-                # Map by equation if we have a matching reaction in Cantera
+                # Only process if reactant is a primary photolysis species
                 if last_equation and j_name:
-                    for idx, r in enumerate(gas.reactions()):
-                        if r.equation == last_equation:
-                            index_to_jname[idx] = j_name
-                            break
+                    reactant = last_equation.split('=>')[0].strip().split('+')[0].strip()
+                    if reactant in self.PRIMARY_PHOTOLYSIS_REACTANTS:
+                        for idx, r in enumerate(gas.reactions()):
+                            if r.equation == last_equation:
+                                index_to_jname[idx] = j_name
+                                break
 
                 current_comments = []
                 last_equation = None
@@ -410,14 +433,6 @@ class ChamberEnvironment(EnvironmentModel):
 
         # --- Per-step constrained species ---
         self._apply_constraints(current_doy, gas)
-
-        # --- HONO constraint (wall source proxy, fixed 0.1 ppbv) ---
-        if 'HONO' in gas.species_names:
-            idx_hono = gas.species_index('HONO')
-            X = gas.X
-            X[idx_hono] = 0.1e-9
-            gas.X = X
-            self._state_modified = True
 
         # --- Dilution (first-order loss for trace species) ---
         if self._kdil > 0:
