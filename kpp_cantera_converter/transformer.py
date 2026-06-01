@@ -360,6 +360,8 @@ class KPPtoCanteraDictTransformer:
                          current_equation_str = f"{lhs} => {rhs}"
                     rc_copy['type'] = 'three-body'
                     rc_copy['efficiencies'] = self.non_ro2_efficiencies
+                    rc_copy['default-efficiency'] = 0.0
+                    rc_copy.pop('order', None)  # Let Cantera auto-detect for three-body
                     del rc_copy['is_ro2_reaction']
 
                 # Ensure negative A factors are at the top level for Cantera
