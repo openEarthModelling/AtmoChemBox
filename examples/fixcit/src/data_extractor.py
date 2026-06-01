@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from mat_loader import load_mat_data, load_metadata, load_wide_dataframe
+from mat_loader import FIELD_MAP, load_mat_data, load_metadata
 
 
 def extract_figure4_data(mat_path: Path | str | None = None) -> dict[str, pd.DataFrame]:
@@ -115,100 +115,80 @@ def export_to_csv(
 
 def export_wide_csv(
     mat_path: Path | str | None = None,
-    output_dir: Path | str | None = None,
-) -> tuple[Path, Path]:
-    """Export all main time series and metadata to CSV files.
+    output_path: Path | str | None = None,
+) -> Path:
+    """Export unified wide-format CSV with human-readable column names.
 
-    Produces:
-    - FIX_merge_clean_d789025.csv: Wide-format (11652 rows x 98 columns)
-    - FIX_merge_clean_metadata.csv: Experiment bounds and CH3ONO metadata
-
-    Args:
-        mat_path: Path to the .mat file. Defaults to DEFAULT_MAT_PATH.
-        output_dir: Output directory. Defaults to examples/fixcit/results/.
-
-    Returns:
-        Tuple of (main_csv_path, metadata_csv_path).
+    Columns are named ``<field>_<unit>`` (e.g. isoprene_ppbv, oh_pptv,
+    j_h2o2_s-1, temperature_degC).  The ``doy`` column has no unit suffix.
     """
-    if output_dir is None:
-        output_dir = Path(__file__).parent.parent / "results"
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    data = load_mat_data(mat_path)
 
-    # --- Wide time-series CSV ---
-    wide_df, units_map = load_wide_dataframe(mat_path)
+    doy = data["doy"]["value"].values
+    wide: dict[str, np.ndarray] = {}
 
-    header_lines = [
-        "# FIXCIT observational data - wide format",
-        "# Source: Brune et al. 2024 FIXCIT campaign",
-        f"# {wide_df.shape[0]} time points x {wide_df.shape[1]} fields",
-        "# Column units:",
-    ]
-    for col in wide_df.columns:
-        header_lines.append(f"#   {col}: {units_map[col]}")
+    for species_key, df in data.items():
+        if species_key == "doy":
+            continue
+        unit = FIELD_MAP[species_key][1]
+        col_name = species_key.replace(" ", "_")
+        if unit != "direct":
+            col_name = f"{col_name}_{unit}"
+        wide[col_name] = df["value"].values
 
-    main_path = output_dir / "FIX_merge_clean_d789025.csv"
-    with open(main_path, "w") as f:
-        f.write("\n".join(header_lines) + "\n")
-    wide_df.to_csv(main_path, mode="a", index=False, float_format="%.8e")
-    print(f"Exported wide CSV: {main_path} ({wide_df.shape[0]} rows x {wide_df.shape[1]} cols)")
+    wide_df = pd.DataFrame(wide, index=pd.Index(doy, name="doy")).reset_index()
 
-    # --- Metadata CSV ---
-    metadata = load_metadata(mat_path)
-    meta_path = output_dir / "FIX_merge_clean_metadata.csv"
+    if output_path is None:
+        output_path = Path(__file__).parent.parent / "output" / "d789025_wide.csv"
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    meta_rows = []
-    for i in range(len(metadata["t_start"])):
-        meta_rows.append({
-            "experiment": i + 1,
-            "t_start": metadata["t_start"][i],
-            "t_end": metadata["t_end"][i],
-        })
-    meta_df = pd.DataFrame(meta_rows)
+    wide_df.to_csv(output_path, index=False, float_format="%.6f")
+    print(f"Exported: {output_path} ({wide_df.shape[0]} rows x {wide_df.shape[1]} cols)")
+    return output_path
 
-    ch3ono_df = pd.DataFrame({
-        "ch3ono_addition": range(1, len(metadata["ch3ono_start"]) + 1),
-        "ch3ono_start": metadata["ch3ono_start"],
-        "ch3ono_end": metadata["ch3ono_end"],
-        "ch3ono_mr": metadata["ch3ono_mr"],
-    })
 
-    with open(meta_path, "w") as f:
-        f.write("# FIXCIT metadata\n")
-        f.write("# Experiment bounds (fractional day of year)\n")
-        meta_df.to_csv(f, index=False, float_format="%.8f")
-        f.write("\n# CH3ONO addition events\n")
-        ch3ono_df.to_csv(f, index=False, float_format="%.8f")
-    print(f"Exported metadata CSV: {meta_path}")
+WIDE_CSV = Path(__file__).parent.parent / "output" / "d789025_wide.csv"
+METADATA_CSV = Path(__file__).parent.parent / "results" / "reference" / "experiment_metadata.csv"
 
-    return main_path, meta_path
+
+def load_from_wide_csv(csv_path: Path | str | None = None) -> dict[str, pd.DataFrame]:
+    """Load wide-format CSV to dict of DataFrames (same format as load_mat_data)."""
+    if csv_path is None:
+        csv_path = WIDE_CSV
+    csv_path = Path(csv_path)
+
+    df = pd.read_csv(csv_path)
+
+    # Reverse map: column_name -> species_key
+    reverse_map: dict[str, str] = {}
+    for species_key, (_, unit) in FIELD_MAP.items():
+        col_name = species_key.replace(" ", "_")
+        if unit != "direct":
+            col_name = f"{col_name}_{unit}"
+        reverse_map[col_name] = species_key
+
+    doy = df["doy"].values
+    result: dict[str, pd.DataFrame] = {"doy": pd.DataFrame({"doy": doy, "value": doy})}
+    for col in df.columns:
+        if col == "doy":
+            continue
+        key = reverse_map.get(col, col)
+        result[key] = pd.DataFrame({"doy": doy, "value": df[col].values})
+
+    print(f"Loaded {len(result)} fields from {csv_path.name} ({len(df)} rows)")
+    return result
+
+
+def get_experiment_bounds_from_csv(csv_path: Path | str | None = None) -> list[tuple[float, float]]:
+    """Read experiment time bounds from metadata CSV."""
+    if csv_path is None:
+        csv_path = METADATA_CSV
+    csv_path = Path(csv_path)
+    df = pd.read_csv(csv_path)
+    return list(zip(df["t_start_doy"].tolist(), df["t_end_doy"].tolist()))
 
 
 if __name__ == "__main__":
-    data = extract_figure4_data()
-    for species_key, df in data.items():
-        doy_min = df["doy"].min()
-        doy_max = df["doy"].max()
-        print(
-            f"{species_key:12s}: rows={len(df):5d},  DOY range={doy_min:.4f} -- {doy_max:.4f}"
-        )
-
-    # Export raw and smoothed CSV files
-    output_dir = Path(__file__).parent.parent / "output"
-    export_to_csv(data, output_dir / "d789025_raw.csv")
-    smoothed = smooth_all_species(data, target_dt_sec=60.0)
-    export_to_csv(smoothed, output_dir / "d789025_smoothed.csv")
-
-    print("\n--- Smoothed data summary ---")
-    for species_key, df in smoothed.items():
-        doy_min = df["doy"].min()
-        doy_max = df["doy"].max()
-        print(
-            f"{species_key:12s}: rows={len(df):5d},  DOY range={doy_min:.4f} -- {doy_max:.4f}"
-        )
-
-    # Wide-format CSV export
-    print("\n--- Wide-format CSV export ---")
-    main_csv, meta_csv = export_wide_csv()
-    print(f"Main data: {main_csv}")
-    print(f"Metadata:  {meta_csv}")
+    csv_path = export_wide_csv()
+    print(f"\nDone. Output: {csv_path}")
