@@ -50,3 +50,6 @@ sim:
   save_selected_species: true
   save_photolysis_rates: false
   save_selected_rates: false
+
+plot: {}
+
