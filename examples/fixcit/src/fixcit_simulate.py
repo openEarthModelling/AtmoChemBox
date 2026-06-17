@@ -32,10 +32,20 @@ from data_extractor import load_from_wide_csv, get_experiment_bounds_from_csv
 
 # Default path to the MCM mechanism file (relative to this script)
 MECH_DIR = Path(__file__).resolve().parents[2] / "mcm"
-DEFAULT_MECH = MECH_DIR / "mcm_isoprene_ch3ono.yaml"
+DEFAULT_MECH = MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml"
 
 MECH_ALIASES = {
-    "ch3ono": MECH_DIR / "mcm_isoprene_ch3ono.yaml",
+    "ch3ono": MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml",
+    "ch3ono_0605": MECH_DIR / "mcm_export_0530_ch3ono_chamber_0605.yaml",
+    "sens50": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens50.yaml",
+    "sens20": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens20.yaml",
+    "sens0": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens0.yaml",
+    "kho2_3x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_kho2_3x.yaml",
+    "kho2_5x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_kho2_5x.yaml",
+    "ho2no2_3x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_3x.yaml",
+    "ho2no2_5x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_5x.yaml",
+    "combo": MECH_DIR / "mcm_export_0530_ch3ono_chamber_combo.yaml",
+    "ch3ono_zenith": MECH_DIR / "mcm_isoprene_ch3ono.yaml",
     "fzj": MECH_DIR / "mcm_isoprene_fzj.yaml",
     "fzj_cit": MECH_DIR / "mcm_isoprene_fzj_cit.yaml",
     "noisom": MECH_DIR / "mcm_isoprene_noisom.yaml",
