@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Generate §4.1 figures (4.1 Chapman SS, 4.2 Leighton, 4.3 diurnal)."""
+"""Generate §4.1 figures and export paired plotting-data CSVs to PAPER/figures/.
+
+Figures:
+  4.1  Chapman steady state — 20 initial values converge (constant SUN)
+  4.2  Instantaneous Leighton ratio under diurnal forcing (daytime only)
+  4.3  Diurnal O3 (linear axis)
+  4.4  Diurnal NO + NO2 (log axis)
+
+Run from the converter repo root:
+  python examples/small_strato/make_figures.py
+"""
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -7,69 +17,51 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from pathlib import Path
 
+from analytical import leighton_ratio  # co-located
+
 HERE = Path(__file__).resolve().parent
 FIG_OUT = Path("/home/zhangfan/Project/PAPER/figures")
 FIG_OUT.mkdir(parents=True, exist_ok=True)
 
-# rate constants (CGS, T=270 K)
-k1, k2, k3, k4 = 2.643e-10, 8.018e-17, 6.120e-4, 1.576e-15
-k8, k9, k10 = 6.062e-15, 1.069e-11, 1.289e-2
-SUN = 1.0
-
 SEC_PER_DAY = 86400.0
+DAYTIME_SUN_MIN = 0.1
+STYLE = "seaborn-v0_8-whitegrid"
 
 
-def _tail_mean(series, frac=0.1):
-    n = max(1, int(len(series) * frac))
-    return float(np.mean(series.iloc[-n:]))
+def _save_data(df, name):
+    df.to_csv(FIG_OUT / name, index=False)
 
 
 def fig_4_1_chapman_ss():
-    df = pd.read_csv(HERE / "out_run1_constant_chapman" / "all_species_concentrations.csv")
-    t_day = df["time"] / SEC_PER_DAY
-    O2 = _tail_mean(df["O2"])
-    O3_ss = SUN * np.sqrt(k1 * k2 * O2**2 / (k3 * k4))
-    fig, ax = plt.subplots(figsize=(6, 4))
-    ax.plot(t_day, df["O3"], label=r"$[\mathrm{O_3}]$ (AtmoCantera)")
-    ax.axhline(O3_ss, color="r", ls="--", label=rf"analytical $[\mathrm{{O_3}}]_{{ss}}={O3_ss:.2e}$")
-    ax.set_xlabel("Time (days)"); ax.set_ylabel(r"[O$_3$] (molec cm$^{-3}$)")
-    ax.set_title("Fig. 4.1  Pure Chapman, constant SUN — convergence to steady state")
-    ax.legend(); ax.grid(alpha=0.3)
-    fig.tight_layout(); fig.savefig(FIG_OUT / "fig_4_1_chapman_ss.pdf"); plt.close(fig)
+    ens = pd.read_csv(HERE / "out_chapman_ensemble" / "chapman_ensemble.csv")
+    t = ens["time_days"]
+    run_cols = [c for c in ens.columns if c.startswith("run_")]
+    O3_ss = float(ens["O3_ss"].iloc[0])
 
+    with plt.style.context(STYLE):
+        fig, ax = plt.subplots(figsize=(6.5, 4.2))
+        for c in run_cols:
+            ax.plot(t, ens[c], color="steelblue", alpha=0.55, lw=0.9)
+        ax.axhline(O3_ss, color="crimson", ls="--", lw=1.6,
+                   label=rf"analytical $[\mathrm{{O_3}}]_{{ss}}={O3_ss:.2e}$")
+        ax.set_yscale("log")
+        ax.set_xlabel("Time (days)")
+        ax.set_ylabel(r"[O$_3$] (molec cm$^{-3}$)")
+        ax.set_title(f"Fig. 4.1  Pure Chapman (constant SUN): "
+                     f"{len(run_cols)} initial values converge to steady state")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(FIG_OUT / "fig_4_1_chapman_ss.pdf")
+        plt.close(fig)
 
-def fig_4_2_leighton():
-    df = pd.read_csv(HERE / "out_run2_constant_full" / "all_species_concentrations.csv")
-    t_day = df["time"] / SEC_PER_DAY
-    ratio_sim = df["NO2"] / df["NO"]
-    ratio_formula = k8 * df["O3"] / (k9 * df["O"] + k10 * SUN)
-    fig, ax = plt.subplots(figsize=(6, 4))
-    ax.plot(t_day, ratio_sim, label=r"$[\mathrm{NO_2}]/[\mathrm{NO}]$ (sim)")
-    ax.plot(t_day, ratio_formula, color="r", ls="--", label=r"Leighton $k_8[\mathrm{O_3}]/(k_9[\mathrm{O}]+k_{10})$")
-    ax.set_xlabel("Time (days)"); ax.set_ylabel(r"$[\mathrm{NO_2}]/[\mathrm{NO}]$")
-    ax.set_title("Fig. 4.2  Full mechanism, constant SUN — Leighton ratio")
-    ax.legend(); ax.grid(alpha=0.3)
-    fig.tight_layout(); fig.savefig(FIG_OUT / "fig_4_2_leighton.pdf"); plt.close(fig)
-
-
-def fig_4_3_diurnal():
-    df = pd.read_csv(HERE / "out_run3_diurnal" / "all_species_concentrations.csv")
-    t_day = df["time"] / SEC_PER_DAY
-    fig, ax = plt.subplots(figsize=(7, 4))
-    ax.plot(t_day, df["O3"], label="O$_3$")
-    ax.plot(t_day, df["NO"], label="NO")
-    ax.plot(t_day, df["NO2"], label="NO$_2$")
-    ax.set_xlabel("Time (days)"); ax.set_ylabel("Concentration (molec cm$^{-3}$)")
-    ax.set_yscale("log")
-    # NO collapses to the solver floor (~1e-67) at night (no photolysis source);
-    # floor the view so the diurnal cycle is readable rather than spanning 75 decades.
-    ax.set_ylim(1e6, 1e13)
-    ax.set_title("Fig. 4.3  Full mechanism, diurnal SUN — 3-day O$_3$/NO$_x$ cycle")
-    ax.legend(); ax.grid(alpha=0.3)
-    fig.tight_layout(); fig.savefig(FIG_OUT / "fig_4_3_diurnal.pdf"); plt.close(fig)
+    _save_data(ens, "fig_4_1_chapman_ss_data.csv")
+    finals = ens[run_cols].iloc[-1].values
+    rel = np.abs(finals - O3_ss) / O3_ss
+    print(f"fig_4_1: {len(run_cols)} runs; "
+          f"max rel err vs [O3]_ss = {rel.max()*100:.3f}%, "
+          f"median = {np.median(rel)*100:.3f}%")
 
 
 if __name__ == "__main__":
-    fig_4_1_chapman_ss(); print("wrote fig_4_1_chapman_ss.pdf")
-    fig_4_2_leighton();   print("wrote fig_4_2_leighton.pdf")
-    fig_4_3_diurnal();    print("wrote fig_4_3_diurnal.pdf")
+    fig_4_1_chapman_ss()
+    print("done fig_4_1")
