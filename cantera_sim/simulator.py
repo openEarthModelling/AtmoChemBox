@@ -48,9 +48,11 @@ class CanteraSimulator:
         self.gas.X = filtered_X_init
 
         if self.cfg.pressure_mode == "air_density_cgs_derived":
-            # Convert molec/cm3 -> kmol/m3
+            # Convert molec/cm3 -> kmol/m3 (molar density)
             n_kmol_m3 = self.cfg.air_density_cgs / (ct.avogadro / 1e6)
-            self.gas.TD = self.cfg.T, n_kmol_m3
+            # gas.TD expects MASS density (kg/m3); convert molar -> mass via mean MW (kg/kmol)
+            rho_kgm3 = n_kmol_m3 * self.gas.mean_molecular_weight
+            self.gas.TD = self.cfg.T, rho_kgm3
         else:
             self.gas.TP = self.cfg.T, self.cfg.given_pressure_value
 
