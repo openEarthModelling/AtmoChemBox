@@ -29,7 +29,12 @@ DEFAULT_CONFIG = {
         # File I/O
         'yaml_file': 'mcm_test.yaml',
         'custom_rates_module': 'custom_rates',
-        
+
+        # Photolysis environment ('diurnal' = sine day/night; 'constant' = fixed SUN for analytical checks)
+        'environment': {'type': 'diurnal', 'sun_value': 1.0},
+        # KPP reaction ids to disable at runtime (e.g. pure-Chapman subset: [5,6,7,8,9,10])
+        'disabled_reactions': [],
+
         # Output Filenames
         'output_files': {
             'all_species': 'all_species_concentrations.csv',

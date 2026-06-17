@@ -14,7 +14,7 @@ from ruamel.yaml import YAML
 # Import modular components
 from cantera_sim.utils import recursive_update, validate_config
 from cantera_sim.config import DEFAULT_CONFIG, CONFIG_SCHEMA, GenericConfig
-from cantera_sim.environment import MCMDiurnalEnvironment
+from cantera_sim.environment import build_environment
 from cantera_sim.simulator import CanteraSimulator
 from cantera_sim.plotter import SimulationPlotter
 
@@ -173,7 +173,9 @@ def main():
     config = parse_arguments_and_update_config()
     
     if config.mode in ['full', 'sim']:
-        env = MCMDiurnalEnvironment(custom_rates_module=config.sim.custom_rates_module)
+        env_cfg = config.sim.get('environment')
+        crm = config.sim.get('custom_rates_module')
+        env = build_environment(env_cfg, custom_rates_module=crm)
         simulator = CanteraSimulator(config.sim, config.sim.output_dir, env_model=env)
         simulator.run()
         simulator.save()
