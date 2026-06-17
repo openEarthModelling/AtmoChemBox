@@ -102,7 +102,49 @@ def fig_4_2_leighton():
           f"median = {np.nanmedian(rel)*100:.2f}%, max = {np.nanmax(rel)*100:.2f}%")
 
 
+def fig_4_3_o3_diurnal():
+    df = pd.read_csv(HERE / "out_run3_diurnal" / "all_species_concentrations.csv")
+    t = df["time"].values / SEC_PER_DAY
+    with plt.style.context(STYLE):
+        fig, ax = plt.subplots(figsize=(6.5, 4.2))
+        ax.plot(t, df["O3"].values, color="darkgreen", lw=1.4, label=r"O$_3$")
+        ax.set_xlabel("Time (days)")
+        ax.set_ylabel(r"[O$_3$] (molec cm$^{-3}$)")
+        ax.set_title("Fig. 4.3  Diurnal O$_3$ (3-day cycle)")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(FIG_OUT / "fig_4_3_o3_diurnal.pdf")
+        plt.close(fig)
+    _save_data(pd.DataFrame({"time_days": t, "O3": df["O3"].values}),
+               "fig_4_3_o3_diurnal_data.csv")
+    print("fig_4_3: wrote diurnal O3")
+
+
+def fig_4_4_nox_diurnal():
+    df = pd.read_csv(HERE / "out_run3_diurnal" / "all_species_concentrations.csv")
+    t = df["time"].values / SEC_PER_DAY
+    with plt.style.context(STYLE):
+        fig, ax = plt.subplots(figsize=(6.5, 4.2))
+        ax.plot(t, df["NO"].values, color="steelblue", lw=1.4, label="NO")
+        ax.plot(t, df["NO2"].values, color="crimson", lw=1.4, label=r"NO$_2$")
+        ax.set_yscale("log")
+        ax.set_ylim(1e6, 1e13)
+        ax.set_xlabel("Time (days)")
+        ax.set_ylabel(r"Concentration (molec cm$^{-3}$)")
+        ax.set_title("Fig. 4.4  Diurnal NO$_x$ (3-day cycle, log axis)")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(FIG_OUT / "fig_4_4_nox_diurnal.pdf")
+        plt.close(fig)
+    _save_data(pd.DataFrame({"time_days": t, "NO": df["NO"].values,
+                             "NO2": df["NO2"].values}),
+               "fig_4_4_nox_diurnal_data.csv")
+    print("fig_4_4: wrote diurnal NO + NO2")
+
+
 if __name__ == "__main__":
     fig_4_1_chapman_ss()
     fig_4_2_leighton()
-    print("done fig_4_1, fig_4_2")
+    fig_4_3_o3_diurnal()
+    fig_4_4_nox_diurnal()
+    print("done all figures ->", FIG_OUT)
