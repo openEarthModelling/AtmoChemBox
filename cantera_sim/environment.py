@@ -76,6 +76,72 @@ class MCMDiurnalEnvironment(EnvironmentModel):
             pass
 
 
+class ConstantSunEnvironment(EnvironmentModel):
+    """
+    Photolysis environment with a fixed SUN value (no diurnal cycle).
+
+    Used for analytical verification under constant illumination
+    (Chapman steady-state O3 and Leighton ratio).
+    """
+    def __init__(self, sun_value=1.0, custom_rates_module=None):
+        self.sun_value = float(sun_value)
+        self.custom_rates = None
+        if custom_rates_module:
+            if isinstance(custom_rates_module, str):
+                try:
+                    if custom_rates_module in sys.modules:
+                        self.custom_rates = sys.modules[custom_rates_module]
+                    else:
+                        self.custom_rates = importlib.import_module(custom_rates_module)
+                except ImportError:
+                    print(f"Warning: ConstantSunEnvironment could not import '{custom_rates_module}'")
+            else:
+                self.custom_rates = custom_rates_module
+
+    def update(self, t: float, gas: ct.Solution):
+        sun = self.sun_value
+        zenith = 0.0  # unused by sun-power-photolysis; set for completeness
+
+        targets = []
+        if self.custom_rates:
+            targets.append(self.custom_rates)
+        for name in ['custom_rates']:
+            if name in sys.modules and sys.modules[name] not in targets:
+                targets.append(sys.modules[name])
+
+        for mod in targets:
+            if hasattr(mod, 'ENV_STATE') and isinstance(mod.ENV_STATE, dict):
+                mod.ENV_STATE['zenith'] = zenith
+                mod.ENV_STATE['sun'] = sun
+
+        try:
+            gas.zenith = zenith  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        try:
+            gas.sun = sun  # type: ignore[attr-defined]
+        except Exception:
+            pass
+
+
+def build_environment(env_cfg, custom_rates_module=None):
+    """
+    Factory: build an EnvironmentModel from a config dict.
+
+    env_cfg shape: {'type': 'diurnal' | 'constant', 'sun_value': <float>}
+    Returns MCMDiurnalEnvironment by default (back-compatible).
+    """
+    env_cfg = env_cfg or {}
+    env_type = env_cfg.get('type', 'diurnal')
+    if env_type == 'constant':
+        sun_value = env_cfg.get('sun_value', 1.0)
+        return ConstantSunEnvironment(sun_value=sun_value, custom_rates_module=custom_rates_module)
+    elif env_type == 'diurnal':
+        return MCMDiurnalEnvironment(custom_rates_module=custom_rates_module)
+    else:
+        raise ValueError(f"Unknown environment type: {env_type!r} (expected 'diurnal' or 'constant')")
+
+
 class ChamberEnvironment(EnvironmentModel):
     """
     Chamber experiment environment driver.
