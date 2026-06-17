@@ -9,6 +9,26 @@ import pandas as pd
 import re
 from pathlib import Path
 
+def disable_reactions_by_kpp_id(gas, note_indices, disabled_ids):
+    """
+    Zero out reactions whose KPP id is in `disabled_ids`, using
+    `gas.set_multiplier(0.0, idx)`. `note_indices[i]` is the KPP id of
+    Cantera reaction index i (parsed from YAML '# R<n>' notes).
+    """
+    if not disabled_ids:
+        return
+    wanted = set(disabled_ids)
+    found = set()
+    for i, kpp_id in enumerate(note_indices):
+        if kpp_id in wanted:
+            gas.set_multiplier(0.0, i)
+            found.add(kpp_id)
+            print(f"  Disabled KPP R{kpp_id} -> Cantera reaction index {i}")
+    missing = wanted - found
+    for kpp_id in missing:
+        print(f"  Warning: KPP R{kpp_id} not found in mechanism (no reaction disabled)")
+
+
 class CanteraSimulator:
     """
     Handles physics, time integration, and data capture.
@@ -76,6 +96,12 @@ class CanteraSimulator:
         # Caching
         self._cache_monitor_indices()
         self._parse_note_indices()
+
+        # Disable reactions by KPP id (e.g. pure-Chapman subset for analytical checks)
+        disabled = self.cfg.get('disabled_reactions', []) if hasattr(self.cfg, 'get') else []
+        if disabled:
+            print(f"Disabling reactions (KPP ids): {disabled}")
+            disable_reactions_by_kpp_id(self.gas, self._note_indices, disabled)
         
         # Buffers
         self._hist_t = []
