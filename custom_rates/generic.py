@@ -96,12 +96,39 @@ class ZenithAnglePhotolysisRate(ct.ExtensibleRate):
         self.l, self.m, self.n = float(params["l"]), float(params["m"]), float(params["n"])
         order = int(params.get("order", 1))
         self.conversion_factor = cgs_to_si_rate_factor(order)
-        
+
     def eval(self, data):
         cz = data.cos_zenith
         if cz <= 1e-10: return 0.0
         k_kpp = self.l * (cz ** self.m) * exp(-self.n / cz)
         return k_kpp * self.conversion_factor
+
+class ExternalInputPhotolysisData(ct.ExtensibleRateData):
+    """
+    No cached state — the rate class reads directly from ENV_STATE on each eval.
+    Always returns True so Cantera re-evaluates every timestep.
+    """
+    def update(self, gas):
+        return True
+
+@ct.extension(name="external-input-photolysis", data=ExternalInputPhotolysisData)
+class ExternalInputPhotolysisRate(ct.ExtensibleRate):
+    """
+    Chamber photolysis rate driven entirely by externally-provided J-values.
+    Reads its J-value from ENV_STATE[j_name] at each evaluation.
+    No zenith-angle or solar geometry is involved.
+
+    Formula: k = J_obs * conversion_factor
+    """
+    __slots__ = ("j_name", "conversion_factor")
+    def set_parameters(self, params, units):
+        self.j_name = params["j-name"]
+        order = int(params.get("order", 1))
+        self.conversion_factor = cgs_to_si_rate_factor(order)
+
+    def eval(self, data):
+        j_value = ENV_STATE.get(self.j_name, 0.0)
+        return j_value * self.conversion_factor
 
 # ==============================================================================
 # Thermal & Branching Rates

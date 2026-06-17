@@ -87,55 +87,41 @@ class ChamberEnvironment(EnvironmentModel):
     - IEPOX wall loss (fast/slow depending on H2O)
     """
 
-    # Mapping: YAML j_name -> obs_data key for J-value time series
+    # Mapping: YAML j_name -> obs_data key for J-value time series.
+    # j_name format matches the post-processed YAML j-name field (e.g., "J_NO2").
     J_NAME_TO_OBS_KEY = {
-        "O3_O1D": "j_o3_o1d",
-        "O3_O3P": "j_o3_o3p",
-        "H2O2": "j_h2o2",
-        "NO2": "j_no2",
-        "NO3_NO": "j_no3_no",
-        "NO3_NO2": "j_no3_no2",
-        "HONO": "j_hono",
-        "HNO3": "j_hno3",
-        "HCHO_H": "j_hcho_h",
-        "HCHO_H2": "j_hcho_h2",
-        "CH3CHO": "j_ch3cho",
-        "CH3COCH3": "j_ch3coch3",
-        "C3H7CHO_HCO": "j_c3h7cho_hco",
-        "IPRCHO": "j_iprcho",
-        "MACR_H": "j_macr_h",
-        "MACR_HCO": "j_macr_hco",
-        "C5HPALD1": "j_c5hpald1",
-        "MEK": "j_mek",
-        "MVK_C2H3": "j_mvk_c2h3",
-        "MVK_CO": "j_mvk_co",
-        "GLYOX_H2": "j_glyox_h2",
-        "GLYOX_HCHO": "j_glyox_hcho",
-        "GLYOX_HCO": "j_glyox_hco",
-        "MGLYOX": "j_mglyox",
-        "BIACET": "j_bi acet",
-        "CH3OOH": "j_ch3ooh",
-        "CH3NO3": "j_ch3no3",
-        "IC3H7NO3": "j_ic3h7no3",
-        "NC3H7NO3": "j_nc3h7no3",
-        "TC4H9NO3": "j_tc4h9no3",
-        "NOA": "j_noa",
-        "CH3ONO": "j_ch3ono",
-    }
-
-    # Primary photolysis reactants: only photolysis of these species are
-    # handled with observed J-values in chamber simulations.
-    # MCM groups many intermediate species under the same J-value (e.g.
-    # 139 different organic peroxides all use J_CH3OOH). In chamber
-    # conditions, only the primary species photolysis matters; intermediate
-    # photolysis is negligible and should be disabled.
-    PRIMARY_PHOTOLYSIS_REACTANTS = {
-        "O3", "H2O2", "NO2", "NO3", "HONO", "HNO3",
-        "HCHO", "CH3CHO", "CH3COCH3",
-        "CH3NO3", "CH3OOH", "CH3ONO",
-        "BIACET", "C3H7CHO", "C5HPALD1", "C5HPALD2",
-        "GLYOX", "IPRCHO", "MACR", "MEK", "MGLYOX", "MVK",
-        "NOA", "IC3H7NO3", "NC3H7NO3", "TC4H9NO3",
+        "J_O3_O1D": "j_o3_o1d",
+        "J_O3_O3P": "j_o3_o3p",
+        "J_H2O2": "j_h2o2",
+        "J_NO2": "j_no2",
+        "J_NO3_NO": "j_no3_no",
+        "J_NO3_NO2": "j_no3_no2",
+        "J_HONO": "j_hono",
+        "J_HNO3": "j_hno3",
+        "J_HCHO_H": "j_hcho_h",
+        "J_HCHO_H2": "j_hcho_h2",
+        "J_CH3CHO": "j_ch3cho",
+        "J_CH3COCH3": "j_ch3coch3",
+        "J_C3H7CHO_HCO": "j_c3h7cho_hco",
+        "J_IPRCHO": "j_iprcho",
+        "J_MACR_H": "j_macr_h",
+        "J_MACR_HCO": "j_macr_hco",
+        "J_C5HPALD1": "j_c5hpald1",
+        "J_MEK": "j_mek",
+        "J_MVK_C2H3": "j_mvk_c2h3",
+        "J_MVK_CO": "j_mvk_co",
+        "J_GLYOX_H2": "j_glyox_h2",
+        "J_GLYOX_HCHO": "j_glyox_hcho",
+        "J_GLYOX_HCO": "j_glyox_hco",
+        "J_MGLYOX": "j_mglyox",
+        "J_BIACET": "j_bi acet",
+        "J_CH3OOH": "j_ch3ooh",
+        "J_CH3NO3": "j_ch3no3",
+        "J_IC3H7NO3": "j_ic3h7no3",
+        "J_NC3H7NO3": "j_nc3h7no3",
+        "J_TC4H9NO3": "j_tc4h9no3",
+        "J_NOA": "j_noa",
+        "J_CH3ONO": "j_ch3ono",
     }
 
     def __init__(
@@ -149,6 +135,7 @@ class ChamberEnvironment(EnvironmentModel):
         custom_rates_module=None,
         init_species: dict[str, tuple[str, str, float]] | None = None,
         constrained_species: dict[str, tuple[str, str, float]] | None = None,
+        fixed_no_ppbv: float | None = None,
     ):
         """
         Args:
@@ -163,6 +150,7 @@ class ChamberEnvironment(EnvironmentModel):
                 Format: obs_data_key -> (MCM_species_name, unit, floor).
             constrained_species: Species to constrain per-step throughout the simulation.
                 Format: obs_data_key -> (MCM_species_name, unit, floor).
+            fixed_no_ppbv: If set, override NO constraint with this fixed value (ppbv).
         """
         self.t_start_doy = t_start_doy
         self.t_end_doy = t_end_doy
@@ -173,6 +161,7 @@ class ChamberEnvironment(EnvironmentModel):
         self._wall_loss_iepox = wall_loss_iepox
         self._init_species = init_species or {}
         self._constrained_species = constrained_species or {}
+        self._fixed_no_ppbv = fixed_no_ppbv
 
         # Populated in set_gas()
         self._photo_groups: dict[str, list[int]] = {}
@@ -227,98 +216,58 @@ class ChamberEnvironment(EnvironmentModel):
             else:
                 print(f"[ChamberEnvironment] Warning: species {obs_key} not in obs_data")
 
-    def _parse_photolysis_jnames(self, gas: ct.Solution) -> dict[int, str]:
-        """Parse YAML source to map reaction index -> j_name from comments.
-
-        Only returns photolysis reactions whose reactant is in
-        PRIMARY_PHOTOLYSIS_REACTANTS. MCM groups many intermediates under
-        the same J-value (e.g. 139 species share J_CH3OOH); in chamber
-        simulations only the primary species photolysis should be handled.
-        """
-        yaml_path = Path(gas.source)
-        if not yaml_path.exists():
-            print(f"[ChamberEnvironment] Warning: YAML source not found: {yaml_path}")
-            return {}
-
-        with open(yaml_path, 'r') as f:
-            lines = f.read().split('\n')
-
-        index_to_jname: dict[int, str] = {}
-        current_comments: list[str] = []
-        last_equation: str | None = None
-
-        for line in lines:
-            stripped = line.strip()
-            if stripped.startswith('#'):
-                current_comments.append(stripped)
-            elif stripped.startswith('- equation:'):
-                last_equation = stripped.split('- equation:')[1].strip().strip("'")
-            elif 'type: zenith-angle-photolysis' in stripped:
-                j_name = None
-                for c in current_comments:
-                    m = re.search(r'J\(J_([A-Za-z0-9_]+)\)', c)
-                    if m:
-                        j_name = m.group(1)
-                        break
-                    m = re.search(r'J\(([A-Za-z0-9_]+)\)', c)
-                    if m and j_name is None:
-                        j_name = m.group(1)
-
-                # Only process if reactant is a primary photolysis species
-                if last_equation and j_name:
-                    reactant = last_equation.split('=>')[0].strip().split('+')[0].strip()
-                    if reactant in self.PRIMARY_PHOTOLYSIS_REACTANTS:
-                        for idx, r in enumerate(gas.reactions()):
-                            if r.equation == last_equation:
-                                index_to_jname[idx] = j_name
-                                break
-
-                current_comments = []
-                last_equation = None
-            elif stripped and not stripped.startswith('#') and not stripped.startswith('-'):
-                if stripped.startswith('reactions:') or stripped.startswith('phases:'):
-                    current_comments = []
-                    last_equation = None
-
-        return index_to_jname
+    def _get_custom_rates_modules(self):
+        """Return list of custom_rates modules to update ENV_STATE in."""
+        targets = []
+        if self.custom_rates:
+            targets.append(self.custom_rates)
+        for name in ['custom_rates.generic', 'custom_rates']:
+            if name in sys.modules and sys.modules[name] not in targets:
+                targets.append(sys.modules[name])
+        return targets
 
     def set_gas(self, gas: ct.Solution):
-        """Bind gas object, identify photolysis reactions, and build J-value interpolators."""
+        """Bind gas object, identify photolysis reactions, and build J-value interpolators.
+
+        For external-input-photolysis reactions (post-processed chamber YAML),
+        reads the j-name parameter directly from reaction input_data.
+        Legacy zenith-angle-photolysis reactions are warned about.
+        """
         self.gas = gas
 
-        # Parse j_names from YAML comments
-        index_to_jname = self._parse_photolysis_jnames(gas)
+        # Group reactions by j_name from YAML j-name params
+        self._photo_groups: dict[str, list[int]] = {}
+        self._unmapped_photo_indices: list[int] = []
+        legacy_zenith_count = 0
 
-        # Group reactions by j_name
-        self._photo_groups = {}
-        self._unmapped_photo_indices = []
-
-        for idx, j_name in index_to_jname.items():
-            if j_name in self.J_NAME_TO_OBS_KEY:
-                if j_name not in self._photo_groups:
-                    self._photo_groups[j_name] = []
-                self._photo_groups[j_name].append(idx)
-            else:
-                self._unmapped_photo_indices.append(idx)
-
-        # Also catch any photolysis reactions that weren't parsed from comments
-        all_photo_indices = set()
         for i, r in enumerate(gas.reactions()):
             rate_type = type(r.rate).__name__
-            if "zenith" in rate_type.lower() or "photolysis" in rate_type.lower():
-                all_photo_indices.add(i)
+            if rate_type == "ExternalInputPhotolysisRate":
+                j_name = getattr(r.rate, "j_name", None)
+                if j_name:
+                    self._photo_groups.setdefault(j_name, []).append(i)
+            elif rate_type == "ZenithAnglePhotolysisRate":
+                legacy_zenith_count += 1
+                self._unmapped_photo_indices.append(i)
 
-        for idx in all_photo_indices:
-            if idx not in index_to_jname:
-                self._unmapped_photo_indices.append(idx)
+        if legacy_zenith_count > 0:
+            print(
+                f"[ChamberEnvironment] Warning: {legacy_zenith_count} "
+                f"zenith-angle-photolysis reactions found. "
+                f"Run chamber_postprocess.py first for chamber simulations."
+            )
 
-        # Build J-value interpolators; rewrite rate params so k_intrinsic = 1.0
+        # Build J-value interpolators from obs_data
         self._j_interpolators = {}
-
         for j_name, indices in self._photo_groups.items():
-            obs_key = self.J_NAME_TO_OBS_KEY[j_name]
+            obs_key = self.J_NAME_TO_OBS_KEY.get(j_name)
+            if obs_key is None:
+                print(
+                    f"[ChamberEnvironment] Warning: no obs_data mapping for {j_name}. "
+                    f"Add it to J_NAME_TO_OBS_KEY if needed."
+                )
+                continue
 
-            # Build interpolator from obs_data
             if obs_key in self.obs_data:
                 df_j = self.obs_data[obs_key].dropna()
                 if len(df_j) > 1:
@@ -326,23 +275,14 @@ class ChamberEnvironment(EnvironmentModel):
                         df_j["doy"], df_j["value"],
                         kind="linear", bounds_error=False, fill_value=0.0,
                     )
-                    # Rewrite rate params so k_intrinsic = l*exp(-n) = 1.0
-                    for idx in indices:
-                        r = gas.reaction(idx)
-                        r.rate.l = 1.0
-                        r.rate.n = 0.0
                 else:
-                    print(f"[ChamberEnvironment] Warning: insufficient data for {obs_key}")
-                    for idx in indices:
-                        gas.set_multiplier(0.0, idx)
+                    print(
+                        f"[ChamberEnvironment] Warning: insufficient data for {obs_key}"
+                    )
             else:
-                print(f"[ChamberEnvironment] Warning: {obs_key} not in obs_data")
-                for idx in indices:
-                    gas.set_multiplier(0.0, idx)
-
-        # Disable unmapped photolysis reactions (no observed J-value)
-        for idx in self._unmapped_photo_indices:
-            gas.set_multiplier(0.0, idx)
+                print(
+                    f"[ChamberEnvironment] Warning: {obs_key} not in obs_data"
+                )
 
         # --- Constrained species index mapping ---
         self._constrained_indices = {}
@@ -350,18 +290,26 @@ class ChamberEnvironment(EnvironmentModel):
             if mcm_name in gas.species_names and obs_key in self._species_interpolators:
                 self._constrained_indices[obs_key] = gas.species_index(mcm_name)
 
-        print(f"[ChamberEnvironment] Per-step constrained species: {len(self._constrained_indices)}/{len(self._constrained_species)}")
+        print(
+            f"[ChamberEnvironment] Per-step constrained species: "
+            f"{len(self._constrained_indices)}/{len(self._constrained_species)}"
+        )
         for obs_key, idx in sorted(self._constrained_indices.items()):
             mcm_name = self._constrained_species[obs_key][0]
             print(f"[ChamberEnvironment]   {obs_key} -> {mcm_name} (index {idx})")
 
         # Summary
         total_mapped = sum(len(v) for v in self._photo_groups.values())
-        print(f"[ChamberEnvironment] Photolysis reactions: {len(all_photo_indices)}")
+        total_photo = total_mapped + len(self._unmapped_photo_indices)
+        print(f"[ChamberEnvironment] Photolysis reactions: {total_photo}")
         print(f"[ChamberEnvironment] Mapped to J-values: {total_mapped}")
-        print(f"[ChamberEnvironment] Unmapped (disabled): {len(self._unmapped_photo_indices)}")
+        if self._unmapped_photo_indices:
+            print(
+                f"[ChamberEnvironment] Unmapped (disabled): "
+                f"{len(self._unmapped_photo_indices)}"
+            )
         for j_name, indices in sorted(self._photo_groups.items()):
-            obs_key = self.J_NAME_TO_OBS_KEY[j_name]
+            obs_key = self.J_NAME_TO_OBS_KEY.get(j_name, "???")
             has_data = "yes" if j_name in self._j_interpolators else "no"
             print(f"[ChamberEnvironment]   {j_name}: {len(indices)} rxns, data={has_data}")
 
@@ -375,6 +323,14 @@ class ChamberEnvironment(EnvironmentModel):
         for obs_key in self._constrained_species:
             if obs_key not in self._constrained_indices:
                 continue
+            idx = self._constrained_indices[obs_key]
+
+            # Override NO with fixed value if configured
+            if obs_key == "no" and self._fixed_no_ppbv is not None:
+                X[idx] = self._fixed_no_ppbv * 1e-9
+                modified = True
+                continue
+
             if obs_key not in self._species_interpolators:
                 continue
             interp, unit, floor = self._species_interpolators[obs_key]
@@ -385,7 +341,6 @@ class ChamberEnvironment(EnvironmentModel):
                 mf = value * 1e-12
             else:
                 mf = value * 1e-9
-            idx = self._constrained_indices[obs_key]
             X[idx] = mf
             modified = True
         if modified:
@@ -420,16 +375,21 @@ class ChamberEnvironment(EnvironmentModel):
             X[idx_h2o] = X_h2o
             gas.X = X
 
-        # --- Photolysis: directly set J-values from observations ---
+        # --- Photolysis: update ENV_STATE with observed J-values ---
+        # ExternalInputPhotolysisRate.eval() reads directly from ENV_STATE,
+        # so no set_multiplier() calls are needed.
         for j_name, indices in self._photo_groups.items():
             if j_name in self._j_interpolators:
                 j_obs = max(0.0, float(self._j_interpolators[j_name](current_doy)))
             else:
                 j_obs = 0.0
-            for idx in indices:
-                gas.set_multiplier(j_obs, idx)
+            for mod in self._get_custom_rates_modules():
+                if hasattr(mod, 'ENV_STATE') and isinstance(mod.ENV_STATE, dict):
+                    mod.ENV_STATE[j_name] = j_obs
 
-        # Unmapped photolysis stays disabled (set in set_gas)
+        # Legacy zenith-angle photolysis: disable via multiplier
+        for idx in self._unmapped_photo_indices:
+            gas.set_multiplier(0.0, idx)
 
         # --- Per-step constrained species ---
         self._apply_constraints(current_doy, gas)
