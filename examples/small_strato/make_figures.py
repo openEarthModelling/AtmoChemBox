@@ -62,6 +62,47 @@ def fig_4_1_chapman_ss():
           f"median = {np.median(rel)*100:.3f}%")
 
 
+def fig_4_2_leighton():
+    sp = pd.read_csv(HERE / "out_run3_diurnal" / "all_species_concentrations.csv")
+    ev = pd.read_csv(HERE / "out_run3_diurnal" / "environment_variables.csv")
+    df = pd.merge(sp, ev[["time", "sun"]], on="time", how="inner")
+    t = df["time"].values / SEC_PER_DAY
+    sun = df["sun"].values
+    R_sim = (df["NO2"] / df["NO"]).values
+    R_lei = leighton_ratio(df["O3"].values, df["O"].values, sun)
+    daytime = sun >= DAYTIME_SUN_MIN
+
+    R_sim_m = np.where(daytime, R_sim, np.nan)
+    R_lei_m = np.where(daytime, R_lei, np.nan)
+
+    with plt.style.context(STYLE):
+        fig, ax = plt.subplots(figsize=(6.5, 4.2))
+        ax.fill_between(t, 0, 1, where=~daytime, color="lightgrey", alpha=0.5,
+                        transform=ax.get_xaxis_transform())
+        ax.plot(t, R_sim_m, color="steelblue", lw=1.4,
+                label=r"$[\mathrm{NO_2}]/[\mathrm{NO}]$ (sim)")
+        ax.plot(t, R_lei_m, color="crimson", ls="--", lw=1.4,
+                label=r"Leighton $k_8[\mathrm{O_3}]/(k_9[\mathrm{O}]+k_{10}\,\mathrm{SUN})$")
+        ax.set_xlabel("Time (days)")
+        ax.set_ylabel(r"$[\mathrm{NO_2}]/[\mathrm{NO}]$")
+        ax.set_title("Fig. 4.2  Diurnal Leighton ratio (daytime; night shaded)")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(FIG_OUT / "fig_4_2_leighton.pdf")
+        plt.close(fig)
+
+    _save_data(
+        pd.DataFrame({"time_days": t, "sun": sun, "R_sim": R_sim,
+                      "R_Lei": R_lei, "daytime": daytime.astype(int)}),
+        "fig_4_2_leighton_data.csv",
+    )
+    denom = np.where(np.isfinite(R_lei_m) & (R_lei_m > 0), R_lei_m, np.nan)
+    rel = np.abs(R_sim_m - R_lei_m) / denom
+    print(f"fig_4_2: daytime mean |rel err| = {np.nanmean(rel)*100:.2f}%, "
+          f"median = {np.nanmedian(rel)*100:.2f}%, max = {np.nanmax(rel)*100:.2f}%")
+
+
 if __name__ == "__main__":
     fig_4_1_chapman_ss()
-    print("done fig_4_1")
+    fig_4_2_leighton()
+    print("done fig_4_1, fig_4_2")
