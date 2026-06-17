@@ -41,3 +41,4 @@ examples/fixcit/paper_data/brune-et-al-focused-isoprene-experiment-at-the-califo
 examples/small_strato/out_run1_constant_chapman/
 examples/small_strato/out_run2_constant_full/
 examples/small_strato/out_run3_diurnal/
+examples/small_strato/out_chapman_ensemble/
