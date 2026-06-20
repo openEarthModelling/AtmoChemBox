@@ -91,15 +91,18 @@ OBSERVED_SPECIES = {
     "hac":        ("ACETOL",   "ppbv", 0.0),
 }
 
-# Environment species: define the oxidant regime, must be constrained every timestep.
-# Without per-step constraint, NO is consumed by RO2+NO and NO+O3 within hours,
-# causing NOx collapse → HO2 accumulation → H2O2 explosion → wrong product distribution.
-# NO2 and O3 are similarly critical: they control the NOx-Ox photochemical steady state.
+# Environment species: define the oxidant regime / boundary conditions and MUST be
+# constrained every timestep. Without per-step constraint:
+#   - NO is consumed by RO2+NO and NO+O3 within hours -> NOx collapse -> H2O2 explosion.
+#   - Isoprene (injected reactant, monotonic 113->0 ppbv decay) is the RO2 source;
+#     free evolution over-consumes it 2-3x, collapsing RO2 production and compressing
+#     ISOPOOH into an early burst that then photolyzes away.
 ENVIRONMENT_SPECIES = {
     "no":         ("NO",       "ppbv", 0.0),
     "no2":        ("NO2",      "ppbv", 0.0),
     "o3":         ("O3",       "ppbv", 0.0),
     "h2o2":       ("H2O2",     "pptv", 0.0),
+    "isoprene":   ("C5H8",     "ppbv", 0.0),
 }
 
 # Species injected/filled during experiment — constrained per-step
@@ -274,6 +277,28 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
     return X_init
 
 
+def resolve_constraint_config(mode):
+    """Resolve (init_species, constrained_species) for a given constraint mode.
+
+    per_step : constrain ALL observed + injected species every timestep.
+    hybrid   : per-step constrain ENVIRONMENT_SPECIES + INJECTED_SPECIES;
+               init-only everything else in OBSERVED_SPECIES (products/radicals).
+    init_only: init all observed at start; constrain only injected per-step.
+    """
+    if mode == "per_step":
+        init_species = {}
+        constrained_species = {**OBSERVED_SPECIES, **INJECTED_SPECIES}
+    elif mode == "hybrid":
+        constrained_species = {**ENVIRONMENT_SPECIES, **INJECTED_SPECIES}
+        init_species = {
+            k: v for k, v in OBSERVED_SPECIES.items() if k not in ENVIRONMENT_SPECIES
+        }
+    else:  # init_only
+        init_species = OBSERVED_SPECIES
+        constrained_species = INJECTED_SPECIES
+    return init_species, constrained_species
+
+
 def main():
     parser = argparse.ArgumentParser(description="FIXCIT chamber simulation")
     parser.add_argument(
@@ -393,24 +418,12 @@ def main():
     })
 
     # Configure constraint mode
-    if args.mode == "per_step":
-        init_species = {}
-        constrained_species = {**OBSERVED_SPECIES, **INJECTED_SPECIES}
-        print(f"Mode: per_step — constraining {len(constrained_species)} species every timestep")
-    elif args.mode == "hybrid":
-        # NO/NO2/O3 define the oxidant regime → per-step constraint
-        # CH3ONO is injected → per-step constraint
-        # Products and radicals → init-only, free evolution
-        constrained_species = {**ENVIRONMENT_SPECIES, **INJECTED_SPECIES}
-        init_species = {k: v for k, v in OBSERVED_SPECIES.items() if k not in ENVIRONMENT_SPECIES}
-        print(f"Mode: hybrid — per-step constraining {len(constrained_species)} env+injected species "
-              f"({', '.join(constrained_species.keys())}), "
-              f"init-only {len(init_species)} product/radical species")
-    else:
-        init_species = OBSERVED_SPECIES
-        constrained_species = INJECTED_SPECIES
-        print(f"Mode: init_only — initializing {len(init_species)} species at start, "
-              f"per-step constraining {len(constrained_species)} injected species")
+    init_species, constrained_species = resolve_constraint_config(args.mode)
+    print(
+        f"Mode: {args.mode} — per-step constraining {len(constrained_species)} species "
+        f"({', '.join(sorted(constrained_species.keys()))}), "
+        f"init-only {len(init_species)} species"
+    )
 
     # Build environment (T, H2O, J-values, optional per-step constraints, dilution, wall loss)
     env = ChamberEnvironment(
