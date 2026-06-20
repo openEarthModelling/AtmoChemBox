@@ -295,22 +295,26 @@ class ChamberEnvironment(EnvironmentModel):
                 print(f"[ChamberEnvironment] Warning: species {obs_key} not in obs_data")
 
     def _detect_events(self) -> list[float]:
-        """Detect event-boundary DOYs from obs_data time series.
+        """Detect event-boundary DOYs from obs_data, scoped to the experiment window.
 
         Events are condition-change moments where F0AM re-initializes all measured
-        species. We detect two signal types:
-          - J_NO2 rising/falling edges (lights on/off): threshold-crossing of the
-            J_NO2 series at 30% of its in-range max.
-          - CH3ONO injection jumps: concentration rise rate exceeding a threshold
-            (large ppbv/day derivative = deliberate injection).
+        species. We detect two signal types, each scoped to [t_start_doy, t_end_doy]
+        so thresholds are relative to the EXPERIMENT's own conditions (a small-J_NO2
+        experiment must still have its light transitions detected even if the global
+        series has much larger J_NO2):
+          - J_NO2 rising/falling edges (lights on/off): threshold-crossing at 30% of
+            the window's in-range max.
+          - CH3ONO injection jumps: concentration rise rate > 100 ppbv/day.
 
-        Returns a sorted list of unique DOYs (may be empty).
+        Returns a sorted list of unique DOYs within the window (may be empty).
         """
         events: set[float] = set()
+        t0, t1 = self.t_start_doy, self.t_end_doy
 
-        # --- J_NO2 light transitions ---
+        # --- J_NO2 light transitions (window-relative threshold) ---
         if "j_no2" in self.obs_data:
             df = self.obs_data["j_no2"].dropna()
+            df = df[(df["doy"] >= t0) & (df["doy"] <= t1)]
             if len(df) > 1:
                 doys = df["doy"].to_numpy(dtype=float)
                 values = df["value"].to_numpy(dtype=float)
@@ -323,9 +327,10 @@ class ChamberEnvironment(EnvironmentModel):
                         if (prev < threshold <= curr) or (prev >= threshold > curr):
                             events.add(float(doys[i]))
 
-        # --- CH3ONO injection jumps ---
+        # --- CH3ONO injection jumps (window-scoped) ---
         if "ch3ono" in self.obs_data:
             df = self.obs_data["ch3ono"].dropna()
+            df = df[(df["doy"] >= t0) & (df["doy"] <= t1)]
             if len(df) > 1:
                 doys = df["doy"].to_numpy(dtype=float)
                 values = df["value"].to_numpy(dtype=float)

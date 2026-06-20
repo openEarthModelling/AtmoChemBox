@@ -190,3 +190,38 @@ def test_update_no_reset_without_event_reset_species():
     env.update(17280.0, gas)
     assert env._event_reset_indices == {}
     assert env._applied_events == set()
+
+
+def test_detect_light_transitions_with_window_relative_threshold():
+    """J_NO2 light transitions must be detected relative to the EXPERIMENT window,
+    not the global series. An experiment whose window J_NO2 is small relative to a
+    larger global series must still have its own light on/off edges detected."""
+    # Experiment window: doy 28.0 -> 28.4 (small J_NO2, peak 0.0008).
+    doys = [28.0, 28.1, 28.2, 28.3, 28.4]
+    j_no2_window = [0.0, 0.0, 0.0008, 0.0008, 0.0]  # lights on @28.2, off @28.4
+
+    # Global series (outside the window) has MUCH larger J_NO2.
+    global_doys = [10.0, 10.1, 10.2, 10.3]
+    global_j = [0.0, 0.0045, 0.0045, 0.0]  # global max 0.0045 >> window max 0.0008
+
+    all_doys = global_doys + doys
+    all_j = global_j + j_no2_window
+    obs_data = {
+        "temperature": pd.DataFrame({"doy": all_doys, "value": [25.0] * len(all_doys)}),
+        "h2o": pd.DataFrame({"doy": all_doys, "value": [0.01] * len(all_doys)}),
+        "j_no2": pd.DataFrame({"doy": all_doys, "value": all_j}),
+    }
+    # With a GLOBAL threshold (0.3 * 0.0045 = 0.00135), the window's 0.0008 never
+    # crosses it, so light transitions would be missed. The fix uses a WINDOW-
+    # relative threshold (0.3 * 0.0008 = 0.00024), so the transitions ARE detected.
+    env = ChamberEnvironment(obs_data=obs_data, t_start_doy=28.0, t_end_doy=28.4)
+    events = env._detect_events()
+    # Light-on at doy 28.2 and light-off at doy 28.4 must both be detected.
+    assert any(math.isclose(e, 28.2, abs_tol=1e-9) for e in events), (
+        f"lights-on @28.2 missed (window-relative threshold broken): {events}"
+    )
+    assert any(math.isclose(e, 28.4, abs_tol=1e-9) for e in events), (
+        f"lights-off @28.4 missed: {events}"
+    )
+    # Global events (doy 10.x) must NOT appear (outside window).
+    assert all(e >= 28.0 for e in events), f"events outside window leaked: {events}"
