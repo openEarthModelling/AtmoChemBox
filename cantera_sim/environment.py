@@ -445,6 +445,7 @@ class ChamberEnvironment(EnvironmentModel):
         # --- Event-reset species index + interpolator mapping (Task 2) ---
         self._event_reset_indices = {}
         self._event_interpolators = {}
+        self._applied_events = set()  # reset in case set_gas rebinds mid-simulation
         for obs_key, (mcm_name, unit, floor) in self._event_reset_species.items():
             if mcm_name not in gas.species_names:
                 print(

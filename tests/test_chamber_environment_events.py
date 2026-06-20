@@ -2,7 +2,6 @@
 import math
 import numpy as np
 import pandas as pd
-import pytest
 from cantera_sim.environment import ChamberEnvironment
 
 
@@ -176,8 +175,9 @@ def test_update_resets_oh_ho2_at_event_boundary():
     # Call again at the same event DOY: must NOT reset twice (idempotent).
     gas._X[0] = 0.0  # simulate drift
     env.update(17290.0, gas)
-    # Still marked applied; the reset does not re-fire for this event.
+    # Still marked applied; the reset did NOT re-fire (OH stays at drifted 0).
     assert len(env._applied_events) == 1
+    assert gas.X[0] == 0.0  # proves the reset did not re-fire
 
 
 def test_update_no_reset_without_event_reset_species():

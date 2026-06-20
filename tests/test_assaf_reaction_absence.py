@@ -31,11 +31,13 @@ MCM_EQN_SOURCES = [
 ]
 
 # The standalone Assaf reactant patterns. We match CH3O2 / C2H5O2 as REACTANTS
-# (on the left of '=', '=>', or followed by '+', i.e. part of the reactant list).
-# Word-boundary-ish prefix prevents matching CH3CO3, C2H5CO3, etc.
+# directly before the reaction arrow ('=>' in YAML, '=' in .eqn) -- the bimolecular
+# Assaf form. Anchoring on the arrow (not '+') avoids false-positives on product
+# channels such as "=> CH3O2 + OH + O2". The word-boundary-ish prefix prevents
+# matching CH3CO3, C2H5CO3, etc.
 ASSAF_PATTERNS = [
-    re.compile(r"(?:^|[^A-Za-z0-9])CH3O2\s*\+\s*OH\s*(?:\+|=>|=|;)"),
-    re.compile(r"(?:^|[^A-Za-z0-9])C2H5O2\s*\+\s*OH\s*(?:\+|=>|=|;)"),
+    re.compile(r"(?:^|[^A-Za-z0-9])CH3O2\s*\+\s*OH\s*(?:=>|=)"),
+    re.compile(r"(?:^|[^A-Za-z0-9])C2H5O2\s*\+\s*OH\s*(?:=>|=)"),
 ]
 
 
@@ -80,7 +82,7 @@ def test_chamber_yaml_still_has_ch3o2_as_product():
     This confirms the reactant-pattern grep is not matching the product form
     (otherwise the absence test would be meaningless)."""
     text = CHAMBER_YAML.read_text()
-    assert "CH3CO3 + HO2 => CH3O2 + OH" in text or "CH3O2 + OH" in text, (
+    assert "CH3CO3 + HO2 => CH3O2 + OH" in text, (
         "Expected the CH3CO3 + HO2 => CH3O2 + OH product channel to be present; "
         "if the mechanism changed, revisit the Assaf-absence rationale."
     )
