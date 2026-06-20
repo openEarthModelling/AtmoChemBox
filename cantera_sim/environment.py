@@ -314,10 +314,12 @@ class ChamberEnvironment(EnvironmentModel):
         # --- J_NO2 light transitions (window-relative threshold) ---
         if "j_no2" in self.obs_data:
             df = self.obs_data["j_no2"].dropna()
-            df = df[(df["doy"] >= t0) & (df["doy"] <= t1)]
-            if len(df) > 1:
-                doys = df["doy"].to_numpy(dtype=float)
-                values = df["value"].to_numpy(dtype=float)
+            mask = (df["doy"] >= t0) & (df["doy"] <= t1)
+            # df.loc[mask, col] selects a Series (column of windowed rows); to_numpy
+            # is unambiguous and avoids pandas-stub type-inference friction.
+            doys = df.loc[mask, "doy"].to_numpy(dtype=float)
+            values = df.loc[mask, "value"].to_numpy(dtype=float)
+            if len(doys) > 1:
                 vmax = float(values.max())
                 if vmax > 0:
                     threshold = 0.3 * vmax
@@ -330,10 +332,10 @@ class ChamberEnvironment(EnvironmentModel):
         # --- CH3ONO injection jumps (window-scoped) ---
         if "ch3ono" in self.obs_data:
             df = self.obs_data["ch3ono"].dropna()
-            df = df[(df["doy"] >= t0) & (df["doy"] <= t1)]
-            if len(df) > 1:
-                doys = df["doy"].to_numpy(dtype=float)
-                values = df["value"].to_numpy(dtype=float)
+            mask = (df["doy"] >= t0) & (df["doy"] <= t1)
+            doys = df.loc[mask, "doy"].to_numpy(dtype=float)
+            values = df.loc[mask, "value"].to_numpy(dtype=float)
+            if len(doys) > 1:
                 for i in range(1, len(values)):
                     dt = float(doys[i]) - float(doys[i - 1])
                     if dt > 0:
