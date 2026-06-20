@@ -202,6 +202,7 @@ class ChamberEnvironment(EnvironmentModel):
         init_species: dict[str, tuple[str, str, float]] | None = None,
         constrained_species: dict[str, tuple[str, str, float]] | None = None,
         fixed_no_ppbv: float | None = None,
+        event_reset_species: dict[str, tuple[str, str, float]] | None = None,
     ):
         """
         Args:
@@ -217,6 +218,10 @@ class ChamberEnvironment(EnvironmentModel):
             constrained_species: Species to constrain per-step throughout the simulation.
                 Format: obs_data_key -> (MCM_species_name, unit, floor).
             fixed_no_ppbv: If set, override NO constraint with this fixed value (ppbv).
+            event_reset_species: Species to reset to observed interpolation at each
+                detected event boundary (lights on/off, injections). Format:
+                obs_data_key -> (MCM_species_name, unit, floor). Used for OH/HO2
+                re-initialization to align with F0AM event-segmented integration.
         """
         self.t_start_doy = t_start_doy
         self.t_end_doy = t_end_doy
@@ -239,6 +244,13 @@ class ChamberEnvironment(EnvironmentModel):
         self._state_modified = False
 
         self._load_data()
+
+        # --- Event-boundary detection (OH/HO2 re-init, Task 2) ---
+        self._event_reset_species = event_reset_species or {}
+        self._event_doys: list[float] = self._detect_events()
+        self._applied_events: set[int] = set()
+        self._event_reset_indices: dict[str, int] = {}
+        self._event_interpolators: dict[str, tuple] = {}
 
     def _load_data(self):
         """Load observational data and build interpolators from obs_data dict."""
@@ -281,6 +293,50 @@ class ChamberEnvironment(EnvironmentModel):
                     print(f"[ChamberEnvironment] Warning: insufficient data for species {obs_key}")
             else:
                 print(f"[ChamberEnvironment] Warning: species {obs_key} not in obs_data")
+
+    def _detect_events(self) -> list[float]:
+        """Detect event-boundary DOYs from obs_data time series.
+
+        Events are condition-change moments where F0AM re-initializes all measured
+        species. We detect two signal types:
+          - J_NO2 rising/falling edges (lights on/off): threshold-crossing of the
+            J_NO2 series at 30% of its in-range max.
+          - CH3ONO injection jumps: concentration rise rate exceeding a threshold
+            (large ppbv/day derivative = deliberate injection).
+
+        Returns a sorted list of unique DOYs (may be empty).
+        """
+        events: set[float] = set()
+
+        # --- J_NO2 light transitions ---
+        if "j_no2" in self.obs_data:
+            df = self.obs_data["j_no2"].dropna()
+            if len(df) > 1:
+                doys = df["doy"].to_numpy(dtype=float)
+                values = df["value"].to_numpy(dtype=float)
+                vmax = float(values.max())
+                if vmax > 0:
+                    threshold = 0.3 * vmax
+                    for i in range(1, len(values)):
+                        prev, curr = float(values[i - 1]), float(values[i])
+                        # Rising or falling edge crossing the threshold.
+                        if (prev < threshold <= curr) or (prev >= threshold > curr):
+                            events.add(float(doys[i]))
+
+        # --- CH3ONO injection jumps ---
+        if "ch3ono" in self.obs_data:
+            df = self.obs_data["ch3ono"].dropna()
+            if len(df) > 1:
+                doys = df["doy"].to_numpy(dtype=float)
+                values = df["value"].to_numpy(dtype=float)
+                for i in range(1, len(values)):
+                    dt = float(doys[i]) - float(doys[i - 1])
+                    if dt > 0:
+                        rate = (float(values[i]) - float(values[i - 1])) / dt  # ppbv/day
+                        if rate > 100.0:  # >100 ppbv/day == deliberate injection
+                            events.add(float(doys[i]))
+
+        return sorted(events)
 
     def _get_custom_rates_modules(self):
         """Return list of custom_rates modules to update ENV_STATE in."""
@@ -379,6 +435,44 @@ class ChamberEnvironment(EnvironmentModel):
             has_data = "yes" if j_name in self._j_interpolators else "no"
             print(f"[ChamberEnvironment]   {j_name}: {len(indices)} rxns, data={has_data}")
 
+        # --- Event-reset species index + interpolator mapping (Task 2) ---
+        self._event_reset_indices = {}
+        self._event_interpolators = {}
+        for obs_key, (mcm_name, unit, floor) in self._event_reset_species.items():
+            if mcm_name not in gas.species_names:
+                print(
+                    f"[ChamberEnvironment] Warning: event-reset species {mcm_name} "
+                    f"({obs_key}) not in gas; skipping."
+                )
+                continue
+            if obs_key not in self._species_interpolators:
+                # Build a dedicated interpolator if the species is not already
+                # in the init/constrained union (it usually is via OBSERVED_SPECIES,
+                # but be defensive).
+                if obs_key in self.obs_data:
+                    df_s = self.obs_data[obs_key].dropna()
+                    if len(df_s) > 1:
+                        self._species_interpolators[obs_key] = (
+                            interp1d(
+                                df_s["doy"], df_s["value"],
+                                kind="linear", bounds_error=False, fill_value=0.0,
+                            ),
+                            unit,
+                            floor,
+                        )
+            if obs_key in self._species_interpolators:
+                self._event_reset_indices[obs_key] = gas.species_index(mcm_name)
+                self._event_interpolators[obs_key] = self._species_interpolators[obs_key]
+
+        if self._event_reset_indices:
+            print(
+                f"[ChamberEnvironment] Event-reset species "
+                f"({len(self._event_doys)} events detected): "
+                f"{', '.join(sorted(self._event_reset_indices.keys()))}"
+            )
+            for ev in self._event_doys:
+                print(f"[ChamberEnvironment]   event @ doy {ev:.6f}")
+
     def _apply_constraints(self, current_doy: float, gas: ct.Solution):
         """Apply per-step constraints for species in self._constrained_species."""
         if not self._constrained_species:
@@ -407,6 +501,29 @@ class ChamberEnvironment(EnvironmentModel):
                 mf = value * 1e-12
             else:
                 mf = value * 1e-9
+            X[idx] = mf
+            modified = True
+        if modified:
+            gas.X = X
+            self._state_modified = True
+
+    def _reset_event_species(self, current_doy: float, gas: ct.Solution):
+        """Reset event_reset_species (OH/HO2) to observed interpolation values.
+
+        Called once per detected event boundary to re-initialize radicals,
+        mirroring F0AM's event-segmented integration. Uses the same unit/floor
+        convention as _apply_constraints.
+        """
+        if not self._event_reset_indices:
+            return
+        X = gas.X
+        modified = False
+        for obs_key, idx in self._event_reset_indices.items():
+            interp, unit, floor = self._event_interpolators[obs_key]
+            value = float(interp(current_doy))
+            if value < floor:
+                value = floor
+            mf = value * (1e-12 if unit == "pptv" else 1e-9)
             X[idx] = mf
             modified = True
         if modified:
@@ -459,6 +576,18 @@ class ChamberEnvironment(EnvironmentModel):
 
         # --- Per-step constrained species ---
         self._apply_constraints(current_doy, gas)
+
+        # --- Event-boundary OH/HO2 re-initialization (Task 2) ---
+        # Fire the reset exactly once per event whose DOY we have reached.
+        # Skip entirely when no event_reset_species are configured (the reset
+        # would be a no-op anyway, and we don't want to mark events applied).
+        if self._event_reset_indices:
+            for i, event_doy in enumerate(self._event_doys):
+                if i in self._applied_events:
+                    continue
+                if current_doy >= event_doy:
+                    self._applied_events.add(i)
+                    self._reset_event_species(event_doy, gas)
 
         # --- Dilution (first-order loss for trace species) ---
         if self._kdil > 0:

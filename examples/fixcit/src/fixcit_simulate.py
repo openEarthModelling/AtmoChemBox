@@ -425,7 +425,17 @@ def main():
         f"init-only {len(init_species)} species"
     )
 
-    # Build environment (T, H2O, J-values, optional per-step constraints, dilution, wall loss)
+    # OH/HO2 event-boundary re-initialization: reset radicals to observed
+    # interpolation at lights-on/off and injection boundaries, matching F0AM's
+    # event-segmented integration (avoids the over-constraint of full per-step
+    # OH/HO2 pinning while preventing cumulative radical-budget drift).
+    event_reset_species = {
+        "oh":  OBSERVED_SPECIES["oh"],
+        "ho2": OBSERVED_SPECIES["ho2"],
+    }
+
+    # Build environment (T, H2O, J-values, per-step constraints, event reset,
+    # dilution, wall loss)
     env = ChamberEnvironment(
         obs_data=obs_data,
         t_start_doy=t_start_doy,
@@ -435,6 +445,7 @@ def main():
         wall_loss_iepox=True,
         init_species=init_species,
         constrained_species=constrained_species,
+        event_reset_species=event_reset_species,
     )
 
     # Run simulation
