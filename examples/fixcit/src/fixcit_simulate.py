@@ -327,6 +327,14 @@ def main():
             "disable dilution (e.g. for a sealed chamber with no flush/leak)."
         ),
     )
+    parser.add_argument(
+        "--save-all-species", action="store_true", default=False,
+        help=(
+            "Save mole fractions for ALL species at every output step "
+            "(writes all_species_concentrations.csv). Needed by "
+            "reaction_flux_graph.py. Off by default to keep output small."
+        ),
+    )
     args = parser.parse_args()
 
     # Resolve mechanism path
@@ -414,12 +422,13 @@ def main():
         'X_init': X_init,
         'monitor_species_names': monitor_names,
         'monitor_reaction_eqs': MONITOR_REACTIONS,
-        'save_all_species': False,
+        'save_all_species': args.save_all_species,
         'save_selected_species': True,
         'save_all_rates': False,
         'save_selected_rates': True,
         'save_photolysis_rates': False,
         'output_files': {
+            'all_species': 'all_species_concentrations.csv',
             'selected_species': 'selected_species_concentrations.csv',
             'selected_rates': 'selected_reaction_rates.csv',
         },
