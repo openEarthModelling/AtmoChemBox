@@ -361,7 +361,7 @@ def render_dot(dot_source, out_dir, stem):
 
 
 def build_scheme(avg_rop, reaction_meta, node_set, out_dir,
-                 threshold_pct=0.1, top_labels=20, root="C5H8"):
+                 threshold_pct=0.0, top_labels=20, root="C5H8"):
     """Build edges + write DOT/SVG/PNG + edge_list + top_edges for one node set.
 
     Generation ranks come from the FULL edge set (structural connectivity from
@@ -390,8 +390,9 @@ def build_scheme(avg_rop, reaction_meta, node_set, out_dir,
     node_subset = sorted(drawn)
     write_edge_list(display_edges, out_dir / "edge_list.csv")
     write_top_edges(display_edges, out_dir / "top_edges.txt", top_n=top_labels)
+    # label every drawn edge so all flux data is visible (no "data-less" nodes)
     dot_source = build_dot_source(display_edges, node_subset, generations,
-                                  top_labels=top_labels, threshold_pct=0.0)
+                                  top_labels=len(display_edges), threshold_pct=0.0)
     render_dot(dot_source, out_dir, "flux_graph")
     print(f"  {out_dir.name}: {len(node_subset)} nodes, {len(display_edges)} edges")
 
@@ -403,7 +404,8 @@ def main():
     parser.add_argument("--results-dir", required=True,
                         help="Sim results dir (must contain all_species_concentrations.csv)")
     parser.add_argument("--scheme", choices=["core", "extended", "both"], default="both")
-    parser.add_argument("--threshold-pct", type=float, default=0.1)
+    parser.add_argument("--threshold-pct", type=float, default=0.0,
+                        help="Drop edges below this %% of max flux (default 0 = show all)")
     parser.add_argument("--top-labels", type=int, default=20)
     parser.add_argument("--replay", action="store_true",
                         help="Force recompute avg ROP (ignore cache)")
