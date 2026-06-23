@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Species-level reaction-flux graph for the FIXCIT isoprene simulation.
+
+Builds a directed graph: species nodes, reaction edges, edge weights = the
+forward rate of progress time-averaged over the simulation. Cantera exposes
+the live mechanism at runtime (reaction.reactants/.products,
+forward_rates_of_progress), so the graph is built by querying the mechanism
+directly. See
+docs/superpowers/specs/2026-06-22-reaction-flux-graph-design.md.
+
+Design: all pure logic (this top section) has NO Cantera/Graphviz import, so
+unit tests of build_edges/threshold_edges/convert_units/build_dot_source run
+without loading the mechanism. Integration functions below use lazy imports.
+"""
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+# ---- Physical constants & replay conditions --------------------------------
+
+AVOGADRO = 6.02214076e23           # molec/mol
+R_GAS = 8.314462618                # J/(mol·K)
+REPLAY_T = 298.15                  # K  (chamber is temperature-controlled)
+REPLAY_P = 101325.0               # Pa
+
+MECH_PATH = (Path(__file__).resolve().parent.parents[1]
+             / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml")
+
+# ---- Node sets (verified against the mechanism) ----------------------------
+
+CORE_NODES = [
+    "C5H8",
+    "ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2", "NISOPO2",
+    "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH",
+    "IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB",
+    "C5HPALD1", "C5HPALD2",
+    "OH", "HO2", "NO", "NO2", "CH3O2",
+    "HCHO",
+]
+
+EXTENDED_NODES = CORE_NODES + [
+    "CISOPAO2", "CISOPCO2", "TISOPA", "TISOPC", "ISOP34O2", "ISOP34OOH",
+    "ISOPANO3", "ISOPBNO3", "ISOPCNO3", "ISOPDNO3", "NISOPNO3", "ISOP34NO3",
+    "MACR", "MVK", "MGLYOX", "ACETOL",
+    "HCOOH", "CH3CO2H", "CO", "H2O2", "HNO3", "HO2NO2", "CH3OOH",
+]
+
+RADICALS = frozenset({"OH", "HO2", "NO", "NO2", "CH3O2"})
+
+FAMILY_COLORS = {
+    "isoprene": "#111111",
+    "ro2": "#4477aa",
+    "isopooh": "#66c2a5",
+    "iepox": "#f4a582",
+    "hpald": "#fee08b",
+    "nitrate": "#c2a5cf",
+    "radical": "#d6604d",
+    "product": "#bbbbbb",
+}
+
+
+def _node_family(sp: str) -> str:
+    """Classify a species into a color family (cosmetic)."""
+    if sp == "C5H8":
+        return "isoprene"
+    if sp in RADICALS:
+        return "radical"
+    if "NO3" in sp:
+        return "nitrate"
+    if "HPALD" in sp:
+        return "hpald"
+    if sp.startswith("IEPOX") or sp == "HIEPOXB":
+        return "iepox"
+    if sp.endswith("OOH"):
+        return "isopooh"
+    if sp.endswith("O2"):
+        return "ro2"
+    return "product"
+
+
+def _node_generation(sp: str):
+    """Generation rank for left-to-right layout, or None to float."""
+    fam = _node_family(sp)
+    if fam == "isoprene":
+        return 0
+    if fam == "ro2":
+        return 1
+    if fam in ("isopooh", "iepox", "hpald", "nitrate"):
+        return 2
+    if fam == "product":
+        return 3
+    return None  # radicals float
