@@ -91,3 +91,30 @@ def _node_generation(sp: str):
     if fam == "product":
         return 3
     return None  # radicals float
+
+
+# ---- Edge construction (pure) ----------------------------------------------
+
+def build_edges(reactions, node_set):
+    """Build aggregated directed edge weights from reactions.
+
+    For each reaction with avg_rop > 0, draw an edge from every node reactant
+    to every node product (summed across parallel reactions). Self-loops and
+    reactions lacking a node on either side are skipped. Edge weight is the
+    raw forward ROP (kmol/m^3/s), not stoichiometry-weighted.
+    """
+    nodes = frozenset(node_set)
+    edges: dict[tuple[str, str], float] = {}
+    for rxn in reactions:
+        rop = float(rxn["avg_rop"])
+        if rop <= 0:
+            continue
+        r_nodes = [s for s in rxn["reactants"] if s in nodes]
+        p_nodes = [s for s in rxn["products"] if s in nodes]
+        for src in r_nodes:
+            for dst in p_nodes:
+                if src == dst:
+                    continue
+                key = (src, dst)
+                edges[key] = edges.get(key, 0.0) + rop
+    return edges
