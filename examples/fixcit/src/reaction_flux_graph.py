@@ -151,3 +151,88 @@ def convert_units(avg_rop_kmol_m3_s, T_kelvin, P_pa):
     C_total_kmol_m3 = P_pa / (R_GAS * T_kelvin) / 1e3  # mol/m^3 -> kmol/m^3
     ppbv_h = r / C_total_kmol_m3 * 1e9 * 3600
     return molec_cm3_s, ppbv_h
+
+
+def build_dot_source(edges, node_set, top_labels=20, threshold_pct=0.0,
+                     T=REPLAY_T, P=REPLAY_P):
+    """Build a Graphviz DOT source string from edges (pure, no binary needed).
+
+    rankdir=LR with rank=same groups per generation; family fill colors;
+    edge penwidth ~ log10(weight); top edges labeled in ppbv/h.
+    """
+    import numpy as np
+    edges = threshold_edges(edges, threshold_pct)
+    lines = [
+        "digraph flux {",
+        "  rankdir=LR;",
+        '  node [shape=ellipse, style=filled, fontname="Helvetica"];',
+        '  edge [fontname="Helvetica"];',
+    ]
+    # generation rank groups (radicals float)
+    by_gen = {}
+    for sp in sorted(node_set):
+        g = _node_generation(sp)
+        by_gen.setdefault(g, []).append(sp)
+    for gen, members in sorted(by_gen.items(), key=lambda kv: (kv[0] is None, kv[0])):
+        if gen is None:
+            continue
+        lines.append("  { rank=same; " + " ".join(f'"{m}"' for m in members) + "; }")
+    # nodes
+    for sp in sorted(node_set):
+        color = FAMILY_COLORS.get(_node_family(sp), "#dddddd")
+        lines.append(f'  "{sp}" [fillcolor="{color}"];')
+    # edges
+    if edges:
+        weights = np.array(list(edges.values()), dtype=float)
+        log_w = np.log10(weights)
+        log_min, log_max = float(log_w.min()), float(log_w.max())
+        span = (log_max - log_min) if log_max > log_min else 1.0
+        ranked = sorted(edges.items(), key=lambda kv: kv[1], reverse=True)
+        labeled = {k for k, _ in ranked[:top_labels]}
+        for (src, dst), w in edges.items():
+            t = (np.log10(w) - log_min) / span if span > 0 else 1.0
+            penwidth = 0.5 + 3.0 * float(t)
+            attrs = [f"penwidth={penwidth:.2f}"]
+            if (src, dst) in labeled:
+                _, ppbv_h = convert_units(np.array([w]), T, P)
+                attrs.append(f'label="{ppbv_h[0]:.2g}"')
+            lines.append(f'  "{src}" -> "{dst}" [{", ".join(attrs)}];')
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def write_edge_list(edges, path, T=REPLAY_T, P=REPLAY_P):
+    """Write edge_list.csv ranked by weight, with unit conversions."""
+    import numpy as np
+    max_w = max(edges.values()) if edges else 1.0
+    rows = []
+    for (src, dst), w in sorted(edges.items(), key=lambda kv: kv[1], reverse=True):
+        molec, ppbv_h = convert_units(np.array([w]), T, P)
+        rows.append({
+            "from": src, "to": dst,
+            "avg_rop_kmol_m3_s": w,
+            "molec_cm3_s": molec[0],
+            "ppbv_h": ppbv_h[0],
+            "frac_of_max": w / max_w,
+        })
+    fieldnames = ["from", "to", "avg_rop_kmol_m3_s", "molec_cm3_s", "ppbv_h", "frac_of_max"]
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_top_edges(edges, path, top_n=20, T=REPLAY_T, P=REPLAY_P):
+    """Write a human-readable ranked top-N pathway list (ppbv/h)."""
+    import numpy as np
+    ranked = sorted(edges.items(), key=lambda kv: kv[1], reverse=True)[:top_n]
+    lines = [
+        f"# Top {len(ranked)} pathways by avg forward ROP",
+        f"# Units: ppbv/h (T={T:.2f} K, P={P:.0f} Pa)",
+        "",
+    ]
+    for i, ((src, dst), w) in enumerate(ranked, 1):
+        _, ppbv_h = convert_units(np.array([w]), T, P)
+        lines.append(f"{i:3d}. {src} -> {dst}   {ppbv_h[0]:.3e} ppbv/h"
+                     f"   ({w:.3e} kmol/m^3/s)")
+    Path(path).write_text("\n".join(lines) + "\n")

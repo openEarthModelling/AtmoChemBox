@@ -110,3 +110,39 @@ def test_convert_units():
     np.testing.assert_allclose(ppbv_h, expected_ppbv_h, rtol=1e-9)
     # sanity: 1 kmol/m^3/s ~= 6.022e20 molec/cm^3/s
     assert abs(molec[0] - 6.02214076e20) < 1e11
+
+
+def test_build_dot_source_structure():
+    edges = {("A", "B"): 10.0, ("B", "C"): 1.0}
+    dot = rfg.build_dot_source(edges, {"A", "B", "C"}, top_labels=5,
+                               threshold_pct=0.0)
+    assert dot.startswith("digraph flux")
+    assert "rankdir=LR" in dot
+    assert '"A" -> "B"' in dot
+    assert '"B" -> "C"' in dot
+    for sp in ("A", "B", "C"):
+        assert f'"{sp}"' in dot
+
+
+def test_write_edge_list(tmp_path):
+    import csv
+    edges = {("A", "B"): 10.0, ("B", "C"): 2.0}
+    out = tmp_path / "edge_list.csv"
+    rfg.write_edge_list(edges, out, T=298.15, P=101325.0)
+    with open(out) as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 2
+    assert (rows[0]["from"], rows[0]["to"]) == ("A", "B")  # largest first
+    assert (rows[1]["from"], rows[1]["to"]) == ("B", "C")
+    assert abs(float(rows[0]["avg_rop_kmol_m3_s"]) - 10.0) < 1e-9
+    assert abs(float(rows[0]["frac_of_max"]) - 1.0) < 1e-9
+
+
+def test_write_top_edges(tmp_path):
+    edges = {("A", "B"): 10.0, ("B", "C"): 2.0, ("C", "D"): 0.5}
+    out = tmp_path / "top.txt"
+    rfg.write_top_edges(edges, out, top_n=2, T=298.15, P=101325.0)
+    text = out.read_text()
+    assert "A -> B" in text
+    assert "B -> C" in text
+    assert "C -> D" not in text  # only top 2
