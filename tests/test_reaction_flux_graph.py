@@ -146,3 +146,25 @@ def test_write_top_edges(tmp_path):
     assert "A -> B" in text
     assert "B -> C" in text
     assert "C -> D" not in text  # only top 2
+
+
+def test_replay_avg_rop_smoke(tmp_path):
+    """Replay a 2-step synthetic state through the real mechanism."""
+    import numpy as np
+    import pandas as pd
+    gas = _load_gas()
+    names = gas.species_names
+    X = np.zeros(gas.n_species)
+    X[gas.species_index("N2")] = 0.999
+    X[gas.species_index("C5H8")] = 0.001
+    df = pd.DataFrame({"time": [0.0, 60.0]})
+    for k, nm in enumerate(names):
+        df[nm] = X[k]
+    csv_path = tmp_path / "all_species_concentrations.csv"
+    df.to_csv(csv_path, index=False)
+
+    avg_rop, meta = rfg.replay_avg_rop(gas, csv_path)
+    assert avg_rop.shape == (gas.n_reactions,)
+    assert len(meta) == gas.n_reactions
+    sample = meta[:5]
+    assert all("equation" in m and "reactants" in m and "products" in m for m in sample)

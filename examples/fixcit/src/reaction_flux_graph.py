@@ -236,3 +236,84 @@ def write_top_edges(edges, path, top_n=20, T=REPLAY_T, P=REPLAY_P):
         lines.append(f"{i:3d}. {src} -> {dst}   {ppbv_h[0]:.3e} ppbv/h"
                      f"   ({w:.3e} kmol/m^3/s)")
     Path(path).write_text("\n".join(lines) + "\n")
+
+
+# ---- Integration functions (lazy Cantera import) ---------------------------
+
+
+def load_mechanism(mech_path):
+    """Load the chamber YAML as a ct.Solution with custom rates registered."""
+    import sys
+    import cantera as ct
+    src_dir = Path(__file__).resolve().parent
+    repos_dir = src_dir.parents[3]                       # .../REPOS
+    converter_dir = repos_dir / "kpp-cantera-converter_geoschem"
+    cantera_sim_dir = repos_dir / "cantera-simulator"
+    sys.path.insert(0, str(converter_dir))
+    import custom_rates.generic as _cr_converter  # noqa: F401
+    sys.path.pop(0)
+    sys.path.insert(0, str(cantera_sim_dir))
+    import custom_rates.generic  # noqa: F401
+    return ct.Solution(str(mech_path))
+
+
+def _meta_from_gas(gas):
+    return [
+        {
+            "index": k,
+            "equation": gas.reaction(k).equation,
+            "reactants": dict(gas.reaction(k).reactants),
+            "products": dict(gas.reaction(k).products),
+        }
+        for k in range(gas.n_reactions)
+    ]
+
+
+def replay_avg_rop(gas, all_species_csv, cache_path=None, T=REPLAY_T, P=REPLAY_P,
+                   progress=False):
+    """Time-average forward_rates_of_progress over saved mole fractions.
+
+    Returns (avg_rop ndarray[n_reactions], reaction_meta list). When cache_path
+    is given and matches gas.n_reactions, the cached averages are loaded and
+    meta is rebuilt from the gas; otherwise the full replay runs and (if
+    cache_path given) the averages are cached.
+    """
+    import numpy as np
+    import pandas as pd
+
+    if cache_path is not None and Path(cache_path).exists():
+        cached = pd.read_csv(cache_path)
+        if len(cached) == gas.n_reactions:
+            avg_rop = cached["avg_rop_kmol_m3_s"].to_numpy(dtype=float)
+            return avg_rop, _meta_from_gas(gas)
+
+    df = pd.read_csv(all_species_csv)
+    species_cols = [c for c in df.columns if c != "time"]
+    name_to_idx = {nm: gas.species_index(nm) for nm in species_cols
+                   if nm in gas.species_names}
+    acc = np.zeros(gas.n_reactions)
+    n_steps = 0
+    X = np.zeros(gas.n_species)
+    for i in range(len(df)):
+        X[:] = 0.0
+        for nm, idx in name_to_idx.items():
+            X[idx] = float(df[nm].iloc[i])
+        total = X.sum()
+        if total > 0:
+            X /= total
+        gas.TPX = T, P, X
+        acc += gas.forward_rates_of_progress
+        n_steps += 1
+        if progress and n_steps % 50 == 0:
+            print(f"  replay {n_steps}/{len(df)} steps")
+    avg_rop = acc / max(n_steps, 1)
+
+    if cache_path is not None:
+        meta = _meta_from_gas(gas)
+        pd.DataFrame({
+            "reaction_index": range(gas.n_reactions),
+            "equation": [m["equation"] for m in meta],
+            "avg_rop_kmol_m3_s": avg_rop,
+        }).to_csv(cache_path, index=False)
+
+    return avg_rop, _meta_from_gas(gas)
