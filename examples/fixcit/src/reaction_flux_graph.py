@@ -195,7 +195,7 @@ def build_dot_source(edges, node_set, top_labels=20, threshold_pct=0.0,
             attrs = [f"penwidth={penwidth:.2f}"]
             if (src, dst) in labeled:
                 _, ppbv_h = convert_units(np.array([w]), T, P)
-                attrs.append(f'label="{ppbv_h[0]:.2g}"')
+                attrs.append(f'label="{ppbv_h[0]:.2g} ppbv/h"')
             lines.append(f'  "{src}" -> "{dst}" [{", ".join(attrs)}];')
     lines.append("}")
     return "\n".join(lines) + "\n"

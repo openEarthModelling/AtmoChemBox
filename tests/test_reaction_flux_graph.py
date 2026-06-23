@@ -122,6 +122,8 @@ def test_build_dot_source_structure():
     assert '"B" -> "C"' in dot
     for sp in ("A", "B", "C"):
         assert f'"{sp}"' in dot
+    # labeled edges must carry their unit so the figure is self-describing
+    assert "ppbv/h" in dot, "edge labels must show the ppbv/h unit"
 
 
 def test_write_edge_list(tmp_path):
