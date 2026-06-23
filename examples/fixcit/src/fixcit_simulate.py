@@ -319,6 +319,14 @@ def main():
         "--output-dir", default=None,
         help="Output directory (default: results/sim_OUTPUTNAME)"
     )
+    parser.add_argument(
+        "--kdil", type=float, default=1.0 / (24.0 * 3600.0),
+        help=(
+            "Dilution rate (s^-1), first-order loss applied to all non-background "
+            "species each step. Default 1/(24*3600) ~ 1-day e-folding. Pass 0 to "
+            "disable dilution (e.g. for a sealed chamber with no flush/leak)."
+        ),
+    )
     args = parser.parse_args()
 
     # Resolve mechanism path
@@ -440,7 +448,7 @@ def main():
         obs_data=obs_data,
         t_start_doy=t_start_doy,
         t_end_doy=t_end_doy,
-        kdil=1.0 / (24.0 * 3600.0),
+        kdil=args.kdil,
         dt_step=60.0,
         wall_loss_iepox=True,
         init_species=init_species,
