@@ -118,3 +118,36 @@ def build_edges(reactions, node_set):
                 key = (src, dst)
                 edges[key] = edges.get(key, 0.0) + rop
     return edges
+
+
+def threshold_edges(edges, threshold_pct):
+    """Drop edges whose weight is below threshold_pct% of the max edge weight."""
+    if not edges:
+        return {}
+    max_w = max(edges.values())
+    cutoff = max_w * (threshold_pct / 100.0)
+    return {k: v for k, v in edges.items() if v >= cutoff}
+
+
+def time_average(rop_history):
+    """Elementwise mean of forward ROP over all timesteps.
+
+    rop_history: array-like, shape (n_timesteps, n_reactions).
+    Returns ndarray shape (n_reactions,).
+    """
+    import numpy as np
+    arr = np.asarray(rop_history, dtype=float)
+    return arr.mean(axis=0)
+
+
+def convert_units(avg_rop_kmol_m3_s, T_kelvin, P_pa):
+    """Convert avg forward ROP (kmol/m^3/s) to display units.
+
+    Returns (molec/cm^3/s, ppbv/h) as ndarrays the same shape as the input.
+    """
+    import numpy as np
+    r = np.asarray(avg_rop_kmol_m3_s, dtype=float)
+    molec_cm3_s = r * (1e3 * AVOGADRO) / 1e6        # r * 6.02214076e20
+    C_total_kmol_m3 = P_pa / (R_GAS * T_kelvin) / 1e3  # mol/m^3 -> kmol/m^3
+    ppbv_h = r / C_total_kmol_m3 * 1e9 * 3600
+    return molec_cm3_s, ppbv_h
