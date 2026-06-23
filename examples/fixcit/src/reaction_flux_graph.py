@@ -317,3 +317,103 @@ def replay_avg_rop(gas, all_species_csv, cache_path=None, T=REPLAY_T, P=REPLAY_P
         }).to_csv(cache_path, index=False)
 
     return avg_rop, _meta_from_gas(gas)
+
+
+def render_dot(dot_source, out_dir, stem):
+    """Write stem.dot and render stem.svg + stem.png via the dot binary.
+
+    If the dot binary is unavailable, writes only the .dot and warns (so the
+    graph can be rendered later/elsewhere).
+    """
+    import shutil
+    import subprocess
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dot_path = out_dir / f"{stem}.dot"
+    dot_path.write_text(dot_source)
+    if shutil.which("dot") is None:
+        print(f"  WARNING: graphviz 'dot' not found; wrote {dot_path.name} only.")
+        return
+    for fmt in ("svg", "png"):
+        out_file = out_dir / f"{stem}.{fmt}"
+        subprocess.run(["dot", f"-T{fmt}", str(dot_path), "-o", str(out_file)],
+                       check=True)
+
+
+def build_scheme(avg_rop, reaction_meta, node_set, out_dir,
+                 threshold_pct=0.1, top_labels=20):
+    """Build edges + write DOT/SVG/PNG + edge_list + top_edges for one node set.
+
+    Isolated nodes (no surviving edge) are dropped from the rendered graph for
+    readability; the full edge list is still written.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    reactions = [
+        {"reactants": m["reactants"], "products": m["products"],
+         "avg_rop": float(avg_rop[k])}
+        for k, m in enumerate(reaction_meta)
+    ]
+    edges = threshold_edges(build_edges(reactions, node_set), threshold_pct)
+    active = set()
+    for src, dst in edges:
+        active.add(src)
+        active.add(dst)
+    node_subset = sorted(set(node_set) & active) if active else sorted(node_set)
+    write_edge_list(edges, out_dir / "edge_list.csv")
+    write_top_edges(edges, out_dir / "top_edges.txt", top_n=top_labels)
+    dot_source = build_dot_source(edges, node_subset, top_labels=top_labels,
+                                  threshold_pct=0.0)
+    render_dot(dot_source, out_dir, "flux_graph")
+    print(f"  {out_dir.name}: {len(node_subset)} nodes, {len(edges)} edges")
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(
+        description="Species reaction-flux graph (time-averaged ROP) for a FIXCIT sim")
+    parser.add_argument("--results-dir", required=True,
+                        help="Sim results dir (must contain all_species_concentrations.csv)")
+    parser.add_argument("--scheme", choices=["core", "extended", "both"], default="both")
+    parser.add_argument("--threshold-pct", type=float, default=0.1)
+    parser.add_argument("--top-labels", type=int, default=20)
+    parser.add_argument("--replay", action="store_true",
+                        help="Force recompute avg ROP (ignore cache)")
+    parser.add_argument("--mech", default=str(MECH_PATH))
+    args = parser.parse_args()
+
+    results = Path(args.results_dir)
+    all_species_csv = results / "all_species_concentrations.csv"
+    if not all_species_csv.exists():
+        raise FileNotFoundError(
+            f"{all_species_csv} not found. Re-run: fixcit_simulate.py --save-all-species")
+    rpa_dir = results / "rpa"
+    rpa_dir.mkdir(parents=True, exist_ok=True)
+    cache = rpa_dir / "avg_rop.csv"
+    if args.replay and cache.exists():
+        cache.unlink()
+
+    gas = load_mechanism(args.mech)
+    print(f"Mechanism: {gas.n_species} species, {gas.n_reactions} reactions")
+    avg_rop, meta = replay_avg_rop(gas, all_species_csv, cache_path=cache,
+                                   progress=True)
+    print(f"Avg ROP ready (cache: {cache})")
+
+    schemes = []
+    if args.scheme in ("core", "both"):
+        schemes.append(("core", CORE_NODES))
+    if args.scheme in ("extended", "both"):
+        schemes.append(("extended", EXTENDED_NODES))
+
+    for name, nodes in schemes:
+        valid = [sp for sp in nodes if sp in gas.species_names]
+        missing = [sp for sp in nodes if sp not in gas.species_names]
+        if missing:
+            print(f"  WARNING [{name}]: dropped nodes not in mechanism: {missing}")
+        build_scheme(avg_rop, meta, valid, rpa_dir / name,
+                     threshold_pct=args.threshold_pct, top_labels=args.top_labels)
+    print(f"\nDone. Outputs in {rpa_dir}")
+
+
+if __name__ == "__main__":
+    main()

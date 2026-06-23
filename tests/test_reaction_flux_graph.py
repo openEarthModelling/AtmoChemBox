@@ -157,9 +157,12 @@ def test_replay_avg_rop_smoke(tmp_path):
     X = np.zeros(gas.n_species)
     X[gas.species_index("N2")] = 0.999
     X[gas.species_index("C5H8")] = 0.001
-    df = pd.DataFrame({"time": [0.0, 60.0]})
+    # Build the wide DataFrame in one pass (column-at-a-time fragments it and
+    # raises pandas PerformanceWarnings — one per column).
+    data = {"time": [0.0, 60.0]}
     for k, nm in enumerate(names):
-        df[nm] = X[k]
+        data[nm] = [float(X[k]), float(X[k])]
+    df = pd.DataFrame(data)
     csv_path = tmp_path / "all_species_concentrations.csv"
     df.to_csv(csv_path, index=False)
 
@@ -168,3 +171,24 @@ def test_replay_avg_rop_smoke(tmp_path):
     assert len(meta) == gas.n_reactions
     sample = meta[:5]
     assert all("equation" in m and "reactants" in m and "products" in m for m in sample)
+
+
+def test_build_scheme_end_to_end(tmp_path):
+    """build_scheme on the real all-species run produces the expected files."""
+    results = CONVERTER_ROOT / "examples" / "fixcit" / "results" / "sim_isoprene_constrained_nodil_allspec"
+    csv_path = results / "all_species_concentrations.csv"
+    if not csv_path.exists():
+        import pytest
+        pytest.skip("all-species re-run not present; run Task 2 first")
+    gas = _load_gas()
+    cache = tmp_path / "avg_rop.csv"
+    avg_rop, meta = rfg.replay_avg_rop(gas, csv_path, cache_path=cache)
+    out = tmp_path / "core"
+    rfg.build_scheme(avg_rop, meta, rfg.CORE_NODES, out,
+                     threshold_pct=0.1, top_labels=20)
+    assert (out / "flux_graph.dot").exists()
+    assert (out / "edge_list.csv").exists()
+    assert (out / "top_edges.txt").exists()
+    dot = (out / "flux_graph.dot").read_text()
+    assert '"C5H8"' in dot
+    assert "->" in dot
