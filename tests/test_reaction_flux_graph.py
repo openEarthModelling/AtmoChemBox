@@ -34,9 +34,25 @@ def test_node_sets_are_subset_of_species_names():
         assert sp in names, f"CORE node {sp!r} missing from mechanism"
     for sp in rfg.EXTENDED_NODES:
         assert sp in names, f"EXTENDED node {sp!r} missing from mechanism"
-    assert 20 <= len(rfg.CORE_NODES) <= 26
-    assert 40 <= len(rfg.EXTENDED_NODES) <= 50
+    # common species are excluded — the figure tracks isoprene degradation
+    # products only (no radicals / generic small species)
+    excluded = {"OH", "HO2", "NO", "NO2", "CH3O2", "HCHO"}
+    for sp in excluded:
+        assert sp not in rfg.CORE_NODES, f"{sp} must not be a CORE node"
+        assert sp not in rfg.EXTENDED_NODES, f"{sp} must not be an EXTENDED node"
+    assert 18 <= len(rfg.CORE_NODES) <= 26
+    assert 28 <= len(rfg.EXTENDED_NODES) <= 38
     assert set(rfg.CORE_NODES).issubset(set(rfg.EXTENDED_NODES))
+
+
+def test_compute_generations():
+    edges = {("A", "B"): 1.0, ("B", "C"): 1.0, ("X", "Y"): 1.0}  # X->Y unreachable from A
+    gen = rfg.compute_generations(edges, root="A")
+    assert gen == {"A": 0, "B": 1, "C": 2}, gen
+    # unreachable nodes (X, Y) are omitted
+    assert "X" not in gen and "Y" not in gen
+    # root not present in any edge -> empty
+    assert rfg.compute_generations({("A", "B"): 1.0}, root="Z") == {}
 
 
 def test_edge_construction_basic():
@@ -114,14 +130,17 @@ def test_convert_units():
 
 def test_build_dot_source_structure():
     edges = {("A", "B"): 10.0, ("B", "C"): 1.0}
-    dot = rfg.build_dot_source(edges, {"A", "B", "C"}, top_labels=5,
-                               threshold_pct=0.0)
+    generations = {"A": 0, "B": 1, "C": 2}
+    dot = rfg.build_dot_source(edges, {"A", "B", "C"}, generations,
+                               top_labels=5, threshold_pct=0.0)
     assert dot.startswith("digraph flux")
     assert "rankdir=LR" in dot
     assert '"A" -> "B"' in dot
     assert '"B" -> "C"' in dot
     for sp in ("A", "B", "C"):
         assert f'"{sp}"' in dot
+    # hierarchical: one rank=same group per generation column
+    assert "rank=same" in dot
     # labeled edges must carry their unit so the figure is self-describing
     assert "ppbv/h" in dot, "edge labels must show the ppbv/h unit"
 

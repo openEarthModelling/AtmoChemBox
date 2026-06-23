@@ -31,19 +31,24 @@ MECH_PATH = (Path(__file__).resolve().parent.parents[1]
 
 CORE_NODES = [
     "C5H8",
-    "ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2", "NISOPO2",
-    "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH",
-    "IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB",
+    # gen 1: OH-adducts (→ RO2 via +O2) and the two direct RO2 channels
+    "CISOPA", "TISOPA", "CISOPC", "TISOPC", "NISOPO2", "ISOP34O2",
+    # gen 2: main β-hydroxy peroxy radicals
+    "ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2",
+    # gen 3: first-generation products (ISOPOOH, HPALD)
+    "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH", "ISOP34OOH",
     "C5HPALD1", "C5HPALD2",
-    "OH", "HO2", "NO", "NO2", "CH3O2",
-    "HCHO",
+    # gen 4: epoxides
+    "IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB",
 ]
 
 EXTENDED_NODES = CORE_NODES + [
-    "CISOPAO2", "CISOPCO2", "TISOPA", "TISOPC", "ISOP34O2", "ISOP34OOH",
+    # gen 2 cis/trans RO2
+    "CISOPAO2", "CISOPCO2",
+    # gen 3 organic nitrates (RO2 + NO channel)
     "ISOPANO3", "ISOPBNO3", "ISOPCNO3", "ISOPDNO3", "NISOPNO3", "ISOP34NO3",
-    "MACR", "MVK", "MGLYOX", "ACETOL",
-    "HCOOH", "CH3CO2H", "CO", "H2O2", "HNO3", "HO2NO2", "CH3OOH",
+    # gen 3 C4 unsaturated carbonyls (RO2 fragmentation)
+    "MACR", "MVK",
 ]
 
 RADICALS = frozenset({"OH", "HO2", "NO", "NO2", "CH3O2"})
@@ -79,18 +84,31 @@ def _node_family(sp: str) -> str:
     return "product"
 
 
-def _node_generation(sp: str):
-    """Generation rank for left-to-right layout, or None to float."""
-    fam = _node_family(sp)
-    if fam == "isoprene":
-        return 0
-    if fam == "ro2":
-        return 1
-    if fam in ("isopooh", "iepox", "hpald", "nitrate"):
-        return 2
-    if fam == "product":
-        return 3
-    return None  # radicals float
+def compute_generations(edges, root="C5H8"):
+    """Shortest-path BFS depth from root over the edge DAG.
+
+    Used for hierarchical left-to-right layout: each degradation generation
+    becomes one rank=same column. Nodes unreachable from root are omitted
+    (the caller drops or floats them).
+    """
+    from collections import deque
+    children = {}
+    node_set = set()
+    for (a, b) in edges:
+        children.setdefault(a, set()).add(b)
+        node_set.add(a)
+        node_set.add(b)
+    gen = {}
+    if root in node_set:
+        gen[root] = 0
+        q = deque([root])
+        while q:
+            s = q.popleft()
+            for c in children.get(s, ()):
+                if c not in gen:
+                    gen[c] = gen[s] + 1
+                    q.append(c)
+    return gen
 
 
 # ---- Edge construction (pure) ----------------------------------------------
@@ -153,12 +171,13 @@ def convert_units(avg_rop_kmol_m3_s, T_kelvin, P_pa):
     return molec_cm3_s, ppbv_h
 
 
-def build_dot_source(edges, node_set, top_labels=20, threshold_pct=0.0,
-                     T=REPLAY_T, P=REPLAY_P):
+def build_dot_source(edges, node_set, generations, top_labels=20,
+                     threshold_pct=0.0, T=REPLAY_T, P=REPLAY_P):
     """Build a Graphviz DOT source string from edges (pure, no binary needed).
 
-    rankdir=LR with rank=same groups per generation; family fill colors;
-    edge penwidth ~ log10(weight); top edges labeled in ppbv/h.
+    rankdir=LR with rank=same groups per topological generation (from
+    `generations`); family fill colors; edge penwidth ~ log10(weight); top
+    edges labeled in ppbv/h.
     """
     import numpy as np
     edges = threshold_edges(edges, threshold_pct)
@@ -168,10 +187,11 @@ def build_dot_source(edges, node_set, top_labels=20, threshold_pct=0.0,
         '  node [shape=ellipse, style=filled, fontname="Helvetica"];',
         '  edge [fontname="Helvetica"];',
     ]
-    # generation rank groups (radicals float)
+    # generation rank groups from topological BFS (nodes absent from
+    # `generations` get no rank group and float freely)
     by_gen = {}
     for sp in sorted(node_set):
-        g = _node_generation(sp)
+        g = generations.get(sp)
         by_gen.setdefault(g, []).append(sp)
     for gen, members in sorted(by_gen.items(), key=lambda kv: (kv[0] is None, kv[0])):
         if gen is None:
@@ -341,11 +361,14 @@ def render_dot(dot_source, out_dir, stem):
 
 
 def build_scheme(avg_rop, reaction_meta, node_set, out_dir,
-                 threshold_pct=0.1, top_labels=20):
+                 threshold_pct=0.1, top_labels=20, root="C5H8"):
     """Build edges + write DOT/SVG/PNG + edge_list + top_edges for one node set.
 
-    Isolated nodes (no surviving edge) are dropped from the rendered graph for
-    readability; the full edge list is still written.
+    Generation ranks come from the FULL edge set (structural connectivity from
+    `root`), so the degradation chain stays connected even when the flux
+    threshold prunes individual edges. The threshold only controls which edges
+    are drawn; edges/nodes not on a path from `root` are dropped so the figure
+    shows a single isoprene-degradation chain.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -354,18 +377,23 @@ def build_scheme(avg_rop, reaction_meta, node_set, out_dir,
          "avg_rop": float(avg_rop[k])}
         for k, m in enumerate(reaction_meta)
     ]
-    edges = threshold_edges(build_edges(reactions, node_set), threshold_pct)
-    active = set()
-    for src, dst in edges:
-        active.add(src)
-        active.add(dst)
-    node_subset = sorted(set(node_set) & active) if active else sorted(node_set)
-    write_edge_list(edges, out_dir / "edge_list.csv")
-    write_top_edges(edges, out_dir / "top_edges.txt", top_n=top_labels)
-    dot_source = build_dot_source(edges, node_subset, top_labels=top_labels,
-                                  threshold_pct=0.0)
+    full_edges = build_edges(reactions, node_set)
+    generations = compute_generations(full_edges, root=root)
+    display_edges = threshold_edges(full_edges, threshold_pct)
+    # keep only edges on the reachable degradation chain
+    display_edges = {(a, b): w for (a, b), w in display_edges.items()
+                     if a in generations and b in generations}
+    drawn = set()
+    for src, dst in display_edges:
+        drawn.add(src)
+        drawn.add(dst)
+    node_subset = sorted(drawn)
+    write_edge_list(display_edges, out_dir / "edge_list.csv")
+    write_top_edges(display_edges, out_dir / "top_edges.txt", top_n=top_labels)
+    dot_source = build_dot_source(display_edges, node_subset, generations,
+                                  top_labels=top_labels, threshold_pct=0.0)
     render_dot(dot_source, out_dir, "flux_graph")
-    print(f"  {out_dir.name}: {len(node_subset)} nodes, {len(edges)} edges")
+    print(f"  {out_dir.name}: {len(node_subset)} nodes, {len(display_edges)} edges")
 
 
 def main():
