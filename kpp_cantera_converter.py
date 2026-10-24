@@ -191,7 +191,11 @@ def main():
         with console.status("[bold green]Aggregating KPP files...", spinner="dots"):
             kpp_content, species_comments, reaction_comments = aggregate_kpp_files(input_path, encoding=encoding)
         console.print(f"[green]✔[/green] Aggregated KPP files")
-        
+
+        # --- Step 1b: WRF-Chem dialect preprocessing (no-op for GEOS-Chem/MCM) ---
+        from kpp_cantera_converter.wrf_preprocess import wrf_preprocess
+        kpp_content = wrf_preprocess(kpp_content)
+
         if config.get('save_agg'):
             agg_path = Path(output_path).with_suffix('.agg.kpp')
             with open(agg_path, 'w', encoding=encoding) as f:
