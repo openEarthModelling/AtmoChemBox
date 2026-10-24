@@ -13,17 +13,25 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class FunctionCall:
-    """A Fortran function call with a name and numeric arguments."""
+    """A Fortran function call with a name and numeric arguments.
+
+    ``coef`` carries a scalar multiplier absorbed from ``coef * NAME(...)`` forms
+    (WRF scaled-photolysis rates like ``3.7*j(Pj_PAN)``); ``raw_args`` keeps the
+    original argument strings so WRF extractors can read species-name arguments
+    (e.g. ``peroxy(1, CH3O2, ETHP, ...)``) that do not parse as floats.
+    """
 
     name: str
     args: list[float | None]
+    coef: float = 1.0
+    raw_args: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-_D_NOTATION_RE = re.compile(r"(?<=[0-9])[dD](?=[+-]?\d)")
+_D_NOTATION_RE = re.compile(r"(?<=[0-9.])[dD](?=[+-]?\d)")
 
 _FUNCTION_CALL_RE = re.compile(r"([A-Za-z_]\w*)\s*\(")
 
@@ -62,21 +70,28 @@ def _parse_args(arg_str: str) -> list[float | None]:
     return result
 
 
-def _find_function_calls(expr: str) -> list[tuple[str, str]]:
-    """Find all ``FUNCNAME(args)`` patterns with correct nested-paren matching.
+def _find_function_calls(expr: str) -> list[tuple[str, str, float]]:
+    """Find all ``[coef *] FUNCNAME(args)`` patterns with nested-paren matching.
 
-    Returns a list of ``(name, arg_string)`` tuples.  *expr* should already
-    be preprocessed (d-notation converted, trimmed).
+    Returns a list of ``(name, arg_string, coef)`` tuples; ``coef`` is 1.0 unless
+    a scalar multiplier directly precedes the call (``3.7*j(Pj_PAN)``). *expr*
+    should already be preprocessed (d-notation converted, trimmed).
     """
-    results: list[tuple[str, str]] = []
+    call_re = re.compile(r"(?:(?P<coef>[0-9][0-9.eE+-]*)\s*\*\s*)?(?P<name>[A-Za-z_]\w*)\s*\(")
+    results: list[tuple[str, str, float]] = []
     pos = 0
 
     while pos < len(expr):
-        match = _FUNCTION_CALL_RE.search(expr, pos)
+        match = call_re.search(expr, pos)
         if match is None:
             break
 
-        name = match.group(1)
+        name = match.group("name")
+        coef_s = match.group("coef")
+        try:
+            coef = float(coef_s) if coef_s is not None else 1.0
+        except ValueError:
+            coef = 1.0
         paren_start = match.end()  # index right after '('
 
         # Match the closing parenthesis, respecting nesting
@@ -95,7 +110,7 @@ def _find_function_calls(expr: str) -> list[tuple[str, str]]:
             continue
 
         arg_str = expr[paren_start : i - 1]  # content between ( and )
-        results.append((name, arg_str))
+        results.append((name, arg_str, coef))
         pos = i  # continue scanning after ')'
 
     return results
@@ -155,10 +170,11 @@ def parse_rate_expression(rate_str: str) -> dict:
 
     # --- General function calls ---
     calls: list[FunctionCall] = []
-    for name, arg_str in calls_raw:
+    for name, arg_str, coef in calls_raw:
         converted_args = _convert_d_notation(arg_str)
         args = _parse_args(converted_args)
-        calls.append(FunctionCall(name=name, args=args))
+        raw = tuple(p.strip() for p in converted_args.split(","))
+        calls.append(FunctionCall(name=name, args=args, coef=coef, raw_args=raw))
 
     return {
         "type": "function_calls",

@@ -41,7 +41,10 @@ class GCRateFunction:
     name: str
     arg_names: list[str]
     cantera_type: str
-    extract_params: Callable[[list[float]], dict | list[dict]] | None = field(default=None, repr=False)
+    extract_params: Callable[..., dict | list[dict]] | None = field(default=None, repr=False)
+    # WRF-style extractors accept (args, raw_args, coef): they need the raw
+    # species-name arguments and any absorbed scalar multiplier.
+    wants_raw: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -201,15 +204,21 @@ REGISTRY["GCJPLEQ_acabab"] = GCRateFunction("GCJPLEQ_acabab", ["a0", "c0", "a1",
 # Public API
 # ---------------------------------------------------------------------------
 
-def lookup_function(name: str, args: list[float]) -> dict | list[dict]:
+def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1.0) -> dict | list[dict]:
     """Look up a rate function and convert to Cantera parameters.
 
     Parameters
     ----------
     name :
-        The function name (e.g. ``"GCARR_ac"``).
+        The function name (e.g. ``"GCARR_ac"``). Matched case-insensitively as a
+        fallback (WRF mechanisms use lowercase ``usr_*``/``j`` spellings in .eqn).
     args :
-        Numeric arguments extracted from the KPP rate expression.
+        Numeric arguments extracted from the KPP rate expression (``None`` entries
+        for non-numeric arguments such as species names).
+    raw_args :
+        Original argument strings, for WRF extractors that read species names.
+    coef :
+        Scalar multiplier absorbed from ``coef * NAME(...)`` rate forms.
 
     Returns
     -------
@@ -225,13 +234,18 @@ def lookup_function(name: str, args: list[float]) -> dict | list[dict]:
         If the function name is not in the registry or the argument count
         does not match.
     """
-    if name not in REGISTRY:
+    func = REGISTRY.get(name)
+    if func is None:
+        upper = name.upper()
+        for key in REGISTRY:
+            if key.upper() == upper:
+                func = REGISTRY[key]
+                break
+    if func is None:
         raise ValueError(
-            f"Unknown GEOS-Chem rate function: {name}. "
+            f"Unknown rate function: {name}. "
             f"Known functions: {sorted(REGISTRY.keys())}"
         )
-
-    func = REGISTRY[name]
 
     # Validate argument count.
     # Functions with empty arg_names accept any number of arguments
@@ -245,6 +259,8 @@ def lookup_function(name: str, args: list[float]) -> dict | list[dict]:
 
     # All registered functions now use extract_params
     if func.extract_params is not None:
+        if func.wants_raw:
+            return func.extract_params(args, raw_args, coef)
         return func.extract_params(args)
 
     # Fallback (should not be reached with current registry)

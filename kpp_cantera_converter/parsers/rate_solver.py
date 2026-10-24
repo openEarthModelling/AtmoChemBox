@@ -283,7 +283,9 @@ class RateEquationSolver:
             channels: list[dict] = []
             for call in parsed["calls"]:
                 try:
-                    result = lookup_function(call.name, call.args)
+                    result = lookup_function(call.name, call.args,
+                                             raw_args=getattr(call, "raw_args", None),
+                                             coef=getattr(call, "coef", 1.0))
                 except ValueError:
                     logger.warning(
                         "Unknown GEOS-Chem rate function: %s — "

@@ -64,19 +64,24 @@ class TestFindFunctionCalls:
     def test_single_call(self):
         result = _find_function_calls("GCARR_ac(3.00e-12, -1500.0e0)")
         assert len(result) == 1
-        assert result[0] == ("GCARR_ac", "3.00e-12, -1500.0e0")
+        assert result[0] == ("GCARR_ac", "3.00e-12, -1500.0e0", 1.0)
 
     def test_two_calls_sum(self):
         expr = "GCJPLPR_abab(6.9e-33,2.1e0) + GCJPLAC_ababac(6.9e-33,2.1e0)"
         result = _find_function_calls(expr)
         assert len(result) == 2
-        assert result[0] == ("GCJPLPR_abab", "6.9e-33,2.1e0")
-        assert result[1] == ("GCJPLAC_ababac", "6.9e-33,2.1e0")
+        assert result[0] == ("GCJPLPR_abab", "6.9e-33,2.1e0", 1.0)
+        assert result[1] == ("GCJPLAC_ababac", "6.9e-33,2.1e0", 1.0)
+
+    def test_scaled_call_coefficient(self):
+        """WRF scaled photolysis: the multiplier is captured per call."""
+        result = _find_function_calls("3.7*j(Pj_PAN)")
+        assert result == [("j", "Pj_PAN", 3.7)]
 
     def test_photolysis(self):
         result = _find_function_calls("PHOTOL(2)")
         assert len(result) == 1
-        assert result[0] == ("PHOTOL", "2")
+        assert result[0] == ("PHOTOL", "2", 1.0)
 
     def test_no_function_call(self):
         result = _find_function_calls("1.80e-12")
@@ -94,7 +99,11 @@ class TestParseRateExpression:
         result = parse_rate_expression("GCARR_ac(3.00d-12, -1500.0d0)")
         assert result["type"] == "function_calls"
         assert len(result["calls"]) == 1
-        assert result["calls"][0] == FunctionCall("GCARR_ac", [3.00e-12, -1500.0])
+        call = result["calls"][0]
+        assert call.name == "GCARR_ac"
+        assert call.args == [3.00e-12, -1500.0]
+        assert call.coef == 1.0
+        assert call.raw_args == ("3.00e-12", "-1500.0e0")
 
     def test_multi_channel_sum(self):
         expr = (
