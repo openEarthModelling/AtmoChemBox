@@ -1,0 +1,256 @@
+"""Tests for the WRF-Chem rate-function registry (parsers/rate_registry/wrf.py).
+
+Expected values are derived independently from the Fortran bodies
+(util/WRF_conform/WRFUserRateLaws.f90 + mechanism-local #INLINE F90_RATES blocks),
+so sign conventions (WRF ARR2: Ea = +B, exp(-B/T)) and the fixed-Fc Troe
+absorption rules are pinned here.
+"""
+
+import math
+
+import pytest
+
+from kpp_cantera_converter.parsers.rate_registry import lookup_function
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def troe_k(params, T, M):
+    """Evaluate a wrf-troe-fc param dict: kinf*Pr/(1+Pr)*Fc^(1/(1+(log10 Pr/N)^2))."""
+    k0 = params["low-A"] * (T / 300.0) ** params["low-b"] * math.exp(
+        -params["low-Ea"] / T) * M
+    kinf = params["high-A"] * (T / 300.0) ** params["high-b"] * math.exp(
+        -params["high-Ea"] / T)
+    pr = k0 / kinf
+    return kinf * (pr / (1 + pr)) * params["Fc"] ** (1 / (1 + (math.log10(pr) / params["N"]) ** 2))
+
+
+# ---------------------------------------------------------------------------
+# shared WRF_conform laws
+# ---------------------------------------------------------------------------
+
+class TestSharedLaws:
+    def test_arr2_wrf_sign(self):
+        """WRF ARR2: k = A*exp(-B/T) -> Ea = +B in K (GEOS-Chem flips the sign)."""
+        out = lookup_function("ARR2", [1.2e-12, 300.0, None])
+        assert out == {"cantera_type": "arrhenius", "A": 1.2e-12, "b": 0.0, "Ea": 300.0}
+
+    def test_arr(self):
+        """ARR(a,b,c,T) = a*exp(-b/T)*(T/300)^c -> A'=a*300^-c, b'=c, Ea=b."""
+        out = lookup_function("ARR", [6.0e-34, 0.0, -2.4, None])
+        assert out["A"] == pytest.approx(6.0e-34 * 300.0**2.4)
+        assert out["b"] == pytest.approx(-2.4)
+        assert out["Ea"] == 0.0
+
+    def test_thermal_t2(self):
+        out = lookup_function("THERMAL_T2", [1.2e-12, 492.0, None])
+        assert out == {"cantera_type": "arrhenius", "A": 1.2e-12, "b": 2.0, "Ea": 492.0}
+
+    def test_troe_fixed_fc(self):
+        out = lookup_function("TROE", [1.8e-31, 3.2, 4.7e-12, 1.4, None, None])
+        assert out["class"] == "wrf-troe-fc"
+        assert out["low-A"] == 1.8e-31 and out["low-b"] == pytest.approx(-3.2)
+        assert out["high-A"] == 4.7e-12 and out["high-b"] == pytest.approx(-1.4)
+        assert out["Fc"] == 0.6 and out["N"] == 1.0
+
+    def test_troee_absorption_exact(self):
+        """TROEE(A,B,...) absorbs A*exp(-B/T) into BOTH limits; Pr is invariant, so the
+        absorbed form must evaluate identically to the direct Fortran expression."""
+        A, B, k0300, n, kinf300, m = 4.76e26, 10900.0, 1.8e-31, 3.2, 4.7e-12, 1.4
+        out = lookup_function("TROEE", [A, B, k0300, n, kinf300, m, None, None])
+        T, M = 298.0, 2.46e19
+        # direct Fortran
+        k0 = k0300 * (300.0 / T) ** n * M
+        kinf = kinf300 * (300.0 / T) ** m
+        pr = k0 / kinf
+        direct = (A * math.exp(-B / T) * kinf * (pr / (1 + pr))
+                  * 0.6 ** (1 / (1 + math.log10(pr) ** 2)))
+        assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+
+    def test_fall_explicit_fc(self):
+        out = lookup_function("FALL", [2.6e-30, -1.2, -2.7, 1.1e-12, 1.3, -0.5, 0.4,
+                                       None, None])
+        assert out["Fc"] == pytest.approx(0.4)
+        assert out["low-b"] == pytest.approx(-2.7) and out["low-Ea"] == pytest.approx(-1.2)
+        assert out["high-b"] == pytest.approx(-0.5) and out["high-Ea"] == pytest.approx(1.3)
+
+    def test_ep2_passthrough(self):
+        out = lookup_function("EP2", [2.4e-14, 460.0, 2.7e-17, 2199.0, 6.5e-34, 1335.0,
+                                      None, None])
+        assert out == {"cantera_type": "custom-rate", "class": "wrf-ep2",
+                       "a0": 2.4e-14, "c0": 460.0, "a2": 2.7e-17, "c2": 2199.0,
+                       "a3": 6.5e-34, "c3": 1335.0}
+
+
+# ---------------------------------------------------------------------------
+# nmhc9.def locals
+# ---------------------------------------------------------------------------
+
+class TestNmhc9:
+    def test_rjpl(self):
+        out = lookup_function("RJPL", [1.8e-31, 3.2, 4.7e-12, 1.4, None, None])
+        assert out["low-b"] == pytest.approx(-3.2) and out["Fc"] == 0.6
+
+    def test_rjpleq_equilibrium_scaling(self):
+        """RJPL(...)/(f*exp(g/T)): limits divided by f*exp(g/T) — exact; verify the
+        evaluated k against the direct form."""
+        k0300, q, ku300, r, f, g = 2.0e-30, 4.4, 1.4e-12, 0.7, 3.0e-27, 10990.0
+        out = lookup_function("RJPLEQ", [k0300, q, ku300, r, None, None, f, g])
+        T, M = 280.0, 3.1e19
+        k0 = k0300 * (T / 300.0) ** (-q) * M
+        kinf = ku300 * (T / 300.0) ** (-r)
+        pr = k0 / kinf
+        direct = ((kinf * (pr / (1 + pr)) * 0.6 ** (1 / (1 + math.log10(pr) ** 2)))
+                  / (f * math.exp(g / T)))
+        assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+
+    def test_ralke_constant_kinf(self):
+        out = lookup_function("RALKE", [8.0e-27, 3.5, 3.0e-11, 0.5, None, None])
+        assert out["high-b"] == 0.0 and out["high-Ea"] == 0.0
+        assert out["Fc"] == pytest.approx(0.5)
+
+    def test_troe2(self):
+        out = lookup_function("TROE2", [None, None, 0.933, 2.85e-30, -2.67, 3.13e-11, 363.0])
+        assert out == {"cantera_type": "custom-rate", "class": "wrf-dransfield",
+                       "beta": 0.933, "k0": 2.85e-30, "k0-b": -2.67,
+                       "kinf": 3.13e-11, "Tc": 363.0}
+
+    def test_rho2ho2_water_env(self):
+        out = lookup_function("RHO2HO2", [None, None, None])
+        assert out["class"] == "wrf-ho2ho2-h2o"
+        assert out["rx1"] == 1.5e-12 and out["rx1-ea"] == -19.0
+        assert out["rx3"] == 1.4e-21 and out["rx3-ea"] == -2200.0
+        assert out["h2o"] == "H2O"
+
+    def test_rch3ooooh_arrhenius(self):
+        out = lookup_function("RCH3OOHOH", [None])
+        assert out == {"cantera_type": "arrhenius", "A": 3.8e-12, "b": 0.0, "Ea": 200.0}
+
+    def test_j_channel_with_multiplier(self):
+        out = lookup_function("j", [None], raw_args=["Pj_PAN"], coef=3.7)
+        assert out["class"] == "wrf-photolysis"
+        assert out["channels"] == [{"name": "Pj_PAN", "scale": pytest.approx(3.7)}]
+
+    def test_wrfphotcap(self):
+        out = lookup_function("wrfphotcap", [1.0e-11, 0.20946, None],
+                              raw_args=["1.0e-11", "0.20946", "Pj_O2"])
+        assert out["cap"] == pytest.approx(1.0e-11)
+        assert out["channels"] == [{"name": "Pj_O2", "scale": pytest.approx(0.20946)}]
+
+    def test_wrfh2o_water_additive(self):
+        out = lookup_function("wrfh2o", [2.5e-22, 1.8e-39])
+        assert out["class"] == "wrf-ep3"
+        assert out["a1"] == 2.5e-22 and out["a2"] == 1.8e-39 and out["bath"] == "H2O"
+
+
+# ---------------------------------------------------------------------------
+# cbmz locals
+# ---------------------------------------------------------------------------
+
+class TestCbmz:
+    def test_peroxy_row(self):
+        raw = ["1", "CH3O2", "ETHP", "RO2", "C2O3", "ANO2", "NAP",
+               "ISOPP", "ISOPN", "ISOPO2", "XO2", "TEMP", "C_M"]
+        out = lookup_function("peroxy", [1.0] + [None] * 12, raw_args=raw)
+        assert out["class"] == "wrf-peroxy" and out["row"] == 1
+        assert out["x1"] == "CH3O2" and out["x10"] == "XO2"
+        assert out["a-diag"][0] == 2.5e-13 and out["b-diag"][5] == 1980.0
+        assert out["a13"] == 1.3e-12 and out["b13"] == 640.0
+
+    def test_arr3ms_three_body(self):
+        out = lookup_function("ARR3MS", [3.8e-34, 2.3, None, None])
+        assert out == {"cantera_type": "three-body", "A": 3.8e-34, "b": -2.3, "Ea": 0.0}
+
+    def test_rk_2ho2_h2o_product_form(self):
+        """(k1 + C_M*k2)*k3 folds to an EP3 sum: k1*k3 + C_M*k2*k3."""
+        out = lookup_function("RK_2HO2_H2O", [None, None])
+        assert out["a1"] == pytest.approx(2.3e-13 * 1.4e-21)
+        assert out["c1"] == pytest.approx(-2800.0)
+        assert out["a2"] == pytest.approx(1.7e-33 * 1.4e-21)
+        assert out["c2"] == pytest.approx(-3200.0)
+
+    def test_rk_co_ho_t_linear(self):
+        """1.5e-13*(1+8.18e-23*T*M): b2=1 with a compensating ×300."""
+        out = lookup_function("RK_CO_HO", [None, None])
+        assert out["b2"] == 1.0
+        assert out["a2"] == pytest.approx(1.5e-13 * 8.18e-23 * 300.0)
+
+    def test_k46(self):
+        out = lookup_function("k46", [None, None])
+        assert out == {"cantera_type": "custom-rate", "class": "wrf-k46",
+                       "k0": 7.2e-15, "k0-ea": -785.0, "k2": 4.1e-16, "k2-ea": -1440.0,
+                       "k3": 1.9e-33, "k3-ea": -725.0}
+
+
+# ---------------------------------------------------------------------------
+# mozart locals + saprc99 mosaic
+# ---------------------------------------------------------------------------
+
+class TestMozartSaprc:
+    def test_keff(self):
+        out = lookup_function("Keff", [2.5e-11, -408.0, 0.0, None, None, None,
+                                       0.0104, 0.0078])
+        assert out == {"cantera_type": "custom-rate", "class": "wrf-keff",
+                       "A0": 2.5e-11, "B0": -408.0, "C0": 0.0,
+                       "y1": 0.0104, "y2": 0.0078, "nume": "NUME", "den": "DEN"}
+
+    def test_keff2(self):
+        out = lookup_function("Keff2", [2.64e-11, None, None, 0.016, 0.1672])
+        assert out["class"] == "wrf-keff2"
+        assert out["C0"] == 2.64e-11
+        assert out["y1"] == 0.016 and out["y2"] == 0.1672
+
+    def test_vbs_yield_indices(self):
+        """vbs_yield(nume, den, vbs_ole2, vbs_c1000) * 5.4e-11: OLE2 (voc 4),
+        C*1000 bin (bin 4): alpha_hi=0.2700, alpha_lo=0.3750, mw-ratio=120/250."""
+        out = lookup_function("vbs_yield", [None] * 4,
+                              raw_args=["nume", "den", "vbs_ole2", "vbs_c1000"],
+                              coef=5.4e-11)
+        assert out["class"] == "wrf-vbs-yield"
+        assert out["prefactor"] == pytest.approx(5.4e-11)
+        assert out["alpha-hi"] == pytest.approx(0.2700)
+        assert out["alpha-lo"] == pytest.approx(0.3750)
+        assert out["mw-ratio"] == pytest.approx(120.0 / 250.0)
+
+    def test_usr9_h2o_env(self):
+        out = lookup_function("usr9", [None, None, None])
+        assert out["class"] == "wrf-usr9"
+        assert out["ko"] == 2.3e-13 and out["ko-ea"] == -600.0
+        assert out["kinf"] == 1.7e-33 and out["fc-ea"] == -2200.0
+        assert out["h2o"] == "H2O"
+
+    def test_usr23_fixed_fc_troe(self):
+        out = lookup_function("usr23", [None, None])
+        assert out["low-A"] == 3.0e-31 and out["low-b"] == pytest.approx(-3.3)
+        assert out["high-A"] == 1.5e-12 and out["Fc"] == 0.6
+
+    def test_usr24_lindemann_refit(self):
+        """1.7e-42*e^{7810/T}*0.21M/(1+5.5e-31*e^{7460/T}*0.21M) = kinf*Pr/(1+Pr) with
+        k0=1.155e-31*e^{7460/T} (0.21 folded in), kinf=(1.7e-42/5.5e-31)*e^{350/T}, F=1."""
+        out = lookup_function("usr24", [None, None])
+        T, M = 298.0, 2.46e19
+        x = 5.5e-31 * math.exp(7460.0 / T) * 0.21 * M
+        direct = 1.7e-42 * math.exp(7810.0 / T) * 0.21 * M / (1 + x)
+        assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-10)
+
+    def test_zero_placeholders(self):
+        for name in ("usr16", "usr17", "usr17a", "usr26"):
+            out = lookup_function(name, [None, None])
+            assert out["A"] == 0.0 and out["b"] == 0.0 and out["Ea"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# registry mechanics
+# ---------------------------------------------------------------------------
+
+class TestRegistryMechanics:
+    def test_case_insensitive_lookup(self):
+        """WRF .eqn files use lowercase usr_*/j spellings; the registry matches CI."""
+        out = lookup_function("usr9", [None, None, None])
+        assert out["class"] == "wrf-usr9"
+
+    def test_unknown_function_raises(self):
+        with pytest.raises(ValueError):
+            lookup_function("NOT_A_RATE", [1.0])
