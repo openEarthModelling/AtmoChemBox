@@ -89,6 +89,10 @@ class KPPtoCanteraDictTransformer:
         # logger.info("Analyzing rates...")
         
         species_list = self._find_species(tree)
+        # Case-canonicalization map for equation-side species names: WRF .eqn files mix
+        # case (lowercase `nume`/`psd1` vs .spc `NUME`/`PSD1`); downstream simulators
+        # (ChemMechSim) resolve species case-sensitively.
+        self._species_case_map = {sp['name'].lower(): sp['name'] for sp in species_list}
         self._build_ro2_map(species_list) # Calculate efficiencies for RO2 reactions
 
         # Pass progress callback to _find_reactions
@@ -270,8 +274,10 @@ class KPPtoCanteraDictTransformer:
             order_int = int(round(order))
             
             def format_species(species_dict):
+                case_map = getattr(self, '_species_case_map', {})
                 parts = []
                 for name, stoich in species_dict.items():
+                    name = case_map.get(name.lower(), name)
                     if stoich == 1.0: parts.append(name)
                     elif stoich.is_integer(): parts.append(f"{int(stoich)} {name}")
                     else: parts.append(f"{stoich} {name}")
