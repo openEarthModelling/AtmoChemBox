@@ -447,6 +447,10 @@ class KPPtoCanteraDictTransformer:
                 # Handle standard Arrhenius and simple Three-Body (flagged)
                 rxn_type = 'three-body' if info.get('params', {}).get('is_three_body') else 'arrhenius'
                 A_val = float(info['params']['A'])
+                if A_val != A_val:
+                    # SymPy nan from zero-rate placeholder steps (e.g. saprc's zero-rate
+                    # MOSAIC PCG/OH rows): the chemically correct value is A = 0.
+                    A_val = 0.0
                 config = {
                     'type': rxn_type,
                     'A': A_val,
