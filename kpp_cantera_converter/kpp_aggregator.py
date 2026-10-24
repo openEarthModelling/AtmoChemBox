@@ -75,9 +75,11 @@ def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> Tuple[str, D
         raw_content = _strip_file_header(raw_content)
 
         for line in raw_content.splitlines(True):
-            # Regex to match #INCLUDE and #MODEL directives (case-insensitive)
-            include_match = re.match(r'^\s*#INCLUDE\s+([\w.\-]+)', line, re.IGNORECASE)
-            model_match = re.match(r'^\s*#MODEL\s+([\w.\-]+)', line, re.IGNORECASE)
+            # Regex to match #INCLUDE and #MODEL directives (case-insensitive).
+            # WRF mechanisms spell includes with a leading './' — strip it here
+            # (the [\w.\-]+ capture cannot hold '/').
+            include_match = re.match(r'^\s*#INCLUDE\s+(?:\./)?([\w.\-]+)', line, re.IGNORECASE)
+            model_match = re.match(r'^\s*#MODEL\s+(?:\./)?([\w.\-]+)', line, re.IGNORECASE)
             # Skip #AUTOREDUCE lines (GEOS-Chem specific)
             autoreduce_match = re.match(r'^\s*#AUTOREDUCE', line, re.IGNORECASE)
 
@@ -96,7 +98,7 @@ def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> Tuple[str, D
                         included_filepath = os.path.join('input', included_filename + '.kpp')
 
                 # Gracefully handle missing included files (e.g., atoms.kpp in GEOS-Chem)
-                if not os.path.exists(included_filepath):
+                if not os.path.exists(included_filepath) or os.path.isdir(included_filepath):
                     warnings.warn(
                         f"Included file not found, skipping: {included_filename} "
                         f"(searched: {included_filepath})",
