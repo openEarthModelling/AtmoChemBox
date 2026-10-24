@@ -72,6 +72,66 @@ CHANNEL_MAP = {
 }
 
 
+def run_diurnal(args):
+    """Hourly J table over multiple days: pvlib solar positions drive TUV-x.
+
+    pvlib's NREL SPA gives the apparent zenith angle and Earth-Sun distance for
+    every table step; TUV-x evaluates the photolysis rate constants for each
+    daylight step. Night steps (apparent zenith >= 90 deg) get J = 0. Output is
+    a flat CSV (t_s + one column per channel) so the Julia driver needs no
+    JSON dependency.
+    """
+    import datetime as dt
+
+    import pandas as pd
+    import pvlib
+
+    tuvx = get_tuvx_calculator()
+    names = list(tuvx.photolysis_rate_names)
+    label_to_index = {n: i for i, n in enumerate(names)}
+    missing = sorted({t for t in CHANNEL_MAP.values() if t not in label_to_index})
+    if missing:
+        sys.exit(f"tuv_photolysis: reactions not in the TUV-x config: {missing}")
+
+    start = dt.datetime.fromisoformat(args.start + "T00:00:00+00:00")
+    n_steps = int(round(args.days * 24 * 60 / args.step_min))
+    times = pd.date_range(start, periods=n_steps, freq=f"{args.step_min:g}min")
+
+    get_pos = getattr(pvlib.solarposition, "get_spa", None) or \
+        pvlib.solarposition.get_solarposition
+    sp = get_pos(times, args.lat, args.lon)
+    esd = pvlib.solarposition.nrel_earthsun_distance(times)
+
+    channels = sorted(CHANNEL_MAP)
+    rows = []
+    for i, ts in enumerate(times):
+        sza_deg = float(sp["apparent_zenith"].iloc[i])
+        esd_au = float(esd.iloc[i])
+        row = {ch: 0.0 for ch in channels}
+        if sza_deg < 90.0:
+            ds = tuvx.run(sza=math.radians(sza_deg), earth_sun_distance=esd_au)
+            v = ds["photolysis_rate_constants"]
+            # TUV-x occasionally returns the edge grid instead of midpoints
+            vert = "vertical_midpoint" if "vertical_midpoint" in v.dims else "vertical_edge"
+            surf = v.isel({vert: 0})      # grids run bottom-up: index 0 = surface
+            for ch in channels:
+                row[ch] = float(surf.values[label_to_index[CHANNEL_MAP[ch]]])
+        rows.append((ts, row))
+        print(f"  {ts:%m-%d %H:%M}  sza={sza_deg:6.2f}  J_no2={row['Pj_no2']:.3e}")
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = os.path.abspath(os.path.join(here, "..", "julia", "photolysis_j_diurnal.csv"))
+    t0 = rows[0][0]
+    with open(out, "w") as f:
+        f.write("t_s," + ",".join(channels) + "\n")
+        for ts, row in rows:
+            t_s = (ts - t0).total_seconds()
+            f.write(f"{t_s:.0f}," + ",".join(f"{row[ch]:.6e}" for ch in channels) + "\n")
+    print(f"\nwrote {out} ({len(rows)} steps x {len(channels)} channels, "
+          f"{args.days} days from {args.start} UTC, lat {args.lat} lon {args.lon}, "
+          f"step {args.step_min:g} min)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=os.path.join(here, "..", "julia", "photolysis_j.json")
@@ -81,7 +141,22 @@ def main():
                     help="solar zenith angle in degrees (30 = mid-latitude summer noon)")
     ap.add_argument("--esd-au", type=float, default=1.014,
                     help="Earth-Sun distance in astronomical units (July)")
+    ap.add_argument("--diurnal", action="store_true",
+                    help="generate an hourly J table over multiple days using pvlib "
+                         "solar positions (writes photolysis_j_diurnal.csv)")
+    ap.add_argument("--lat", type=float, default=40.0,
+                    help="site latitude in degrees (diurnal mode)")
+    ap.add_argument("--lon", type=float, default=0.0,
+                    help="site longitude in degrees; 0 makes UTC equal local solar time")
+    ap.add_argument("--start", default="2026-07-01",
+                    help="UTC start date YYYY-MM-DD (diurnal mode)")
+    ap.add_argument("--days", type=float, default=4.0, help="simulation length in days (diurnal mode)")
+    ap.add_argument("--step-min", type=float, default=60.0,
+                    help="table time step in minutes (diurnal mode)")
     args = ap.parse_args()
+    if args.diurnal:
+        run_diurnal(args)
+        return
 
     tuvx = get_tuvx_calculator()
     names = list(tuvx.photolysis_rate_names)
