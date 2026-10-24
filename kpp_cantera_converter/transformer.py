@@ -100,7 +100,31 @@ class KPPtoCanteraDictTransformer:
         
         self._ensure_m_species(species_list) # Ensure third-body 'M' is defined
         species_list = sorted(species_list, key=lambda x: x['name'])
-        
+
+        # WRF dialect: the fixed total-air species is literally named M, which collides
+        # with Cantera's third-body token (ChemMechSim's equation parser strips bare M
+        # terms as third bodies — that emptied e.g. nmhc9's "M => 2 O3" photolysis row).
+        # Only genuine species-M terms are renamed M -> AIR. The rate config rides in
+        # `rate-constant` at this stage, so third-body/falloff equations (whose M tokens
+        # were ADDED by the transformer above) are excluded by its `type`; the writer's
+        # own catalytic "+ M" tokens are added after this stage and are unaffected.
+        import re as _re
+        _TB_TYPES = ('three-body', 'falloff')
+        if any(_re.search(r"\bM\b", rxn.get('equation', '') or '')
+               for rxn in reactions_list
+               if rxn.get('rate-constant', {}).get('type') not in _TB_TYPES):
+            for rxn in reactions_list:
+                if rxn.get('rate-constant', {}).get('type') in _TB_TYPES:
+                    continue
+                eq = rxn.get('equation') or ''
+                if _re.search(r"\bM\b", eq):
+                    rxn['equation'] = _re.sub(r"\bM\b", 'AIR', eq)
+            for sp in species_list:
+                if sp['name'] == 'M':
+                    sp['name'] = 'AIR'
+            if not any(sp['name'] == 'AIR' for sp in species_list):
+                species_list.append({'name': 'AIR', 'composition': {}})
+
         return {
             'species': species_list,
             'reactions': reactions_list,
@@ -455,7 +479,7 @@ class KPPtoCanteraDictTransformer:
                 A_val = float(info['params']['A'])
                 if A_val != A_val:
                     # SymPy nan from zero-rate placeholder steps (e.g. saprc's zero-rate
-                    # MOSAIC PCG/OH rows): the chemically correct value is A = 0.
+                    # MOSAIC PCG/OH steps): the chemically correct value is A = 0.
                     A_val = 0.0
                 config = {
                     'type': rxn_type,
