@@ -45,7 +45,7 @@ const H2O_MOLFRAC = 1.2e-2        # ≈ RH 40% at 298 K
 const PPB = 1.0e-9
 const PPM = 1.0e-6
 const X_INIT_COMMON = Dict{String,Float64}(
-    "AIR" => 1.0, "H2O" => H2O_MOLFRAC,
+    "AIR" => 1.0, "H2O" => H2O_MOLFRAC, "O2" => 0.209,
     "CH4" => 1.8 * PPM, "CO" => 150 * PPB, "O3" => 40 * PPB,
     "NO" => 0.5 * PPB, "NO2" => 2.0 * PPB, "H2O2" => 1.0 * PPB,
     "HCHO" => 1.0 * PPB, "HNO3" => 0.5 * PPB, "HCOOH" => 0.2 * PPB,
