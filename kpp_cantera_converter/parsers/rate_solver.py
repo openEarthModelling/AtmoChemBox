@@ -302,7 +302,7 @@ class RateEquationSolver:
 
                 ct = result.get("cantera_type", "custom")
 
-                if ct in ("arrhenius", "falloff"):
+                if ct in ("arrhenius", "falloff", "three-body"):
                     channels.append(self._normalize_geoschem_result(result))
 
                 elif ct == "custom-rate":
@@ -360,6 +360,19 @@ class RateEquationSolver:
             if registry_result.get("negative-A"):
                 result["negative-A"] = True
             return result
+
+        if ct == "three-body":
+            # WRF third-body laws (e.g. cbmz ARR3MS): same A/b/Ea shape as
+            # arrhenius, emitted with the three-body type so ChemMechSim's
+            # wrf_rate_handlers parse them with default-efficiency support.
+            return {
+                "type": "three-body",
+                "params": {
+                    "A": float(registry_result["A"]),
+                    "b": float(registry_result["b"]),
+                    "Ea_R": float(registry_result["Ea"]),
+                },
+            }
 
         if ct == "falloff":
             low = registry_result["low"]
