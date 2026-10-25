@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 
 # --- gate: only touch text that carries WRF markers -------------------------------
-_WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(")
+_WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS")
 
 # --- Fortran literal zoo ----------------------------------------------------------
 _DP_SUFFIX = re.compile(r"(?<=[0-9])\._dp\b|(?<=[0-9])_dp\b")
@@ -74,6 +74,43 @@ _HOST_ALIASES = (
 
 _INLINE_BLOCK = re.compile(r"#INLINE[^\n]*\n[\s\S]*?#ENDINLINE")
 
+# --- O(+O2)+M quadratic air-density rows ------------------------------------------
+# WRF writes O(+O2)+M rows as `X + M = ... : [c]*C_M*k(T)` (or with the C_M factor
+# as the last ARR3MS argument): the C_M factor supplies the SECOND air-density
+# power, so the physical rate is quadratic in [M] — k0*[X]*[O2]*[M] with the O2
+# fraction folded into the numeric prefix. Converted as-is, the emitted rate is
+# linear in [M] and ~1e19x too slow (the O3-formation dead-row class that collapsed
+# cbmz/racm/mozart ozone). Rewrite: double the M reactant (explicit order-3
+# equation, grammar-supported `2 M`) and drop the C_M factor from the rate.
+_CM_TOKEN = re.compile(r"\bC_M\b")
+_BARE_M = re.compile(r"(?<![A-Za-z0-9_])M(?![A-Za-z0-9_])")
+_BRACE_GROUP = re.compile(r"\{[^{}]*\}")
+_ARR3MS_CALL = re.compile(
+    r"ARR3MS\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*TEMP\s*,\s*(?:M|C_M)\s*\)", re.IGNORECASE
+)
+
+
+def _fix_cm_quadratic_m(eq: str, rate: str):
+    """Double the M reactant and drop the C_M factor on WRF's quadratic [M] rows.
+
+    Triggered only when the rate carries a C_M factor (or an ARR3MS(..., M) call,
+    whose Fortran body is C_M*a0*(T/300)^-b0) AND the reactants contain a bare M
+    outside {} comment braces (which keeps the {+M} third-body annotations of the
+    falloff families out).
+    """
+    if not _CM_TOKEN.search(rate) and "ARR3MS" not in rate:
+        return eq, rate
+    head, sep, tail = eq.partition("=")
+    if not _BARE_M.search(_BRACE_GROUP.sub("", head)):
+        return eq, rate
+    head = _BARE_M.sub(lambda m: "2 " + m.group(0), head, count=1)
+    eq = head + sep + tail
+    rate = _ARR3MS_CALL.sub(lambda m: f"ARR({m.group(1)}, 0.0, -{m.group(2)}, TEMP)", rate)
+    rate = re.sub(r"\(\s*C_M\b\s*\*\s*", "(", rate)   # (C_M * k(...)) -> (k(...))
+    rate = re.sub(r"\bC_M\b\s*\*\s*", "", rate)       # C_M * k -> k
+    rate = re.sub(r"\s*\*\s*\bC_M\b", "", rate)       # k * C_M -> k
+    return eq, rate
+
 
 def _fix_literals(s: str) -> str:
     """Strip _dp kind suffixes, normalize leading-dot decimals, convert D-exponents."""
@@ -106,6 +143,7 @@ def _transform_statement(stmt: str) -> str:
         return stmt
     eq, rate = stmt[:idx], stmt[idx:]
     eq = _STOICH_ASTERISK.sub(" ", eq)
+    eq, rate = _fix_cm_quadratic_m(eq, rate)
     rate = _transform_rate(rate)
     return eq + rate
 

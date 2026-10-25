@@ -101,3 +101,49 @@ def test_stoich_asterisk_equation_side_only():
     assert "0.67 GLYALD" in out
     # the rate's coefficient*call form is untouched
     assert "5.4e-11 * vbs_yield(" in out
+
+
+# ---------------------------------------------------------------------------
+# O(+O2)+M quadratic air-density rows (the O3-formation dead-row class)
+# ---------------------------------------------------------------------------
+
+def test_cm_quadratic_doubles_m_reactant_and_drops_cm():
+    """mozart T001: rate quadratic in [M]; emit an explicit order-3 equation."""
+    line = "{T001} O + M{ = O2}         = O3  : 0.20946*(C_M *6.00e-34_dp*(TEMP/300._dp)**(-2.3_dp)) ;\n"
+    out = wrf_preprocess(line)
+    assert "O + 2 M{ = O2}" in out
+    assert "C_M" not in out
+    assert "0.20946*(6.00e-34*(TEMP/300)**(-2.3))" in out
+
+
+def test_cm_quadratic_saprc_arr_form():
+    line = "{2} O3P + M {O2+air} = O3 : 0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n"
+    out = wrf_preprocess(line)
+    assert "O3P + 2 M {O2+air}" in out
+    assert "0.20946e0*ARR(5.68e-34,0.0,-2.80,TEMP)" in out
+
+
+def test_cm_quadratic_cbmz_arr3ms_form():
+    """cbmz {023}: ARR3MS(a,b,TEMP,C_M) == C_M*a*(T/300)^-b -> ARR(a, 0, -b, TEMP).
+    Both M and C_M spellings of the last argument occur in the wild."""
+    line = "{023:003} O3P+M{+O2} = O3                              : .21*ARR3MS(6.0D-34,2.3_dp,TEMP,C_M) ;\n"
+    out = wrf_preprocess(line)
+    assert "O3P+2 M{+O2}" in out
+    assert "ARR3MS" not in out
+    assert "0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+
+
+def test_cm_quadratic_cbmz_arr3ms_bare_m_variant():
+    line = "{021:002} O3P+M = O3 : 0.21*ARR3MS(6.0e-34,2.3,TEMP,M) ;\n"
+    out = wrf_preprocess(line)
+    assert "O3P+2 M" in out
+    assert "0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+
+
+def test_cm_quadratic_leaves_falloff_brace_rows_alone():
+    """{+M} third-body annotations are comments, not reactants: untouched
+    (the C_M aliasing to M on the rate side still applies as before)."""
+    line = "{30} NO2 + OH {+M} = HNO3 : TROE2(C_M,TEMP,.933_dp,2.85D-30,-2.67_dp,3.13D-11,363._dp);\n"
+    out = wrf_preprocess(line)
+    assert "NO2 + OH {+M}" in out
+    assert "2 M" not in out
