@@ -49,7 +49,9 @@ function load_jtable(path)
         isempty(strip(ln)) && continue
         f = split(ln, ",")
         push!(times, parse(Float64, f[1]))
-        push!(table, Dict(chans[i] => parse(Float64, f[i]) for i in 2:length(chans)))
+        # chans[i] is the i-th channel after t_s was stripped, but f still has
+        # t_s at position 1 — shift by one to reach the channel column.
+        push!(table, Dict(chans[i] => parse(Float64, f[i + 1]) for i in 2:length(chans)))
     end
     return times, table
 end
@@ -68,7 +70,10 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
         for (ch, scale) in kin.channels
             jv += scale * get(Jrow, ch, 0.0)
         end
-        return isnan(kin.cap) ? jv : min(jv, kin.cap)
+        jv = isnan(kin.cap) ? jv : min(jv, kin.cap)
+        # Photolysis is first-order in the photolyzed species (rate = J·[X],
+        # J in s⁻¹ from the table) — same convention as the simulator.
+        return jv * own(conc_sim) * NA
     elseif kin isa ElementaryArrhenius
         # F1: Ea is stored in J/mol (loader ea_to_J_per_mol), but the sim lowering
         # stores theta = Ea/R_GAS back in Kelvin and emits A*T^b*exp(-theta/T)
