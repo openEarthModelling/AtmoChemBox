@@ -87,7 +87,10 @@ def read_states(path):
         rows = list(csv.reader(f))
     names = rows[0][1:]
     t = [float(r[0]) / 3600.0 for r in rows[1:]]
-    data = {n: [float(row[i]) * NA for row in rows[1:]] for i, n in enumerate(names)}
+    # names[k] pairs with field k+1 (field 0 is t_s); skip the trailing
+    # empty name left by the CSV's trailing comma
+    data = {n: [float(row[i]) * NA for row in rows[1:]]
+            for i, n in enumerate(names, start=1) if n}
     return t, data
 
 
