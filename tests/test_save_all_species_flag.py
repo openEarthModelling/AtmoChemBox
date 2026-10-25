@@ -15,3 +15,17 @@ def test_save_all_species_flag_in_help():
     assert "--save-all-species" in result.stdout, (
         "--save-all-species flag missing from fixcit_simulate.py --help"
     )
+
+
+def test_fixcit_config_saves_all_rates_for_budget_source():
+    source = SCRIPT.read_text()
+    assert "'output_index_mode': 'cantera'" in source
+    assert "'save_all_rates': True" in source
+    assert "'all_rates': 'all_reaction_rates.csv'" in source
+
+
+def test_fixcit_records_rates_every_ten_seconds():
+    source = SCRIPT.read_text()
+    assert "'dt_output': 10.0" in source
+    assert "'dt_step': 10.0" in source
+    assert "dt_step=10.0" in source
