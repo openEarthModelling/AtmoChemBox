@@ -27,10 +27,8 @@ import sys
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 
-# The nature-figure QA gate lives in the skill's scripts directory.
-_SKILL_SCRIPTS = os.path.expanduser(
-    "~/.claude/local-marketplaces/nature-skills/skills/nature-figure/scripts")
-sys.path.insert(0, _SKILL_SCRIPTS)
+# The figure-QA gate is vendored in this repository (scripts/figure_qa/).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "figure_qa"))
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
