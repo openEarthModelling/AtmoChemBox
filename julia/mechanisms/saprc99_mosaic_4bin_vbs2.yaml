@@ -428,7 +428,7 @@ reactions:
     order: 3
     rate-constant:
       type: arrhenius
-      A: 3.3000e-39
+      A: 6.9122e-40
       b: 0.0
       Ea: -530.0
 # None: NO2 + NO3 = N2O5
@@ -811,7 +811,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 7.7000e-12
+      A: 4.1580e-18
       b: 0.0
       Ea: 2100.0
 # None: C_O2 + NO = NO2 + HCHO + HO2 + NUME
@@ -2827,17 +2827,16 @@ reactions:
 # None: PCG1_B_O + OH = PCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_B_O]'
+  - equation: PCG1_B_O + M => PCG1_B_O + PSD2 + M
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {PCG1_B_O: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # None: OPCG1_B_C + OH = OPCG1_B_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
@@ -2855,16 +2854,17 @@ reactions:
 # None: OPCG1_B_O + OH = OPCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OPCG1_B_O + M => OPCG1_B_O + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+  - equation: OH + M => OH + PSD2 + M
+    note: ' [Converted to Three-Body to preserve catalyst OPCG1_B_O]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {OPCG1_B_O: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
+    duplicate: true
 # None: PCG1_F_C + OH = PCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
@@ -2882,17 +2882,16 @@ reactions:
 # None: PCG1_F_O + OH = PCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_F_O]'
+  - equation: PCG1_F_O + M => PCG1_F_O + PSD2 + M
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {PCG1_F_O: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # None: OPCG1_F_C + OH = OPCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
@@ -2910,16 +2909,17 @@ reactions:
 # None: OPCG1_F_O + OH = OPCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OPCG1_F_O + M => OPCG1_F_O + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+  - equation: OH + M => OH + PSD2 + M
+    note: ' [Converted to Three-Body to preserve catalyst OPCG1_F_O]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {OPCG1_F_O: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
+    duplicate: true
 # None: PCG2_B_C + OH = OPCG1_B_C + 0.5 OPCG1_B_O + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12

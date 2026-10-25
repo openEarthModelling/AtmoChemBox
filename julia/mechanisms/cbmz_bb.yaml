@@ -381,7 +381,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.8000e-11
+      A: 1.4220e-11
       b: 0.0
       Ea: -110.0
 # None (Channel 2): O1D + M = O3P
@@ -392,7 +392,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 3.2000e-11
+      A: 6.7200e-12
       b: 0.0
       Ea: -70.0
 # None: O1D + H2O = 2 OH
@@ -408,11 +408,13 @@ reactions:
 # None: O3P + M = O3
 # Original Rate Expression: 0.21*ARR3MS(6.0e-34,2.3,TEMP,M)
 # Expanded Rate Expression: 0.21*ARR3MS(6.0e-34, 2.3, T, M)
-  - equation: O3P + AIR => O3
+  - equation: O3P + M => O3
     order: 2
-    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
-    geoschem-function: ARR3MS
-    geoschem-args: []
+    type: three-body
+    rate-constant:
+      A: 1.2600e-34
+      b: -2.3
+      Ea: 0.0
 # None: O3P + O3 = 0.42 M
 # Original Rate Expression: ARR3(8.0e-12, 2060, TEMP)
 # Expanded Rate Expression: ARR3(8.0e-12, 2060, T)
@@ -508,7 +510,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 5.5000e-12
+      A: 3.1900e-18
       b: 0.0
       Ea: 2000.0
 # None: OH + NO = HONO
@@ -791,7 +793,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 2.8000e-14
+      A: 1.8676e-14
       b: 0.0
       Ea: 1575.0
 # None: C2H6 + OH = ETHP
@@ -801,7 +803,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.5000e-17
+      A: 3.0000e-17
       b: 0.0
       Ea: 492.0
 # None: PAR + OH = RO2
@@ -861,7 +863,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 5.3000e-18
+      A: 1.0600e-17
       b: 0.0
       Ea: 230.0
 # None: MGLY + OH = XO2 + C2O3

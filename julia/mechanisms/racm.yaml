@@ -479,7 +479,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.8000e-11
+      A: 1.4055e-11
       b: 0.0
       Ea: -110.0
 # None: O1D + M = O3P
@@ -489,7 +489,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 3.2000e-11
+      A: 6.7027e-12
       b: 0.0
       Ea: -70.0
 # None: O1D + H2O = 2 HO
@@ -770,7 +770,7 @@ reactions:
     order: 3
     rate-constant:
       type: arrhenius
-      A: 3.3000e-39
+      A: 6.9122e-40
       b: 0.0
       Ea: -530.0
 # None: NO3 + NO = 2 NO2
@@ -841,7 +841,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 5.5000e-12
+      A: 2.9205e-18
       b: 0.0
       Ea: 2000.0
 # None: HO + SO2 = SULF + HO2
@@ -1497,7 +1497,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.6600e-17
+      A: 3.4770e-18
       b: 0.0
       Ea: -1044.0
 # None: ADDT + O3 = CSL + HO
@@ -1527,7 +1527,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.6600e-17
+      A: 3.4770e-18
       b: 0.0
       Ea: -1044.0
 # None: ADDX + O3 = CSL + HO
@@ -1557,7 +1557,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 1.6600e-17
+      A: 3.4770e-18
       b: 0.0
       Ea: -1044.0
 # None: ADDC + O3 = CSL + HO

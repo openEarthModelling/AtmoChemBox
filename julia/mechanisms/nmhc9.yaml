@@ -945,10 +945,10 @@ reactions:
   - equation: MVKO2 + NO2 => MPAN
     order: 2
     type: wrf-troe-fc
-    low-A: 9.7000e-29
+    low-A: 2.4250e-29
     low-b: -5.6000e+00
     low-Ea: 0.0000e+00
-    high-A: 9.3000e-12
+    high-A: 2.3250e-12
     high-b: -1.5000e+00
     high-Ea: 0.0000e+00
     Fc: 6.0000e-01

@@ -882,7 +882,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 2.1000e-11
+      A: 1.6590e-11
       b: 0.0
       Ea: -115.0
 # None (Channel 2): O1D_CB4 + M = O
@@ -893,7 +893,7 @@ reactions:
     order: 2
     rate-constant:
       type: arrhenius
-      A: 3.2000e-11
+      A: 6.7200e-12
       b: 0.0
       Ea: -70.0
 # None: O1D_CB4 + H2O = 2 OH
@@ -1982,12 +1982,12 @@ reactions:
 # None (Channel 1): ISOP + OH = ISOP + OH + CVBSOA4
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1000)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1000)
-  - equation: OH + M => OH + CVBSOA4 + M
+  - equation: ISOP + M => ISOP + CVBSOA4 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {ISOP: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.5400e-11
@@ -2009,12 +2009,12 @@ reactions:
 # None (Channel 1): ISOP + OH = ISOP + OH + CVBSOA3
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c100)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C100)
-  - equation: OH + M => OH + CVBSOA3 + M
+  - equation: ISOP + M => ISOP + CVBSOA3 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {ISOP: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.5400e-11
@@ -2036,12 +2036,12 @@ reactions:
 # None (Channel 1): ISOP + OH = ISOP + OH + CVBSOA2
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c10)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C10)
-  - equation: OH + M => OH + CVBSOA2 + M
+  - equation: ISOP + M => ISOP + CVBSOA2 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {ISOP: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.5400e-11
@@ -2063,12 +2063,12 @@ reactions:
 # None (Channel 1): ISOP + OH = ISOP + OH + CVBSOA1
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1)
-  - equation: OH + M => OH + CVBSOA1 + M
+  - equation: ISOP + M => ISOP + CVBSOA1 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {ISOP: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.5400e-11
@@ -2466,12 +2466,12 @@ reactions:
 # None (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA4
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c1000)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C1000)
-  - equation: BENZENE + M => BENZENE + CVASOA4 + M
+  - equation: OH + M => OH + CVASOA4 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst BENZENE]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {BENZENE: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.3000e-12
@@ -2493,12 +2493,12 @@ reactions:
 # None (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA3
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c100)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C100)
-  - equation: BENZENE + M => BENZENE + CVASOA3 + M
+  - equation: OH + M => OH + CVASOA3 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst BENZENE]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {BENZENE: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.3000e-12
@@ -2520,12 +2520,12 @@ reactions:
 # None (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA2
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c10)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C10)
-  - equation: BENZENE + M => BENZENE + CVASOA2 + M
+  - equation: OH + M => OH + CVASOA2 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst BENZENE]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {BENZENE: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.3000e-12
@@ -2547,12 +2547,12 @@ reactions:
 # None (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA1
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c1)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C1)
-  - equation: BENZENE + M => BENZENE + CVASOA1 + M
+  - equation: OH + M => OH + CVASOA1 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst BENZENE]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {BENZENE: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 2.3000e-12
@@ -2741,12 +2741,12 @@ reactions:
 # None (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA4
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C1000)
-  - equation: OH + M => OH + CVASOA4 + M
+  - equation: TOLUENE + M => TOLUENE + CVASOA4 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst TOLUENE]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {TOLUENE: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.7000e-12
@@ -2768,12 +2768,12 @@ reactions:
 # None (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA3
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c100)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C100)
-  - equation: OH + M => OH + CVASOA3 + M
+  - equation: TOLUENE + M => TOLUENE + CVASOA3 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst TOLUENE]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {TOLUENE: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.7000e-12
@@ -2795,12 +2795,12 @@ reactions:
 # None (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA2
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c10)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C10)
-  - equation: OH + M => OH + CVASOA2 + M
+  - equation: TOLUENE + M => TOLUENE + CVASOA2 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst TOLUENE]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {TOLUENE: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.7000e-12
@@ -2822,12 +2822,12 @@ reactions:
 # None (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA1
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c1)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C1)
-  - equation: OH + M => OH + CVASOA1 + M
+  - equation: TOLUENE + M => TOLUENE + CVASOA1 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst TOLUENE]'
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
-    efficiencies: {TOLUENE: 1.0}
+    efficiencies: {OH: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.7000e-12
