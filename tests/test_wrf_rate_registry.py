@@ -254,3 +254,64 @@ class TestRegistryMechanics:
     def test_unknown_function_raises(self):
         with pytest.raises(ValueError):
             lookup_function("NOT_A_RATE", [1.0])
+
+
+# ---------------------------------------------------------------------------
+# callsite prefactor (coef) folding
+# ---------------------------------------------------------------------------
+
+class TestCoefFolding:
+    """A leading numeric multiplier (``X*FUNC(...)``) must scale the rate exactly.
+
+    WRF folds fixed-trace-gas mole fractions (H2 580 ppb, O2 0.209) and
+    multi-channel branching fractions into leading multipliers; the registry
+    must carry them into the emitted parameters (2026-10-25 regression: every
+    extractor silently dropped coef, suppressing cbmz/racm/saprc OH by ~1e6).
+    """
+
+    def test_arr3_fixed_h2_prefactor(self):
+        """cbmz {032}: OH+M = HO2+H2O : 5.8D-7*ARR3(5.5D-12, 2000._dp, TEMP)."""
+        out = lookup_function("ARR3", [5.5e-12, 2000.0, None], coef=5.8e-7)
+        assert out["A"] == pytest.approx(5.8e-7 * 5.5e-12)
+        assert out["Ea"] == 2000.0
+
+    def test_arr2_o2_prefactor(self):
+        """racm {050}: NO+NO+M{O2}=2NO2 : .20946e0*ARR2(3.30D-39, -530.0, TEMP)."""
+        out = lookup_function("ARR2", [3.3e-39, -530.0, None], coef=0.20946)
+        assert out["A"] == pytest.approx(0.20946 * 3.3e-39)
+        assert out["Ea"] == -530.0
+
+    def test_arr3ms_branch_fraction(self):
+        """cbmz {021}: O3P+M = O3 branch : 0.21*ARR3MS(6.0D-34, 2.3, TEMP, M)."""
+        out = lookup_function("ARR3MS", [6.0e-34, 2.3, None, None],
+                              ["6.0e-34", "2.3", "TEMP", "M"], 0.21)
+        assert out["A"] == pytest.approx(0.21 * 6.0e-34)
+        assert out["b"] == pytest.approx(-2.3)
+
+    def test_troe_limits_scale_together(self):
+        """Both falloff limits scale by coef: Pr = k0*M/kinf is invariant."""
+        out = lookup_function("TROE", [1.8e-31, 3.2, 4.7e-12, 1.4, None, None],
+                              coef=3.7)
+        assert out["low-A"] == pytest.approx(3.7 * 1.8e-31)
+        assert out["high-A"] == pytest.approx(3.7 * 4.7e-12)
+        assert out["low-A"] / out["high-A"] == pytest.approx(1.8e-31 / 4.7e-12)
+
+    def test_ep3_terms_scale(self):
+        out = lookup_function("EP3", [2.3e-13, -600.0, 1.7e-33, -1000.0, None, None],
+                              coef=5.8e-7)
+        assert out["a1"] == pytest.approx(5.8e-7 * 2.3e-13)
+        assert out["a2"] == pytest.approx(5.8e-7 * 1.7e-33)
+
+    def test_j_consumes_coef_itself(self):
+        """j(Pj_x) scales its channel with coef; the wrapper must not double it."""
+        out = lookup_function("j", [None], ["Pj_no2"], 3.7)
+        assert out["channels"] == [{"name": "Pj_no2", "scale": 3.7}]
+
+    def test_vbs_yield_consumes_coef_itself(self):
+        out = lookup_function("vbs_yield", [None, None, None, None],
+                              ["NUME", "DEN", "vbs_isop", "vbs_c1"], 5.4e-11)
+        assert out["prefactor"] == 5.4e-11
+
+    def test_coef_one_is_identity(self):
+        out = lookup_function("ARR2", [1.2e-12, 300.0, None])
+        assert out == {"cantera_type": "arrhenius", "A": 1.2e-12, "b": 0.0, "Ea": 300.0}

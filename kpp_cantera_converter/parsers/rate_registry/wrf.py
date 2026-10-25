@@ -413,54 +413,81 @@ def _extract_usr24(args, raw_args=None, coef=1.0):
 # registration
 # ---------------------------------------------------------------------------
 
+def _scaled(extract, keys):
+    """Fold a callsite's numeric prefactor (coef) into the returned parameters.
+
+    WRF rate expressions frequently carry a leading scalar: fixed-trace-gas
+    mole fractions folded into the rate (``5.8D-7*ARR3(...,TEMP)`` = fixed H2
+    at 580 ppb), O2 fractions (``.20946e0*ARR2(...)``), or the branching
+    fractions of multi-channel sums (``0.21*ARR3MS(...)``). WRF's KPP evaluates
+    the whole expression against the fixed M pool (cair), so the prefactor
+    multiplies the rate law linearly: scaling the Arrhenius A, both falloff
+    limits together (Pr invariant), or each EP/Keff additive term is exact.
+    Extractors that consume coef themselves (j, wrfphotcap, vbs_yield) are
+    registered unwrapped.
+    """
+    def _wrapped(args, raw_args=None, coef=1.0):
+        params = extract(args, raw_args=raw_args, coef=1.0)
+        if coef is not None and coef != 1.0:
+            for k in keys:
+                if k in params:
+                    params[k] = params[k] * coef
+        return params
+    return _wrapped
+
+
+_LIMITS = ("low-A", "high-A")     # both falloff limits scale: Pr invariant
+_TERMS3 = ("a0", "a2", "a3")      # wrf-ep2 additive terms
+_TERMS2 = ("a1", "a2")            # wrf-ep3 additive terms
+
 _ENTRIES = (
     # shared WRF_conform laws
-    ("ARR", ("a", "b", "c", "temp"), _extract_arr),
-    ("ARR2", ("a", "b", "temp"), _extract_arr2),
-    ("THERMAL_T2", ("c", "d", "temp"), _extract_thermal_t2),
-    ("TROE", ("k0_300", "n", "kinf_300", "m", "temp", "cair"), _extract_troe),
-    ("TROEE", ("a", "b", "k0_300", "n", "kinf_300", "m", "temp", "cair"), _extract_troee),
-    ("TROEMS", ("k0_300", "n", "kinf_300", "m", "temp", "c_m"), _extract_troems),
-    ("TROEEMS", ("a", "b", "k0_300", "n", "kinf_300", "m", "temp", "c_m"), _extract_troeems),
-    ("FALL", ("a0", "b0", "c0", "a1", "b1", "c1", "cf", "temp", "cair"), _extract_fall),
-    ("F2", ("a0", "b0", "c0", "a1", "b1", "c1", "cf", "cn", "temp", "cair"), _extract_f2),
-    ("EP2", ("a0", "c0", "a2", "c2", "a3", "c3", "temp", "cair"), _extract_ep2),
-    ("EP3", ("a1", "c1", "a2", "c2", "temp", "cair"), _extract_ep3),
+    ("ARR", ("a", "b", "c", "temp"), _scaled(_extract_arr, ("A",))),
+    ("ARR2", ("a", "b", "temp"), _scaled(_extract_arr2, ("A",))),
+    ("THERMAL_T2", ("c", "d", "temp"), _scaled(_extract_thermal_t2, ("A",))),
+    ("TROE", ("k0_300", "n", "kinf_300", "m", "temp", "cair"), _scaled(_extract_troe, _LIMITS)),
+    ("TROEE", ("a", "b", "k0_300", "n", "kinf_300", "m", "temp", "cair"), _scaled(_extract_troee, _LIMITS)),
+    ("TROEMS", ("k0_300", "n", "kinf_300", "m", "temp", "c_m"), _scaled(_extract_troems, _LIMITS)),
+    ("TROEEMS", ("a", "b", "k0_300", "n", "kinf_300", "m", "temp", "c_m"), _scaled(_extract_troeems, _LIMITS)),
+    ("FALL", ("a0", "b0", "c0", "a1", "b1", "c1", "cf", "temp", "cair"), _scaled(_extract_fall, _LIMITS)),
+    ("F2", ("a0", "b0", "c0", "a1", "b1", "c1", "cf", "cn", "temp", "cair"), _scaled(_extract_f2, _LIMITS)),
+    ("EP2", ("a0", "c0", "a2", "c2", "a3", "c3", "temp", "cair"), _scaled(_extract_ep2, _TERMS3)),
+    ("EP3", ("a1", "c1", "a2", "c2", "temp", "cair"), _scaled(_extract_ep3, _TERMS2)),
     # nmhc9.def locals
-    ("RJPL", ("k0300", "q", "ku300", "r", "m", "t"), _extract_rjpl),
-    ("RJPLEQ", ("k0300", "q", "ku300", "r", "m", "t", "f", "g"), _extract_rjpleq),
-    ("RALKE", ("k0300", "q", "ku", "fc", "m", "t"), _extract_ralke),
-    ("TROE2", ("m", "t", "beta", "k0", "k0e", "kinf", "tc"), _extract_troe2),
-    ("RHNO3", ("m", "t"), _extract_rhno3),
-    ("RHO2HO2", ("m", "h2o", "t"), _extract_rho2ho2),
-    ("RCH3OOHOH", ("t",), _extract_rch3oooh),
-    ("j", ("channel",), _extract_j),
+    ("RJPL", ("k0300", "q", "ku300", "r", "m", "t"), _scaled(_extract_rjpl, _LIMITS)),
+    ("RJPLEQ", ("k0300", "q", "ku300", "r", "m", "t", "f", "g"), _scaled(_extract_rjpleq, _LIMITS)),
+    ("RALKE", ("k0300", "q", "ku", "fc", "m", "t"), _scaled(_extract_ralke, _LIMITS)),
+    ("TROE2", ("m", "t", "beta", "k0", "k0e", "kinf", "tc"), _scaled(_extract_troe2, ("k0", "kinf"))),
+    ("RHNO3", ("m", "t"), _scaled(_extract_rhno3, _TERMS3)),
+    ("RHO2HO2", ("m", "h2o", "t"), _scaled(_extract_rho2ho2, ("rx1", "rx2", "rx3"))),
+    ("RCH3OOHOH", ("t",), _scaled(_extract_rch3oooh, ("A",))),
+    ("j", ("channel",), _extract_j),                      # consumes coef as scale
     ("wrfphotcap", ("cap", "scale", "channel"), _extract_wrfphotcap),
-    ("wrfh2o", ("x", "y"), _extract_wrfh2o),
+    ("wrfh2o", ("x", "y"), _scaled(_extract_wrfh2o, _TERMS2)),
     # cbmz locals
-    ("ARR3", ("a", "b", "temp"), _extract_arr2),
-    ("ARR3MS", ("a", "b", "temp", "c_m"), _extract_arr3ms),
+    ("ARR3", ("a", "b", "temp"), _scaled(_extract_arr2, ("A",))),
+    ("ARR3MS", ("a", "b", "temp", "c_m"), _scaled(_extract_arr3ms, ("A",))),
     ("peroxy", ("k", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10",
                 "temp", "c_m"), _extract_peroxy),
-    ("RK_HO_HNO3", ("temp", "c_m"), _extract_rk_ho_hno3),
-    ("RK_2HO2", ("temp", "c_m"), _extract_rk_2ho2),
-    ("RK_2HO2_H2O", ("temp", "c_m"), _extract_rk_2ho2_h2o),
-    ("RK_CO_HO", ("temp", "c_m"), _extract_rk_co_ho),
-    ("k46", ("temp", "c_m"), _extract_k46),
+    ("RK_HO_HNO3", ("temp", "c_m"), _scaled(_extract_rk_ho_hno3, _TERMS3)),
+    ("RK_2HO2", ("temp", "c_m"), _scaled(_extract_rk_2ho2, _TERMS2)),
+    ("RK_2HO2_H2O", ("temp", "c_m"), _scaled(_extract_rk_2ho2_h2o, _TERMS2)),
+    ("RK_CO_HO", ("temp", "c_m"), _scaled(_extract_rk_co_ho, _TERMS2)),
+    ("k46", ("temp", "c_m"), _scaled(_extract_k46, ("k0", "k2", "k3"))),
     # mozart locals
-    ("JPL_TROE", ("k0_300", "n", "kinf_300", "m", "base", "temp", "cair"), _extract_jpl_troe),
-    ("Keff", ("a0", "b0", "c0", "temp", "x1", "x2", "y1", "y2"), _extract_keff),
-    ("Keff2", ("c0", "x1", "x2", "y1", "y2"), _extract_keff2),
-    ("usr5", ("temp", "c_m"), _extract_usr5),
-    ("usr8", ("temp", "c_m"), _extract_usr8),
-    ("usr9", ("temp", "c_m", "c_h2o"), _extract_usr9),
+    ("JPL_TROE", ("k0_300", "n", "kinf_300", "m", "base", "temp", "cair"), _scaled(_extract_jpl_troe, _LIMITS)),
+    ("Keff", ("a0", "b0", "c0", "temp", "x1", "x2", "y1", "y2"), _scaled(_extract_keff, ("A0",))),
+    ("Keff2", ("c0", "x1", "x2", "y1", "y2"), _scaled(_extract_keff2, ("C0",))),
+    ("usr5", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),
+    ("usr8", ("temp", "c_m"), _scaled(_extract_usr8, _TERMS2)),
+    ("usr9", ("temp", "c_m", "c_h2o"), _scaled(_extract_usr9, ("ko", "kinf", "fc"))),
     ("usr16", ("rh", "temp"), _extract_zero),
     ("usr17", ("rh", "temp"), _extract_zero),
     ("usr17a", ("rh", "temp"), _extract_zero),
-    ("usr23", ("temp", "c_m"), _extract_usr23),
-    ("usr24", ("temp", "c_m"), _extract_usr24),
+    ("usr23", ("temp", "c_m"), _scaled(_extract_usr23, _LIMITS)),
+    ("usr24", ("temp", "c_m"), _scaled(_extract_usr24, _LIMITS)),
     ("usr26", ("rh", "temp"), _extract_zero),
-    ("vbs_yield", ("nume", "den", "voc_idx", "bin_idx"), _extract_vbs_yield),
+    ("vbs_yield", ("nume", "den", "voc_idx", "bin_idx"), _extract_vbs_yield),  # consumes coef
 )
 
 for _name, _arg_names, _extract in _ENTRIES:
