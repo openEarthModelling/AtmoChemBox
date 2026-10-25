@@ -624,7 +624,14 @@ function wrf_rate_handlers()
 
     D["wrf-vbs-yield"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfVbsYield(convert_afactor(Float64(rxn["prefactor"]), ctx, ord),
+        pf = Float64(rxn["prefactor"])
+        # A bare vbs_yield callsite (coefficient exactly 1.0) is a pure
+        # DIMENSIONLESS channel weight: converting it as an order-2 rate
+        # constant inflates it by X = 6.022e17 and gated the mozart_aq
+        # titration basin. Dimensional multipliers (5.4e-11 etc.) keep the
+        # order-2 fold. (WrfVbsYield's own mass action supplies the reactant
+        # concentrations; the yield itself is dimensionless.)
+        WrfVbsYield(convert_afactor(pf, ctx, pf == 1.0 ? 1 : ord),
                     Float64(rxn["alpha-hi"]), Float64(rxn["alpha-lo"]),
                     Float64(rxn["mw-ratio"]), _species_id(rxn, "nume", name_to_id),
                     _species_id(rxn, "den", name_to_id))

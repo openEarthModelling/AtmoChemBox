@@ -366,3 +366,19 @@ c_si(name) = CGS[name] / X
 
 end
 println("test_wrf_rates_pins.jl: DONE")
+
+@testset "14 WrfVbsYield — dimensionless channel weight (prefactor 1.0)" begin
+    # mozart_aq's bare vbs_yield callsites carry coef = 1.0: a pure
+    # dimensionless channel weight. Folding it as an order-2 rate constant
+    # inflated it by X = 6.022e17 and gated the mozart_aq titration basin.
+    rxn = Dict("equation" => "BIGENE + OH => BIGENE + OH + CVASOA4",
+               "prefactor" => 1.0, "alpha-hi" => 0.075, "alpha-lo" => 0.0,
+               "mw-ratio" => 120.0 / 250.0,
+               "nume" => "NUME", "den" => "DEN")
+    reactants = Dict(sid("BIGENE") => 1.0, sid("OH") => 1.0)
+    kin = HANDLERS["wrf-vbs-yield"](rxn, reactants, name_to_id, CTX)
+    @test kin.prefactor == 1.0                     # dimensionless: no X-fold
+    rxn["prefactor"] = 5.4e-11                     # dimensional rate constant
+    kin2 = HANDLERS["wrf-vbs-yield"](rxn, reactants, name_to_id, CTX)
+    @test kin2.prefactor ≈ 5.4e-11 * X             # order-2 fold applies
+end
