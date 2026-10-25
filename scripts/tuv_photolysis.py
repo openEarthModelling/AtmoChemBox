@@ -1,35 +1,56 @@
 #!/usr/bin/env python
 """TUV-x photolysis J-value generation for the WRF-Chem converted mechanisms.
 
-Uses the NCAR musica Python package: `musica.tuvx.v54.get_tuvx_calculator()`
-builds the standard TUV-x v5.4 setup (grids, atmospheric profiles, radiators,
-the tuv_5_4.json reaction set — 109 photolysis reactions) with package-resolved
-configuration. Maps the computed clear-sky surface J values onto WRF `Pj_*`
-channel names and writes julia/photolysis_j.json for julia/wrf_box.jl.
+Two modes, ONE output schema (CSV):
 
-    python scripts/tuv_photolysis.py [--sza-deg 30] [--esd-au 1.014]
-        [--out julia/photolysis_j.json]
+  frozen   python scripts/tuv_photolysis.py [--sza-deg 30] [--esd-au 1.014]
+           [--out julia/photolysis_j.csv]
+           One TUV-x snapshot (defaults: SZA 30 deg = mid-latitude summer noon,
+           Earth-Sun distance 1.014 AU = July). Writes exactly ONE table row
+           with t_s = 0.
 
-The mapping follows atmospheric chemistry practice: each WRF channel is a lumped
-family matched to the closest TUV-x reaction (annotated per entry). Scale factors
-the WRF .eqn applies (e.g. 3.7*j(Pj_PAN)) live in the mechanism YAML and are
-applied by the Julia driver, not here.
+  diurnal  python scripts/tuv_photolysis.py --diurnal [--lat 40] [--lon 0]
+           [--start 2026-07-01] [--days 4] [--step-min 60]
+           One row per time step, driven by pvlib solar positions; night rows
+           (apparent zenith >= 90 deg) are all zero.
 
-Run conditions (defaults): mid-latitude summer clear sky, SZA 30 deg, Earth-Sun
-distance 1.014 AU (July). Surface-layer J values are taken from the TUV-x
-vertical grid (the layer with the lowest altitude).
+CSV schema (shared with julia/wrf_box.jl — one parser serves both modes, a
+frozen table is simply a single-row diurnal table):
+
+    t_s,<channel 1>,...,<channel N>     # channels sorted alphabetically
+    0.0,<J>,...,<J>                     # values in %.6e
+
+Channel-mapping provenance (CHANNEL_MAP below):
+  * KEYS (Pj_* names) come from the WRF mechanisms themselves: the .eqn files
+    reference photolysis as j(Pj_xxx) (optionally scaled). The 38 entries are
+    exactly the union of the channels referenced by the six converted
+    mechanisms (verified 1:1, no gaps either way).
+  * VALUES (TUV-x reaction labels such as "NO2+hv->NO+O(3P)") must match the
+    TUV-x built-in photolysis set (tuv_5_4.json, 109 reactions, resolved by
+    the musica package); build_evaluator() validates every label at startup.
+  * The key->value pairing is hand-curated atmospheric-chemistry judgment:
+    each lumped WRF family is matched to the closest explicit TUV-x reaction
+    (approximations annotated inline). WRF's own photolysis modules are absent
+    from the checkout, so there was nothing to transcribe; the mechanism-side
+    .tuv.jmap files (mozart family only) target WRF's TUV numbering, not
+    TUV-x labels.
 """
 
+from __future__ import annotations
+
 import argparse
-import json
+import csv
 import math
 import os
 import sys
 
 from musica.tuvx.v54 import get_tuvx_calculator
 
-# WRF photolysis channel -> TUV-x photolysis reaction name (tuv_5_4 config).
-# Approximations for lumped families are annotated.
+HERE = os.path.dirname(os.path.abspath(__file__))
+NIGHT_ZENITH_DEG = 90.0
+
+# WRF photolysis channel -> TUV-x photolysis reaction name (see the module
+# docstring for provenance). Approximations for lumped families are annotated.
 CHANNEL_MAP = {
     "Pj_no2":      "NO2+hv->NO+O(3P)",
     "Pj_o31d":     "O3+hv->O2+O(1D)",
@@ -72,135 +93,134 @@ CHANNEL_MAP = {
 }
 
 
-def run_diurnal(args):
-    """Hourly J table over multiple days: pvlib solar positions drive TUV-x.
+def build_evaluator():
+    """Create the TUV-x calculator and validate the channel mapping.
 
-    pvlib's NREL SPA gives the apparent zenith angle and Earth-Sun distance for
-    every table step; TUV-x evaluates the photolysis rate constants for each
-    daylight step. Night steps (apparent zenith >= 90 deg) get J = 0. Output is
-    a flat CSV (t_s + one column per channel) so the Julia driver needs no
-    JSON dependency.
+    Returns (calculator, column_of_label) where column_of_label maps a TUV-x
+    reaction label to its position in the returned rate-constant vector.
     """
+    tuvx = get_tuvx_calculator()
+    column = {label: i for i, label in enumerate(tuvx.photolysis_rate_names)}
+    missing = sorted({t for t in CHANNEL_MAP.values() if t not in column})
+    if missing:
+        sys.exit(f"tuv_photolysis: reactions not in the TUV-x config: {missing}")
+    return tuvx, column
+
+
+def surface_j(tuvx, column: dict, sza_deg: float, esd_au: float) -> dict[str, float]:
+    """One TUV-x evaluation -> surface-layer J for every channel.
+
+    Night short-circuits to all zeros without evaluating. The surface is the
+    lowest vertical layer: TUV-x grids run bottom-up, so index 0 of the
+    midpoint dimension (or of the edge grid when midpoints are absent).
+    """
+    if sza_deg >= NIGHT_ZENITH_DEG:
+        return {ch: 0.0 for ch in CHANNEL_MAP}
+    ds = tuvx.run(sza=math.radians(sza_deg), earth_sun_distance=esd_au)
+    v = ds["photolysis_rate_constants"]
+    vert = "vertical_midpoint" if "vertical_midpoint" in v.dims else "vertical_edge"
+    surf = v.isel({vert: 0})                      # bottom-up: index 0 = surface
+    return {ch: float(surf.values[column[target]]) for ch, target in CHANNEL_MAP.items()}
+
+
+def solar_geometry(times, lat: float, lon: float):
+    """pvlib apparent zenith (deg) and Earth-Sun distance (AU) per timestamp.
+
+    pvlib is imported lazily so the frozen mode runs without it installed.
+    """
+    import pvlib
+
+    get_pos = getattr(pvlib.solarposition, "get_spa", None) \
+        or pvlib.solarposition.get_solarposition
+    sp = get_pos(times, lat, lon)
+    return sp["apparent_zenith"], pvlib.solarposition.nrel_earthsun_distance(times)
+
+
+def write_table(path: str, rows: list[tuple[float, dict[str, float]]]) -> None:
+    """Write the shared CSV schema: t_s + one column per channel (sorted)."""
+    channels = sorted(CHANNEL_MAP)
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["t_s", *channels])
+        for t_s, row in rows:
+            writer.writerow([f"{t_s:.0f}", *(f"{row[ch]:.6e}" for ch in channels)])
+
+
+def run_frozen(args) -> None:
+    """Single TUV-x snapshot -> one-row CSV (t_s = 0)."""
+    tuvx, column = build_evaluator()
+    row = surface_j(tuvx, column, args.sza_deg, args.esd_au)
+    bad = sorted(ch for ch, j in row.items() if not math.isfinite(j) or j < 0)
+    if bad:
+        sys.exit(f"tuv_photolysis: non-physical J for {bad} at SZA {args.sza_deg} deg")
+    for ch in sorted(CHANNEL_MAP):
+        print(f"  {ch:14s} J = {row[ch]:.4e}")
+    out = os.path.abspath(args.out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    write_table(out, [(0.0, row)])
+    print(f"wrote {out} (1 row x {len(row)} channels, SZA {args.sza_deg} deg, "
+          f"ESD {args.esd_au} AU)")
+
+
+def run_diurnal(args) -> None:
+    """Hourly J table over multiple days: pvlib solar positions drive TUV-x."""
     import datetime as dt
 
     import pandas as pd
-    import pvlib
 
-    tuvx = get_tuvx_calculator()
-    names = list(tuvx.photolysis_rate_names)
-    label_to_index = {n: i for i, n in enumerate(names)}
-    missing = sorted({t for t in CHANNEL_MAP.values() if t not in label_to_index})
-    if missing:
-        sys.exit(f"tuv_photolysis: reactions not in the TUV-x config: {missing}")
-
+    tuvx, column = build_evaluator()
     start = dt.datetime.fromisoformat(args.start + "T00:00:00+00:00")
     n_steps = int(round(args.days * 24 * 60 / args.step_min))
     times = pd.date_range(start, periods=n_steps, freq=f"{args.step_min:g}min")
+    zenith, esd = solar_geometry(times, args.lat, args.lon)
 
-    get_pos = getattr(pvlib.solarposition, "get_spa", None) or \
-        pvlib.solarposition.get_solarposition
-    sp = get_pos(times, args.lat, args.lon)
-    esd = pvlib.solarposition.nrel_earthsun_distance(times)
-
-    channels = sorted(CHANNEL_MAP)
     rows = []
     for i, ts in enumerate(times):
-        sza_deg = float(sp["apparent_zenith"].iloc[i])
-        esd_au = float(esd.iloc[i])
-        row = {ch: 0.0 for ch in channels}
-        if sza_deg < 90.0:
-            ds = tuvx.run(sza=math.radians(sza_deg), earth_sun_distance=esd_au)
-            v = ds["photolysis_rate_constants"]
-            # TUV-x occasionally returns the edge grid instead of midpoints
-            vert = "vertical_midpoint" if "vertical_midpoint" in v.dims else "vertical_edge"
-            surf = v.isel({vert: 0})      # grids run bottom-up: index 0 = surface
-            for ch in channels:
-                row[ch] = float(surf.values[label_to_index[CHANNEL_MAP[ch]]])
-        rows.append((ts, row))
-        print(f"  {ts:%m-%d %H:%M}  sza={sza_deg:6.2f}  J_no2={row['Pj_no2']:.3e}")
+        sza = float(zenith.iloc[i])
+        row = surface_j(tuvx, column, sza, float(esd.iloc[i]))
+        rows.append(((ts - start).total_seconds(), row))
+        print(f"  {ts:%m-%d %H:%M}  sza={sza:6.2f}  J_no2={row['Pj_no2']:.3e}")
 
-    here = os.path.dirname(os.path.abspath(__file__))
-    out = os.path.abspath(os.path.join(here, "..", "julia", "photolysis_j_diurnal.csv"))
-    t0 = rows[0][0]
-    with open(out, "w") as f:
-        f.write("t_s," + ",".join(channels) + "\n")
-        for ts, row in rows:
-            t_s = (ts - t0).total_seconds()
-            f.write(f"{t_s:.0f}," + ",".join(f"{row[ch]:.6e}" for ch in channels) + "\n")
-    print(f"\nwrote {out} ({len(rows)} steps x {len(channels)} channels, "
+    out = os.path.abspath(os.path.join(HERE, "..", "julia", "photolysis_j_diurnal.csv"))
+    write_table(out, rows)
+    print(f"wrote {out} ({len(rows)} rows x {len(CHANNEL_MAP)} channels, "
           f"{args.days} days from {args.start} UTC, lat {args.lat} lon {args.lon}, "
           f"step {args.step_min:g} min)")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", default=os.path.join(here, "..", "julia", "photolysis_j.json")
-                    if (here := os.path.dirname(os.path.abspath(__file__))) else
-                    "julia/photolysis_j.json")
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Generate TUV-x photolysis J tables for the WRF box driver "
+                    "(CSV; frozen = single-row table, --diurnal = hourly grid). "
+                    "See the module docstring for the channel-mapping provenance.")
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "julia", "photolysis_j.csv"),
+                    help="frozen-mode output CSV (default: julia/photolysis_j.csv)")
     ap.add_argument("--sza-deg", type=float, default=30.0,
                     help="solar zenith angle in degrees (30 = mid-latitude summer noon)")
     ap.add_argument("--esd-au", type=float, default=1.014,
                     help="Earth-Sun distance in astronomical units (July)")
     ap.add_argument("--diurnal", action="store_true",
                     help="generate an hourly J table over multiple days using pvlib "
-                         "solar positions (writes photolysis_j_diurnal.csv)")
+                         "solar positions (writes julia/photolysis_j_diurnal.csv)")
     ap.add_argument("--lat", type=float, default=40.0,
                     help="site latitude in degrees (diurnal mode)")
     ap.add_argument("--lon", type=float, default=0.0,
                     help="site longitude in degrees; 0 makes UTC equal local solar time")
     ap.add_argument("--start", default="2026-07-01",
                     help="UTC start date YYYY-MM-DD (diurnal mode)")
-    ap.add_argument("--days", type=float, default=4.0, help="simulation length in days (diurnal mode)")
+    ap.add_argument("--days", type=float, default=4.0,
+                    help="simulation length in days (diurnal mode)")
     ap.add_argument("--step-min", type=float, default=60.0,
                     help="table time step in minutes (diurnal mode)")
-    args = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
     if args.diurnal:
         run_diurnal(args)
-        return
-
-    tuvx = get_tuvx_calculator()
-    names = list(tuvx.photolysis_rate_names)
-    label_to_index = {n: i for i, n in enumerate(names)}
-
-    missing_labels = sorted({t for t in CHANNEL_MAP.values() if t not in label_to_index})
-    if missing_labels:
-        sys.exit(f"tuv_photolysis: reactions not in the TUV-x config: {missing_labels}")
-
-    ds = tuvx.run(sza=math.radians(args.sza_deg), earth_sun_distance=args.esd_au)
-
-    var_name = "photolysis_rate_constants"
-    if var_name not in ds:
-        sys.exit(f"tuv_photolysis: '{var_name}' not in TUV-x output; has {list(ds.data_vars)}")
-    v = ds[var_name]
-    # Vertical coordinate: pick the midpoint dimension and the lowest-altitude layer.
-    vert_dim = "vertical_midpoint" if "vertical_midpoint" in v.dims else v.dims[-1]
-    alt_names = [c for c in ds.coords if "alt" in c.lower() or "height" in c.lower()]
-    if alt_names:
-        alt = ds.coords[alt_names[0]].values
-        if alt.ndim > 1:
-            alt = alt.reshape(-1)[: v.sizes[vert_dim]]
-        surface_idx = int(alt[: len(alt)] .argmin()) if len(alt) == v.sizes[vert_dim] else 0
-        surface_alt = float(alt[surface_idx]) if len(alt) > surface_idx else float("nan")
     else:
-        surface_idx = 0
-        surface_alt = float("nan")
-    surface = v.isel({vert_dim: surface_idx})
-
-    jvals = {}
-    for channel, tname in sorted(CHANNEL_MAP.items()):
-        j = float(surface.values[label_to_index[tname]])
-        if not math.isfinite(j) or j < 0:
-            sys.exit(f"tuv_photolysis: non-physical J for {channel} ({tname}): {j}")
-        jvals[channel] = j
-        print(f"  {channel:14s} J = {j:.4e}  [{tname}]")
-
-    out = os.path.abspath(args.out)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w") as f:
-        json.dump(jvals, f, indent=2, sort_keys=True)
-    print(f"\nwrote {out} ({len(jvals)} channels, SZA {args.sza_deg} deg, "
-          f"ESD {args.esd_au} AU, surface layer index {surface_idx}"
-          + (f" at {surface_alt:.3f} km" if math.isfinite(surface_alt) else "") + ")")
+        run_frozen(args)
 
 
 if __name__ == "__main__":
