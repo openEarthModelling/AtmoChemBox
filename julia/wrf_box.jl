@@ -119,7 +119,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     for ln in plines[2:end]
         f = split(ln, ",")
         push!(ptimes, parse(Float64, f[1]))
-        push!(pvals, [parse(Float64, f[pcol[c]]) for c in pchans])
+        # pcol is 1-based over pchans (t_s already stripped from the header), but
+        # f still carries t_s at position 1 — shift by one to reach the channel.
+        push!(pvals, [parse(Float64, f[pcol[c] + 1]) for c in pchans])
     end
     isempty(pvals) && error("wrf_box: empty photolysis table at $PFILE")
     missing_ch = String[]
