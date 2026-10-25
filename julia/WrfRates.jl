@@ -206,9 +206,11 @@ struct SigmoidBranching <: AbstractKinetics
     is_complement::Bool
 end
 
-"Keff-family branch weight w = [nume]/([nume]+[den]+ε); ε scaled from the file's 1e-35 molec/cm³.
-ε is materialized as a unit-bearing parameter (species symbols carry unit METADATA, so a
-bare Quantity cannot be added to them)."
+"Keff-family branch weight w = [nume]/([nume]+[den]+ε). ε = 1.0e-38 mol/m³ is a conditioning
+floor ~6e14× stronger than the file's 1e-35 molec/cm³ (= 1.66e-53 mol/m³) — numerically
+negligible for any real [nume]/[den]; the value is kept unchanged. ε is materialized as a
+unit-bearing parameter (species symbols carry unit METADATA, so a bare Quantity cannot be
+added to them)."
 function _wrf_branch_weight(ctx, kin_nume::SpeciesID, kin_den::SpeciesID)
     eps = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_eps"), 1.0e-38, ChemMechSim.ChemUnits.conc)
     return ctx.cvar[kin_nume] / (ctx.cvar[kin_nume] + ctx.cvar[kin_den] + eps)
@@ -590,6 +592,14 @@ function wrf_rate_handlers()
     end
 
     D["wrf-peroxy"] = function (rxn, reactants, name_to_id, ctx)
+        # Guard (F3): the a-diag is converted at order 2 UNCONDITIONALLY. The cbmz
+        # peroxy rows are unimolecular ("XO2 => ...") — the 2nd concentration enters
+        # through Σ_J a_KJ·[X_J] at eval time, so the load-time unit invariant holds.
+        # A bimolecular peroxy row would be off by exactly X^±1 — reject it loudly.
+        sum(values(reactants)) == 1 ||
+            error("wrf_rates: wrf-peroxy \"$(rxn["equation"])\" must be unimolecular ",
+                  "(order-2 a-diag is hardcoded); got reactant order ",
+                  sum(values(reactants)))
         species = SpeciesID[_species_id(rxn, "x$j", name_to_id) for j in 1:10]
         adiag = convert_afactor.(Float64.(rxn["a-diag"]), Ref(ctx), Ref(2))
         bdiag = Float64.(rxn["b-diag"])
