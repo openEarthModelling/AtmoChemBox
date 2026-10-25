@@ -15,7 +15,7 @@ replacement of `_parse_terms` whose species-name regex gains `_` for WRF names l
 ```
 WRF-Chem KPP (.def) --converter + wrf_preprocess-->  julia/mechanisms/<name>.yaml
                                                               |
-        scripts/tuv_photolysis.py (TUV-x via musica) -> julia/photolysis_j.json
+        scripts/tuv_photolysis.py (TUV-x via musica) -> julia/photolysis_j.csv
                                                               |
                               julia/wrf_box.jl  <-------------+
                         (load_mechanism + WrfRates handlers, Rodas5P box run)
@@ -53,7 +53,7 @@ environment is incomplete).
 | `wrf-usr9` | usr9 | **needs [H2O]**: (ko + kinf·M)·(1/[H2O] + fc·e^(−2200/T)) |
 | `wrf-ho2ho2-h2o` | RHO2HO2 | **needs [H2O]**: (rx1 + rx2·M)(1 + rx3·[H2O]) |
 | `wrf-k46` | k46 | T-only rational Arrhenius |
-| `wrf-photolysis` | j(Pj_*) | J from `photolysis_j.json` (TUV-x); scales + min-cap applied by the driver |
+| `wrf-photolysis` | j(Pj_*) | J from `photolysis_j.csv` (TUV-x); scales + min-cap applied by the driver |
 
 External-environment inputs the driver supplies: `T` (parameter), `AIR`/`H2O`
 (fixed-abundance states), the TUV-x J table, and mechanism-specific initial
