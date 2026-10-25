@@ -42,3 +42,6 @@ examples/small_strato/out_run1_constant_chapman/
 examples/small_strato/out_run2_constant_full/
 examples/small_strato/out_run3_diurnal/
 examples/small_strato/out_chapman_ensemble/
+
+# Julia box-model run artifacts (figures, CSV states, QA) — commit only on request
+julia/output/
