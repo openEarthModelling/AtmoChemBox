@@ -45,3 +45,7 @@ examples/small_strato/out_chapman_ensemble/
 
 # Julia box-model run artifacts (figures, CSV states, QA) — commit only on request
 julia/output/
+
+# local agent state and fixcit run outputs
+.superpowers/
+examples/fixcit/results/
