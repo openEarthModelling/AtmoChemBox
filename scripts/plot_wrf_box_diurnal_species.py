@@ -139,10 +139,10 @@ def main():
             ax.minorticks_off()            # against the edges — drop them
         ax.set_xlim(0, 96)
         ax.set_xticks([0, 24, 48, 72, 96])
-        ax.set_title(panel, fontsize=8, loc="left", pad=8)
-        ax.text(0.94, 0.06, chr(ord("a") + PANELS.index(panel)), transform=ax.transAxes,
-                fontsize=8, fontweight="bold", va="bottom", ha="right",
-                bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+        ax.set_title(panel, loc="left", x=0.075, fontsize=8, pad=8)
+        # Panel letter ABOVE the axes corner: outside any data line's reach.
+        ax.text(-0.02, 1.03, chr(ord("a") + PANELS.index(panel)), transform=ax.transAxes,
+                fontsize=8, fontweight="bold", va="bottom", ha="left")
 
     for ax in axes[-1]:
         ax.set_xlabel("Time (h)")
