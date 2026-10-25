@@ -1,7 +1,7 @@
 mode: "full"
 
 sim:
-  output_dir: "./sim_output_small_strato"
+  output_dir: "examples/small_strato/out_run3_diurnal"
   yaml_file: "examples/small_strato/small_strato_test.yaml"
   custom_rates_module: "custom_rates"
   
@@ -11,9 +11,9 @@ sim:
   air_density_cgs: 8.112e16
   
   # Time Integration
-  t_start: 43200.0 
-  t_end: 2000000.0
-  dt_output: 300.0 
+  t_start: 0.0
+  t_end: 1728000.0   # 20 days (20 * 86400)
+  dt_output: 300.0
   dt_step: 5.0
   linear_solver: "DENSE"
   rtol: 1e-4

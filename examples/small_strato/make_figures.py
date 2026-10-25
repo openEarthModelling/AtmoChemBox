@@ -4,8 +4,8 @@
 Figures:
   4.1  Chapman steady state — 20 initial values converge (constant SUN)
   4.2  Instantaneous Leighton ratio under diurnal forcing (daytime only)
-  4.3  Diurnal O3 (linear axis)
-  4.4  Diurnal NO + NO2 (log axis)
+  4.3  Diurnal O3 over 20 days (linear axis)
+  4.4  Diurnal NO + NO2 over 20 days (log axis)
 
 Run from the converter repo root:
   python examples/small_strato/make_figures.py
@@ -110,7 +110,7 @@ def fig_4_3_o3_diurnal():
         ax.plot(t, df["O3"].values, color="darkgreen", lw=1.4, label=r"O$_3$")
         ax.set_xlabel("Time (days)")
         ax.set_ylabel(r"[O$_3$] (molec cm$^{-3}$)")
-        ax.set_title("Fig. 4.3  Diurnal O$_3$ (3-day cycle)")
+        ax.set_title("Fig. 4.3  Diurnal O$_3$ (20-day cycle)")
         ax.legend()
         fig.tight_layout()
         fig.savefig(FIG_OUT / "fig_4_3_o3_diurnal.pdf")
@@ -131,7 +131,7 @@ def fig_4_4_nox_diurnal():
         ax.set_ylim(1e6, 1e13)
         ax.set_xlabel("Time (days)")
         ax.set_ylabel(r"Concentration (molec cm$^{-3}$)")
-        ax.set_title("Fig. 4.4  Diurnal NO$_x$ (3-day cycle, log axis)")
+        ax.set_title("Fig. 4.4  Diurnal NO$_x$ (20-day cycle, log axis)")
         ax.legend()
         fig.tight_layout()
         fig.savefig(FIG_OUT / "fig_4_4_nox_diurnal.pdf")
