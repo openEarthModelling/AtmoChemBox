@@ -150,6 +150,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
     skipped > 0 && @printf("  note: %d mechanism species were eliminated by structural simplification\n", skipped)
     u0 = Dict{String,Float64}(String(sp.name) => get(xinit, String(sp.name), 0.0) * C_AIR
                               for sp in mech.species if String(sp.name) in sysnames)
+    # Eliminated-species algebraic carriers (M_eff_<j> left by hidden catalyst
+    # rows) acquire NONZERO system-default initials from the lowering — e.g.
+    # saprc's M_eff_175 defaulted to 0.25 mol/m3, a phantom 6100-ppb PROD2
+    # reservoir feeding HO2/RO2_R/HCHO at ~1e11/s. Zero them explicitly.
+    for nm in sysnames
+        startswith(nm, "M_eff_") && (u0[nm] = 0.0)
+    end
+    for k in keys(xinit)
+        String(k) in sysnames ||
+            @warn "X_INIT key '$(k)' matches no species in $(MECH_NAME) — dropped"
+    end
 
     # Photolysis parameter symbols: k_{j}_A, verified against the handler default of 0
     # (no J data lives in the KPP tree; the driver/table supplies values).
