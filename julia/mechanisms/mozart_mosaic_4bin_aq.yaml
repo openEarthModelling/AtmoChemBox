@@ -854,13 +854,13 @@ reactions:
     channels:
       - name: Pj_hno2
         scale: 1.0
-# None: O + M = O3
-# Original Rate Expression: 0.20946*(M *6.00e-34*(TEMP/300)**(-2.3))
-# Expanded Rate Expression: 6.26082025281882e-29*M/T**2.3
-  - equation: O + M => O3
-    order: 2
-    type: three-body
+# None: O + 2 M = O3
+# Original Rate Expression: 0.20946*(6.00e-34*(TEMP/300)**(-2.3))
+# Expanded Rate Expression: 6.26082025281882e-29/T**2.3
+  - equation: O + 2 AIR => O3
+    order: 3
     rate-constant:
+      type: arrhenius
       A: 6.2608e-29
       b: -2.3
       Ea: 0.0
@@ -3169,12 +3169,12 @@ reactions:
 # None (Channel 1): APIN + OH = APIN + OH + CVBSOA4
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: APIN + M => APIN + CVBSOA4 + M
+  - equation: OH + M => OH + CVBSOA4 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {APIN: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.2000e-11
@@ -3196,12 +3196,12 @@ reactions:
 # None (Channel 1): APIN + OH = APIN + OH + CVBSOA3
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: APIN + M => APIN + CVBSOA3 + M
+  - equation: OH + M => OH + CVBSOA3 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {APIN: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.2000e-11
@@ -3223,12 +3223,12 @@ reactions:
 # None (Channel 1): APIN + OH = APIN + OH + CVBSOA2
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: APIN + M => APIN + CVBSOA2 + M
+  - equation: OH + M => OH + CVBSOA2 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {APIN: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.2000e-11
@@ -3250,12 +3250,12 @@ reactions:
 # None (Channel 1): APIN + OH = APIN + OH + CVBSOA1
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: APIN + M => APIN + CVBSOA1 + M
+  - equation: OH + M => OH + CVBSOA1 + M
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
     type: three-body
-    efficiencies: {OH: 1.0}
+    efficiencies: {APIN: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 1.2000e-11

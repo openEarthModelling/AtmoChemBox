@@ -842,13 +842,13 @@ reactions:
     channels:
       - name: Pj_hno2
         scale: 1.0
-# None: O + M = O3
-# Original Rate Expression: 0.20946*(M *6.00e-34*(TEMP/300)**(-2.3))
-# Expanded Rate Expression: 6.26082025281882e-29*M/T**2.3
-  - equation: O + M => O3
-    order: 2
-    type: three-body
+# None: O + 2 M = O3
+# Original Rate Expression: 0.20946*(6.00e-34*(TEMP/300)**(-2.3))
+# Expanded Rate Expression: 6.26082025281882e-29/T**2.3
+  - equation: O + 2 AIR => O3
+    order: 3
     rate-constant:
+      type: arrhenius
       A: 6.2608e-29
       b: -2.3
       Ea: 0.0

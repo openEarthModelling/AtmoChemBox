@@ -452,13 +452,13 @@ reactions:
     order: 1
     type: wrf-photolysis
     channels: *RO2_efficiencies
-# None: O3P + M = O3
-# Original Rate Expression: (M *6.00e-34*(TEMP/300.0)**(-2.3))
-# Expanded Rate Expression: 2.98902905223853e-28*M/T**2.3
-  - equation: O3P + M => O3
-    order: 2
-    type: three-body
+# None: O3P + 2 M = O3
+# Original Rate Expression: (6.00e-34*(TEMP/300.0)**(-2.3))
+# Expanded Rate Expression: 2.98902905223853e-28/T**2.3
+  - equation: O3P + 2 AIR => O3
+    order: 3
     rate-constant:
+      type: arrhenius
       A: 2.9890e-28
       b: -2.3
       Ea: 0.0

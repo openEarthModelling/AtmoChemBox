@@ -337,14 +337,14 @@ reactions:
     channels:
       - name: Pj_no2
         scale: 1.0
-# None: O3P + M = O3
-# Original Rate Expression: 0.20946e0*M*ARR(5.68e-34,0.0,-2.80,TEMP)
-# Expanded Rate Expression: 0.20946*M*ARR(5.68e-34, 0.0, -2.8, T)
-  - equation: O3P + AIR => O3
-    order: 2
+# None: O3P + 2 M = O3
+# Original Rate Expression: 0.20946e0*ARR(5.68e-34,0.0,-2.80,TEMP)
+# Expanded Rate Expression: 0.20946*ARR(5.68e-34, 0.0, -2.8, T)
+  - equation: O3P + 2 AIR => O3
+    order: 3
     rate-constant:
       type: arrhenius
-      A: 4.9010e-27
+      A: 1.0266e-27
       b: -2.8
       Ea: 0.0
 # None: O3P + O3 = M

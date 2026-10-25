@@ -405,14 +405,14 @@ reactions:
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: O3P + M = O3
-# Original Rate Expression: 0.21*ARR3MS(6.0e-34,2.3,TEMP,M)
-# Expanded Rate Expression: 0.21*ARR3MS(6.0e-34, 2.3, T, M)
-  - equation: O3P + M => O3
-    order: 2
-    type: three-body
+# None: O3P + 2 M = O3
+# Original Rate Expression: 0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)
+# Expanded Rate Expression: 0.21*ARR(6.0e-34, 0.0, -2.3, T)
+  - equation: O3P + 2 AIR => O3
+    order: 3
     rate-constant:
-      A: 1.2600e-34
+      type: arrhenius
+      A: 6.2770e-29
       b: -2.3
       Ea: 0.0
 # None: O3P + O3 = 0.42 M
