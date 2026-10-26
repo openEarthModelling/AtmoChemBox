@@ -7045,14 +7045,14 @@ reactions:
     low-P-rate-constant: {A: 1.5000e-29, b: 0.0, Ea: 5610.0}
     high-P-rate-constant: {A: 9.5000e-39, b: 0.0, Ea: 5270.0}
     subtype: Lindemann
-# None: DMS + NO3 + M = CH3SCH2OO + HNO3
-# Original Rate Expression: 0.21*ARR2(1.9e-13,-520,TEMP)
-# Expanded Rate Expression: 0.21*ARR2(1.9e-13, -520, T)
-  - equation: DMS + NO3 + AIR => CH3SCH2OO + HNO3
-    order: 3
+# None: DMS + NO3 = CH3SCH2OO + HNO3
+# Original Rate Expression: ARR2(1.9e-13,-520,TEMP)
+# Expanded Rate Expression: ARR2(1.9e-13, -520, T)
+  - equation: DMS + NO3 => CH3SCH2OO + HNO3
+    order: 2
     rate-constant:
       type: arrhenius
-      A: 3.9900e-14
+      A: 1.9000e-13
       b: 0.0
       Ea: -520.0
 # None: CH3SCH2OO + NO = HCHO + CH3S + NO2
@@ -7065,14 +7065,14 @@ reactions:
       A: 4.9000e-12
       b: 0.0
       Ea: -263.0
-# None: 2 CH3SCH2OO + M = 2 HCHO + 2 CH3S
-# Original Rate Expression: 0.21*1.0e-11
-# Expanded Rate Expression: 2.10000000000000e-12
-  - equation: 2 CH3SCH2OO + AIR => 2 HCHO + 2 CH3S
-    order: 3
+# None: 2 CH3SCH2OO = 2 HCHO + 2 CH3S
+# Original Rate Expression: 1.0e-11
+# Expanded Rate Expression: 1.00000000000000e-11
+  - equation: 2 CH3SCH2OO => 2 HCHO + 2 CH3S
+    order: 2
     rate-constant:
       type: arrhenius
-      A: 2.1000e-12
+      A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # None: CH3S + O3 = CH3SO
@@ -7095,24 +7095,24 @@ reactions:
       A: 3.0000e-11
       b: 0.0
       Ea: -210.0
-# None: CH3SO + NO2 + M = 0.82 CH3SO2 + 0.18 SO2 + 0.18 CH3OO + NO
-# Original Rate Expression: 0.21*1.2e-11
-# Expanded Rate Expression: 2.52000000000000e-12
-  - equation: CH3SO + NO2 + AIR => 0.82 CH3SO2 + 0.18 SO2 + 0.18 CH3OO + NO
-    order: 3
+# None: CH3SO + NO2 = 0.82 CH3SO2 + 0.18 SO2 + 0.18 CH3OO + NO
+# Original Rate Expression: 1.2e-11
+# Expanded Rate Expression: 1.20000000000000e-11
+  - equation: CH3SO + NO2 => 0.82 CH3SO2 + 0.18 SO2 + 0.18 CH3OO + NO
+    order: 2
     rate-constant:
       type: arrhenius
-      A: 2.5200e-12
+      A: 1.2000e-11
       b: 0.0
       Ea: 0.0
-# None: CH3SO + O3 + M = CH3SO2
-# Original Rate Expression: 0.21*6.0e-13
-# Expanded Rate Expression: 1.26000000000000e-13
-  - equation: CH3SO + O3 + AIR => CH3SO2
-    order: 3
+# None: CH3SO + O3 = CH3SO2
+# Original Rate Expression: 6.0e-13
+# Expanded Rate Expression: 6.00000000000000e-13
+  - equation: CH3SO + O3 => CH3SO2
+    order: 2
     rate-constant:
       type: arrhenius
-      A: 1.2600e-13
+      A: 6.0000e-13
       b: 0.0
       Ea: 0.0
 # None: CH3SO2 = SO2 + CH3OO
@@ -7155,14 +7155,14 @@ reactions:
       A: 5.0000e-11
       b: 0.0
       Ea: 0.0
-# None: CH3SO3 + M = CH3OO + H2SO4
-# Original Rate Expression: 0.21*ARR2(1.36e14,11071,TEMP)
-# Expanded Rate Expression: 0.21*ARR2(136000000000000.0, 11071, T)
-  - equation: CH3SO3 + AIR => CH3OO + H2SO4
-    order: 2
+# None: CH3SO3 = CH3OO + H2SO4
+# Original Rate Expression: ARR2(1.36e14,11071,TEMP)
+# Expanded Rate Expression: ARR2(136000000000000.0, 11071, T)
+  - equation: CH3SO3 => CH3OO + H2SO4
+    order: 1
     rate-constant:
       type: arrhenius
-      A: 2.8560e+13
+      A: 1.3600e+14
       b: 0.0
       Ea: 11071.0
 # None: DMSO + OH = 0.95 MSIA + 0.95 CH3OO + 0.05 DMSO2

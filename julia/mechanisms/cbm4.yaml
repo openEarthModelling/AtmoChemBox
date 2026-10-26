@@ -9,7 +9,7 @@ phases:
   - name: gas
     thermo: ideal-gas
     kinetics: gas
-    species: [AIR, ALD2, C2O3, CO, CRES, CRO, ETH, H2O, H2O2, HCHO, HNO3, HO, HO2, HONO, ISOP, MGLY, N2, N2O5, NO, NO2, NO3, O, O1D_CB4, O2, O3, OLE, OPEN, PAN, PAR, PNA, PROD, ROR, TO2, TOL, XO2, XO2N, XYL]
+    species: [ALD2, C2O3, CO, CRES, CRO, ETH, H2O, H2O2, HCHO, HNO3, HO, HO2, HONO, ISOP, M, MGLY, N2, N2O5, NO, NO2, NO3, O, O1D_CB4, O2, O3, OLE, OPEN, PAN, PAR, PNA, PROD, ROR, TO2, TOL, XO2, XO2N, XYL]
     explicit-third-body-duplicates: mark-duplicate
 species:
   - name: ALD2
@@ -54,7 +54,7 @@ species:
   - name: ISOP
     composition: {}
     thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
-  - name: AIR
+  - name: M
     composition: {}
     thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MGLY
@@ -234,14 +234,14 @@ reactions:
     channels:
       - name: Pj_ch2or
         scale: 9.64
-# None: O + 2 M = O3
-# Original Rate Expression: 0.21*ARR2(1.4e+3, -1175.0,TEMP)
-# Expanded Rate Expression: 0.21*ARR2(1400.0, -1175.0, T)
-  - equation: O + 2 AIR => O3
-    order: 3
+# None: O = O3
+# Original Rate Expression: ARR2(1.4e+3, -1175.0,TEMP)
+# Expanded Rate Expression: ARR2(1400.0, -1175.0, T)
+  - equation: O => O3
+    order: 1
     rate-constant:
       type: arrhenius
-      A: 2.9400e+02
+      A: 1.4000e+03
       b: 0.0
       Ea: -1175.0
 # None: O3 + NO = NO2
