@@ -175,16 +175,17 @@ def test_braces_stripped_both_sides_documentation_rows():
     assert "ARR2(3.0e-12, 1500.0, TEMP)" in out
 
 
-def test_cbm4_label_and_fixed_o2_third_body_row():
+def test_cbm4_label_and_brace_documentation_row():
     """cbm4 {12:01}: the leading {NN:NN} tag survives as a comment (must not break
-    the statement parser) while the species-attached {+O2+M} is load-bearing —
-    fixed O2 (0.21*air) folded into a rate prefix and order-3 via two synthesized
-    M reactants."""
+    the statement parser) while the species-attached {+O2+M} is documentation —
+    cbm4 folds [O2][M] into the numeric constant (A = 1.4e3 is a folded
+    pseudo-first-order rate, far above any termolecular A), so braces strip and
+    nothing is synthesized or folded."""
     line = "{12:01} O{+O2+M}=O3                           :  ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n"
     out = wrf_preprocess(line)
-    assert "{12:01} O + 2 M=O3" in out
+    assert "{12:01} O=O3" in out
     assert "{+O2+M}" not in out
-    assert "0.21*ARR2(1.4e+3, 1175.0,TEMP)" in out
+    assert "ARR2(1.4e+3, 1175.0,TEMP)" in out
 
 
 def test_cb05_o_atom_quadratic_cm_row():
@@ -290,15 +291,21 @@ def _resolve_rate(out: str) -> list:
     return RateEquationSolver().resolve_geoschem_rate(rate_str)
 
 
-def test_cbm4_o_row_folded_a_pin():
-    """Folded A = 0.21 * 1.4e3 = 294.0 (fixed O2 at the WRF 0.21 air mole
-    fraction), Ea = 1175 K (WRF ARR2 sign: Ea = +B)."""
-    out = wrf_preprocess("{12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n")
-    cfg = _resolve_rate(out)
-    assert cfg[0]["type"] == "arrhenius"
-    assert cfg[0]["params"]["A"] == pytest.approx(0.21 * 1.4e3)
-    assert cfg[0]["params"]["b"] == 0.0
-    assert cfg[0]["params"]["Ea_R"] == pytest.approx(1175.0)
+def test_cbm4_o_row_pseudo_first_order_pin():
+    """A = 1.4e3 with Ea_R = -1175 K in the real cbm4 context (PAN decay row
+    trips the whole-file stock flip): k(298) = 7.2e4 1/s, the folded
+    6e-34*(300/T)^2.4*[O2][M] pseudo-first-order rate. No 0.21 fold, no
+    synthesized M reactant."""
+    src = ("{50:39} PAN=C2O3+NO2 : ARR2(9.4D+16, -14000.0_dp,TEMP) ;\n"
+           "{12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n")
+    out = wrf_preprocess(src)
+    # _resolve_rate resolves one statement: isolate the (already flipped) O row
+    o_stmt = next(l for l in out.splitlines() if l.startswith("{12:01}"))
+    o_row = _resolve_rate(o_stmt)[0]
+    assert o_row["type"] == "arrhenius"
+    assert o_row["params"]["A"] == pytest.approx(1.4e3)
+    assert o_row["params"]["b"] == 0.0
+    assert o_row["params"]["Ea_R"] == pytest.approx(-1175.0)
 
 
 def test_cb05_o_row_folded_a_pin():
@@ -468,7 +475,7 @@ def test_stock_arr2_dialect_flip():
     )
     out = wrf_preprocess(src)
     assert "ARR2(9.4e+16, 14000.0" in out      # -14000 -> +14000 (Ea/R = +14000)
-    assert "0.21*ARR2(1.4e+3, -1175.0" in out  # +1175 -> -1175, 0.21 folded
+    assert "ARR2(1.4e+3, -1175.0" in out       # +1175 -> -1175 (braces: documentation, no fold)
     assert "ARR2(1.8e-12, 1370.0" in out       # -1370 -> +1370
 
 

@@ -207,6 +207,28 @@ _BRACE_O2_FRACTION = 0.21
 # take their own C_M argument and treat {+M} annotations as documentation.
 _PLAIN_ARRHENIUS_CALLS = {"ARR", "ARR2", "ARR3", "EXP"}
 _CALL_NAME = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+# A row whose braces genuinely synthesize third-body reactants must carry a
+# termolecular-scale leading constant (CGS cm^6/molec^2/s; JPL three-body A's
+# are 1e-28..1e-34). A larger leading value means the author already folded the
+# braced colliders into the numeric rate, so the braces are documentation:
+# cbm4's O{+O2+M}=O3 ARR2(1.4D+3, 1175) is 7.2e4 s^-1 at 298 K under the stock
+# dialect — the true 6e-34*(300/T)^2.4*[O2][M] pseudo-first-order rate with
+# [O2][M] folded in; CRI's DMS+NO3{+O2} (1.9e-13*exp(520/T) = 1.2e-12, plain
+# JPL bimolecular) and CH3SO3{+H2O+O2} (1.36e14*exp(-11071/T) = 9.2e-3 s^-1
+# pseudo-unimolecular hydrolysis) are the same documentation style.
+_FOLDED_A_MAX = 1e-25
+_RATE_NUM = re.compile(r"[0-9]*\.?[0-9]+(?:[eEdD][+\-]?[0-9]+)?")
+
+
+def _rate_leading_A(rate: str):
+    """First numeric literal of a single-term rate with identifiers blanked
+    (law-call names like ARR2 must contribute no digits): the leading A of
+    ``ARR2(1.4D+3, ...)`` or the bare constant of ``: 1.0d-11 ;``. A letter
+    directly after a digit is Fortran exponent notation (``3.3D-31``), not an
+    identifier, so the lookbehind keeps it part of the number."""
+    blanked = re.sub(r"(?<![0-9.])[A-Za-z_][A-Za-z_0-9]*", " ", rate)
+    m = _RATE_NUM.search(blanked)
+    return _fnum(m.group(0)) if m else None
 # ``NAME(`` opens a call paren; a bare ``(`` is arithmetic grouping. A C_M factor
 # is a multiplicative air-density power only outside CALL parens (mozart's
 # ``0.20946*(C_M *k(T))`` counts; ``TROE(..., C_M)`` does not).
@@ -285,8 +307,13 @@ def _fix_annotated_third_bodies(eq: str, rate: str):
 
     ``{+O2+M}`` = fixed O2 (0.21*air, folded into A like racm's explicit
     ``0.20946e0*`` prefix) + third body M -> ``O + 2 M = O3 : 0.21*ARR2(...)``
-    (order 3, A folded x0.21). Photolysis rows (``hv`` reactant), rows with an
-    explicit M reactant, rows whose rate carries depth-0 C_M/ARR3MS factors
+    (order 3, A folded x0.21) — but only when the leading constant is
+    termolecular-scale (``_FOLDED_A_MAX``): larger A values are folded
+    pseudo-constants whose braces are documentation (cbm4's O row is the
+    pseudo-first-order O+O2+M rate itself; CRI's sulfur rows are plain
+    bimolecular/unimolecular constants) — stripped, nothing synthesized or
+    folded. Photolysis rows (``hv`` reactant), rows with an explicit M
+    reactant, rows whose rate carries depth-0 C_M/ARR3MS factors
     (``_fix_cm_quadratic_m`` territory), and rows using pressure-dependent law
     calls keep pure documentation semantics: braces are stripped, nothing folded.
     """
@@ -299,6 +326,12 @@ def _fix_annotated_third_bodies(eq: str, rate: str):
         return eq, rate
     calls = {m.group(1).upper() for m in _CALL_NAME.finditer(rate)}
     if calls - _PLAIN_ARRHENIUS_CALLS:
+        return eq, rate
+    # A-magnitude guard: only termolecular-scale leading constants may
+    # synthesize third-body reactants; folded pseudo-constants mean the
+    # braces document chemistry the numbers already contain.
+    lead_a = _rate_leading_A(rate)
+    if lead_a is None or lead_a > _FOLDED_A_MAX:
         return eq, rate
     powers = 0
     fold = 1.0
