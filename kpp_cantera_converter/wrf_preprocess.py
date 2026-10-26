@@ -384,8 +384,17 @@ def wrf_preprocess(text: str) -> str:
             continue
         buf += line
         if ";" in line:
-            # Only one ';' per statement in KPP eqn/spc text.
+            # Only one ';' per statement in KPP eqn/spc text. A stray `;)`
+            # (saprc99_mosaic_8bin_vbs2_aq row {237}: `Keff(7.86e-15,...,
+            # 0.0038) ;) ;`) closes the statement early and strands a bare ')'
+            # no grammar terminal accepts: treat the first ';' as the statement
+            # end and drop the parenthetical remnant after it.
             head, _, tail = buf.partition(";")
+            if head.rstrip().endswith(")") and re.fullmatch(r"\s*\)\s*;?\s*", tail):
+                out.append(_transform_statement(head) + ";"
+                           + ("\n" if tail.endswith("\n") else ""))
+                buf = ""
+                continue
             out.append(_transform_statement(head) + ";" + tail)
             buf = ""
     if buf.strip():

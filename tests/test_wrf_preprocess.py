@@ -344,3 +344,16 @@ def test_rate_side_brace_comment_stripped():
     assert out.count("ARR2(") == 1
     assert "1.9e13" not in out
     assert "ARR2(5.0e13,9673,TEMP)" in out
+
+
+def test_stray_paren_semicolon_dropped():
+    """saprc99_mosaic_8bin_vbs2_aq row {237} carries a stray `;)` after the
+    rate (`Keff(...) ;) ;`): the first ';' ends the statement and the bare ')'
+    remnant matches no grammar terminal (UnexpectedCharacters at that column) —
+    drop the remnant so the row parses as a plain Keff falloff statement."""
+    src = ("{237} ISOPRENE + O3 = biog1_c + ISOPRENE + O3          : "
+           "Keff(7.86D-15,1912.0_dp,0.0_dp,TEMP,nume,den,0.0019_dp,0.0038_dp) ;) ;\n")
+    out = wrf_preprocess(src)
+    assert out.count(";") == 1
+    assert out.count(")") == 1
+    assert "Keff(7.86e-15,1912.0,0.0,TEMP,nume,den,0.0019,0.0038)" in out
