@@ -146,12 +146,12 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 ## 7. 尚未转换的 24 个机制
 
-> 2026-10-26 起批量转换推进：~~划线~~+✓ 的机制已完成端到端转换并跑通盒式模拟（逐批详情见 §8）。
+> 2026-10-26 起批量转换推进：~~划线~~+✓ 的机制已完成端到端转换并跑通盒式模拟（逐批详情见 §8；Batch3 的 cbm4 已转换但盒式待驱动器通道大小写修复）。
 
 | 家族 | 机制 | 备注（评估要点） |
 | --- | --- | --- |
-| cbm4 | cbm4 | 共享速率库已全部就位（ARR2 等已注册）；剩余：`{+O2+M}` 胶括号碰撞体、负 PAR 系数的写出端支持、`atoms` 缺文件 |
-| cb05 | cb05_sorg_aq、cb05_sorg_vbs_aq | ARR2×81 + TROE/FALL/EP 均 已注册；`0.21*C_M*C_M*ARR`（R2，M 二次型）需定制 |
+| cbm4 | ~~cbm4~~（已转换：37 种 / 82 反；盒式未跑通——pj_*/Pj_* 大小写，见 §8 Batch3） | 原列出的写出口（`{+O2+M}` 胶括号、负 PAR 系数）均已补齐；其 eqn 光解通道为小写 pj_*（30 机制唯一），J 表键为 Pj_*（9 通道 J 值全部在表） |
+| cb05 | ~~cb05_sorg_aq~~（✓已转换：102 种 / 191 反）、~~cb05_sorg_vbs_aq~~（✓已转换：110 种 / 198 反） | ARR2×81 + TROE/FALL/EP 均已注册；R2 的 `0.21*C_M*C_M*ARR`（AIR 二次型）转换后盒式全程物理 |
 | cbmz | ~~cbmz_mosaic~~（✓已转换：71 种 / 143 反） | 与 cbmz_bb 同族（peroxy/ARR3MS/TROEMS 均已实现），预期顺利 |
 | CRI | crimech、cri_mosaic_4bin_aq、cri_mosaic_8bin_aq | 大机制（234/636），逐组评估见分析文档 |
 | RACM 核心 | ~~racm_mim~~（✓已转换：85 种 / 250 反）、racmpm | 与 racm 同构（k46 等已实现） |
@@ -224,3 +224,45 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
   ④ 无 X_INIT 丢弃告警；唯一加载告警为 WrfRates 替换提示（预期）；⑤ sacct 在本集群禁用，
   exit 0 由日志终行 + 零错误行 + 完整 CSV 推断（radm2 81.9 KB / 64 列至 172800 s；
   mozart 97 态全程序列；cbmz_mosaic 90.9 KB）。
+
+### Batch3（2026-10-26）— cbm4 / cb05_sorg_aq / cb05_sorg_vbs_aq
+
+| 机制 | 物种 | 反应 | 盒式（2 天 frozen-noon rodas5p） | O3 | NO | NO2 | HO2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cbm4 | 37 | 82 | ✗ 驱动器在光解通道匹配处中止（大小写，见下）——无轨迹、无定标 | — | — | — | — |
+| cb05_sorg_aq | 102 | 191 | ✓ 干净跑完（lowering 25.8 s + 求解 6.3 s，终行 states written，无 wrf_box 错误行） | 1.000 | 0.898 | 0.624 | -5.376 |
+| cb05_sorg_vbs_aq | 110 | 198 | ✓ 干净跑完（25.6 s + 6.2 s，同上） | 1.000 | 0.898 | 0.624 | -5.346 |
+
+- **判定**：两个可定标成员（cb05 双机制）主导奇氧行 O3 的 H2 中位比均为恰 1.000，批次通过
+  （以烟雾测试口径，且仅就可定标成员而言）；cbm4 失败在驱动器输入匹配层，非数值面。
+  H1 再次排除：两机制 NO/NO2/HO2 在 H1 下爆至 1e18–1e59，与 Batch1/2 一致。定标
+  `--calibrate <m> <csv> o3,no,no2,ho2` 全程 48 h，两机制各 exit 0（srun -c 2 --mem=16G，
+  日志 julia/output/<m>/audit_calibrate.log）。
+- **cbm4 失败根因（通道大小写，非数据缺失）**：cbm4 是 30 个机制中唯一 eqn 光解通道用小写
+  `j(pj_no2)` 拼写的（cbm4.eqn），转换器保真保留 → cbm4.yaml 通道为 pj_*，而
+  photolysis_j.csv 的键与其余全部机制一致为 Pj_*（由那些机制的拼写生成）；wrf_box.jl:307–311
+  的 `haskey(pcol, ch)` 大小写敏感。所需 9 通道（pj_no2/o33p/o31d/no3o/no3o2/hno2/h2o2/
+  ch2or/ch2om）的 J 值全部在表中以 Pj_* 前缀在位。修复选项（本批次未动任何代码，留
+  orchestration 层定夺）：(a) wrf_box.jl 通道查找改大小写不敏感；(b) CSV 表头增补小写
+  pj_* 别名；(c) wrf 提取器（wrf.py:186 附近）归一化通道大小写。前置检查全过：cbm4.yaml
+  加载 37 种/82 反；日志无 AIR 相关告警（符合预期——cbm4 无 AIR/O2 物种）、无 X_INIT 丢弃
+  告警（失败先于反应降低）；唯一告警为 WrfRates 替换提示（预期）。日志：julia/output/cbm4/run.log。
+- **记录在案的最大偏差（H2 逐字）**：两机制同形——no 0.898、no2 0.624、ho2 -5.376 / -5.346
+  （ho2 行：审计净中位 +1.312e4、轨迹中位 -5.228e2 / -5.230e2 molec cm⁻³ s⁻¹，逐点比中位
+  为负 = 符号翻转）。
+- **>5× 警告（仅记录在案，按批次口径不做修复）**：① cb05_sorg_aq ho2 = -5.376；
+  ② cb05_sorg_vbs_aq ho2 = -5.346。观察性解读（非结论）：HO2 净速率由 HO2↔RO2/NO/NO3
+  快循环巨通量相消后的小残差决定，端点均值×冻结 298 K 重算对残差敏感（radm2/mozart/
+  cbmz_mosaic 的 HO2 行同病，见 Batch2）——**frozen-noon 盒式运行只是场景烟雾测试，
+  不构成机制验证**，不做机制级断言。
+- **打印汇总表为空（驱动器，非机制问题）**：wrf_box.jl 固定 uppercase 监视清单
+  （O3/NO/NO2/OH/HO/HO2/ISOP/HCHO/H2O2/PAN）与 cb05 族小写物种名交集为空，两机制打印表
+  仅剩表头。量级改从 box_states.csv ×6.02214076e17 读取：O3 9.85e11→1.55e12（12 h 峰
+  1.61e12）、HO2 ~5.8e8、OH ~4.4e6、NO 1.23e10→2.6e8、NO2 4.93e10→1.1e9（无排放封闭盒的
+  NOx→储库衰减）；vbs 版另见 PAN ~2.7e9、H2O2 ~1.1e11，均在既往接受带（O3 1e11–1e13、
+  OH/HO2 1e5–1e9）内。监视交集改大小写不敏感的建议同留 orchestration 层。
+- **其他**：① cb05 族 R2 为 AIR 三阶（`0.21*C_M*C_M*ARR`），两机制 AIR 在位且全程物理，
+  与 M→AIR 改名无冲突；② isop t=end ≈ -2.3e-23 molec/cm³ = 求解器零噪声；③ 定标 target
+  取小写 o3,no,no2,ho2——机制物种名本就小写（非 RACM/RADM2 的 HO 拼写情形，OH 列为 oh）；
+  ④ sacct 在本集群禁用，盒式成功由 retcode 断言（wrf_box.jl:419）+ states written 终行 +
+  零错误行推断；⑤ 定标比率是观察性诊断，不是机制验证。
