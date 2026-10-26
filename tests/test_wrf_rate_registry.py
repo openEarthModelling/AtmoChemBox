@@ -373,3 +373,22 @@ class TestCoefFolding:
     def test_coef_one_is_identity(self):
         out = lookup_function("ARR2", [1.2e-12, 300.0, None])
         assert out == {"cantera_type": "arrhenius", "A": 1.2e-12, "b": 0.0, "Ea": 300.0}
+
+
+class TestCrimechLocals:
+    def test_k47_is_usr23_body(self):
+        """crimech/cri k47(TEMP,C_M): k0 = 3.0e-31*(300/T)^3.3*M, kinf = 1.5e-12,
+        Fc = 0.6 fixed, N = 1 — byte-for-byte the usr23 (SO2+OH) body. Pinned
+        numerically against the Fortran in crimech.def."""
+        out = lookup_function("K47", [None, None])
+        assert out["class"] == "wrf-troe-fc"
+        assert out["low-A"] == 3.0e-31 and out["low-b"] == pytest.approx(-3.3)
+        assert out["low-Ea"] == 0.0
+        assert out["high-A"] == 1.5e-12 and out["high-b"] == 0.0
+        assert out["Fc"] == 0.6 and out["N"] == 1.0
+        T, M = 298.0, 2.46e19
+        k0 = 3.0e-31 * (300.0 / T) ** 3.3 * M
+        ki = 1.5e-12
+        f12 = 10 ** (math.log10(0.6) / (1.0 + abs(math.log10(k0 / ki))))
+        direct = k0 * ki * f12 / (k0 + ki)
+        assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)

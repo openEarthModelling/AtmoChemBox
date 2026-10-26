@@ -526,6 +526,8 @@ _ENTRIES = (
     ("usr24", ("temp", "c_m"), _scaled(_extract_usr24, _LIMITS)),
     ("usr26", ("rh", "temp"), _extract_zero),
     ("vbs_yield", ("nume", "den", "voc_idx", "bin_idx"), _extract_vbs_yield),  # consumes coef
+    # crimech / cri_mosaic_* locals
+    ("K47", ("temp", "c_m"), _scaled(_extract_usr23, _LIMITS)),  # k47 == usr23 body
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
