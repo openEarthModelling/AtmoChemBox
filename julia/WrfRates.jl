@@ -22,6 +22,9 @@
 #                    TROEMS, TROEEMS, JPL_TROE, FALL, F2, usr23, usr24
 #                    (F = Fc^(1/(1+(log10(Pr)/N)²)); a TROEE-type outer Arrhenius
 #                    factor is absorbed into BOTH limits — Pr is invariant, exact)
+#   WrfChemAct     — Troe + chemical activation (racm_soa_vbs k57 / racm_soa_vbs_het
+#                    k63, CO+OH): the activation numerator carries NO [M] — the
+#                    Fortran folds it into Pr_act only (kinf_act /[M])
 #   WrfDransfield  — TROE2 (Dransfield 1999 OH+NO2, Pr-dependent N)
 #   WrfEP2         — additive thermal + Lindemann-saturating term (EP2, RHNO3,
 #                    RK_HO_HNO3, usr5)
@@ -49,7 +52,7 @@ import ChemMechSim
 using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor,
                    afactor, ktemp, kvalue, plain
 
-export WrfArrLimit, WrfTroeFc, WrfDransfield, WrfEP2, WrfEP3, WrfPeroxy,
+export WrfArrLimit, WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2, WrfEP3, WrfPeroxy,
        WrfKeff, WrfKeff2, WrfVbsYield, WrfUsr9H2O, WrfHo2Ho2H2O, WrfK46,
        WrfPhotolysis, SigmoidBranching, wrf_rate_handlers, wrf_k
 
@@ -90,6 +93,26 @@ struct WrfTroeFc <: AbstractKinetics
     low::WrfArrLimit
     high::WrfArrLimit
     Fc::Float64
+    N::Float64
+end
+
+"""
+    WrfChemAct(low, high, Fc, act, act_kinf, N)
+
+Troe falloff PLUS a chemical-activation limb (racm_soa_vbs k57 / racm_soa_vbs_het
+k63, CO+OH[+M]): k = kinf·Pr/(1+Pr)·F(Pr) + kact(T)/(1+Pr_act)·F(Pr_act) with the
+same fixed-center broadening F(x) = Fc^(1/(1+(log10(x)/N)²)), Pr = k0(T)·[M]/kinf(T),
+Pr_act = kact(T)·[M]/kinf_act(T). The activation numerator carries NO [M] — the
+Fortran folds it into Pr_act only (kinf_T' = 2.9e9·(300/T)^-6.1/[M]) — unlike the
+textbook k0[M]/(1+Pr)·F form: the activation-channel rate constant is first-order
+at zero pressure (→ kact) and vanishes at high pressure (→ 0).
+"""
+struct WrfChemAct <: AbstractKinetics
+    low::WrfArrLimit        # k0: Troe low-pressure limit (canonical order+1)
+    high::WrfArrLimit       # kinf: Troe high-pressure limit (canonical order)
+    Fc::Float64
+    act::WrfArrLimit        # kact: activation numerator, an order-2 rate constant
+    act_kinf::WrfArrLimit   # kinf_act: activation ratio denominator (canonical s⁻¹)
     N::Float64
 end
 
@@ -219,7 +242,7 @@ end
 # —— needs_T —————————————————————————————————————————————————————————————————————
 
 ChemMechSim.needs_T(::Union{WrfKeff2,WrfVbsYield,WrfPhotolysis}) = false
-ChemMechSim.needs_T(::Union{WrfTroeFc,WrfDransfield,WrfEP2,WrfEP3,WrfPeroxy,WrfKeff,
+ChemMechSim.needs_T(::Union{WrfTroeFc,WrfChemAct,WrfDransfield,WrfEP2,WrfEP3,WrfPeroxy,WrfKeff,
                             WrfUsr9H2O,WrfHo2Ho2H2O,WrfK46,SigmoidBranching}) = true
 
 # —— numeric evaluation (validation / RCONST grids; canonical m-mol-s units) ——————
@@ -239,6 +262,14 @@ end
 wrf_k(k::WrfTroeFc, T::Real, M::Real) = begin
     k0 = k.low(T) * M; kinf = k.high(T); Pr = max(k0 / kinf, _WRF_PR_FLOOR)
     kinf * (Pr / (1 + Pr)) * k.Fc^(1 / (1 + (log10(Pr) / k.N)^2))
+end
+wrf_k(k::WrfChemAct, T::Real, M::Real) = begin
+    k0 = k.low(T) * M; kinf = k.high(T); Pr = max(k0 / kinf, _WRF_PR_FLOOR)
+    troe = kinf * (Pr / (1 + Pr)) * k.Fc^(1 / (1 + (log10(Pr) / k.N)^2))
+    kact = k.act(T); kinf_a = k.act_kinf(T)
+    Pra = max(kact * M / kinf_a, _WRF_PR_FLOOR)
+    cact = kact / (1 + Pra) * k.Fc^(1 / (1 + (log10(Pra) / k.N)^2))
+    troe + cact
 end
 wrf_k(k::WrfDransfield, T::Real, M::Real) = begin
     k0t = k.k0 * (T / 300.0)^k.k0b
@@ -320,6 +351,21 @@ function ChemMechSim.symbolic_rate(kin::WrfTroeFc, rx::ReactionData, ctx::ChemMe
     Pr   = max(k0 * M / kinf, _WRF_PR_FLOOR)
     F    = kin.Fc^(1 / (1 + (log10(Pr) / kin.N)^2))
     return kinf * (Pr / (1 + Pr)) * F * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+end
+
+function ChemMechSim.symbolic_rate(kin::WrfChemAct, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WrfChemAct): T-dependent but no T parameter.")
+    Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
+    k0   = _wrf_limit_sym(ctx, "_low", kin.low, ctx.order + 1, Tref)
+    kinf = _wrf_limit_sym(ctx, "_high", kin.high, ctx.order, Tref)
+    M    = ChemMechSim._meff(ctx, Dict{SpeciesID,Float64}())
+    Pr   = max(k0 * M / kinf, _WRF_PR_FLOOR)
+    troe = kinf * (Pr / (1 + Pr)) * kin.Fc^(1 / (1 + (log10(Pr) / kin.N)^2))
+    kact = _wrf_limit_sym(ctx, "_act", kin.act, ctx.order, Tref)
+    kina = _wrf_limit_sym(ctx, "_actkin", kin.act_kinf, 1, Tref)
+    Pra  = max(kact * M / kina, _WRF_PR_FLOOR)
+    cact = kact / (1 + Pra) * kin.Fc^(1 / (1 + (log10(Pra) / kin.N)^2))
+    return (troe + cact) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
 function ChemMechSim.symbolic_rate(kin::WrfDransfield, rx::ReactionData, ctx::ChemMechSim.RateCtx)
@@ -563,6 +609,22 @@ function wrf_rate_handlers()
         high = WrfArrLimit(convert_afactor(Float64(rxn["high-A"]), ctx, ord),
                            Float64(rxn["high-b"]), Float64(rxn["high-Ea"]))
         WrfTroeFc(low, high, Float64(rxn["Fc"]), _unitctx(rxn, "N", 1.0))
+    end
+
+    # racm_soa_vbs k57 / racm_soa_vbs_het k63 (CO+OH): pure (300/T)^n limits, no
+    # Ea anywhere in the Fortran bodies — Ea hardwired to 0. n0/ninf/nact/ninf_act
+    # are (300/T) exponents, hence the leading minus into the (T/300)^b WrfArrLimit.
+    D["wrf-chem-act"] = function (rxn, reactants, name_to_id, ctx)
+        ord = sum(values(reactants))
+        low = WrfArrLimit(convert_afactor(Float64(rxn["k0"]), ctx, ord + 1),
+                          -Float64(rxn["n0"]), 0.0)
+        high = WrfArrLimit(convert_afactor(Float64(rxn["kinf"]), ctx, ord),
+                           -Float64(rxn["ninf"]), 0.0)
+        act = WrfArrLimit(convert_afactor(Float64(rxn["kact"]), ctx, ord),
+                          -Float64(rxn["nact"]), 0.0)
+        actkinf = WrfArrLimit(convert_afactor(Float64(rxn["kinf_act"]), ctx, 1),
+                              -Float64(get(rxn, "ninf_act", 0.0)), 0.0)
+        WrfChemAct(low, high, Float64(rxn["Fc"]), act, actkinf, _unitctx(rxn, "N", 1.0))
     end
 
     D["wrf-dransfield"] = function (rxn, reactants, name_to_id, ctx)

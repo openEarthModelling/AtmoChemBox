@@ -45,6 +45,37 @@ end
     @test wrf_k(WrfTroeFc(low, high, 0.6, 1.0), T, M * conc_f) ≈ direct * (1e-2)^(3) * NA rtol = 1e-10
 end
 
+@testset "WrfChemAct: k57/k63 CO+OH chemical activation (racm_soa_vbs) pinned" begin
+    # racm_soa_vbs.def k57 == racm_soa_vbs_het.def k63 (byte-identical bodies):
+    # troe limb k0 = 5.9e-33*(300/T)^1.4*M, kinf = 1.1e-12*(300/T)^-1.3, Fc = 0.6;
+    # chem-act limb kact = 1.5e-13*(300/T)^-0.6/(1+Pr_a)*F(Pr_a) with
+    # Pr_a = kact*M/(2.9e9*(300/T)^-6.1) — the numerator carries NO M.
+    k57(T, M) = begin
+        zt = 300.0 / T
+        k0 = 5.9e-33 * zt^1.4 * M
+        kinf = 1.1e-12 * zt^-1.3
+        Pr = k0 / kinf
+        troe = k0 / (1 + Pr) * 0.6^(1 / (1 + log10(Pr)^2))
+        kact = 1.5e-13 * zt^-0.6
+        Pr_a = kact * M / (2.9e9 * zt^-6.1)
+        cact = kact / (1 + Pr_a) * 0.6^(1 / (1 + log10(Pr_a)^2))
+        troe + cact
+    end
+    NA = 6.02214076e23
+    conc_f = 1e6 / NA
+    # canonical SI: order-3 A ×(1e-2)^6·NA², order-2 A ×(1e-2)^3·NA, order-1 A ×1
+    low = WrfArrLimit(5.9e-33 * (1e-2)^(6) * NA^2, -1.4, 0.0)
+    high = WrfArrLimit(1.1e-12 * (1e-2)^(3) * NA, 1.3, 0.0)
+    act = WrfArrLimit(1.5e-13 * (1e-2)^(3) * NA, 0.6, 0.0)
+    actkinf = WrfArrLimit(2.9e9, 6.1, 0.0)
+    kin = WrfChemAct(low, high, 0.6, act, actkinf, 1.0)
+    for (T, M) in ((298.0, 2.46e19), (298.0, 1.0e16), (260.0, 2.46e19))
+        @test wrf_k(kin, T, M * conc_f) ≈ k57(T, M) * (1e-2)^(3) * NA rtol = 1e-10
+    end
+    @test k57(298.0, 2.46e19) ≈ 2.378375e-13 rtol = 1e-6    # hand anchor, tropopause M
+    @test k57(298.0, 1.0e16) ≈ 1.475761e-13 rtol = 1e-6     # hand anchor, low-M (act-dominated)
+end
+
 @testset "WrfDransfield: TROE2 body (nmhc9 r30) pinned" begin
     T, M = 298.0, 2.46e19
     beta, k0, k0e, kinf, Tc = 0.933, 2.85e-30, -2.67, 3.13e-11, 363.0
@@ -148,7 +179,7 @@ end
     phases:
       - name: gas
         thermo: ideal-gas
-        species: [HO2, H2O, H2O2, M, NUME, DEN, ISOP, OH, O1D_CB4]
+        species: [HO2, H2O, H2O2, M, NUME, DEN, ISOP, OH, O1D_CB4, CO]
         reactions: all
     species:
       - {name: HO2,  composition: {Ar: 1}, thermo: {model: constant-cp, h0: 0, s0: 0, cp0: 0}}
@@ -160,6 +191,7 @@ end
       - {name: ISOP, composition: {Ar: 1}, thermo: {model: constant-cp, h0: 0, s0: 0, cp0: 0}}
       - {name: OH,   composition: {Ar: 1}, thermo: {model: constant-cp, h0: 0, s0: 0, cp0: 0}}
       - {name: O1D_CB4, composition: {Ar: 1}, thermo: {model: constant-cp, h0: 0, s0: 0, cp0: 0}}
+      - {name: CO,   composition: {Ar: 1}, thermo: {model: constant-cp, h0: 0, s0: 0, cp0: 0}}
     reactions:
       - {equation: "2 HO2 => H2O2", type: wrf-ho2ho2-h2o,
          rx1: 1.5e-12, rx1-ea: -19.0, rx2: 1.7e-33, rx2-ea: -1000.0,
@@ -175,11 +207,15 @@ end
       - {equation: "O1D_CB4 + M => O1D_CB4 + M", type: three-body,
          rate-constant: {A: 3.3e-12, b: 0.0, Ea: 0.0},
          efficiencies: {M: 1.0}, default-efficiency: 0.0}
+      # racm_soa_vbs k57: Troe + chemical activation (symbolic lowering exercised)
+      - {equation: "CO + OH => HO2", type: wrf-chem-act,
+         k0: 5.9e-33, n0: 1.4, kinf: 1.1e-12, ninf: -1.3, Fc: 0.6,
+         kact: 1.5e-13, nact: -0.6, kinf_act: 2.9e9, ninf_act: -6.1}
     """
     path = tempname() * ".yaml"
     write(path, yaml)
     mech = load_mechanism(path; rate_type_handlers = wrf_rate_handlers())
-    @test length(mech.reactions) == 5
+    @test length(mech.reactions) == 6
     @test mech.reactions[1].kinetics isa WrfHo2Ho2H2O
     keff = mech.reactions[2].kinetics
     @test keff isa WrfKeff
@@ -188,6 +224,13 @@ end
     @test mech.reactions[3].kinetics isa WrfDransfield
     photo = mech.reactions[4].kinetics
     @test photo isa WrfPhotolysis && photo.channels == ["Pj_no2" => 3.7]
+    chemact = mech.reactions[6].kinetics
+    @test chemact isa WrfChemAct
+    @test chemact.low.A ≈ 5.9e-33 * (1e-2)^6 * 6.02214076e23^2 rtol = 1e-12
+    @test chemact.high.A ≈ 1.1e-12 * (1e-2)^3 * 6.02214076e23 rtol = 1e-12
+    @test chemact.act.A ≈ 1.5e-13 * (1e-2)^3 * 6.02214076e23 rtol = 1e-12
+    @test chemact.act_kinf.A == 2.9e9        # order-1: X^0 fold, unchanged
+    @test chemact.act_kinf.b == 6.1          # (300/T)^-6.1 -> (T/300)^+6.1
 
     # species-referencing laws must LOWER and simulate (the Keff catalytic reaction
     # and the default-efficiency three-body O1D_CB4 quench both lower symbolically).
@@ -195,7 +238,8 @@ end
     conc = x -> x * 1e6 / NA        # molec/cm³ → mol/m³
     u0 = Dict("HO2" => conc(1e8), "H2O2" => conc(1e8), "H2O" => conc(3.9e17),
               "M" => conc(2.46e19), "NUME" => conc(3e6), "DEN" => conc(7e6),
-              "ISOP" => conc(1e10), "OH" => conc(1e6), "O1D_CB4" => conc(1e3))
+              "ISOP" => conc(1e10), "OH" => conc(1e6), "O1D_CB4" => conc(1e3),
+              "CO" => conc(2.4e10))
     phase = ChemMechSim.ChemPhaseSystem(mech)
     sys = ChemMechSim.extract_system(phase)
     ps = ModelingToolkit.parameters(sys)

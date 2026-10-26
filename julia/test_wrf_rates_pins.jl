@@ -50,7 +50,7 @@ sid(name) = name_to_id[name]
 const CGS = Dict{String,Float64}(
     "M" => 2.5e19, "H2O" => 3.0e17, "O2" => 5.0e18, "HO2" => 1.0e8,
     "NO2" => 1.0e9, "OH" => 1.0e8, "ISOP" => 1.0e8, "CH3O2" => 2.0e8,
-    "H2O2" => 1.0e8, "NUME" => 2.0e8, "DEN" => 2.0e8)
+    "H2O2" => 1.0e8, "NUME" => 2.0e8, "DEN" => 2.0e8, "CO" => 2.4e10)
 c_si(name) = CGS[name] / X
 
 @testset "WrfRates family pins (handler load path vs inline WRF-Fortran formula)" begin
@@ -381,4 +381,36 @@ println("test_wrf_rates_pins.jl: DONE")
     rxn["prefactor"] = 5.4e-11                     # dimensional rate constant
     kin2 = HANDLERS["wrf-vbs-yield"](rxn, reactants, name_to_id, CTX)
     @test kin2.prefactor ≈ 5.4e-11 * X             # order-2 fold applies
+end
+
+@testset "15 WrfChemAct — Troe + chemical activation (racm_soa_vbs k57 CO+OH)" begin
+    # racm_soa_vbs.def k57 == racm_soa_vbs_het.def k63 (byte-identical bodies):
+    # troe limb k0 = 5.9e-33*(300/T)^1.4*M, kinf = 1.1e-12*(300/T)^-1.3, Fc = 0.6;
+    # chem-act limb kact/(1+Pr_a)*F(Pr_a) with kact = 1.5e-13*(300/T)^-0.6 and
+    # Pr_a = kact*M/(2.9e9*(300/T)^-6.1) — the activation numerator carries NO [M]
+    # (the Fortran divides kinf_act by C_M), unlike the textbook k0[M]/(1+Pr) form.
+    rxn = Dict("equation" => "CO + OH => HO2",
+               "k0" => 5.9e-33, "n0" => 1.4, "kinf" => 1.1e-12, "ninf" => -1.3,
+               "Fc" => 0.6, "kact" => 1.5e-13, "nact" => -0.6,
+               "kinf_act" => 2.9e9, "ninf_act" => -6.1)
+    rcs = Dict{SpeciesID,Float64}(sid("CO") => 1.0, sid("OH") => 1.0)
+    kin = HANDLERS["wrf-chem-act"](rxn, rcs, name_to_id, CTX)
+    k57(T, M) = begin
+        zt = 300.0 / T
+        k0 = 5.9e-33 * zt^1.4 * M
+        kinf = 1.1e-12 * zt^-1.3
+        Pr = k0 / kinf
+        troe = k0 / (1 + Pr) * 0.6^(1 / (1 + log10(Pr)^2))
+        kact = 1.5e-13 * zt^-0.6
+        Pr_a = kact * M / (2.9e9 * zt^-6.1)
+        cact = kact / (1 + Pr_a) * 0.6^(1 / (1 + log10(Pr_a)^2))
+        troe + cact
+    end
+    # hand-computed anchors vs the Fortran formulas (task W2 pins)
+    @test k57(298.0, 2.46e19) ≈ 2.378375e-13 rtol = 1e-6
+    @test k57(298.0, 1.0e16) ≈ 1.475761e-13 rtol = 1e-6
+    for (T, M) in ((298.0, 2.46e19), (298.0, 1.0e16), (260.0, 2.46e19))
+        actual = wrf_k(kin, T, M / X) * c_si("CO") * c_si("OH") * X
+        @test actual ≈ k57(T, M) * CGS["CO"] * CGS["OH"] rtol = 1e-10
+    end
 end
