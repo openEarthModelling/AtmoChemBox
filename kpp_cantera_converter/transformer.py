@@ -3,7 +3,7 @@ Transforms a KPP parse tree directly into a Python dictionary.
 This version relies on modular parsers.
 """
 import sys
-from lark import Tree
+from lark import Tree, Token
 import os
 import hashlib
 import re
@@ -291,6 +291,14 @@ class KPPtoCanteraDictTransformer:
             reactants_display = self._process_expression(expressions[0], include_ignored=True)
             products_display = self._process_expression(expressions[1], include_ignored=True)
 
+            neg_reactants = [n for n, v in initial_reactants.items() if v < 0]
+            if neg_reactants:
+                logger.warning(
+                    f"{label}: negative reactant stoichiometry for {neg_reactants} "
+                    f"cannot be represented in Cantera/ChemMechSim equations (the "
+                    f"forward rate law is mass-action over reactants); emitting as-is."
+                )
+
             if not products: products = {'PROD': 1.0}
             if not products_display: products_display = {'PROD': 1.0}
             
@@ -298,14 +306,23 @@ class KPPtoCanteraDictTransformer:
             order_int = int(round(order))
             
             def format_species(species_dict):
+                # Negative stoichiometry (KPP net-consumption dialect, e.g.
+                # `+0.76 ROR-0.11 PAR`) is emitted as a ` - `-separated term
+                # with the absolute coefficient — the form ChemMechSim's
+                # equation parser reads as a negative product coefficient.
                 case_map = getattr(self, '_species_case_map', {})
-                parts = []
+                out = ''
                 for name, stoich in species_dict.items():
                     name = case_map.get(name.lower(), name)
-                    if stoich == 1.0: parts.append(name)
-                    elif stoich.is_integer(): parts.append(f"{int(stoich)} {name}")
-                    else: parts.append(f"{stoich} {name}")
-                return ' + '.join(parts)
+                    mag = abs(stoich)
+                    if mag == 1.0: part = name
+                    elif mag.is_integer(): part = f"{int(mag)} {name}"
+                    else: part = f"{mag} {name}"
+                    if not out:
+                        out = f"- {part}" if stoich < 0 else part
+                    else:
+                        out += f" - {part}" if stoich < 0 else f" + {part}"
+                return out
 
             # Map the original rate string to the synthetic variable name used by the extractor
             rate_var_for_processing = self.synthetic_rates_map.get(rate_str_original, rate_str_original)
@@ -661,23 +678,34 @@ class KPPtoCanteraDictTransformer:
     def _process_expression(self, expression_node: Tree, include_ignored: bool = False) -> dict:
         """
         Parses a reaction side (reactants or products) from the parse tree.
+        Signs between terms are preserved (KPP net-consumption dialect, e.g.
+        `+0.76 ROR-0.11 PAR`): a negatively-signed term means net consumption
+        of that species, not production. The grammar exposes the operator as
+        the ADDOP terminal; without it Lark drops the anonymous +/- literals
+        and every term would silently accumulate as positive.
         """
         species_dict = {}
-        for term_node in expression_node.find_data('term'):
-            children = term_node.children
-            name = None
-            stoich = 1.0
-            if not children: continue
-            if len(children) == 1:
-                if children[0]: name = children[0].value
-            elif len(children) == 2:
-                stoich_val = children[0].value if children[0] else '1.0'
-                if stoich_val:
-                    try: stoich = float(stoich_val)
-                    except ValueError: pass
-                if children[1]: name = children[1].value
-            
-            if name:
-                if include_ignored or name.upper() not in ['HV', 'SUN']:
-                    species_dict[name] = species_dict.get(name, 0) + stoich
+        pending_sign = 1.0
+        for child in expression_node.children:
+            if isinstance(child, Tree) and child.data == 'term':
+                children = child.children
+                name = None
+                stoich = 1.0
+                if not children: continue
+                if len(children) == 1:
+                    if children[0]: name = children[0].value
+                elif len(children) == 2:
+                    stoich_val = children[0].value if children[0] else '1.0'
+                    if stoich_val:
+                        try: stoich = float(stoich_val)
+                        except ValueError: pass
+                    if children[1]: name = children[1].value
+
+                if name:
+                    stoich *= pending_sign
+                    pending_sign = 1.0
+                    if include_ignored or name.upper() not in ['HV', 'SUN']:
+                        species_dict[name] = species_dict.get(name, 0) + stoich
+            elif isinstance(child, Token) and child.type == 'ADDOP':
+                pending_sign = -1.0 if child.value == '-' else 1.0
         return species_dict

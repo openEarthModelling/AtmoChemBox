@@ -62,7 +62,8 @@ atom_count: [NUMBER] CNAME
 equation: ["<" (CNAME|SIGNED_NUMBER) ">"] expression "=" expression ":" rate ";"
 rate: /[^;]+/
 
-expression: term (("+"|"-") term)*
+expression: term (ADDOP term)*
+ADDOP: "+" | "-"
 term: [NUMBER] CNAME ["{" ("+"|"-") "M" "}"] | "PROD" | "hv"
 
 initvalues_assignment: (CNAME | "CFACTOR") "=" SIGNED_NUMBER ";"

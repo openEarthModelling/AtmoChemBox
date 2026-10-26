@@ -1,3 +1,4 @@
+import re
 from io import StringIO
 import ruamel.yaml
 from ruamel.yaml.comments import CommentedSeq, CommentedMap
@@ -17,6 +18,48 @@ def sci_float_representer(dumper, data):
     formatted_val = "{:.4e}".format(data)
     # Explicitly tag as float so YAML parsers read it as a number, not a string
     return dumper.represent_scalar('tag:yaml.org,2002:float', formatted_val)
+
+
+def parse_side(side_str):
+    """Parse one equation side into {name: signed coefficient}.
+
+    Understands the transformer's term grammar — terms separated by ` + ` or
+    ` - `, each `[coefficient] name` — including the KPP net-consumption
+    dialect (`A + B => C - 0.11 PAR`: PAR is net-consumed). Mirrors the
+    whitespace-bounded sign handling of ChemMechSim's _parse_terms.
+    """
+    s = re.sub(r'\s-\s', ' + -', side_str.strip())
+    counts = {}
+    for p in s.split('+'):
+        p = p.strip()
+        if not p:
+            continue
+        m = re.match(r'^(-?)\s*(\d+\.?\d*(?:[eE][+-]?\d+)?)?\s*(.+)$', p)
+        if not m or not m.group(3):
+            continue
+        sign = -1.0 if m.group(1) == '-' else 1.0
+        coeff = float(m.group(2)) if m.group(2) else 1.0
+        nm = m.group(3).strip()
+        counts[nm] = counts.get(nm, 0.0) + sign * coeff
+    return counts
+
+
+def format_side(counts):
+    """Inverse of parse_side: rebuild a ` + `/` - `-separated side string."""
+    out = ''
+    for nm, c in counts.items():
+        mag = abs(c)
+        if mag == 1.0:
+            text = nm
+        elif float(mag).is_integer():
+            text = f"{int(mag)} {nm}"
+        else:
+            text = f"{mag:g} {nm}"
+        if not out:
+            out = f"- {text}" if c < 0 else text
+        else:
+            out += f" - {text}" if c < 0 else f" + {text}"
+    return out
 
 class CanteraYamlWriter:
     """
@@ -150,27 +193,16 @@ class CanteraYamlWriter:
             # Detect catalytic pattern only for simple Arrhenius reactions
             if r_type_check == 'arrhenius':
                 lhs, rhs = original_equation.split('=>')
-                
-                def parse_side(s):
-                    parts = [p.strip() for p in s.split('+')]
-                    counts = {}
-                    for p in parts:
-                        if not p: continue
-                        ps = p.split()
-                        if len(ps) == 2:
-                            try:
-                                nm = ps[1]
-                                counts[nm] = counts.get(nm, 0) + float(ps[0])
-                            except: pass
-                        else:
-                            nm = ps[0]
-                            counts[nm] = counts.get(nm, 0) + 1.0
-                    return counts
 
                 reacs = parse_side(lhs)
                 prods = parse_side(rhs)
-                
-                common = set(reacs.keys()) & set(prods.keys())
+
+                # A catalyst must appear with a POSITIVE coefficient on both
+                # sides. KPP net-consumption rows put species on the product
+                # side with negative coefficients (`A => B - 0.11 PAR`); those
+                # are net consumption and must never trigger this conversion.
+                common = {nm for nm, c in reacs.items() if c > 0} & \
+                    {nm for nm, c in prods.items() if c > 0}
                 
                 if common:
                     cand = list(common)[0]
@@ -185,12 +217,7 @@ class CanteraYamlWriter:
                     p_dict = parse_side(side_str)
                     if sp in p_dict:
                         del p_dict[sp]
-                    
-                    parts = []
-                    for s, c in p_dict.items():
-                        if c == 1.0: parts.append(s)
-                        else: parts.append(f"{c:g} {s}") 
-                    return " + ".join(parts)
+                    return format_side(p_dict)
 
                 new_lhs = remove_species_from_side(lhs, catalyst_species)
                 new_rhs = remove_species_from_side(rhs, catalyst_species)
