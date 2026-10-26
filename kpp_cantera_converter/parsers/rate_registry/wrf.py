@@ -589,6 +589,17 @@ _AER_ENTRIES = tuple(
 ) + (("USR_GLYOXAL_AER", ("aero_srf_area", "temp"), _extract_usr_aer_placeholder),)
 
 
+# ---------------------------------------------------------------------------
+# racm_soa_vbs / racm_soa_vbs_het mechanism-local laws
+# ---------------------------------------------------------------------------
+
+def _extract_k268(args, raw_args=None, coef=1.0):
+    """k268(T,C_M): NO2+Cl[+M] (racm_soa_vbs_het.def {266:239}, #INLINE) —
+    fixed-Fc Troe with the cbmz (T/300)^n sign convention:
+    k00 = 1.8e-31*(T/300)^-2*M, k11 = 1.0e-10*(T/300)^-1, Fc = 0.6, N = 1."""
+    return _troe_fc(1.8e-31, -2.0, 0.0, 1.0e-10, -1.0, 0.0, 0.6)
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -690,6 +701,8 @@ _ENTRIES = (
     ("USR_PAN_M", ("temp", "c_m"), _extract_usr_pan_m),
     ("USR_PBZNIT_M", ("temp", "c_m"), _extract_usr_pbznit_m),
     ("USR_N2O5_M", ("temp", "c_m"), _extract_usr_n2o5_m),
+    # racm_soa_vbs_het local
+    ("k268", ("temp", "c_m"), _scaled(_extract_k268, _LIMITS)),
     # t1_mozcart aerosol-uptake placeholders (host aerosol state; k = 0)
     *_AER_ENTRIES,
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —

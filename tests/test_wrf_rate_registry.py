@@ -568,3 +568,36 @@ def test_t1_mozcart_aer_uptake_placeholders():
         "cantera_type": "arrhenius", "A": 0.0, "b": 0.0, "Ea": 0.0}
     with pytest.raises(ValueError):
         lookup_function("USR_HO2_AER", [None])  # arity enforced
+
+
+# ---------------------------------------------------------------------------
+# racm_soa_vbs / racm_soa_vbs_het locals
+# ---------------------------------------------------------------------------
+
+def test_k268_fixed_fc_troe():
+    """k268(TEMP,C_M): NO2+CL=CLNO2 (racm_soa_vbs_het.def {266:239}, #INLINE) —
+    fixed-Fc Troe, k00 = 1.8e-31*(T/300)^-2*M, k11 = 1.0e-10*(T/300)^-1,
+    Fc = 0.6, N = 1. NOTE the (T/300)^n signs: the Fortran writes
+    (TEMP/300)**(-2)/(-1), so the low limit GROWS as T falls — both exponents
+    are NEGATIVE b in the canonical (T/300)^b form (unlike the JPL (300/T)^n
+    habit where the same JPL values would be +n)."""
+    out = lookup_function("k268", [None, None])
+    assert out["class"] == "wrf-troe-fc"
+    assert out["low-A"] == 1.8e-31 and out["low-b"] == pytest.approx(-2.0)
+    assert out["low-Ea"] == 0.0
+    assert out["high-A"] == 1.0e-10 and out["high-b"] == pytest.approx(-1.0)
+    assert out["high-Ea"] == 0.0
+    assert out["Fc"] == 0.6 and out["N"] == 1.0
+    T, M = 298.0, 2.46e19
+    k00 = 1.8e-31 * (T / 300.0) ** (-2.0) * M
+    k11 = 1.0e-10 * (T / 300.0) ** (-1.0)
+    pr = k00 / k11
+    direct = k11 * (pr / (1 + pr)) * 0.6 ** (1 / (1 + math.log10(pr) ** 2))
+    assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+    assert direct == pytest.approx(3.585450e-12, rel=1e-6)     # hand anchor, 298 K
+    T2 = 260.0
+    k00b = 1.8e-31 * (T2 / 300.0) ** (-2.0) * M
+    k11b = 1.0e-10 * (T2 / 300.0) ** (-1.0)
+    prb = k00b / k11b
+    assert troe_k(out, T2, M) == pytest.approx(
+        k11b * (prb / (1 + prb)) * 0.6 ** (1 / (1 + math.log10(prb) ** 2)), rel=1e-12)
