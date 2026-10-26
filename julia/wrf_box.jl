@@ -423,7 +423,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     sidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
     conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
     println("\n—— box summary (molec/cm³) ——")
-    watch = intersect(["O3", "NO", "NO2", "OH", "HO2", "ISOP", "HCHO", "H2O2", "PAN"],
+    watch = intersect(["O3", "NO", "NO2", "OH", "HO", "HO2", "ISOP", "HCHO", "H2O2", "PAN"],
                       collect(keys(sidx)))
     println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
     for name in watch
