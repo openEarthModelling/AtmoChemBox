@@ -11,8 +11,9 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
    ``#STOICMAT``, ``#INTEGRATOR WRF_conform/rosenbrock``).
 4. ``IGNORE + <atoms>`` species compositions reduced to ``IGNORE`` (lumped species
    carry no composition in WRF mechanisms).
-5. Dummy reactants ``M {=O2}`` / ``M {=H2}`` (fixed-abundance notations) removed from
-   equation sides; their fixed mixing ratios are already folded into the rates.
+5. Dummy reactants ``M {=O2}`` / ``M {=H2}`` (fixed-abundance notations) keep their M
+   reactant (the KPP rate was derived with its mass action); the braces themselves
+   are comments and are stripped by (9).
 6. Stoichiometric ``N * SPECIES`` rewritten to ``N SPECIES`` (equation sides only).
 7. Host scalars in rate text aliased: C_M/c_m -> M, C_H2O/c_h2o -> H2O, cair -> M,
    temp -> TEMP (rate side only; the solver environment defines M/H2O/TEMP).
@@ -20,6 +21,15 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
    - ``min(cap, s*j(CH))``            -> ``wrfphotcap(cap, s, CH)``
    - ``X + C_H2O*Y`` (water-additive) -> ``wrfh2o(X, Y)``
    - ``RJPL(a,b,c,d,M,T)/(f*exp(g/TEMP))`` -> ``RJPLEQ(a,b,c,d,M,T,f,g)``
+9. Species-attached collider braces stripped from BOTH equation sides
+   (``O{+O2+M}``, ``hv{+2 O2}``, product-side ``{+ O2}``); statement-leading
+   ``{NN:NN}`` tags and non-equation braces keep their KPP comment semantics.
+10. Brace-annotated third bodies are mined before stripping: on plain-Arrhenius
+   rows a reactant-side ``{+O2+M}`` folds the fixed-O2 0.21 factor into the rate
+   and adds ``2 M`` reactants (order-3 O-formation, cbm4); ``_fix_cm_quadratic_m``
+   also synthesizes the M reactants a rate's depth-0 ``C_M`` powers need even when
+   the equation has none (cb05_sorg_aq ``0.21*C_M*C_M*ARR(...)`` and
+   ``ARR2(...)*0.21*C_M`` rows).
 
 ``#INLINE F90_RATES ... #ENDINLINE`` blocks are protected verbatim (placeholder
 swap) so the Fortran function bodies are never mangled.
@@ -88,27 +98,180 @@ _BRACE_GROUP = re.compile(r"\{[^{}]*\}")
 _ARR3MS_CALL = re.compile(
     r"ARR3MS\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*TEMP\s*,\s*(?:M|C_M)\s*\)", re.IGNORECASE
 )
+# --- collider braces and annotated third bodies (cbm4 / cb05_sorg_aq) -------------
+# Species-attached brace groups (`O{+O2+M}`, `NO {+0.21M}`, `hv{+2 O2}`, `M{ = O2}`)
+# are WRF's collider/annotated-third-body notation. The KPP grammar treats them as
+# comments (so they never reach emitted equations); the pass strips them from BOTH
+# equation sides and mines the load-bearing content first (see the two fix_*
+# functions). Statement-leading `{NN:NN}` tags and rate-side/directive braces keep
+# their comment semantics untouched.
+# Same-line attachment only: `[ \t]*` must never cross a newline or a brace
+# comment tag at a continuation/statement start (`// photorates\n{001:J01} M+hv=...`
+# would otherwise lose its label and merge into the // comment, swallowing the row).
+_ATTACHED_BRACE = re.compile(r"(?<=[A-Za-z0-9_])[ \t]*\{[^{}]*\}")
+_PHOTOLYSIS_ROW = re.compile(r"(?<![A-Za-z0-9_])hv(?![A-Za-z0-9_])")
+_BRACE_O2 = re.compile(r"(?<![A-Za-z0-9_.])O2(?![A-Za-z0-9_])")
+_BRACE_WEIGHTED_M = re.compile(
+    r"(?<![A-Za-z0-9_.])([0-9]+(?:\.[0-9]+)?)\s*\*?\s*M(?![A-Za-z0-9_])"
+)
+# WRF's canonical fixed-O2 mole fraction for brace-annotated rows (racm/cbmz spell
+# 0.20946 out explicitly in the rate text; brace notation leaves it implicit and
+# the WRF Fortran folds 0.21*air).
+_BRACE_O2_FRACTION = 0.21
+# Law calls a brace-annotated row may use for its braces to be load-bearing: plain
+# Arrhenius families and arithmetic EXP. Pressure-dependent laws (TROE/FALL/EP...)
+# take their own C_M argument and treat {+M} annotations as documentation.
+_PLAIN_ARRHENIUS_CALLS = {"ARR", "ARR2", "ARR3", "EXP"}
+_CALL_NAME = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+# ``NAME(`` opens a call paren; a bare ``(`` is arithmetic grouping. A C_M factor
+# is a multiplicative air-density power only outside CALL parens (mozart's
+# ``0.20946*(C_M *k(T))`` counts; ``TROE(..., C_M)`` does not).
+_PAREN_OR_CM = re.compile(r"[A-Za-z_]\w*\s*\(|[()]|\bC_M\b")
+# Hoist a trailing numeric factor into leading position so the function-call
+# parser folds it as coef (``ARR2(a,b,TEMP)*0.21`` -> ``0.21*ARR2(a,b,TEMP)``).
+# ARR-family arguments are flat, so the pattern never crosses a nested call.
+_TRAILING_COEF = re.compile(r"([A-Za-z_]\w*\([^()]*\))\s*\*\s*([0-9][0-9.eE+-]*)")
+
+
+def _depth0_cm_count(rate: str) -> int:
+    """Number of multiplicative ``C_M`` factors outside any CALL parentheses."""
+    n = 0
+    stack: list[bool] = []  # per open paren: True when it opened a call
+    for m in _PAREN_OR_CM.finditer(rate):
+        tok = m.group(0)
+        if tok.endswith("(") and not tok.startswith("("):
+            stack.append(True)
+        elif tok == "(":
+            stack.append(False)
+        elif tok == ")":
+            if stack:
+                stack.pop()
+        elif not any(stack):
+            n += 1
+    return n
+
+
+def _strip_outer_parens(s: str) -> str:
+    s = s.strip()
+    while s.startswith("("):
+        depth = 0
+        closes_at_end = False
+        for i, ch in enumerate(s):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    closes_at_end = i == len(s) - 1
+                    break
+        if not closes_at_end:
+            break
+        s = s[1:-1].strip()
+    return s
+
+
+def _has_top_level_plus(rate: str) -> bool:
+    """True when the rate sums terms with '+' anywhere outside e-notation
+    literals (outer redundant parens stripped, ':' separator removed): in
+    ``k1 + C_M*k2`` and ``a*(1 + c*M)`` sums the C_M belongs to ONE term and
+    must not be promoted to an equation-side M reactant (cbmz HO2+HO2 and
+    racm/radm2 CO+OH Lindemann-sum forms)."""
+    body = re.sub(r"^\s*:\s*", "", _strip_outer_parens(rate))
+    return re.search(r"(?<![eE])\+", body) is not None
+
+
+def _append_m_reactants(head: str, count: int) -> str:
+    add = "M" if count == 1 else f"{count} M"
+    return head.rstrip() + " + " + add
+
+
+def _fix_annotated_third_bodies(eq: str, rate: str):
+    """Mine species-attached brace annotations on plain-Arrhenius rows (cbm4's
+    legacy collider notation) where the brace content carries physics the rate
+    text lacks::
+
+        {12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP)
+
+    ``{+O2+M}`` = fixed O2 (0.21*air, folded into A like racm's explicit
+    ``0.20946e0*`` prefix) + third body M -> ``O + 2 M = O3 : 0.21*ARR2(...)``
+    (order 3, A folded x0.21). Photolysis rows (``hv`` reactant), rows with an
+    explicit M reactant, rows whose rate carries depth-0 C_M/ARR3MS factors
+    (``_fix_cm_quadratic_m`` territory), and rows using pressure-dependent law
+    calls keep pure documentation semantics: braces are stripped, nothing folded.
+    """
+    if _CM_TOKEN.search(rate) or "ARR3MS" in rate:
+        return eq, rate
+    head, sep, tail = eq.partition("=")
+    if _PHOTOLYSIS_ROW.search(head):
+        return eq, rate
+    if _BARE_M.search(_ATTACHED_BRACE.sub("", head)):
+        return eq, rate
+    calls = {m.group(1).upper() for m in _CALL_NAME.finditer(rate)}
+    if calls - _PLAIN_ARRHENIUS_CALLS:
+        return eq, rate
+    powers = 0
+    fold = 1.0
+    for brace in _ATTACHED_BRACE.findall(head):
+        if _BRACE_O2.search(brace):
+            powers += 1
+            fold *= _BRACE_O2_FRACTION
+        weighted = _BRACE_WEIGHTED_M.search(brace)
+        if weighted:
+            fold *= float(weighted.group(1))
+            powers += 1
+        elif _BARE_M.search(brace):
+            powers += 1
+    if powers == 0:
+        return eq, rate
+    head = _append_m_reactants(head, powers)
+    if fold != 1.0:
+        fold_str = f"{fold:g}"
+        rate = re.sub(r"^\s*:\s*", lambda m: m.group(0) + fold_str + "*", rate, count=1)
+    return head + sep + tail, rate
 
 
 def _fix_cm_quadratic_m(eq: str, rate: str):
-    """Double the M reactant and drop the C_M factor on WRF's quadratic [M] rows.
+    """Make the emitted equation carry every air-density power the rate applies.
 
-    Triggered only when the rate carries a C_M factor (or an ARR3MS(..., M) call,
-    whose Fortran body is C_M*a0*(T/300)^-b0) AND the reactants contain a bare M
-    outside {} comment braces (which keeps the {+M} third-body annotations of the
-    falloff families out).
+    WRF writes O(+O2)+M rows as ``X + M = ... : [c]*C_M*k(T)`` (or with the C_M
+    factor as the last ARR3MS argument, whose Fortran body is C_M*a0*(T/300)^-b0):
+    the C_M factor supplies an air-density power beyond the annotated M reactant,
+    so the physical rate is quadratic in [M] — k0*[X]*[O2]*[M] with the O2
+    fraction folded into the numeric prefix. Converted as-is, the emitted rate is
+    linear in [M] and ~1e19x too slow (the O3-formation dead-row class that
+    collapsed cbmz/racm/mozart ozone). Rewrite: add the missing M reactants
+    (explicit order-3 equation, grammar-supported ``2 M``) and drop the C_M
+    factor from the rate.
+
+    Extended for cb05_sorg_aq's shapes, where the M reactants are missing
+    entirely: ``O {+ O2 + M} = O3 : 0.21*C_M*C_M*ARR(...)`` (synthesize ``+ 2 M``)
+    and ``NO + NO {+0.21M} : ARR2(...)*0.21*C_M`` (synthesize ``+ M``, hoist the
+    trailing ``*0.21`` so the registry folds it into A).
+
+    Single-term rates only: in ``k1 + C_M*k2`` sums the C_M belongs to one term
+    and the row is left alone (cbmz HO2+HO2 forms fall to the generic detector).
     """
-    if not _CM_TOKEN.search(rate) and "ARR3MS" not in rate:
+    n_cm = _depth0_cm_count(rate) + len(_ARR3MS_CALL.findall(rate))
+    if n_cm == 0:
+        return eq, rate
+    # rate still carries the ':' statement separator — strip it or the
+    # outer-paren/plus analysis sees one paren level too deep.
+    if _has_top_level_plus(re.sub(r"^\s*:\s*", "", rate)):
         return eq, rate
     head, sep, tail = eq.partition("=")
-    if not _BARE_M.search(_BRACE_GROUP.sub("", head)):
-        return eq, rate
-    head = _BARE_M.sub(lambda m: "2 " + m.group(0), head, count=1)
+    n_m = len(_BARE_M.findall(_BRACE_GROUP.sub("", head)))
+    if n_m == 0:
+        head = _append_m_reactants(head, n_cm)
+    else:
+        head = _BARE_M.sub(lambda m: "2 " + m.group(0), head, count=1)
+        if n_cm > 1:
+            head = _append_m_reactants(head, n_cm - 1)
     eq = head + sep + tail
     rate = _ARR3MS_CALL.sub(lambda m: f"ARR({m.group(1)}, 0.0, -{m.group(2)}, TEMP)", rate)
     rate = re.sub(r"\(\s*C_M\b\s*\*\s*", "(", rate)   # (C_M * k(...)) -> (k(...))
     rate = re.sub(r"\bC_M\b\s*\*\s*", "", rate)       # C_M * k -> k
     rate = re.sub(r"\s*\*\s*\bC_M\b", "", rate)       # k * C_M -> k
+    rate = _TRAILING_COEF.sub(r"\2*\1", rate)
     return eq, rate
 
 
@@ -143,6 +306,8 @@ def _transform_statement(stmt: str) -> str:
         return stmt
     eq, rate = stmt[:idx], stmt[idx:]
     eq = _STOICH_ASTERISK.sub(" ", eq)
+    eq, rate = _fix_annotated_third_bodies(eq, rate)
+    eq = _ATTACHED_BRACE.sub("", eq)
     eq, rate = _fix_cm_quadratic_m(eq, rate)
     rate = _transform_rate(rate)
     return eq + rate

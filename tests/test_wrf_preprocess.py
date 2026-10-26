@@ -1,5 +1,7 @@
 """Tests for the WRF-Chem KPP dialect preprocessor (kpp_cantera_converter/wrf_preprocess.py)."""
 
+import pytest
+
 from kpp_cantera_converter.wrf_preprocess import wrf_preprocess
 
 
@@ -111,7 +113,7 @@ def test_cm_quadratic_doubles_m_reactant_and_drops_cm():
     """mozart T001: rate quadratic in [M]; emit an explicit order-3 equation."""
     line = "{T001} O + M{ = O2}         = O3  : 0.20946*(C_M *6.00e-34_dp*(TEMP/300._dp)**(-2.3_dp)) ;\n"
     out = wrf_preprocess(line)
-    assert "O + 2 M{ = O2}" in out
+    assert "O + 2 M" in out
     assert "C_M" not in out
     assert "0.20946*(6.00e-34*(TEMP/300)**(-2.3))" in out
 
@@ -119,7 +121,7 @@ def test_cm_quadratic_doubles_m_reactant_and_drops_cm():
 def test_cm_quadratic_saprc_arr_form():
     line = "{2} O3P + M {O2+air} = O3 : 0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n"
     out = wrf_preprocess(line)
-    assert "O3P + 2 M {O2+air}" in out
+    assert "O3P + 2 M" in out
     assert "0.20946e0*ARR(5.68e-34,0.0,-2.80,TEMP)" in out
 
 
@@ -128,7 +130,7 @@ def test_cm_quadratic_cbmz_arr3ms_form():
     Both M and C_M spellings of the last argument occur in the wild."""
     line = "{023:003} O3P+M{+O2} = O3                              : .21*ARR3MS(6.0D-34,2.3_dp,TEMP,C_M) ;\n"
     out = wrf_preprocess(line)
-    assert "O3P+2 M{+O2}" in out
+    assert "O3P+2 M" in out
     assert "ARR3MS" not in out
     assert "0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
 
@@ -141,9 +143,137 @@ def test_cm_quadratic_cbmz_arr3ms_bare_m_variant():
 
 
 def test_cm_quadratic_leaves_falloff_brace_rows_alone():
-    """{+M} third-body annotations are comments, not reactants: untouched
-    (the C_M aliasing to M on the rate side still applies as before)."""
+    """{+M} third-body annotations on pressure-dependent-law rows are comments,
+    not reactants: the braces are stripped (both equation sides) but no M
+    reactant is synthesized (the C_M aliasing to M on the rate side still
+    applies as before)."""
     line = "{30} NO2 + OH {+M} = HNO3 : TROE2(C_M,TEMP,.933_dp,2.85D-30,-2.67_dp,3.13D-11,363._dp);\n"
     out = wrf_preprocess(line)
-    assert "NO2 + OH {+M}" in out
+    assert "NO2 + OH = HNO3 : TROE2(M,TEMP" in out
     assert "2 M" not in out
+
+
+# ---------------------------------------------------------------------------
+# collider braces and annotated third bodies (cbm4 / cb05_sorg_aq)
+# ---------------------------------------------------------------------------
+
+def test_braces_stripped_both_sides_documentation_rows():
+    """Documentation braces vanish from both equation sides; the photolysis row
+    keeps its j() rate with NO fixed-O2 factor folded in, and plain rows keep
+    their ARR2 rate."""
+    src = (
+        "{07:J07} HCHO+hv{+2 O2}= 2 HO2+CO             :  j(pj_ch2or) ;\n"
+        "<  R3>  O3   + NO          = NO2      {+ O2}          : ARR2(3.0D-12, 1500.0_dp, TEMP);\n"
+    )
+    out = wrf_preprocess(src)
+    # statement-leading {NN:NN} tags keep their comment semantics
+    assert "{07:J07}" in out
+    assert "{+2 O2}" not in out and "{+ O2}" not in out
+    assert "HCHO+hv= 2 HO2+CO" in out
+    assert "j(pj_ch2or)" in out
+    assert "ARR2(3.0e-12, 1500.0, TEMP)" in out
+
+
+def test_cbm4_label_and_fixed_o2_third_body_row():
+    """cbm4 {12:01}: the leading {NN:NN} tag survives as a comment (must not break
+    the statement parser) while the species-attached {+O2+M} is load-bearing —
+    fixed O2 (0.21*air) folded into a rate prefix and order-3 via two synthesized
+    M reactants."""
+    line = "{12:01} O{+O2+M}=O3                           :  ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n"
+    out = wrf_preprocess(line)
+    assert "{12:01} O + 2 M=O3" in out
+    assert "{+O2+M}" not in out
+    assert "0.21*ARR2(1.4e+3, 1175.0,TEMP)" in out
+
+
+def test_cb05_o_atom_quadratic_cm_row():
+    """cb05 R2: bare O reactant with 0.21*C_M*C_M*ARR(...) — braces stripped,
+    both C_M powers synthesized as `+ 2 M` (order 3), the numeric 0.21 left for
+    the registry's _scaled path to fold into A."""
+    line = ("<  R2>  O   {+ O2    + M}  = O3       {+ M}           : "
+            "0.21*C_M*C_M*ARR(6.0D-34, 0.0_dp, -2.4_dp, TEMP);\n")
+    out = wrf_preprocess(line)
+    assert "{" not in out
+    assert "O + 2 M" in out
+    assert "C_M" not in out
+    assert "0.21*ARR(6.0e-34, 0.0, -2.4, TEMP)" in out
+
+
+def test_cb05_no_no_m_row_folds_trailing_coef():
+    """cb05 R22: 0.21 already explicit in the rate; the trailing *C_M gains one M
+    reactant (three-body semantics in M) and the trailing *0.21 hoists to leading
+    position so the function-call parser folds it into A."""
+    line = ("< R22>  NO   + NO {+0.21M} = 2 NO2                    : "
+            "ARR2(3.3D-39, -530.0_dp, TEMP)*0.21*C_M; \n")
+    out = wrf_preprocess(line)
+    assert "{+0.21M}" not in out
+    assert "NO   + NO + M" in out
+    assert "0.21*ARR2(3.3e-39, -530.0, TEMP)" in out
+
+
+def test_annotated_braces_leave_sum_and_law_rows_alone():
+    """Only plain-Arrhenius single-term rows mine braces: pressure-dependent laws
+    (TROE families carrying their own C_M argument), rows with an explicit M
+    reactant, and multi-channel sums keep the documented semantics (braces are
+    still stripped as comments)."""
+    src = (
+        "{53:015} OH+OH{+M}=H2O2{+M} : TROE( 6.90e-31_dp , 1.0_dp , 2.60e-11_dp , 0.0_dp , TEMP, C_M) ;\n"
+        "{041:003} O1D_CB4+M{=O2,N2}=O{+O2,N2} : .79_dp*ARR2(2.1e-11_dp, -115.0_dp, TEMP) +  .21_dp*ARR2(3.2e-11_dp, -70.0_dp, TEMP);\n"
+        "{033:010} HO2+HO2=H2O2{+O2} : (2.3D-13*EXP(600./TEMP) + 1.7D-33* C_M *EXP(1000./TEMP)) ;\n"
+    )
+    out = wrf_preprocess(src)
+    assert "OH+OH=H2O2 : TROE( 6.90e-31 , 1.0 , 2.60e-11 , 0.0 , TEMP, M)" in out
+    assert "O1D_CB4+M=O : 0.79*ARR2(2.1e-11, -115.0, TEMP)" in out
+    assert "HO2+HO2=H2O2 : (2.3e-13*EXP(600./TEMP) + 1.7e-33* M *EXP(1000./TEMP))" in out
+    assert "+ M" not in out
+    assert "+ 2 M" not in out
+
+
+# ---------------------------------------------------------------------------
+# numeric pins: the derived (folded) rates through the solver registry dispatch
+# ---------------------------------------------------------------------------
+
+def _resolve_rate(out: str) -> list:
+    """Run a preprocessed statement's rate through the solver's registry path."""
+    import re
+
+    from kpp_cantera_converter.parsers.rate_solver import RateEquationSolver
+
+    rate_str = re.search(r":\s*([^;]+);", out).group(1).strip()
+    return RateEquationSolver().resolve_geoschem_rate(rate_str)
+
+
+def test_cbm4_o_row_folded_a_pin():
+    """Folded A = 0.21 * 1.4e3 = 294.0 (fixed O2 at the WRF 0.21 air mole
+    fraction), Ea = 1175 K (WRF ARR2 sign: Ea = +B)."""
+    out = wrf_preprocess("{12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n")
+    cfg = _resolve_rate(out)
+    assert cfg[0]["type"] == "arrhenius"
+    assert cfg[0]["params"]["A"] == pytest.approx(0.21 * 1.4e3)
+    assert cfg[0]["params"]["b"] == 0.0
+    assert cfg[0]["params"]["Ea_R"] == pytest.approx(1175.0)
+
+
+def test_cb05_o_row_folded_a_pin():
+    """ARR(a,b,c,T) = a*exp(-b/T)*(T/300)^c -> A' = 0.21*6.0e-34*300**2.4,
+    b' = -2.4, Ea = 0; the 0.21 rides in via the registry coef fold."""
+    out = wrf_preprocess(
+        "<  R2>  O   {+ O2    + M}  = O3       {+ M}  : "
+        "0.21*C_M*C_M*ARR(6.0D-34, 0.0_dp, -2.4_dp, TEMP);\n")
+    cfg = _resolve_rate(out)
+    assert cfg[0]["type"] == "arrhenius"
+    assert cfg[0]["params"]["A"] == pytest.approx(0.21 * 6.0e-34 * 300.0 ** 2.4)
+    assert cfg[0]["params"]["b"] == pytest.approx(-2.4)
+    assert cfg[0]["params"]["Ea_R"] == 0.0
+
+
+def test_cb05_no_no_row_folded_a_pin():
+    """Folded A = 0.21*3.3e-39 = 6.93e-40 — the cb05 sibling of racm's pinned
+    6.9122e-40 = 0.20946*3.3e-39 NO+NO row."""
+    out = wrf_preprocess(
+        "< R22>  NO   + NO {+0.21M} = 2 NO2 : ARR2(3.3D-39, -530.0_dp, TEMP)*0.21*C_M; \n")
+    cfg = _resolve_rate(out)
+    assert cfg[0]["type"] == "arrhenius"
+    assert cfg[0]["params"]["A"] == pytest.approx(0.21 * 3.3e-39)
+    assert cfg[0]["params"]["b"] == 0.0
+    assert cfg[0]["params"]["Ea_R"] == pytest.approx(-530.0)
