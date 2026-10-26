@@ -392,3 +392,32 @@ class TestCrimechLocals:
         f12 = 10 ** (math.log10(0.6) / (1.0 + abs(math.log10(k0 / ki))))
         direct = k0 * ki * f12 / (k0 + ki)
         assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+
+
+def test_kmt_iupac_explicit_fc_standard_n():
+    """crimech/cri KMT_IUPAC(k0,n,kinf,m,Fc,T,C_M): explicit-Fc IUPAC falloff
+    with the standard broadening exponent Nint = 0.75 - 1.27*log10(Fc)
+    (Atkinson 2004, crimech.def #INLINE) — pinned against the Fortran body."""
+    out = lookup_function("KMT_IUPAC", [8.6e-29, 3.1, 9.0e-12, 0.85, 0.48, None, None])
+    assert out["class"] == "wrf-troe-fc"
+    assert out["low-A"] == 8.6e-29 and out["low-b"] == pytest.approx(-3.1)
+    assert out["high-A"] == 9.0e-12 and out["high-b"] == pytest.approx(-0.85)
+    assert out["Fc"] == pytest.approx(0.48)
+    assert out["N"] == pytest.approx(0.75 - 1.27 * math.log10(0.48))
+    T, M = 298.0, 2.46e19
+    k0_t = 8.6e-29 * (300.0 / T) ** 3.1 * M
+    kinf_t = 9.0e-12 * (300.0 / T) ** 0.85
+    kr = k0_t / kinf_t
+    nint = 0.75 - 1.27 * math.log10(0.48)
+    f_exp = 0.48 ** (1.0 / (1.0 + (math.log10(kr) / nint) ** 2))
+    direct = k0_t / (1.0 + kr) * f_exp
+    assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+
+def test_kmt_iupac_coef_fold_keeps_pr_invariant():
+    """The 0.364/0.636* KMT_IUPAC C2H2+OH rows fold the prefix into BOTH limits:
+    Pr is invariant so the falloff shape is untouched."""
+    out = lookup_function("KMT_IUPAC", [5.0e-30, 1.5, 1.0e-12, 0.0, 0.37, None, None],
+                          coef=0.364)
+    assert out["low-A"] == pytest.approx(5.0e-30 * 0.364)
+    assert out["high-A"] == pytest.approx(1.0e-12 * 0.364)
+    assert out["Fc"] == pytest.approx(0.37)

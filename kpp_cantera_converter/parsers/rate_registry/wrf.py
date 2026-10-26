@@ -26,6 +26,8 @@ wrf-vbs-yield, wrf-usr9, wrf-ho2ho2-h2o, wrf-k46, wrf-photolysis.
 
 from __future__ import annotations
 
+import math
+
 from .base import GCRateFunction, REGISTRY
 
 
@@ -451,6 +453,19 @@ def _extract_usr24(args, raw_args=None, coef=1.0):
 # registration
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# crimech / cri_mosaic_* locals
+# ---------------------------------------------------------------------------
+
+def _extract_kmt_iupac(args, raw_args=None, coef=1.0):
+    """KMT_IUPAC(k0_300,n,kinf_300,m,Fc,T,cair) — crimech.def #INLINE (Atkinson
+    2004 explicit form): k0_T = k0*(300/T)^n*cair, kinf_T = kinf*(300/T)^m,
+    F_exp = Fc^(1/(1+(log10(k_ratio)/Nint)^2)) with the STANDARD IUPAC
+    broadening exponent Nint = 0.75 - 1.27*log10(Fc) (not the WRF-conform N=1)."""
+    k0, n, kinf, m, fc = args[:5]
+    return _troe_fc(k0, -n, 0.0, kinf, -m, 0.0, fc, 0.75 - 1.27 * math.log10(fc))
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -528,6 +543,8 @@ _ENTRIES = (
     ("vbs_yield", ("nume", "den", "voc_idx", "bin_idx"), _extract_vbs_yield),  # consumes coef
     # crimech / cri_mosaic_* locals
     ("K47", ("temp", "c_m"), _scaled(_extract_usr23, _LIMITS)),  # k47 == usr23 body
+    ("KMT_IUPAC", ("k0_300", "n", "kinf_300", "m", "fc", "temp", "cair"),
+     _scaled(_extract_kmt_iupac, _LIMITS)),
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
