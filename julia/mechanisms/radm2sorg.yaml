@@ -1,0 +1,1836 @@
+description: |-
+  Mechanism converted from KPP.
+  Units: {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
+  Note: 'hv' is removed from reactants as it is not a mass species.
+  Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
+  Photolysis rates should be adjusted in the simulation code.
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+  - name: gas
+    thermo: ideal-gas
+    kinetics: gas
+    species: [ACO3, AIR, ALD, CH4, CO, CO2, CSL, DCB, ETH, ETHP, GLY, H2O, H2O2, HC3, HC3P, HC5, HC5P, HC8, HC8P, HCHO, HNO3, HNO4, HO2, HONO, ISO, KET, KETP, MGLY, MO2, N2, N2O5, NO, NO2, NO3, O1D, O2, O3, O3P, OH, OL2, OL2P, OLI, OLIP, OLN, OLT, OLTP, ONIT, OP1, OP2, ORA1, ORA2, PAA, PAN, PROD, SO2, SULF, TCO3, TOL, TOLP, TPAN, XNO2, XO2, XYL, XYLP]
+    explicit-third-body-duplicates: mark-duplicate
+species:
+  - name: ACO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ALD
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CH4
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CSL
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: DCB
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ETH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ETHP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: GLY
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: H2O
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: H2O2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC3P
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC5
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC5P
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC8
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HC8P
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HCHO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HNO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HNO4
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HONO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ISO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: KET
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: KETP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: AIR
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: MGLY
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: MO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2O5
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O1D
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O3P
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OL2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OL2P
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OLI
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OLIP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OLN
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OLT
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OLTP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ONIT
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OP1
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OP2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ORA1
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ORA2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PAA
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PAN
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PROD
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: SO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: SULF
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: TCO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: TOL
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: TOLP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: TPAN
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: XNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: XO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: XYL
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: XYLP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# None: NO2 = O3P + NO
+# Original Rate Expression: j(Pj_no2)
+# Expanded Rate Expression: J_PJ_NO2
+  - equation: NO2 => O3P + NO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_no2
+        scale: 1.0
+# None: O3 = O1D
+# Original Rate Expression: j(Pj_o31d)
+# Expanded Rate Expression: J_PJ_O31D
+  - equation: O3 => O1D
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_o31d
+        scale: 1.0
+# None: O3 = O3P
+# Original Rate Expression: j(Pj_o33p)
+# Expanded Rate Expression: J_PJ_O33P
+  - equation: O3 => O3P
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_o33p
+        scale: 1.0
+# None: HONO = OH + NO
+# Original Rate Expression: j(Pj_hno2)
+# Expanded Rate Expression: J_PJ_HNO2
+  - equation: HONO => OH + NO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hno2
+        scale: 1.0
+# None: HNO3 = OH + NO2
+# Original Rate Expression: j(Pj_hno3)
+# Expanded Rate Expression: J_PJ_HNO3
+  - equation: HNO3 => OH + NO2
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hno3
+        scale: 1.0
+# None: HNO4 = 0.65 HO2 + 0.65 NO2 + 0.35 OH + 0.35 NO3
+# Original Rate Expression: j(Pj_hno4)
+# Expanded Rate Expression: J_PJ_HNO4
+  - equation: HNO4 => 0.65 HO2 + 0.65 NO2 + 0.35 OH + 0.35 NO3
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hno4
+        scale: 1.0
+# None: NO3 = NO
+# Original Rate Expression: j(Pj_no3o2)
+# Expanded Rate Expression: J_PJ_NO3O2
+  - equation: NO3 => NO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_no3o2
+        scale: 1.0
+# None: NO3 = NO2 + O3P
+# Original Rate Expression: j(Pj_no3o)
+# Expanded Rate Expression: J_PJ_NO3O
+  - equation: NO3 => NO2 + O3P
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_no3o
+        scale: 1.0
+# None: H2O2 = 2 OH
+# Original Rate Expression: j(Pj_h2o2)
+# Expanded Rate Expression: J_PJ_H2O2
+  - equation: H2O2 => 2 OH
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_h2o2
+        scale: 1.0
+# None: HCHO = CO
+# Original Rate Expression: j(Pj_ch2om)
+# Expanded Rate Expression: J_PJ_CH2OM
+  - equation: HCHO => CO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch2om
+        scale: 1.0
+# None: HCHO = 2 HO2 + CO
+# Original Rate Expression: j(Pj_ch2or)
+# Expanded Rate Expression: J_PJ_CH2OR
+  - equation: HCHO => 2 HO2 + CO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch2or
+        scale: 1.0
+# None: ALD = MO2 + HO2 + CO
+# Original Rate Expression: j(Pj_ch3cho)
+# Expanded Rate Expression: J_PJ_CH3CHO
+  - equation: ALD => MO2 + HO2 + CO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3cho
+        scale: 1.0
+# None: OP1 = HCHO + HO2 + OH
+# Original Rate Expression: j(Pj_ch3o2h)
+# Expanded Rate Expression: J_PJ_CH3O2H
+  - equation: OP1 => HCHO + HO2 + OH
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3o2h
+        scale: 1.0
+# None: OP2 = ALD + HO2 + OH
+# Original Rate Expression: j(Pj_ch3coch3)
+# Expanded Rate Expression: J_PJ_CH3COCH3
+  - equation: OP2 => ALD + HO2 + OH
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3coch3
+        scale: 1.0
+# None: PAA = MO2 + OH
+# Original Rate Expression: j(Pj_ch3coo2h)
+# Expanded Rate Expression: J_PJ_CH3COO2H
+  - equation: PAA => MO2 + OH
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3coo2h
+        scale: 1.0
+# None: KET = ACO3 + ETHP
+# Original Rate Expression: j(Pj_ch3coc2h5)
+# Expanded Rate Expression: J_PJ_CH3COC2H5
+  - equation: KET => ACO3 + ETHP
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3coc2h5
+        scale: 1.0
+# None: GLY = 0.13 HCHO + 1.87 CO
+# Original Rate Expression: j(Pj_hcocho)
+# Expanded Rate Expression: J_PJ_HCOCHO
+  - equation: GLY => 0.13 HCHO + 1.87 CO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hcocho
+        scale: 1.0
+# None: GLY = 0.45 HCHO + 1.55 CO + 0.8 HO2
+# Original Rate Expression: j(Pj_hcochob)
+# Expanded Rate Expression: J_PJ_HCOCHOB
+  - equation: GLY => 0.45 HCHO + 1.55 CO + 0.8 HO2
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hcochob
+        scale: 1.0
+# None: MGLY = ACO3 + HO2 + CO
+# Original Rate Expression: j(Pj_ch3cocho)
+# Expanded Rate Expression: J_PJ_CH3COCHO
+  - equation: MGLY => ACO3 + HO2 + CO
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3cocho
+        scale: 1.0
+# None: DCB = HO2 + TCO3
+# Original Rate Expression: j(Pj_hcochest)
+# Expanded Rate Expression: J_PJ_HCOCHEST
+  - equation: DCB => HO2 + TCO3
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_hcochest
+        scale: 1.0
+# None: ONIT = 0.2 ALD + 0.8 KET + HO2 + NO2
+# Original Rate Expression: j(Pj_ch3ono2)
+# Expanded Rate Expression: J_PJ_CH3ONO2
+  - equation: ONIT => 0.2 ALD + 0.8 KET + HO2 + NO2
+    order: 1
+    type: wrf-photolysis
+    channels:
+      - name: Pj_ch3ono2
+        scale: 1.0
+# None: O3P + 2 M = O3
+# Original Rate Expression: 0.20946e0*(6.00e-34*(TEMP/300.0)**(-2.3))
+# Expanded Rate Expression: 6.26082025281882e-29/T**2.3
+  - equation: O3P + 2 AIR => O3
+    order: 3
+    rate-constant:
+      type: arrhenius
+      A: 6.2608e-29
+      b: -2.3
+      Ea: 0.0
+# None: O3P + NO2 = NO
+# Original Rate Expression: ARR2(6.5e-12, -120.0, TEMP)
+# Expanded Rate Expression: ARR2(6.5e-12, -120.0, T)
+  - equation: O3P + NO2 => NO
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.5000e-12
+      b: 0.0
+      Ea: -120.0
+# None (Channel 1): O1D + M = O3P
+# Original Rate Expression: 0.78084* ARR2(1.8e-11, -110.0, TEMP) + 0.20946e0* ARR2(3.2e-11, -70.0, TEMP)
+# Expanded Rate Expression: 0.78084*ARR2(1.8e-11, -110.0, T) + 0.20946*ARR2(3.2e-11, -70.0, T)
+  - equation: O1D + AIR => O3P
+    duplicate: true
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4055e-11
+      b: 0.0
+      Ea: -110.0
+# None (Channel 2): O1D + M = O3P
+# Original Rate Expression: 0.78084* ARR2(1.8e-11, -110.0, TEMP) + 0.20946e0* ARR2(3.2e-11, -70.0, TEMP)
+# Expanded Rate Expression: 0.78084*ARR2(1.8e-11, -110.0, T) + 0.20946*ARR2(3.2e-11, -70.0, T)
+  - equation: O1D + AIR => O3P
+    duplicate: true
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.7027e-12
+      b: 0.0
+      Ea: -70.0
+# None: O1D + H2O = 2 OH
+# Original Rate Expression: 2.2e-10
+# Expanded Rate Expression: 2.20000000000000e-10
+  - equation: O1D + H2O => 2 OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.2000e-10
+      b: 0.0
+      Ea: 0.0
+# None: O3 + NO = NO2
+# Original Rate Expression: ARR2(2.0e-12, 1400.0, TEMP)
+# Expanded Rate Expression: ARR2(2.0e-12, 1400.0, T)
+  - equation: O3 + NO => NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.0000e-12
+      b: 0.0
+      Ea: 1400.0
+# None: O3 + OH = HO2
+# Original Rate Expression: ARR2(1.6e-12, 940.0, TEMP)
+# Expanded Rate Expression: ARR2(1.6e-12, 940.0, T)
+  - equation: O3 + OH => HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.6000e-12
+      b: 0.0
+      Ea: 940.0
+# None: O3 + HO2 = OH
+# Original Rate Expression: ARR2(1.1e-14, 500.0, TEMP)
+# Expanded Rate Expression: ARR2(1.1e-14, 500.0, T)
+  - equation: O3 + HO2 => OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.1000e-14
+      b: 0.0
+      Ea: 500.0
+# None: HO2 + NO = NO2 + OH
+# Original Rate Expression: ARR2(3.7e-12, -240.0, TEMP)
+# Expanded Rate Expression: ARR2(3.7e-12, -240.0, T)
+  - equation: HO2 + NO => NO2 + OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.7000e-12
+      b: 0.0
+      Ea: -240.0
+# None: HO2 + NO2 = HNO4
+# Original Rate Expression: TROE( 1.80e-31 , 3.2 , 4.70e-12 , 1.4 , TEMP, M)
+# Expanded Rate Expression: TROE(1.8e-31, 3.2, 4.7e-12, 1.4, T, M)
+  - equation: HO2 + NO2 => HNO4
+    order: 2
+    type: wrf-troe-fc
+    low-A: 1.8000e-31
+    low-b: -3.2000e+00
+    low-Ea: 0.0000e+00
+    high-A: 4.7000e-12
+    high-b: -1.4000e+00
+    high-Ea: 0.0000e+00
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None: HNO4 = HO2 + NO2
+# Original Rate Expression: TROEE( 4.76e26,10900.0, 1.80e-31 , 3.2 , 4.70e-12 , 1.4 , TEMP, M )
+# Expanded Rate Expression: TROEE(4.76e+26, 10900.0, 1.8e-31, 3.2, 4.7e-12, 1.4, T, M)
+  - equation: HNO4 => HO2 + NO2
+    order: 1
+    type: wrf-troe-fc
+    low-A: 8.5680e-05
+    low-b: -3.2000e+00
+    low-Ea: 1.0900e+04
+    high-A: 2.2372e+15
+    high-b: -1.4000e+00
+    high-Ea: 1.0900e+04
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None (Channel 1): 2 HO2 = H2O2
+# Original Rate Expression: (2.2e-13*EXP(600./TEMP) + 1.9e-33* M *EXP(980/TEMP))
+# Expanded Rate Expression: 1.9e-33*M*exp(980/T) + 2.2e-13*exp(600.0/T)
+  - equation: 2 HO2 + M => H2O2 + M
+    order: 2
+    type: three-body
+    rate-constant:
+      A: 1.9000e-33
+      b: 0.0
+      Ea: -980.0
+# None (Channel 2): 2 HO2 = H2O2
+# Original Rate Expression: (2.2e-13*EXP(600./TEMP) + 1.9e-33* M *EXP(980/TEMP))
+# Expanded Rate Expression: 1.9e-33*M*exp(980/T) + 2.2e-13*exp(600.0/T)
+  - equation: 2 HO2 => H2O2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.2000e-13
+      b: 0.0
+      Ea: -600.0
+# None (Channel 1): 2 HO2 + H2O = H2O2
+# Original Rate Expression: (3.08e-34* EXP(2800/TEMP)+ 2.66e-54* M *EXP(3180/TEMP))
+# Expanded Rate Expression: 2.66e-54*M*exp(3180/T) + 3.08e-34*exp(2800/T)
+  - equation: 2 HO2 + H2O + M => H2O2 + M
+    order: 3
+    type: three-body
+    rate-constant:
+      A: 2.6600e-54
+      b: 0.0
+      Ea: -3180.0
+# None (Channel 2): 2 HO2 + H2O = H2O2
+# Original Rate Expression: (3.08e-34* EXP(2800/TEMP)+ 2.66e-54* M *EXP(3180/TEMP))
+# Expanded Rate Expression: 2.66e-54*M*exp(3180/T) + 3.08e-34*exp(2800/T)
+  - equation: 2 HO2 + H2O => H2O2
+    order: 3
+    rate-constant:
+      type: arrhenius
+      A: 3.0800e-34
+      b: 0.0
+      Ea: -2800.0
+# None: H2O2 + OH = HO2 + H2O
+# Original Rate Expression: ARR2(3.3e-12, 200.0, TEMP)
+# Expanded Rate Expression: ARR2(3.3e-12, 200.0, T)
+  - equation: H2O2 + OH => HO2 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.3000e-12
+      b: 0.0
+      Ea: 200.0
+# None: NO + OH = HONO
+# Original Rate Expression: TROE( 7.00e-31 , 2.6 , 1.50e-11 , 0.5 , TEMP, M)
+# Expanded Rate Expression: TROE(7.0e-31, 2.6, 1.5e-11, 0.5, T, M)
+  - equation: NO + OH => HONO
+    order: 2
+    type: wrf-troe-fc
+    low-A: 7.0000e-31
+    low-b: -2.6000e+00
+    low-Ea: 0.0000e+00
+    high-A: 1.5000e-11
+    high-b: -5.0000e-01
+    high-Ea: 0.0000e+00
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None: 2 NO + M = 2 NO2
+# Original Rate Expression: 0.20946e0* ARR2(3.3e-39, -530.0, TEMP)
+# Expanded Rate Expression: 0.20946*ARR2(3.3e-39, -530.0, T)
+  - equation: 2 NO + AIR => 2 NO2
+    order: 3
+    rate-constant:
+      type: arrhenius
+      A: 6.9122e-40
+      b: 0.0
+      Ea: -530.0
+# None: O3 + NO2 = NO3
+# Original Rate Expression: ARR2(1.4e-13, 2500.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-13, 2500.0, T)
+  - equation: O3 + NO2 => NO3
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-13
+      b: 0.0
+      Ea: 2500.0
+# None: NO3 + NO = 2 NO2
+# Original Rate Expression: ARR2(1.7e-11, -150.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-11, -150.0, T)
+  - equation: NO3 + NO => 2 NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-11
+      b: 0.0
+      Ea: -150.0
+# None: NO3 + NO2 = NO + NO2
+# Original Rate Expression: ARR2(2.5e-14, 1230.0, TEMP)
+# Expanded Rate Expression: ARR2(2.5e-14, 1230.0, T)
+  - equation: NO3 + M => NO + M
+    note: ' [Converted to Three-Body to preserve catalyst NO2]'
+    order: 2
+    type: three-body
+    efficiencies: {NO2: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 2.5000e-14
+      b: 0.0
+      Ea: 1230.0
+# None: NO3 + HO2 = HNO3
+# Original Rate Expression: 2.5e-12
+# Expanded Rate Expression: 2.50000000000000e-12
+  - equation: NO3 + HO2 => HNO3
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.5000e-12
+      b: 0.0
+      Ea: 0.0
+# None: NO3 + NO2 = N2O5
+# Original Rate Expression: TROE( 2.20e-30 , 4.3 , 1.50e-12 , 0.5 , TEMP, M)
+# Expanded Rate Expression: TROE(2.2e-30, 4.3, 1.5e-12, 0.5, T, M)
+  - equation: NO3 + NO2 => N2O5
+    order: 2
+    type: wrf-troe-fc
+    low-A: 2.2000e-30
+    low-b: -4.3000e+00
+    low-Ea: 0.0000e+00
+    high-A: 1.5000e-12
+    high-b: -5.0000e-01
+    high-Ea: 0.0000e+00
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None: N2O5 = NO2 + NO3
+# Original Rate Expression: TROEE(9.09e26,11200.0, 2.20e-30 , 4.3 , 1.50e-12 , 0.5 , TEMP, M )
+# Expanded Rate Expression: TROEE(9.09e+26, 11200.0, 2.2e-30, 4.3, 1.5e-12, 0.5, T, M)
+  - equation: N2O5 => NO2 + NO3
+    order: 1
+    type: wrf-troe-fc
+    low-A: 1.9998e-03
+    low-b: -4.3000e+00
+    low-Ea: 1.1200e+04
+    high-A: 1.3635e+15
+    high-b: -5.0000e-01
+    high-Ea: 1.1200e+04
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None: N2O5 = 2 HNO3
+# Original Rate Expression: rc_n2o5
+# Expanded Rate Expression: RC_N2O5
+  - equation: N2O5 => 2 HNO3
+    order: 1
+    rate-constant:
+      type: arrhenius
+      A: 0.0000e+00
+      b: 0.0
+      Ea: 0.0
+# None: OH + NO2 = HNO3
+# Original Rate Expression: TROE( 2.60e-30 , 3.2 , 2.40e-11 , 1.3 , TEMP, M)
+# Expanded Rate Expression: TROE(2.6e-30, 3.2, 2.4e-11, 1.3, T, M)
+  - equation: OH + NO2 => HNO3
+    order: 2
+    type: wrf-troe-fc
+    low-A: 2.6000e-30
+    low-b: -3.2000e+00
+    low-Ea: 0.0000e+00
+    high-A: 2.4000e-11
+    high-b: -1.3000e+00
+    high-Ea: 0.0000e+00
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None: OH + HNO3 = NO3 + H2O
+# Original Rate Expression: k46(TEMP,M)
+# Expanded Rate Expression: K46(T, M)
+  - equation: OH + HNO3 => NO3 + H2O
+    order: 2
+    type: wrf-k46
+    k0: 7.2000e-15
+    k0-ea: -7.8500e+02
+    k2: 4.1000e-16
+    k2-ea: -1.4400e+03
+    k3: 1.9000e-33
+    k3-ea: -7.2500e+02
+# None: OH + HNO4 = NO2 + H2O
+# Original Rate Expression: ARR2(1.3e-12, -380.0, TEMP)
+# Expanded Rate Expression: ARR2(1.3e-12, -380.0, T)
+  - equation: OH + HNO4 => NO2 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.3000e-12
+      b: 0.0
+      Ea: -380.0
+# None: OH + HO2 = H2O
+# Original Rate Expression: ARR2(4.6e-11, -230.0, TEMP)
+# Expanded Rate Expression: ARR2(4.6e-11, -230.0, T)
+  - equation: OH + HO2 => H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.6000e-11
+      b: 0.0
+      Ea: -230.0
+# None: OH + SO2 = SULF + HO2
+# Original Rate Expression: TROE( 3.00e-31 , 3.3 , 1.50e-12 , 0.0 , TEMP, M)
+# Expanded Rate Expression: TROE(3.0e-31, 3.3, 1.5e-12, 0.0, T, M)
+  - equation: OH + SO2 => SULF + HO2
+    order: 2
+    type: wrf-troe-fc
+    low-A: 3.0000e-31
+    low-b: -3.3000e+00
+    low-Ea: 0.0000e+00
+    high-A: 1.5000e-12
+    high-b: -0.0000e+00
+    high-Ea: 0.0000e+00
+    Fc: 6.0000e-01
+    N: 1.0000e+00
+# None (Channel 1): CO + OH = HO2 + CO2
+# Original Rate Expression: (1.5e-13 * (1 + 2.439e-20*M))
+# Expanded Rate Expression: 3.6585e-33*M + 1.50000000000000e-13
+  - equation: CO + OH + M => HO2 + CO2 + M
+    order: 2
+    type: three-body
+    rate-constant:
+      A: 3.6585e-33
+      b: 0.0
+      Ea: 0.0
+# None (Channel 2): CO + OH = HO2 + CO2
+# Original Rate Expression: (1.5e-13 * (1 + 2.439e-20*M))
+# Expanded Rate Expression: 3.6585e-33*M + 1.50000000000000e-13
+  - equation: CO + OH => HO2 + CO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.5000e-13
+      b: 0.0
+      Ea: 0.0
+# None: CH4 + OH = MO2 + H2O
+# Original Rate Expression: THERMAL_T2(6.95e-18, 1280.0, TEMP)
+# Expanded Rate Expression: THERMAL_T2(6.95e-18, 1280.0, T)
+  - equation: CH4 + OH => MO2 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.9500e-18
+      b: 2.0
+      Ea: 1280.0
+# None: ETH + OH = ETHP + H2O
+# Original Rate Expression: THERMAL_T2(1.37e-17, 444.0, TEMP)
+# Expanded Rate Expression: THERMAL_T2(1.37e-17, 444.0, T)
+  - equation: ETH + OH => ETHP + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.3700e-17
+      b: 2.0
+      Ea: 444.0
+# None: HC3 + OH = 0.83 HC3P + 0.17 HO2 + 0.009 HCHO + 0.075 ALD + 0.025 KET + H2O
+# Original Rate Expression: ARR2(1.59e-11, 540.0, TEMP)
+# Expanded Rate Expression: ARR2(1.59e-11, 540.0, T)
+  - equation: HC3 + OH => 0.83 HC3P + 0.17 HO2 + 0.009 HCHO + 0.075 ALD + 0.025 KET + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.5900e-11
+      b: 0.0
+      Ea: 540.0
+# None: HC5 + OH = HC5P + 0.25 XO2 + H2O
+# Original Rate Expression: ARR2(1.73e-11, 380.0, TEMP)
+# Expanded Rate Expression: ARR2(1.73e-11, 380.0, T)
+  - equation: HC5 + OH => HC5P + 0.25 XO2 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7300e-11
+      b: 0.0
+      Ea: 380.0
+# None: HC8 + OH = HC8P + 0.75 XO2 + H2O
+# Original Rate Expression: ARR2(3.64e-11, 380.0, TEMP)
+# Expanded Rate Expression: ARR2(3.64e-11, 380.0, T)
+  - equation: HC8 + OH => HC8P + 0.75 XO2 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.6400e-11
+      b: 0.0
+      Ea: 380.0
+# None: OL2 + OH = OL2P
+# Original Rate Expression: ARR2(2.15e-12, -411.0, TEMP)
+# Expanded Rate Expression: ARR2(2.15e-12, -411.0, T)
+  - equation: OL2 + OH => OL2P
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.1500e-12
+      b: 0.0
+      Ea: -411.0
+# None: OLT + OH = OLTP
+# Original Rate Expression: ARR2(5.32e-12, -504.0, TEMP)
+# Expanded Rate Expression: ARR2(5.32e-12, -504.0, T)
+  - equation: OLT + OH => OLTP
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 5.3200e-12
+      b: 0.0
+      Ea: -504.0
+# None: OLI + OH = OLIP
+# Original Rate Expression: ARR2(1.07e-11, -549.0, TEMP)
+# Expanded Rate Expression: ARR2(1.07e-11, -549.0, T)
+  - equation: OLI + OH => OLIP
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.0700e-11
+      b: 0.0
+      Ea: -549.0
+# None: TOL + OH = 0.75 TOLP + 0.25 CSL + 0.25 HO2
+# Original Rate Expression: ARR2(2.1e-12, -322.0, TEMP)
+# Expanded Rate Expression: ARR2(2.1e-12, -322.0, T)
+  - equation: TOL + OH => 0.75 TOLP + 0.25 CSL + 0.25 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.1000e-12
+      b: 0.0
+      Ea: -322.0
+# None: XYL + OH = 0.83 XYLP + 0.17 CSL + 0.17 HO2
+# Original Rate Expression: ARR2(1.89e-11, -116.0, TEMP)
+# Expanded Rate Expression: ARR2(1.89e-11, -116.0, T)
+  - equation: XYL + OH => 0.83 XYLP + 0.17 CSL + 0.17 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.8900e-11
+      b: 0.0
+      Ea: -116.0
+# None: CSL + OH = 0.1 HO2 + 0.9 XO2 + 0.9 TCO3 - 0.9 OH
+# Original Rate Expression: 4.0e-11
+# Expanded Rate Expression: 4.00000000000000e-11
+  - equation: CSL + OH => 0.1 HO2 + 0.9 XO2 + 0.9 TCO3 - 0.9 OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.0000e-11
+      b: 0.0
+      Ea: 0.0
+# None: HCHO + OH = HO2 + CO + H2O
+# Original Rate Expression: 9.0e-12
+# Expanded Rate Expression: 9.00000000000000e-12
+  - equation: HCHO + OH => HO2 + CO + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 9.0000e-12
+      b: 0.0
+      Ea: 0.0
+# None: ALD + OH = ACO3 + H2O
+# Original Rate Expression: ARR2(6.87e-12, -256.0, TEMP)
+# Expanded Rate Expression: ARR2(6.87e-12, -256.0, T)
+  - equation: ALD + OH => ACO3 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.8700e-12
+      b: 0.0
+      Ea: -256.0
+# None: KET + OH = KETP + H2O
+# Original Rate Expression: ARR2(1.2e-11, 745.0, TEMP)
+# Expanded Rate Expression: ARR2(1.2e-11, 745.0, T)
+  - equation: KET + OH => KETP + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.2000e-11
+      b: 0.0
+      Ea: 745.0
+# None: GLY + OH = HO2 + 2 CO + H2O
+# Original Rate Expression: 1.15e-11
+# Expanded Rate Expression: 1.15000000000000e-11
+  - equation: GLY + OH => HO2 + 2 CO + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.1500e-11
+      b: 0.0
+      Ea: 0.0
+# None: MGLY + OH = ACO3 + CO + H2O
+# Original Rate Expression: 1.7e-11
+# Expanded Rate Expression: 1.70000000000000e-11
+  - equation: MGLY + OH => ACO3 + CO + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-11
+      b: 0.0
+      Ea: 0.0
+# None: DCB + OH = TCO3 + H2O
+# Original Rate Expression: 2.8e-11
+# Expanded Rate Expression: 2.80000000000000e-11
+  - equation: DCB + OH => TCO3 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.8000e-11
+      b: 0.0
+      Ea: 0.0
+# None: OP1 + OH = 0.5 MO2 + 0.5 HCHO + 0.5 OH
+# Original Rate Expression: 1.0e-11
+# Expanded Rate Expression: 1.00000000000000e-11
+  - equation: OP1 + M => 0.5 MO2 + 0.5 HCHO + M
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    order: 2
+    type: three-body
+    efficiencies: {OH: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 1.0000e-11
+      b: 0.0
+      Ea: 0.0
+# None: OP2 + OH = 0.5 HC3P + 0.5 ALD + 0.5 OH
+# Original Rate Expression: 1.0e-11
+# Expanded Rate Expression: 1.00000000000000e-11
+  - equation: OP2 + M => 0.5 HC3P + 0.5 ALD + M
+    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    order: 2
+    type: three-body
+    efficiencies: {OH: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 1.0000e-11
+      b: 0.0
+      Ea: 0.0
+# None: PAA + OH = ACO3 + H2O
+# Original Rate Expression: 1.0e-11
+# Expanded Rate Expression: 1.00000000000000e-11
+  - equation: PAA + OH => ACO3 + H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.0000e-11
+      b: 0.0
+      Ea: 0.0
+# None: PAN + OH = HCHO + NO3 + XO2
+# Original Rate Expression: THERMAL_T2(6.85e-18, 444.0, TEMP)
+# Expanded Rate Expression: THERMAL_T2(6.85e-18, 444.0, T)
+  - equation: PAN + OH => HCHO + NO3 + XO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.8500e-18
+      b: 2.0
+      Ea: 444.0
+# None: ONIT + OH = HC3P + NO2
+# Original Rate Expression: ARR2(1.55e-11, 540.0, TEMP)
+# Expanded Rate Expression: ARR2(1.55e-11, 540.0, T)
+  - equation: ONIT + OH => HC3P + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.5500e-11
+      b: 0.0
+      Ea: 540.0
+# None: ISO + OH = OLTP
+# Original Rate Expression: ARR2(2.55e-11, -409.0, TEMP)
+# Expanded Rate Expression: ARR2(2.55e-11, -409.0, T)
+  - equation: ISO + OH => OLTP
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.5500e-11
+      b: 0.0
+      Ea: -409.0
+# None: ACO3 + NO2 = PAN
+# Original Rate Expression: ARR2(2.8e-12, -181.0, TEMP)
+# Expanded Rate Expression: ARR2(2.8e-12, -181.0, T)
+  - equation: ACO3 + NO2 => PAN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.8000e-12
+      b: 0.0
+      Ea: -181.0
+# None: PAN = ACO3 + NO2
+# Original Rate Expression: ARR2(1.95e+16, 13543.0, TEMP)
+# Expanded Rate Expression: ARR2(1.95e+16, 13543.0, T)
+  - equation: PAN => ACO3 + NO2
+    order: 1
+    rate-constant:
+      type: arrhenius
+      A: 1.9500e+16
+      b: 0.0
+      Ea: 13543.0
+# None: TCO3 + NO2 = TPAN
+# Original Rate Expression: 4.7e-12
+# Expanded Rate Expression: 4.70000000000000e-12
+  - equation: TCO3 + NO2 => TPAN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.7000e-12
+      b: 0.0
+      Ea: 0.0
+# None: TPAN = TCO3 + NO2
+# Original Rate Expression: ARR2(1.95e+16, 13543.0, TEMP)
+# Expanded Rate Expression: ARR2(1.95e+16, 13543.0, T)
+  - equation: TPAN => TCO3 + NO2
+    order: 1
+    rate-constant:
+      type: arrhenius
+      A: 1.9500e+16
+      b: 0.0
+      Ea: 13543.0
+# None: MO2 + NO = HCHO + HO2 + NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: MO2 + NO => HCHO + HO2 + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: HC3P + NO = 0.75 ALD + 0.25 KET + 0.09 HCHO + 0.036 ONIT + 0.964 NO2 + 0.964 HO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: HC3P + NO => 0.75 ALD + 0.25 KET + 0.09 HCHO + 0.036 ONIT + 0.964 NO2 + 0.964 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: HC5P + NO = 0.38 ALD + 0.69 KET + 0.08 ONIT + 0.92 NO2 + 0.92 HO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: HC5P + NO => 0.38 ALD + 0.69 KET + 0.08 ONIT + 0.92 NO2 + 0.92 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: HC8P + NO = 0.35 ALD + 1.06 KET + 0.04 HCHO + 0.24 ONIT + 0.76 NO2 + 0.76 HO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: HC8P + NO => 0.35 ALD + 1.06 KET + 0.04 HCHO + 0.24 ONIT + 0.76 NO2 + 0.76 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: OL2P + NO = 1.6 HCHO + HO2 + NO2 + 0.2 ALD
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: OL2P + NO => 1.6 HCHO + HO2 + NO2 + 0.2 ALD
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: OLTP + NO = ALD + HCHO + HO2 + NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: OLTP + NO => ALD + HCHO + HO2 + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: OLIP + NO = HO2 + 1.45 ALD + 0.28 HCHO + 0.1 KET + NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: OLIP + NO => HO2 + 1.45 ALD + 0.28 HCHO + 0.1 KET + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: ACO3 + NO = MO2 + NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: ACO3 + NO => MO2 + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: TCO3 + NO = NO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.05 ACO3 + 0.95 CO + 2 XO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: TCO3 + NO => NO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.05 ACO3 + 0.95 CO + 2 XO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: TOLP + NO = NO2 + HO2 + 0.17 MGLY + 0.16 GLY + 0.7 DCB
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: TOLP + NO => NO2 + HO2 + 0.17 MGLY + 0.16 GLY + 0.7 DCB
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: XYLP + NO = NO2 + HO2 + 0.45 MGLY + 0.806 DCB
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: XYLP + NO => NO2 + HO2 + 0.45 MGLY + 0.806 DCB
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: ETHP + NO = ALD + HO2 + NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: ETHP + NO => ALD + HO2 + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: KETP + NO = MGLY + NO2 + HO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: KETP + NO => MGLY + NO2 + HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: OLN + NO = HCHO + ALD + 2 NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: OLN + NO => HCHO + ALD + 2 NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: HCHO + NO3 = HO2 + HNO3 + CO
+# Original Rate Expression: ARR2(6.0e-13, 2058.0, TEMP)
+# Expanded Rate Expression: ARR2(6.0e-13, 2058.0, T)
+  - equation: HCHO + NO3 => HO2 + HNO3 + CO
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0000e-13
+      b: 0.0
+      Ea: 2058.0
+# None: ALD + NO3 = ACO3 + HNO3
+# Original Rate Expression: ARR2(1.4e-12, 1900.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-12, 1900.0, T)
+  - equation: ALD + NO3 => ACO3 + HNO3
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-12
+      b: 0.0
+      Ea: 1900.0
+# None: GLY + NO3 = HNO3 + HO2 + 2 CO
+# Original Rate Expression: ARR2(6.0e-13, 2058.0, TEMP)
+# Expanded Rate Expression: ARR2(6.0e-13, 2058.0, T)
+  - equation: GLY + NO3 => HNO3 + HO2 + 2 CO
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0000e-13
+      b: 0.0
+      Ea: 2058.0
+# None: MGLY + NO3 = HNO3 + ACO3 + CO
+# Original Rate Expression: ARR2(1.4e-12, 1900.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-12, 1900.0, T)
+  - equation: MGLY + NO3 => HNO3 + ACO3 + CO
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-12
+      b: 0.0
+      Ea: 1900.0
+# None: DCB + NO3 = HNO3 + TCO3
+# Original Rate Expression: ARR2(1.4e-12, 1900.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-12, 1900.0, T)
+  - equation: DCB + NO3 => HNO3 + TCO3
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-12
+      b: 0.0
+      Ea: 1900.0
+# None: CSL + NO3 = HNO3 + XNO2 + 0.5 CSL
+# Original Rate Expression: 2.2e-11
+# Expanded Rate Expression: 2.20000000000000e-11
+  - equation: NO3 + M => HNO3 + XNO2 + M
+    note: ' [Converted to Three-Body to preserve catalyst CSL]'
+    order: 2
+    type: three-body
+    efficiencies: {CSL: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 2.2000e-11
+      b: 0.0
+      Ea: 0.0
+# None: OL2 + NO3 = OLN
+# Original Rate Expression: ARR2(2.0e-12, 2923.0, TEMP)
+# Expanded Rate Expression: ARR2(2.0e-12, 2923.0, T)
+  - equation: OL2 + NO3 => OLN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.0000e-12
+      b: 0.0
+      Ea: 2923.0
+# None: OLT + NO3 = OLN
+# Original Rate Expression: ARR2(1.0e-11, 1895.0, TEMP)
+# Expanded Rate Expression: ARR2(1.0e-11, 1895.0, T)
+  - equation: OLT + NO3 => OLN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.0000e-11
+      b: 0.0
+      Ea: 1895.0
+# None: OLI + NO3 = OLN
+# Original Rate Expression: ARR2(3.23e-11, 975.0, TEMP)
+# Expanded Rate Expression: ARR2(3.23e-11, 975.0, T)
+  - equation: OLI + NO3 => OLN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.2300e-11
+      b: 0.0
+      Ea: 975.0
+# None: ISO + NO3 = OLN
+# Original Rate Expression: 5.81e-13
+# Expanded Rate Expression: 5.81000000000000e-13
+  - equation: ISO + NO3 => OLN
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 5.8100e-13
+      b: 0.0
+      Ea: 0.0
+# None: OL2 + O3 = HCHO + 0.42 CO + 0.4 ORA1 + 0.12 HO2
+# Original Rate Expression: ARR2(1.2e-14, 2633.0, TEMP)
+# Expanded Rate Expression: ARR2(1.2e-14, 2633.0, T)
+  - equation: OL2 + O3 => HCHO + 0.42 CO + 0.4 ORA1 + 0.12 HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.2000e-14
+      b: 0.0
+      Ea: 2633.0
+# None: OLT + O3 = 0.53 HCHO + 0.5 ALD + 0.33 CO + 0.2 ORA1 + 0.2 ORA2 + 0.23 HO2 + 0.22 MO2 + 0.1 OH + 0.06 CH4
+# Original Rate Expression: ARR2(1.32e-14, 2105.0, TEMP)
+# Expanded Rate Expression: ARR2(1.32e-14, 2105.0, T)
+  - equation: OLT + O3 => 0.53 HCHO + 0.5 ALD + 0.33 CO + 0.2 ORA1 + 0.2 ORA2 + 0.23 HO2 + 0.22 MO2 + 0.1 OH + 0.06 CH4
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.3200e-14
+      b: 0.0
+      Ea: 2105.0
+# None: OLI + O3 = 0.18 HCHO + 0.72 ALD + 0.1 KET + 0.23 CO + 0.06 ORA1 + 0.29 ORA2 + 0.09 CH4 + 0.26 HO2 + 0.31 MO2 + 0.14 OH
+# Original Rate Expression: ARR2(7.29e-15, 1136.0, TEMP)
+# Expanded Rate Expression: ARR2(7.29e-15, 1136.0, T)
+  - equation: OLI + O3 => 0.18 HCHO + 0.72 ALD + 0.1 KET + 0.23 CO + 0.06 ORA1 + 0.29 ORA2 + 0.09 CH4 + 0.26 HO2 + 0.31 MO2 + 0.14 OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.2900e-15
+      b: 0.0
+      Ea: 1136.0
+# None: ISO + O3 = 0.53 HCHO + 0.5 ALD + 0.33 CO + 0.2 ORA1 + 0.2 ORA2 + 0.23 HO2 + 0.22 MO2 + 0.1 OH
+# Original Rate Expression: ARR2(1.23e-14, 2013.0, TEMP)
+# Expanded Rate Expression: ARR2(1.23e-14, 2013.0, T)
+  - equation: ISO + O3 => 0.53 HCHO + 0.5 ALD + 0.33 CO + 0.2 ORA1 + 0.2 ORA2 + 0.23 HO2 + 0.22 MO2 + 0.1 OH
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.2300e-14
+      b: 0.0
+      Ea: 2013.0
+# None: HO2 + MO2 = OP1
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + MO2 => OP1
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + ETHP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + ETHP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + HC3P = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + HC3P => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + HC5P = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + HC5P => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + HC8P = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + HC8P => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + OL2P = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + OL2P => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + OLTP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + OLTP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + OLIP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + OLIP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + KETP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + KETP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + ACO3 = PAA
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + ACO3 => PAA
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + TOLP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + TOLP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + XYLP = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + XYLP => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + TCO3 = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + TCO3 => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: HO2 + OLN = ONIT
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: HO2 + OLN => ONIT
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: 2 MO2 = 1.5 HCHO + HO2
+# Original Rate Expression: ARR2(1.9e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.9e-13, -220.0, T)
+  - equation: 2 MO2 => 1.5 HCHO + HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.9000e-13
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + ETHP = 0.75 HCHO + HO2 + 0.75 ALD
+# Original Rate Expression: ARR2(1.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-13, -220.0, T)
+  - equation: MO2 + ETHP => 0.75 HCHO + HO2 + 0.75 ALD
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + HC3P = 0.75 HCHO + HO2 + 0.15 ALD + 0.6 KET
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: MO2 + HC3P => 0.75 HCHO + HO2 + 0.15 ALD + 0.6 KET
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + HC5P = 0.77 HCHO + HO2 + 0.41 ALD + 0.75 KET
+# Original Rate Expression: ARR2(3.4e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.4e-14, -220.0, T)
+  - equation: MO2 + HC5P => 0.77 HCHO + HO2 + 0.41 ALD + 0.75 KET
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.4000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + HC8P = 0.8 HCHO + HO2 + 0.46 ALD + 1.39 KET
+# Original Rate Expression: ARR2(2.9e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(2.9e-14, -220.0, T)
+  - equation: MO2 + HC8P => 0.8 HCHO + HO2 + 0.46 ALD + 1.39 KET
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.9000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + OL2P = 1.55 HCHO + HO2 + 0.35 ALD
+# Original Rate Expression: ARR2(1.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-13, -220.0, T)
+  - equation: MO2 + OL2P => 1.55 HCHO + HO2 + 0.35 ALD
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + OLTP = 1.25 HCHO + HO2 + 0.75 ALD
+# Original Rate Expression: ARR2(1.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.4e-13, -220.0, T)
+  - equation: MO2 + OLTP => 1.25 HCHO + HO2 + 0.75 ALD
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + OLIP = 0.89 HCHO + HO2 + 0.725 ALD + 0.55 KET
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: MO2 + OLIP => 0.89 HCHO + HO2 + 0.725 ALD + 0.55 KET
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + KETP = 0.75 HCHO + HO2 + 0.75 MGLY
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: MO2 + KETP => 0.75 HCHO + HO2 + 0.75 MGLY
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + ACO3 = HCHO + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
+# Original Rate Expression: ARR2(9.6e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(9.6e-13, -220.0, T)
+  - equation: ACO3 + M => HCHO + 0.5 HO2 + 0.5 ORA2 + M
+    note: ' [Converted to Three-Body to preserve catalyst MO2]'
+    order: 2
+    type: three-body
+    efficiencies: {MO2: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 9.6000e-13
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + TOLP = HCHO + 2 HO2 + 0.17 MGLY + 0.16 GLY + 0.7 DCB
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: MO2 + TOLP => HCHO + 2 HO2 + 0.17 MGLY + 0.16 GLY + 0.7 DCB
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + XYLP = HCHO + 2 HO2 + 0.45 MGLY + 0.806 DCB
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: MO2 + XYLP => HCHO + 2 HO2 + 0.45 MGLY + 0.806 DCB
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + TCO3 = 0.5 HCHO + 0.5 ORA2 + 0.445 GLY + 0.055 MGLY + 0.025 ACO3 + 0.475 CO + 0.46 HO2 + XO2
+# Original Rate Expression: ARR2(9.6e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(9.6e-13, -220.0, T)
+  - equation: MO2 + TCO3 => 0.5 HCHO + 0.5 ORA2 + 0.445 GLY + 0.055 MGLY + 0.025 ACO3 + 0.475 CO + 0.46 HO2 + XO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 9.6000e-13
+      b: 0.0
+      Ea: -220.0
+# None: ETHP + ACO3 = ALD + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
+# Original Rate Expression: ARR2(3.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.4e-13, -220.0, T)
+  - equation: ETHP + ACO3 => ALD + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: HC3P + ACO3 = 0.2 ALD + 0.8 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(1.0e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.0e-13, -220.0, T)
+  - equation: HC3P + ACO3 => 0.2 ALD + 0.8 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.0000e-13
+      b: 0.0
+      Ea: -220.0
+# None: HC5P + ACO3 = 0.14 ALD + 0.86 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(8.4e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(8.4e-14, -220.0, T)
+  - equation: HC5P + ACO3 => 0.14 ALD + 0.86 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 8.4000e-14
+      b: 0.0
+      Ea: -220.0
+# None: HC8P + ACO3 = 0.1 ALD + 0.9 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(7.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(7.2e-14, -220.0, T)
+  - equation: HC8P + ACO3 => 0.1 ALD + 0.9 KET + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: OL2P + ACO3 = 0.8 HCHO + 0.6 ALD + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(3.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.4e-13, -220.0, T)
+  - equation: OL2P + ACO3 => 0.8 HCHO + 0.6 ALD + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: OLTP + ACO3 = ALD + 0.5 HCHO + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(3.4e-13, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.4e-13, -220.0, T)
+  - equation: OLTP + ACO3 => ALD + 0.5 HCHO + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.4000e-13
+      b: 0.0
+      Ea: -220.0
+# None: OLIP + ACO3 = 0.725 ALD + 0.55 KET + 0.14 HCHO + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: OLIP + ACO3 => 0.725 ALD + 0.55 KET + 0.14 HCHO + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: KETP + ACO3 = MGLY + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: KETP + ACO3 => MGLY + 0.5 HO2 + 0.5 ORA2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: 2 ACO3 = 2 MO2
+# Original Rate Expression: ARR2(1.19e-12, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.19e-12, -220.0, T)
+  - equation: 2 ACO3 => 2 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.1900e-12
+      b: 0.0
+      Ea: -220.0
+# None: ACO3 + TOLP = 0.8 MGLY + 0.2 GLY + DCB + HO2 + MO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: ACO3 + TOLP => 0.8 MGLY + 0.2 GLY + DCB + HO2 + MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: ACO3 + XYLP = MO2 + MGLY + DCB + HO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: ACO3 + XYLP => MO2 + MGLY + DCB + HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: ACO3 + TCO3 = MO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.05 ACO3 + 0.95 CO + 2 XO2
+# Original Rate Expression: ARR2(1.19e-12, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.19e-12, -220.0, T)
+  - equation: TCO3 + M => MO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.95 CO + 2 XO2 + M
+    note: ' [Converted to Three-Body to preserve catalyst ACO3]'
+    order: 2
+    type: three-body
+    efficiencies: {ACO3: 1.0}
+    default-efficiency: 0.0
+    rate-constant:
+      A: 1.1900e-12
+      b: 0.0
+      Ea: -220.0
+# None: XO2 + HO2 = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: XO2 + HO2 => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: XO2 + MO2 = HCHO + HO2
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: XO2 + MO2 => HCHO + HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: XO2 + ACO3 = MO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: XO2 + ACO3 => MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: 2 XO2 = H2O
+# Original Rate Expression: ARR2(3.6e-16, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.6e-16, -220.0, T)
+  - equation: 2 XO2 => H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.6000e-16
+      b: 0.0
+      Ea: -220.0
+# None: XO2 + NO = NO2
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: XO2 + NO => NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: XNO2 + NO2 = ONIT
+# Original Rate Expression: ARR2(4.2e-12, -180.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-12, -180.0, T)
+  - equation: XNO2 + NO2 => ONIT
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-12
+      b: 0.0
+      Ea: -180.0
+# None: XNO2 + HO2 = OP2
+# Original Rate Expression: ARR2(7.7e-14, -1300.0, TEMP)
+# Expanded Rate Expression: ARR2(7.7e-14, -1300.0, T)
+  - equation: XNO2 + HO2 => OP2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 7.7000e-14
+      b: 0.0
+      Ea: -1300.0
+# None: XNO2 + MO2 = HCHO + HO2
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: XNO2 + MO2 => HCHO + HO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: XNO2 + ACO3 = MO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: XNO2 + ACO3 => MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: 2 XNO2 = H2O
+# Original Rate Expression: ARR2(3.6e-16, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.6e-16, -220.0, T)
+  - equation: 2 XNO2 => H2O
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.6000e-16
+      b: 0.0
+      Ea: -220.0
+# None: MO2 + OLN = 1.75 HCHO + 0.5 HO2 + ALD + NO2
+# Original Rate Expression: ARR2(1.7e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(1.7e-14, -220.0, T)
+  - equation: MO2 + OLN => 1.75 HCHO + 0.5 HO2 + ALD + NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 1.7000e-14
+      b: 0.0
+      Ea: -220.0
+# None: ACO3 + OLN = HCHO + ALD + 0.5 ORA2 + NO2 + 0.5 MO2
+# Original Rate Expression: ARR2(4.2e-14, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(4.2e-14, -220.0, T)
+  - equation: ACO3 + OLN => HCHO + ALD + 0.5 ORA2 + NO2 + 0.5 MO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.2000e-14
+      b: 0.0
+      Ea: -220.0
+# None: 2 OLN = 2 HCHO + 2 ALD + 2 NO2
+# Original Rate Expression: ARR2(3.6e-16, -220.0, TEMP)
+# Expanded Rate Expression: ARR2(3.6e-16, -220.0, T)
+  - equation: 2 OLN => 2 HCHO + 2 ALD + 2 NO2
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.6000e-16
+      b: 0.0
+      Ea: -220.0
