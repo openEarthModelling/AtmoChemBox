@@ -321,3 +321,13 @@ def test_aggregator_resolves_cbm4_atoms_include(tmp_path, recwarn):
     assert "#ATOMS" in kpp_content and "#ENDATOMS" in kpp_content
     assert "H {1 Hydrogen}" in kpp_content
     assert not [w for w in recwarn.list if "Included file not found" in str(w.message)]
+
+
+def test_spaced_directive_collapsed():
+    """CESM-exported mechanisms spell directives with a space (`# EQUATIONS `,
+    t1_mozcart.eqn line 8): the join lets the grammar's #KEYWORD terminal match."""
+    src = ("#DEFVAR\nX = IGNORE ;\n# EQUATIONS \n"
+           "{1} OH + CO = HO2 : usr9( temp, c_m, c_h2o ) ;\n")
+    out = wrf_preprocess(src)
+    assert "#EQUATIONS" in out
+    assert "# EQUATIONS" not in out

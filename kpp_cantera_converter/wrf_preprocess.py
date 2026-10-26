@@ -83,6 +83,9 @@ _D_NOTATION = re.compile(r"(?<=[0-9.])[dD](?=[+-]?[0-9])")
 # --- directives -------------------------------------------------------------------
 _DIRECTIVE_DROP = re.compile(r"^\s*#(WRFCONFORM|HESSIAN|STOICMAT)\b.*$", re.IGNORECASE | re.MULTILINE)
 _INTEGRATOR_ARG = re.compile(r"^(\s*#INTEGRATOR)\s+\S+/\S+", re.IGNORECASE | re.MULTILINE)
+# CESM-exported mechanisms spell directives with a space (`# EQUATIONS `,
+# t1_mozcart.eqn) — the grammar only knows the joined `#KEYWORD` form.
+_SPACED_DIRECTIVE = re.compile(r"^(\s*#)[ \t]+(?=[A-Za-z_])")
 
 # --- species compositions ---------------------------------------------------------
 _IGNORE_COMP = re.compile(r"=\s*IGNORE\s*\+[^;]+?;", re.IGNORECASE)
@@ -372,7 +375,7 @@ def wrf_preprocess(text: str) -> str:
     buf = ""
     for line in text.splitlines(keepends=True):
         if line.lstrip().startswith("#") and not buf.strip():
-            out.append(line)
+            out.append(_SPACED_DIRECTIVE.sub(r"\1", line))
             continue
         buf += line
         if ";" in line:
