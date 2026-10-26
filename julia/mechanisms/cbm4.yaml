@@ -125,114 +125,114 @@ species:
     thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
 reactions:
 # None: NO2 = NO + O
-# Original Rate Expression: j(pj_no2)
+# Original Rate Expression: j(Pj_no2)
 # Expanded Rate Expression: J_PJ_NO2
   - equation: NO2 => NO + O
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_no2
+      - name: Pj_no2
         scale: 1.0
 # None: O3 = O
-# Original Rate Expression: j(pj_o33p)
+# Original Rate Expression: j(Pj_o33p)
 # Expanded Rate Expression: J_PJ_O33P
   - equation: O3 => O
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_o33p
+      - name: Pj_o33p
         scale: 1.0
 # None: O3 = O1D_CB4
-# Original Rate Expression: j(pj_o31d)
+# Original Rate Expression: j(Pj_o31d)
 # Expanded Rate Expression: J_PJ_O31D
   - equation: O3 => O1D_CB4
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_o31d
+      - name: Pj_o31d
         scale: 1.0
 # None (Channel 1): NO3 = 0.89 NO2 + 0.89 O + 0.11 NO
-# Original Rate Expression: j(pj_no3o)+j(pj_no3o2)
+# Original Rate Expression: j(Pj_no3o)+j(Pj_no3o2)
 # Expanded Rate Expression: J_PJ_NO3O + J_PJ_NO3O2
   - equation: NO3 => 0.89 NO2 + 0.89 O + 0.11 NO
     duplicate: true
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_no3o
+      - name: Pj_no3o
         scale: 1.0
 # None (Channel 2): NO3 = 0.89 NO2 + 0.89 O + 0.11 NO
-# Original Rate Expression: j(pj_no3o)+j(pj_no3o2)
+# Original Rate Expression: j(Pj_no3o)+j(Pj_no3o2)
 # Expanded Rate Expression: J_PJ_NO3O + J_PJ_NO3O2
   - equation: NO3 => 0.89 NO2 + 0.89 O + 0.11 NO
     duplicate: true
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_no3o2
+      - name: Pj_no3o2
         scale: 1.0
 # None: HONO = HO + NO
-# Original Rate Expression: j(pj_hno2)
+# Original Rate Expression: j(Pj_hno2)
 # Expanded Rate Expression: J_PJ_HNO2
   - equation: HONO => HO + NO
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_hno2
+      - name: Pj_hno2
         scale: 1.0
 # None: H2O2 = 2 HO
-# Original Rate Expression: j(pj_h2o2)
+# Original Rate Expression: j(Pj_h2o2)
 # Expanded Rate Expression: J_PJ_H2O2
   - equation: H2O2 => 2 HO
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_h2o2
+      - name: Pj_h2o2
         scale: 1.0
 # None: HCHO = 2 HO2 + CO
-# Original Rate Expression: j(pj_ch2or)
+# Original Rate Expression: j(Pj_ch2or)
 # Expanded Rate Expression: J_PJ_CH2OR
   - equation: HCHO => 2 HO2 + CO
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_ch2or
+      - name: Pj_ch2or
         scale: 1.0
 # None: HCHO = CO
-# Original Rate Expression: j(pj_ch2om)
+# Original Rate Expression: j(Pj_ch2om)
 # Expanded Rate Expression: J_PJ_CH2OM
   - equation: HCHO => CO
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_ch2om
+      - name: Pj_ch2om
         scale: 1.0
 # None: ALD2 = HCHO + XO2 + CO + 2 HO2
-# Original Rate Expression: 4.6e-4*j(pj_no2)
+# Original Rate Expression: 4.6e-4*j(Pj_no2)
 # Expanded Rate Expression: 0.00046*J_PJ_NO2
   - equation: ALD2 => HCHO + XO2 + CO + 2 HO2
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_no2
+      - name: Pj_no2
         scale: 0.00046
 # None: OPEN = C2O3 + CO + HO2
-# Original Rate Expression: 9.04*j(pj_ch2or)
+# Original Rate Expression: 9.04*j(Pj_ch2or)
 # Expanded Rate Expression: 9.04*J_PJ_CH2OR
   - equation: OPEN => C2O3 + CO + HO2
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_ch2or
+      - name: Pj_ch2or
         scale: 9.04
 # None: MGLY = C2O3 + CO + HO2
-# Original Rate Expression: 9.64*j(pj_ch2or)
+# Original Rate Expression: 9.64*j(Pj_ch2or)
 # Expanded Rate Expression: 9.64*J_PJ_CH2OR
   - equation: MGLY => C2O3 + CO + HO2
     order: 1
     type: wrf-photolysis
     channels:
-      - name: pj_ch2or
+      - name: Pj_ch2or
         scale: 9.64
 # None: O + 2 M = O3
 # Original Rate Expression: 0.21*ARR2(1.4e+3, 1175.0,TEMP)
