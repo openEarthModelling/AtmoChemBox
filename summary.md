@@ -1,11 +1,12 @@
 # WRF-Chem 机制转换总结（summary）
 
-更新：2026-10-25。仓库：`kpp-cantera-converter_geoschem`（分支 `main`）。
+更新：2026-10-26（批量转换收官：30/30 全部完成，终态见 §7、批次日志见 §8）。仓库：
+`kpp-cantera-converter_geoschem`（分支 `main`）。
 
 ## 1. 状态总览
 
 30 个 WRF-Chem KPP 机制（`/home/zhangfan/Project/PAPER/wrf-chem-kpp/chem/KPP/`）已全部完成
-**可转换性评估**（逐机制详情见 `wrf-chem-kpp/CONVERSION_ANALYSIS.md`），其中 **6 个已完成端到端
+**可转换性评估**（逐机制详情见 `wrf-chem-kpp/CONVERSION_ANALYSIS.md`），其中首批 **6 个率先完成端到端
 转换并跑通盒式模拟**（转换率 100%，无占位符残留）：
 
 | 机制 | 物种 | 反应 | 转换 | 冻结 2 天盒式 | 4 天日变化盒式 |
@@ -17,8 +18,9 @@
 | mozart_mosaic_4bin_aq | 145 | 386 | ✓ | ✓ exit 0 | ✓ exit 0 |
 | saprc99_mosaic_4bin_vbs2 | 105 | 250 | ✓ | ✓ exit 0 | ✓ exit 0 |
 
-其余 24 个机制尚未转换（清单见 §7）；评估阶段识别的多数共性阻塞点（ARR2/ARR3 注册、`_dp`
-后缀、D-指数、`#WRFCONFORM`、TROE/FALL/EP 族自定义速率）已由本次工作实现，为后续批量转换铺平了道路。
+其余 24 个机制已于 2026-10-26 批量转换收官（30/30 全部转换，终态清单见 §7、批次日志见 §8）；
+评估阶段识别的共性阻塞点（ARR2/ARR3 注册、`_dp` 后缀、D-指数、`#WRFCONFORM`、TROE/FALL/EP
+族自定义速率）已全部实现并支撑了 Batch1–5 的批量转换。
 
 ## 2. 转换管线
 
@@ -144,26 +146,32 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 按各 .spc 有无逐机制显式化（cbm4 无 M/CH4/HCOOH 故无 AIR/CH4 键，cb05 保留小写本地背景）；
 修复前 racm/cbmz_bb 盒式轨迹的异戊二烯/乙烯等物种欠初始化，相应旧轨迹与图件作废。
 
-## 7. 尚未转换的 24 个机制
+## 7. 机制转换终态（2026-10-26：30/30 全部转换完成）
 
-> 2026-10-26 起批量转换推进：~~划线~~+✓ 的机制已完成端到端转换并跑通盒式模拟（逐批详情见 §8；Batch3 的 cbm4 已转换但盒式待驱动器通道大小写修复——Batch4 期间该通道问题以数据侧 CSV 别名列临时绕过，见 §8 Batch4）。Batch4 后累计 22/30 已转换（21 个跑通盒式），剩 8 个：racmpm、racmsorg、racmsorg_aqchem、racm_esrlsorg_aqchem、racm_soa_vbs_aqchem、radm2sorg、mozcart、gocartracm。
+> **30/30 已全部完成转换并提交**（`julia/mechanisms/` 下 30 个 YAML 一一核对在位）。逐机制
+> 状态与 §8 批次日志指针如下。盒式/定标口径见 §8 序与 §8 Batch5 判定（frozen-noon 烟雾盒 +
+> O3 中位比 ~1.000 定标，**不是机制验证**）。总账：21/30 跑通盒式；15/30 留有批次日志内的
+> O3 定标记录（全部恰 1.000）；8/30 已转换待盒式（收官批转换、未跑）；cbm4 为唯一 ✗——
+> 已转换但盒式中止（ARR2 方言缺陷，§8 Batch5），待 wrf.py 逐族方言检测修复后重转。
 
-| 家族 | 机制 | 备注（评估要点） |
-| --- | --- | --- |
-| cbm4 | ~~cbm4~~（已转换：37 种 / 82 反；盒式未跑通——pj_*/Pj_* 大小写，见 §8 Batch3） | 原列出的写出口（`{+O2+M}` 胶括号、负 PAR 系数）均已补齐；其 eqn 光解通道为小写 pj_*（30 机制唯一），J 表键为 Pj_*（9 通道 J 值全部在表） |
-| cb05 | ~~cb05_sorg_aq~~（✓已转换：102 种 / 191 反）、~~cb05_sorg_vbs_aq~~（✓已转换：110 种 / 198 反） | ARR2×81 + TROE/FALL/EP 均已注册；R2 的 `0.21*C_M*C_M*ARR`（AIR 二次型）转换后盒式全程物理 |
-| cbmz | ~~cbmz_mosaic~~（✓已转换：71 种 / 143 反） | 与 cbmz_bb 同族（peroxy/ARR3MS/TROEMS 均已实现），预期顺利 |
-| CRI | ~~crimech~~（✓已转换：237 种 / 641 反）、~~cri_mosaic_4bin_aq~~（✓已转换：238 种 / 642 反）、~~cri_mosaic_8bin_aq~~（✓已转换：238 种 / 642 反） | 大机制；eqn 光解通道 pj_ch2or/Pj_ch2or 混用大小写，本批以 CSV 别名列数据侧绕过（见 §8 Batch4） |
-| RACM 核心 | ~~racm_mim~~（✓已转换：85 种 / 250 反）、racmpm | 与 racm 同构（k46 等已实现） |
-| RACM sorg | racmsorg、racmsorg_aqchem、~~racm_esrlsorg~~（✓已转换：85 种 / 247 反）、racm_esrlsorg_aqchem | 同上 |
-| RACM SOA/VBS | ~~racm_soa_vbs~~（✓已转换：95 种 / 259 反）、_aqchem、~~_het~~（✓已转换：102 种 / 282 反） | _het 含非均相项——已转换并跑通盒式（见 §8 Batch4） |
-| RADM2 | ~~radm2~~（✓已转换：64 种 / 160 反）、radm2sorg | 与 racm 族同源 |
-| MOZART | ~~mozart~~（✓已转换：86 种 / 196 反）、mozcart、~~t1_mozcart~~（✓已转换：148 种 / 345 反） | usr 族/Keff 已实现 |
-| SAPRC99 | ~~saprc99~~（✓已转换：91 种 / 230 反）、~~saprc99_mosaic_8bin_vbs2_aq~~（✓已转换：103 种 / 256 反） | 既往"saprc 系自由基失控"警示未复现：Batch4 两机制盒式 OH 6.1–6.2e6、HO2 6.6e8 均在带内（见 §8 Batch4） |
-| 其他 | gocartracm | 与 racm 同构 |
+| 家族 | 机制（全部划线 = 已转换并提交；指针 = 状态出处） |
+| --- | --- |
+| 首批（§1） | ~~nmhc9~~、~~cbmz_bb~~、~~racm~~、~~mozart_mosaic_4bin~~、~~mozart_mosaic_4bin_aq~~、~~saprc99_mosaic_4bin_vbs2~~ — ✓ 冻结+日变化双跑通（§1 表） |
+| cbm4 | ~~cbm4~~（37 种 / 82 反）— ✗ 盒式中止：ARR2 方言缺陷（转换 §8 Batch3；复跑失败与根因、/tmp 诊断 §8 Batch5） |
+| cb05 | ~~cb05_sorg_aq~~（102 种 / 191 反）、~~cb05_sorg_vbs_aq~~（110 种 / 198 反）— ✓+定标（§8 Batch3） |
+| cbmz | ~~cbmz_mosaic~~（71 种 / 143 反）— ✓+定标（§8 Batch2） |
+| CRI | ~~crimech~~（237 种 / 641 反）、~~cri_mosaic_4bin_aq~~（238 种 / 642 反）、~~cri_mosaic_8bin_aq~~（238 种 / 642 反，与 4bin 字节同源）— ✓ 盒式（§8 Batch4）+ 定标 O3 1.000（§8 Batch5） |
+| RACM 核心 | ~~racm_mim~~（85 种 / 250 反）— ✓+定标（§8 Batch1）；~~racmpm~~（78 种 / 240 反，提交 501943f）— 待盒式 |
+| RACM sorg | ~~racm_esrlsorg~~（85 种 / 247 反）— ✓+定标（§8 Batch1）；~~racmsorg~~（78 种 / 240 反，7023b9b）、~~racmsorg_aqchem~~（78 种 / 240 反，bff46fa）、~~racm_esrlsorg_aqchem~~（85 种 / 247 反，e3d39df）— 待盒式 |
+| RACM SOA/VBS | ~~racm_soa_vbs~~（95 种 / 261 反，终版 1794ad8）、~~racm_soa_vbs_het~~（102 种 / 285 反，e8326df）— ✓+定标（首转 §8 Batch4；终版重转+复跑+定标 §8 Batch5）；~~racm_soa_vbs_aqchem~~（95 种 / 261 反，879b419，与 racm_soa_vbs 字节孪生）— 待盒式 |
+| RADM2 | ~~radm2~~（64 种 / 160 反）— ✓+定标（§8 Batch2）；~~radm2sorg~~（64 种 / 160 反，83171c7）— 待盒式 |
+| MOZART | ~~mozart~~（86 种 / 196 反）— ✓+定标（§8 Batch2）；~~mozcart~~（86 种 / 196 反，8c6779e）— 待盒式；~~t1_mozcart~~（148 种 / 345 反）— ✓+定标（§8 Batch4） |
+| SAPRC99 | ~~saprc99~~（91 种 / 230 反）、~~saprc99_mosaic_8bin_vbs2_aq~~（103 种 / 256 反）— ✓+定标（§8 Batch4） |
+| 其他 | ~~gocartracm~~（78 种 / 240 反，da00ecd）— 待盒式 |
 
-批量转换前建议：① 先定位 saprc 失控根因（它代表性最广的未决风险）；② cbm4/cb05 的少量
-写出端缺口（负系数、碰撞体胶括号）补齐后，RACM/RADM2/cb05 族可成批推进。
+收官旗标（详见 §8 Batch5）：① cbm4 待 wrf.py ARR2 逐族方言检测修复后重转，且重转之外还需
+进一步转换器工作（符号修正后 O3 仍被消灭）；② cb05/radm2/crimech 的负 Ea 行方言归属未判定
+（最深 -2300 / -3180 / -6830.6 K）；③ 上表标注待盒式的 8 个机制尚无烟雾盒记录。
 
 ## 8. 批量转换日志（batch log）
 
@@ -288,3 +296,97 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 - **>5× 警告（仅记录在案，按批次口径不做修复，H2 逐字）**：① saprc99 ho2 = 30.785（审计净 -1.296e4 vs 轨迹 +1.409e2 molec cm⁻³ s⁻¹，符号翻转）；② saprc99_mosaic_8bin_vbs2_aq no2 = 21.357（2.751e5 vs 2.932e3）、ho2 = 336.026（7.418e4 vs 2.014e2）；③ t1_mozcart ho2 = -293.193（3.289e5 vs -1.075e3，符号翻转）。观察性解读（非结论）：与 Batch2/3 同病——净速率是 NO↔NO2/N2O5/PAN 与 HO2↔RO2/NO/NO3 巨型快循环相消后的残差，端点均值×冻结 298 K 重算对残差敏感；同机制 NO/NO2 行本身仍在 0.76–1.79。**frozen-noon 盒式运行只是场景烟雾测试，不构成机制验证**。
 - **零速率行/占位行口径（按批次要求明示）**：各机制 wrf-photolysis 行（23–104 行/机制）的 J 值来自冻结 TUV-x 场景表——是场景输入（WRF 宿主光解模块不在 KPP checkout 内），不是机制缺陷。**t1_mozcart 的 13 行 A=0 占位**（usr_HO2_aer / usr_N2O5_aer / usr_NO2_aer / usr_NO3_aer / usr_HONITR_aer / usr_ISOPNIT_aer×2 / usr_NC4CH2OH_aer / usr_NC4CHO_aer / usr_NTERPOOH_aer / usr_ONITR_aer / usr_TERPNIT_aer / usr_GLYOXAL_aer——非均相气溶胶摄取族）：宿主气溶胶场（aer_srf_area/aer_diam）不在气相 KPP checkout 内，转换器固化为 k=0 并把原表达式留在行注释中作为出处——**其速率是场景输入，不是机制缺陷**（radm2 rc_n2o5 同例），冻结纯气相盒中正确地零通量。saprc99（3 行：`M => M` R2O2 载体、ETOH/C3H8+OH）与 saprc99_mosaic_8bin_vbs2_aq（11 行：`M => DEN + M` 载体、ETOH/C3H8+OH、8 行 PCG→PSD2 载体）的 A=0 行是**源保真**——WRF .eqn 本就写 `0.0` / `ARR(0.0,...)`（催化剂簿记行与上游被机制作者置零的通道），非转换缺陷；CRI 三件套的 `Troe: {A: 0.0,...}` 是 F 曲线 α=0（F≡1 的 Lindemann 退化），不是速率行。另：saprc99_mosaic_8bin_vbs2_aq 的 M_eff_* 载体列恒 0（隐藏催化剂代数载体，u0 显式清零后无幻影注入）；racm_soa_vbs(_het) 的 CVBSOA1–4 全程 0——气相 .eqn 本无 CVBSOA 生成反应（SOA 生成在宿主气溶胶模块），仅 3 行 HO 级联 CVBSOA4→3→2→1，非转换丢失；racm_soa_vbs_het 轨迹与 racm_soa_vbs 逐列全同——非均相项在纯气相冻结盒（无气溶胶场景输入）中不产生通量，本次未被锻炼，其转换正确性由注册表单测覆盖。
 - **其他显著警告**：① racm_soa_vbs 转换期 8 条 'Unknown GEOS-Chem rate function'（EXP×6、k45、k57）落 SymPy 分析后全部归类成功（无害）；② RACM 双机制自由基名 HO（汇总表直读 HO 1.11e7、HO2 5.74e8，1e5–1e9 带内）；其余机制名 OH（6.1–12e6，带内）；③ racm 双机制与 t1_mozcart 的 ISOP 残值 ±1e-8 及以下 = 零初值/全耗尽求解噪声（t1_mozcart 初值 4.93e10 于 24 h 内耗尽）；④ t1_mozcart O3 24 h 峰 1.03e12、终值 7.30e11（1e11–1e13 带内；lowering 期 '1 mechanism species eliminated by structural simplification' 为驱动器常规提示）；⑤ crimech/cri_mosaic_4bin_aq 首跑失败日志已被重跑覆盖，失败原文以批次 JSON 归档；⑥ sacct 在本集群禁用，盒式成功由 retcode 断言（wrf_box.jl:419）+ states written 终行 + 零错误行推断；⑦ 定标比率是观察性诊断，不是机制验证。
+
+### Batch5（2026-10-26 晚，收官批）— Pj_* 通道归一 / CRI 定标补齐 / racm_soa_vbs 族终版 / cbm4 复跑
+
+收官批把总数推到 **30/30 全部转换完成并提交**（`julia/mechanisms/` 30 个 YAML 一一核对在位）：
+光解通道大小写在转换器侧归一为 Pj_*、CRI 三件套定标补齐、racm_soa_vbs 族终版重转并复跑定标、
+cbm4 重转后复跑（失败，根因确诊，见下）。执行窗口 21:17–21:37，严格单 srun 串行（任一时刻
+队内仅本人一个作业）；收官曾因 node01 被外部长期作业（非本项目）占满可调度内存而中断，恢复
+后以 --mem=2G 续跑完成（见本批运行口径条）。
+
+| 机制 | 物种 | 反应 | 盒式（2 天 frozen-noon rodas5p） | O3 | NO | NO2 | HO2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| racm_soa_vbs（终版） | 95 | 261 | ✓ 干净跑完（srun 2978；lowering 45.4 s 峰值 1.29 GiB，求解 13.2 s，终行 states written，无 wrf_box 错误行） | 1.000 | 0.318 | 0.211 | -20.238 |
+| racm_soa_vbs_het（终版） | 102 | 285 | ✓ 干净跑完（srun 2981；lowering 42.7 s 峰值 1.37 GiB，求解 10.2 s） | 1.000 | 0.314 | 0.211 | -20.216 |
+| crimech（重转后补定标） | 237 | 641 | ✓（盒式见 §8 Batch4；本批补定标） | 1.000 | 0.967 | 0.010 | 0.818 |
+| cri_mosaic_4bin_aq（同） | 238 | 642 | ✓（同上） | 1.000 | 0.968 | 0.010 | 0.819 |
+| cri_mosaic_8bin_aq（同） | 238 | 642 | ✓（同上；与此前 20:25 成功定标逐字复现） | 1.000 | 0.968 | 0.010 | 0.819 |
+| cbm4（重转后复跑） | 37 | 82 | ✗ srun 2974：34.1 s lowering（峰值 1.31 GiB，37 种 / 82 反加载正常）后 t=1.76 s 步长塌缩 → `ERROR: wrf_box: solve failed: Unstable`，exit 1（julia/output/cbm4/run.log；根因见下） | — | — | — | — |
+
+- **判定与验收口径（明示）**：本批验收标准 = frozen-noon 2 天烟雾盒跑通 + 定标主导奇氧行 O3
+  的 H2 中位比 ≈1.000（`flux_audit.jl --calibrate <mech> box_states.csv O3,NO,NO2,HO2`，全程
+  48 h；定制速率行按模拟器单位 mol/m³ 喂入——H2 假设，模拟器实际约定）。五个可定标机制的
+  O3 中位比全部恰 1.000，批次通过。**明示：该验收只是场景烟雾测试 + 审计/轨迹一致性定标，
+  不是机制验证。** H1（错单位对照：定制行喂 molec/cm³）在全部五份审计中比率爆至 1e16–1e21，
+  如常排除。
+- **H2 比率（逐字：中位 d[X]/dt / 中位审计净 / 中位比 aud:obs，molec cm⁻³ s⁻¹）**：
+  racm_soa_vbs——O3 -6.762e+05 / -7.947e+05 / **1.000**；NO -5.398e+03 / -1.410e+03 / 0.318；
+  NO2 -2.926e+04 / -5.554e+03 / 0.211；HO2 +8.832e+01 / -4.139e+05 / -20.238
+  （julia/output/racm_soa_vbs/audit_calibrate.log）。racm_soa_vbs_het——O3 -6.762e+05 /
+  -7.946e+05 / **1.000**；NO -5.398e+03 / -1.437e+03 / 0.314；NO2 -2.926e+04 / -5.559e+03 /
+  0.211；HO2 +8.832e+01 / -4.140e+05 / -20.216（julia/output/racm_soa_vbs_het/
+  audit_calibrate.log）。CRI 三件套见表——crimech O3 -3.079e+06 / -3.109e+06 / 1.000；
+  NO 0.967–0.968、NO2 0.010、HO2 0.818–0.819；NO2 0.010 与此前已接受的 8bin 定标一致
+  （既存行为，非新异常）；三份 CRI 审计无非 O3 行超 |比率|>5（最大 0.968）。
+- **>5× 警告（仅记录在案，按批次口径不做修复）**：racm_soa_vbs HO2 = -20.238、
+  racm_soa_vbs_het HO2 = -20.216（两行审计净 -4.14e5 量级 vs 轨迹 +88，符号翻转）。既定
+  解读：快循环巨通量相消后、在端点平均浓度×冻结 298 K 重算下的残差——与 Batch2/3/4 的
+  HO2/NOx 行同病，不做机制级断言。
+- **cbm4 复跑失败根因（ARR2 双方言，确诊）**：WRF KPP 存在两个 ARR2 方言——stock
+  `chem/KPP/kpp/kpp-2.1/util/UserRateLaws.f90:17` 为 `ARR2 = A0*EXP(B0/TEMP)`，而
+  `WRF_conform/WRFUserRateLaws.f90:21` 为 `ARR2 = A0*EXP(-B0/TEMP)`。`wrf.py` 的
+  `_extract_arr2`（`kpp_cantera_converter/parsers/rate_registry/wrf.py:69-71`）只实现了
+  WRF_conform 约定（Ea=+B），但 `wrf-chem-kpp/.../mechanisms/cbm4/cbm4.eqn` 是 stock 方言
+  撰写的：18 行 ARR2 带负 B（最重为 PAN 热解 `ARR2(9.4e16,-14000)`（cbm4.eqn:52）、N2O5
+  -10897、PNA -10121、ROR -8000、NO+O3 -1370 等），全部以负 Ea 落进
+  `julia/mechanisms/cbm4.yaml`（已核对恰 18 行负 Ea、最深 -14000），运行时算成
+  exp(+|Ea|/T)（k 高达 ~4e26 s⁻¹），rodas5p 在 t=1.76 s 步长塌缩中止。`/tmp/cbm4_diag/`
+  诊断（仅 /tmp，未触碰任何跟踪文件）：只翻转这 18 行 Ea 符号（翻前逐一核对 Ea==B）后，
+  同一盒式脚本稳定积分到 48 h（求解 5.6 s）并写 states；但符号修正后的化学仍把 O3 消灭
+  （9.851e+11 → 8.206e-15 @ 24 h）、HO2 积累到 6.75e+10——**cbm4 在 ARR2 符号修复之外
+  还需转换器进一步工作才科学可用**。对照：RACM 族是 WRF_conform 方言，其负 B 行是真实的
+  小负 Ea 速率（最深约 -3.2e3 K，已核对），且由 racm_soa_vbs 终版的物理轨迹（HO ~7.5e6
+  molec/cm³，见下）实证。**后续旗标**：cb05/radm2/crimech 亦带负 Ea 行（已核对最深各为
+  -2300 / -3180 / -6830.6 K），方言归属未在本任务内判定；重转 cbm4 前应先在 wrf.py 落地
+  逐族（或逐机制）ARR2 方言检测。
+- **racm_soa_vbs 终版盒式读数（molec/cm³，初值 → 24 h → 48 h）**：O3 9.851e+11 → 1.945e+12
+  → 1.763e+12（1e11–1e13 接受带内）；NO 1.231e+10 → 6.147e+08 → 4.078e+08；NO2 4.926e+10
+  → 3.103e+09 → 1.901e+09；HO 0 → 7.663e+06 → 7.472e+06（RACM 氢氧自由基拼写为 HO）；
+  HO2 0 → 7.745e+08 → 7.610e+08；HCHO 2.463e+10 → 2.522e+10 → 2.117e+10；H2O2 2.463e+10
+  → 1.118e+11 → 1.316e+11；PAN 0 → 5.306e+09 → 2.523e+09；ISOP 全程数值零（-3.4e-10，
+  无 ISOP 排放，预期）。racm_soa_vbs_het 轨迹与 racm_soa_vbs 逐列相对偏差至多 7.7e-6——
+  非均相/氯块在无气溶胶场景输入、氯初值为零的清洁盒中贡献可忽略（预期而非缺陷，转换正确性
+  由注册表单测覆盖）；氯通道 Pj_cl2/Pj_clno2/Pj_hocl 在 YAML 与光解表均在位、Pj_fmcl 的 J
+  确认为 0.000000e+00（映射已记档）、k63 wrf-chem-act 行在位。
+- **终版与 Batch4 计数差异**：终版 YAML 为 racm_soa_vbs 261 / racm_soa_vbs_het 285 反应
+  （Batch4 首转为 259 / 282）——终版补入 k45/k57/k63（及仅 _het 有的 k268）注册所致；以
+  提交的 YAML 为准（两机制均干净加载并跑通）。
+- **本批已落地的转换器/注册表/审计器工作（提交号，均已核对在 main）**：① 收官三连转换提交
+  racm_soa_vbs `1794ad8`、racm_soa_vbs_het `e8326df`、racm_soa_vbs_aqchem `879b419`（与
+  racm_soa_vbs 字节孪生，cmp 零差）；② 光解通道大小写转换器侧归一 Pj_*（`dde4aac`）+
+  cbm4/crimech/cri_mosaic_4bin_aq/cri_mosaic_8bin_aq 重转（`f7d859c`、`8252784`、`00519c6`、
+  `fe5e4d6`）+ 括号行测试期望更新（`4f72575`）；③ racm_soa_vbs 族精确注册：k268 定 Fc Troe
+  （`1712410`；仅存在于 _het）、k45 usr5 等价 EP2（`957b9c2`）、WrfChemAct 化学活化速率类
+  （`ca55a66`）与 k57/k63 注册（`8133d1d`）。诚实点：化学活化实现的肢是 k0'/(1+Pr')·F(Pr')
+  **无 ×M 因子**（源 Fortran 战胜早先草稿公式）；k268 指数为 (T/300)^-2 / (T/300)^-1
+  （canonical low-b/high-b = -2/-1）。④ flux_audit.jl 增补 TroeFalloff + LindemannFalloff
+  （+ 化学活化）求值分支（`5a8c4cc`），与运行时求值器核对相等——CRI 三件套定标由此补齐。
+  ⑤ 再生的 photolysis_j.csv 保留三对大小写互异通道（Pj_O2/Pj_o2、Pj_PAN/Pj_pan、
+  Pj_N2O5/Pj_n2o5）——是不同 WRF 机制里字面不同的名字，已在生成器记档。⑥
+  cri_mosaic_8bin_aq 与 cri_mosaic_4bin_aq 在本 checkout 语义等同（YAML 字节相同，cmp
+  零差）——名义 4/8 bin 之别在源里不存在。⑦ 宿主供给 k=0 占位行记档（场景输入，非缺陷）：
+  rc_n2o5（radm2 N2O5 水解，RH 依赖闭式记录在出处）、rtdat_ae_so2（cb05_sorg_vbs_aq 的
+  SO2→SULF，依赖气溶胶表面积）、t1_mozcart 的 usr_*_aer 摄取占位（Batch4）。
+- **CRI 重转后既有轨迹的有效性（已核验）**：`8252784`/`00519c6`/`fe5e4d6` 各只改对应 YAML
+  4 行——光解通道名 token（pj_ch2or→Pj_ch2or），系数与其余内容不动；三份 box_states.csv
+  时间戳（17:41:40 / 17:42:31 / 17:51:28）均在重转（18:17）之前，但驱动器按 CSV 表头精确
+  token 匹配，旧光解表带别名双列（96 行逐行字节相同），且 scripts/tuv_photolysis.py 把两种
+  拼写映射到同一 TUV-x 反应——旧 token 消费的 J 值与新 token 完全相同，故既有轨迹对现行
+  YAML 仍是有效证据；本批三份 CRI 定标即基于这些轨迹复算并通过。
+- **运行口径与偏差**：配方值 --mem=8G（盒式）/ 4G（定标）在 node01 被外部作业占满内存
+  （~242 G / 250 G 被占，仅 ~2.2 GB 可调度）时永远 PENDING（21:12 前驱尝试即如此夭折）——
+  本批一律降为 `--mem=2G`（实测峰值 RSS 1.27–1.4 GiB，2G 足够），每个作业即刻起跑；除
+  --mem 外全按配方（rodas5p、2 天、frozen；定标目标 O3,NO,NO2,HO2）。任一时刻队内仅本人
+  一个 srun；外部作业（含另一项目的 bash 作业）一律未触碰；本批无转换、无 git 变更（收官
+  docs 提交除外）。
