@@ -388,7 +388,12 @@ def wrf_preprocess(text: str) -> str:
     out: list[str] = []
     buf = ""
     for line in text.splitlines(keepends=True):
-        if line.lstrip().startswith("#") and not buf.strip():
+        stripped = line.lstrip()
+        # '#' directive lines and CESM '//' comment-only lines (t1_mozcart's
+        # tag header) must not fill the statement buffer: with them buffered,
+        # a following '# EQUATIONS' merges into the blob and its directive
+        # fix never fires. The grammar ignores // comment lines at top level.
+        if (stripped.startswith("#") or stripped.startswith("//")) and not buf.strip():
             out.append(_SPACED_DIRECTIVE.sub(r"\1", line))
             continue
         buf += line

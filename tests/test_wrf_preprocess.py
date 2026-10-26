@@ -394,3 +394,17 @@ def test_saprc99_o_formation_order3_in_air_pin():
     assert cfg[0]["params"]["A"] == pytest.approx(0.20946 * 5.68e-34 * 300.0 ** 2.8)
     assert cfg[0]["params"]["b"] == pytest.approx(-2.8)
     assert cfg[0]["params"]["Ea_R"] == 0.0
+
+
+def test_slash_comment_lines_do_not_trap_directives():
+    """t1_mozcart's CESM tag header (`// Tag created ...` lines) precedes the
+    `# EQUATIONS ` directive: comment-only lines must not fill the statement
+    buffer, or the directive merges into the blob and the '#' guard misses it
+    (the grammar ignores // comment lines at top level)."""
+    src = ("// Tag created from branch : T1mozcart\n"
+           "// Comments for this tag follow:\n"
+           "# EQUATIONS \n"
+           "{1} OH + CO = HO2 : usr9( temp, c_m, c_h2o ) ;\n")
+    out = wrf_preprocess(src)
+    assert "#EQUATIONS" in out and "# EQUATIONS" not in out
+    assert "// Tag created from branch : T1mozcart" in out
