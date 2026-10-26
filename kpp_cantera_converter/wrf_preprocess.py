@@ -163,6 +163,13 @@ _PAREN_OR_CM = re.compile(r"[A-Za-z_]\w*\s*\(|[()]|\bC_M\b")
 # parser folds it as coef (``ARR2(a,b,TEMP)*0.21`` -> ``0.21*ARR2(a,b,TEMP)``).
 # ARR-family arguments are flat, so the pattern never crosses a nested call.
 _TRAILING_COEF = re.compile(r"([A-Za-z_]\w*\([^()]*\))\s*\*\s*([0-9][0-9.eE+-]*)")
+# CESM "*_M" label family (t1_mozcart): rates whose Fortran body ends in /C_M
+# (usr_HO2NO2_M/usr_PAN_M/usr_PBZNIT_M/usr_N2O5_M: "if M is included in
+# reactants, must divide TROEE function by [M]") and the two explicit forms
+# usr_MCO3_NO2/usr_MPAN_M. The row lists M as an explicit reactant precisely to
+# cancel that division — the net law carries no [M] factor of its own.
+_CESM_M_RATE = re.compile(r"\busr_[A-Za-z0-9]+_M\s*\(|\busr_MCO3_NO2\s*\(")
+_EQ_M_REACTANT = re.compile(r"\s*\+\s*M(?![A-Za-z0-9_])")
 
 
 def _depth0_cm_count(rate: str) -> int:
@@ -342,6 +349,8 @@ def _transform_statement(stmt: str) -> str:
     # grammar swallowed the comment as a SECOND function call and the row was
     # emitted as two duplicate channels, doubling the reaction's loss rate.
     rate = _BRACE_GROUP.sub(" ", rate)
+    if _CESM_M_RATE.search(rate):
+        eq = _EQ_M_REACTANT.sub("", eq)
     eq = _STOICH_ASTERISK.sub(" ", eq)
     eq, rate = _fix_annotated_third_bodies(eq, rate)
     eq = _ATTACHED_BRACE.sub("", eq)

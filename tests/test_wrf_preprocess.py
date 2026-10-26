@@ -357,3 +357,21 @@ def test_stray_paren_semicolon_dropped():
     assert out.count(";") == 1
     assert out.count(")") == 1
     assert "Keff(7.86e-15,1912.0,0.0,TEMP,nume,den,0.0019,0.0038)" in out
+
+
+def test_cesium_m_rate_row_m_reactant_cancelled():
+    """t1_mozcart's CESM '*_M' rows (`HO2NO2+M=HO2+NO2+M : usr_HO2NO2_M(temp,
+    c_m)`) divide the rate by [M] precisely because the row lists M as an
+    explicit reactant ("if M is included in reactants, must divide TROEE
+    function by [M]"): the products cancel to the bare law, so the equation
+    must lose its M tokens — otherwise the falloff's internal [M] AND the
+    mass action would both apply the air-density power."""
+    src = ("{0} X + hv = Y : j(Pj_x) ;\n"
+           "{102:7742} HO2NO2+M=HO2+NO2+M : usr_HO2NO2_M( temp, c_m ) ;\n"
+           "{197} MCO3+NO2+M=MPAN+M : usr_MCO3_NO2( temp, c_m ) ;\n")
+    out = wrf_preprocess(src)
+    assert "{102:7742} HO2NO2=HO2+NO2" in out
+    assert "usr_HO2NO2_M( TEMP, M )" in out
+    assert "{197} MCO3+NO2=MPAN" in out
+    # the non-_M usr row keeps its (M-free) equation untouched
+    assert "{0} X + hv = Y" in out
