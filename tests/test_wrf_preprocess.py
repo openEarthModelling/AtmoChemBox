@@ -375,3 +375,22 @@ def test_cesium_m_rate_row_m_reactant_cancelled():
     assert "{197} MCO3+NO2=MPAN" in out
     # the non-_M usr row keeps its (M-free) equation untouched
     assert "{0} X + hv = Y" in out
+
+
+def test_saprc99_o_formation_order3_in_air_pin():
+    """saprc99 rxn-2 O-formation (`O3P + M {O2+air} = O3 :
+    0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP)`): the explicit C_M adds a
+    SECOND air-density power on top of the row's M reactant, so the emitted
+    equation must be order-3 in M (`O3P + 2 M` after the dialect pass; the
+    transformer renders M as AIR) with the 0.20946 O2 fraction folded into A.
+    Pin: A = 0.20946*5.68e-34*300^2.8 = 1.0266e-27 as emitted in
+    julia/mechanisms/saprc99.yaml."""
+    out = wrf_preprocess(
+        "{2} O3P + M {O2+air} = O3 : "
+        "0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n")
+    cfg = _resolve_rate(out)
+    assert "2 M" in out
+    assert cfg[0]["type"] == "arrhenius"
+    assert cfg[0]["params"]["A"] == pytest.approx(0.20946 * 5.68e-34 * 300.0 ** 2.8)
+    assert cfg[0]["params"]["b"] == pytest.approx(-2.8)
+    assert cfg[0]["params"]["Ea_R"] == 0.0
