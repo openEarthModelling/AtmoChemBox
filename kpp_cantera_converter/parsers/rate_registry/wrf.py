@@ -352,6 +352,26 @@ def _extract_rtdat_ae_so2(args, raw_args=None, coef=1.0):
 
 
 # ---------------------------------------------------------------------------
+# rc_n2o5 (radm2/radm2sorg R44: N2O5 = 2 HNO3): the eqn rate is a BARE Fortran
+# variable, computed HOST-side each step in
+# chem/KPP/inc/radm2/kpp_mechd_ibu_radm2.inc (identical wiring in
+# inc/radm2sorg/kpp_mechd_ibu_radm2sorg.inc) and passed back into
+# Update_RCONST as an extra argument:
+#   rh = moist(i,k,j,P_QV) / qvs                      (clamped to [0, 1])
+#   rc_n2o5 = 1 / (3.6e4*exp(-(rh/0.28)**2.8) + 300)  [1/s]
+# — the RADM2 relative-humidity parameterization for N2O5 heterogeneous
+# hydrolysis on wet aerosol. It depends on the host humidity state, so no
+# closed form in (T, M) exists: registered as a fixed placeholder k = 0.0
+# (the equivalent of WRF's IAERORATE=0 switch). Supply the host formula as a
+# scenario input where N2O5 uptake matters.
+# ---------------------------------------------------------------------------
+
+def _extract_rc_n2o5(args, raw_args=None, coef=1.0):
+    """rc_n2o5: bare host-injected variable; fixed placeholder k = 0.0."""
+    return _arr(0.0, 0.0, 0.0)
+
+
+# ---------------------------------------------------------------------------
 # vbs_yield (mozart_mosaic_4bin_aq.def): Murphy-Pandis 2009 / Tsimpidi 2010 /
 # Ahmadov 2012 4-bin x 9-precursor yield tables, transcribed from the Fortran DATA
 # block. Callsites pass table-index VARIABLES (vbs_<prec>, vbs_c<star>); the
@@ -509,6 +529,9 @@ _ENTRIES = (
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
+    # radm2/radm2sorg local: same pattern — bare host-injected VARIABLE (N2O5
+    # heterogeneous hydrolysis, RH-dependent Fortran in kpp_mechd_ibu_*.inc)
+    ("RC_N2O5", (), _extract_rc_n2o5),
 )
 
 for _name, _arg_names, _extract in _ENTRIES:

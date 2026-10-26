@@ -270,6 +270,36 @@ class TestCb05SorgVbsAq:
 
 
 # ---------------------------------------------------------------------------
+# radm2/radm2sorg: bare host-injected rate variable
+# ---------------------------------------------------------------------------
+
+class TestRadm2RcN2O5:
+    def test_rc_n2o5_fixed_placeholder(self):
+        """R44 N2O5 = 2 HNO3: the rate is the bare Fortran variable rc_n2o5,
+        computed host-side in chem/KPP/inc/radm2/kpp_mechd_ibu_radm2.inc
+        (identical wiring in radm2sorg) as
+        rc_n2o5 = 1/(3.6e4*exp(-(rh/0.28)**2.8) + 300) [1/s]
+        with rh the clamped WRF saturation ratio, passed back into
+        Update_RCONST as an extra argument. RH-dependent heterogeneous
+        hydrolysis, so no closed form in (T, M) exists; the registry pins
+        fixed k = 0.0 (WRF IAERORATE=0 equivalent). Lookup goes through the
+        lowercase eqn spelling (case-insensitive registry fallback)."""
+        out = lookup_function("rc_n2o5", [])
+        assert out == {"cantera_type": "arrhenius", "A": 0.0, "b": 0.0, "Ea": 0.0}
+
+    def test_rc_n2o5_bare_rate_resolves(self):
+        """The bare-variable rate must resolve through resolve_geoschem_rate rather
+        than fall to the SymPy path (which emitted a pseudo-species RC_N2O5 on
+        both equation sides and a bogus A=1 row in the YAML)."""
+        from kpp_cantera_converter.parsers.rate_solver import RateEquationSolver
+
+        channels = RateEquationSolver().resolve_geoschem_rate("rc_n2o5")
+        assert channels == [
+            {"type": "arrhenius", "params": {"A": 0.0, "b": 0.0, "Ea_R": 0.0}}
+        ]
+
+
+# ---------------------------------------------------------------------------
 # registry mechanics
 # ---------------------------------------------------------------------------
 
