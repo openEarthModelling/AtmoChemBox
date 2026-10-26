@@ -135,6 +135,15 @@ python3 scripts/plot_wrf_box_diurnal_species.py      # 一个物种一张子图�
 主要提交（`main` 分支）：基线 14 提交（dc8bb33..ba5f799）+ 日变化 3 提交（0cfe289..9baf7a8）+
 绘图重构与 QA 入仓（85ff2d2..5d98c79）+ coef 战役（9f06e8c、c2f91bb、8d9cdf2）。
 
+更正（2026-10-26，X_INIT 物种名）：六个已转机制的 X_INIT 键逐一对 .spc 核对并更正——racm
+ISOP→ISO（racm 的 ISOP 是异戊二烯过氧自由基，修复前该盒式以零异戊二烯运行）、cbmz_bb
+ETH→C2H4、OLE→OLET+OLEI(0.2/0.1)、MeOH→CH3OH（修复前乙烯/烯烃/甲醇亦为零初值），
+mozart_mosaic_4bin(_aq) BENZ→BENZENE、HCHO→CH2O，saprc99_mosaic_4bin_vbs2
+ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除；为使全部 30 条 X_INIT
+运行时零丢弃，背景拆为 COMMON(AIR/H2O/O2)+URBAN(CH4/CO/O3/NO/NO2/H2O2/HNO3)，HCHO/HCOOH
+按各 .spc 有无逐机制显式化（cbm4 无 M/CH4/HCOOH 故无 AIR/CH4 键，cb05 保留小写本地背景）；
+修复前 racm/cbmz_bb 盒式轨迹的异戊二烯/乙烯等物种欠初始化，相应旧轨迹与图件作废。
+
 ## 7. 尚未转换的 24 个机制
 
 | 家族 | 机制 | 备注（评估要点） |

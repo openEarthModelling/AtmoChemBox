@@ -44,45 +44,75 @@ const H2O_MOLFRAC = 1.2e-2        # ≈ RH 40% at 298 K
 # reserves the M token for third bodies).
 const PPB = 1.0e-9
 const PPM = 1.0e-6
+# AIR/H2O/O2 are the only keys shared by every mechanism spc (AIR = the WRF
+# fixed total-air M renamed by the converter; O2 is a converter-added pool
+# species present in every converted YAML). CH4/CO/O3/NO/NO2/H2O2/HNO3 live in
+# X_INIT_URBAN because the cb05_* spc files are lowercase and cbm4 has no CH4.
+# HCHO/HCOOH are strictly per-mechanism: mozart* uses CH2O for formaldehyde,
+# and the RACM/RADM2 families plus cbm4/cb05 have no formic-acid species.
 const X_INIT_COMMON = Dict{String,Float64}(
     "AIR" => 1.0, "H2O" => H2O_MOLFRAC, "O2" => 0.209,
+)
+const X_INIT_URBAN = Dict{String,Float64}(
     "CH4" => 1.8 * PPM, "CO" => 150 * PPB, "O3" => 40 * PPB,
     "NO" => 0.5 * PPB, "NO2" => 2.0 * PPB, "H2O2" => 1.0 * PPB,
-    "HCHO" => 1.0 * PPB, "HNO3" => 0.5 * PPB, "HCOOH" => 0.2 * PPB,
+    "HNO3" => 0.5 * PPB,
 )
 const X_INIT = Dict{String,Dict{String,Float64}}(
-    "nmhc9" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "nmhc9" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB,
         "C2H4" => 0.5 * PPB, "C3H6" => 0.3 * PPB, "C4H10" => 0.5 * PPB,
-        "MeOH" => 1.0 * PPB, "ACET" => 1.0 * PPB, "MEK" => 0.3 * PPB)),
-    "cbmz_bb" => merge(X_INIT_COMMON, Dict{String,Float64}(
-        "ISOP" => 2.0 * PPB, "ETH" => 0.5 * PPB, "OLE" => 0.3 * PPB,
-        "PAR" => 20.0 * PPB, "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB,
-        "ALD2" => 0.5 * PPB, "HCHO" => 2.0 * PPB, "MeOH" => 1.0 * PPB)),
-    "racm" => merge(X_INIT_COMMON, Dict{String,Float64}(
-        "ISOP" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
+        "MeOH" => 1.0 * PPB, "ACET" => 1.0 * PPB, "MEK" => 0.3 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    # CBMZ names: ETH->C2H4; the OLE lump splits into OLET (terminal) + OLEI
+    # (internal) at the cbmz_mosaic 0.2/0.1 precedent (0.3 total); MeOH->CH3OH.
+    "cbmz_bb" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
+        "ISOP" => 2.0 * PPB, "C2H4" => 0.5 * PPB, "OLET" => 0.2 * PPB,
+        "OLEI" => 0.1 * PPB, "PAR" => 20.0 * PPB, "TOL" => 1.0 * PPB,
+        "XYL" => 0.7 * PPB, "ALD2" => 0.5 * PPB, "HCHO" => 2.0 * PPB,
+        "CH3OH" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    # RACM: the isoprene PARENT is ISO — ISOP in racm.spc is its peroxy radical
+    # (the box ran with zero isoprene before this fix); racm.spc has neither a
+    # methanol (old MEOH key, dropped) nor a formic-acid species.
+    "racm" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
+        "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB, "MEOH" => 1.0 * PPB)),
-    "mozart_mosaic_4bin" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    # MOZART-MOSAIC names: the aromatic slot is BENZENE (old BENZ key was
+    # dropped); formaldehyde is CH2O (no HCHO in the spc).
+    "mozart_mosaic_4bin" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB,
         "C2H4" => 0.5 * PPB, "C3H6" => 0.3 * PPB, "APIN" => 0.3 * PPB,
         "LIMON" => 0.1 * PPB, "MEK" => 0.3 * PPB, "CH3COCH3" => 1.0 * PPB,
-        "BIGENE" => 0.2 * PPB, "BENZ" => 0.3 * PPB, "TOLUENE" => 1.0 * PPB)),
-    "mozart_mosaic_4bin_aq" => Dict{String,Float64}(),   # falls back to common below
-    "saprc99_mosaic_4bin_vbs2" => merge(X_INIT_COMMON, Dict{String,Float64}(
-        "ISOPRENE" => 2.0 * PPB, "ETHENE" => 0.5 * PPB, "ALK1" => 5.0 * PPB,
-        "ALK2" => 2.0 * PPB, "ALK3" => 1.0 * PPB, "ALK4" => 0.5 * PPB,
+        "BIGENE" => 0.2 * PPB, "BENZENE" => 0.3 * PPB, "TOLUENE" => 1.0 * PPB,
+        "CH2O" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    # Explicit now: the old empty entry silently fell back to common+ISOP via
+    # the driver; restated with CH2O for the HCHO slot (no HCHO in the spc).
+    "mozart_mosaic_4bin_aq" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
+        "ISOP" => 2.0 * PPB, "CH2O" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    # SAPRC99: this checkout has C2H6/C3H8 explicit (no ALK1/ALK2 lumps) — the
+    # ethane/propane slots absorb the old ALK1/ALK2 magnitudes (5.0/2.0 ppb).
+    "saprc99_mosaic_4bin_vbs2" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
+        "ISOPRENE" => 2.0 * PPB, "ETHENE" => 0.5 * PPB, "C2H6" => 5.0 * PPB,
+        "C3H8" => 2.0 * PPB, "ALK3" => 1.0 * PPB, "ALK4" => 0.5 * PPB,
         "ALK5" => 0.2 * PPB, "OLE1" => 0.3 * PPB, "OLE2" => 0.2 * PPB,
         "ARO1" => 0.5 * PPB, "ARO2" => 0.3 * PPB, "TERP" => 0.2 * PPB,
-        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB)),
+        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB, "HCHO" => 1.0 * PPB,
+        "HCOOH" => 0.2 * PPB)),
 
-    # CB4 / CB05 lumped names (cb05_* species are lowercase — the uppercase
-    # X_INIT_COMMON keys would all be dropped, so restate the background locally).
-    "cbm4" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    # CB4 / CB05 lumped names. cb05_* species are lowercase, so the urban
+    # background is restated locally in matching case (uppercase X_INIT_URBAN
+    # keys would all be dropped); cb05 has no formic-acid species. cbm4's spc
+    # has no fixed-air M (collider braces only), no CH4 and no HCOOH, so its
+    # entry is fully explicit and carries no AIR/CH4/HCOOH key.
+    "cbm4" => Dict{String,Float64}(
+        "H2O" => H2O_MOLFRAC, "O2" => 0.209, "CO" => 150 * PPB, "O3" => 40 * PPB,
+        "NO" => 0.5 * PPB, "NO2" => 2.0 * PPB, "H2O2" => 1.0 * PPB,
+        "HNO3" => 0.5 * PPB,
         "ISOP" => 2.0 * PPB, "ETH" => 0.5 * PPB, "OLE" => 0.3 * PPB,
         "PAR" => 20.0 * PPB, "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB,
-        "ALD2" => 0.5 * PPB, "HCHO" => 2.0 * PPB)),
+        "ALD2" => 0.5 * PPB, "HCHO" => 2.0 * PPB),
     "cb05_sorg_aq" => merge(X_INIT_COMMON, Dict{String,Float64}(
         "co" => 150 * PPB, "o3" => 40 * PPB, "no" => 0.5 * PPB,
         "no2" => 2.0 * PPB, "h2o2" => 1.0 * PPB, "hno3" => 0.5 * PPB,
@@ -99,125 +129,132 @@ const X_INIT = Dict{String,Dict{String,Float64}}(
         "meoh" => 1.0 * PPB)),
 
     # CBMZ-VBS (WRF CBMZ names: C2H4/OLET/OLEI alkenes, CH3OH methanol).
-    "cbmz_mosaic" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "cbmz_mosaic" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H4" => 0.5 * PPB, "OLET" => 0.2 * PPB,
         "OLEI" => 0.1 * PPB, "PAR" => 20.0 * PPB, "TOL" => 1.0 * PPB,
         "XYL" => 0.7 * PPB, "ALD2" => 0.5 * PPB, "HCHO" => 2.0 * PPB,
-        "CH3OH" => 1.0 * PPB)),
+        "CH3OH" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
 
     # CRI-H2D+ explicit names (C5H8 isoprene, OXYL o-xylene, APINENE α-pinene).
-    "crimech" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "crimech" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB, "C2H4" => 0.5 * PPB,
         "C3H6" => 0.3 * PPB, "C5H8" => 2.0 * PPB, "BENZENE" => 0.3 * PPB,
         "TOLUENE" => 1.0 * PPB, "OXYL" => 0.7 * PPB, "CH3CHO" => 0.5 * PPB,
-        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB)),
-    "cri_mosaic_4bin_aq" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    "cri_mosaic_4bin_aq" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB, "C2H4" => 0.5 * PPB,
         "C3H6" => 0.3 * PPB, "C5H8" => 2.0 * PPB, "BENZENE" => 0.3 * PPB,
         "TOLUENE" => 1.0 * PPB, "OXYL" => 0.7 * PPB, "CH3CHO" => 0.5 * PPB,
-        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB)),
-    "cri_mosaic_8bin_aq" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    "cri_mosaic_8bin_aq" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB, "C2H4" => 0.5 * PPB,
         "C3H6" => 0.3 * PPB, "C5H8" => 2.0 * PPB, "BENZENE" => 0.3 * PPB,
         "TOLUENE" => 1.0 * PPB, "OXYL" => 0.7 * PPB, "CH3CHO" => 0.5 * PPB,
-        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB)),
+        "MEK" => 0.3 * PPB, "CH3OH" => 1.0 * PPB, "APINENE" => 0.3 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
 
     # RACM-nomenclature families: the isoprene PARENT is ISO (ISOP is its peroxy
-    # radical); RACM has no methanol species.
-    "gocartracm" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    # radical); the RACM/RADM2 spc files have no methanol or formic-acid species.
+    "gocartracm" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_mim" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_mim" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racmpm" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racmpm" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racmsorg" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racmsorg" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racmsorg_aqchem" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racmsorg_aqchem" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_esrlsorg" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_esrlsorg" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_esrlsorg_aqchem" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_esrlsorg_aqchem" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_soa_vbs" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_soa_vbs" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_soa_vbs_aqchem" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_soa_vbs_aqchem" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
-    "racm_soa_vbs_het" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
+    "racm_soa_vbs_het" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "ETE" => 0.3 * PPB,
         "HC3" => 5.0 * PPB, "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB,
         "TOL" => 1.0 * PPB, "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB,
-        "KET" => 0.5 * PPB)),
+        "KET" => 0.5 * PPB, "HCHO" => 1.0 * PPB)),
 
     # RADM2: OL2/OLT/OLI alkene lumps replace ETE/OLT/OLI; no methanol/terpenes.
-    "radm2" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "radm2" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "OL2" => 0.3 * PPB,
         "OLT" => 0.3 * PPB, "OLI" => 0.1 * PPB, "HC3" => 5.0 * PPB,
         "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB, "TOL" => 1.0 * PPB,
-        "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB, "KET" => 0.5 * PPB)),
-    "radm2sorg" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB, "KET" => 0.5 * PPB,
+        "HCHO" => 1.0 * PPB)),
+    "radm2sorg" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISO" => 2.0 * PPB, "ETH" => 0.5 * PPB, "OL2" => 0.3 * PPB,
         "OLT" => 0.3 * PPB, "OLI" => 0.1 * PPB, "HC3" => 5.0 * PPB,
         "HC5" => 5.0 * PPB, "HC8" => 1.0 * PPB, "TOL" => 1.0 * PPB,
-        "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB, "KET" => 0.5 * PPB)),
+        "XYL" => 0.7 * PPB, "ALD" => 0.5 * PPB, "KET" => 0.5 * PPB,
+        "HCHO" => 1.0 * PPB)),
 
     # MOZART / MOZART-CART (no α-pinene/benzene lumps; C10H16 terpene, CH2O = HCHO).
-    "mozart" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "mozart" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB,
         "C2H4" => 0.5 * PPB, "C3H6" => 0.3 * PPB, "C10H16" => 0.3 * PPB,
         "MEK" => 0.3 * PPB, "CH3COCH3" => 1.0 * PPB, "BIGENE" => 0.2 * PPB,
         "TOLUENE" => 1.0 * PPB, "CH2O" => 1.0 * PPB)),
-    "mozcart" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "mozcart" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB,
         "C2H4" => 0.5 * PPB, "C3H6" => 0.3 * PPB, "C10H16" => 0.3 * PPB,
         "MEK" => 0.3 * PPB, "CH3COCH3" => 1.0 * PPB, "BIGENE" => 0.2 * PPB,
         "TOLUENE" => 1.0 * PPB, "CH2O" => 1.0 * PPB)),
-    "t1_mozcart" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "t1_mozcart" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOP" => 2.0 * PPB, "C2H6" => 2.0 * PPB, "C3H8" => 1.0 * PPB,
         "C2H4" => 0.5 * PPB, "C3H6" => 0.3 * PPB, "APIN" => 0.3 * PPB,
         "LIMON" => 0.1 * PPB, "MEK" => 0.3 * PPB, "CH3COCH3" => 1.0 * PPB,
         "BIGENE" => 0.2 * PPB, "BENZENE" => 0.3 * PPB, "TOLUENE" => 1.0 * PPB,
-        "CH2O" => 1.0 * PPB)),
+        "CH2O" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
 
     # SAPRC99 (WRF checkout: ethane/propane explicit, alkane lumps ALK3-ALK5).
-    "saprc99" => merge(X_INIT_COMMON, Dict{String,Float64}(
+    "saprc99" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOPRENE" => 2.0 * PPB, "ETHENE" => 0.5 * PPB, "C2H6" => 2.0 * PPB,
         "C3H8" => 1.0 * PPB, "ALK3" => 1.0 * PPB, "ALK4" => 0.5 * PPB,
         "ALK5" => 0.2 * PPB, "OLE1" => 0.3 * PPB, "OLE2" => 0.2 * PPB,
         "ARO1" => 0.5 * PPB, "ARO2" => 0.3 * PPB, "TERP" => 0.2 * PPB,
-        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB)),
-    "saprc99_mosaic_8bin_vbs2_aq" => merge(X_INIT_COMMON, Dict{String,Float64}(
+        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+    "saprc99_mosaic_8bin_vbs2_aq" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
         "ISOPRENE" => 2.0 * PPB, "ETHENE" => 0.5 * PPB, "C2H6" => 2.0 * PPB,
         "C3H8" => 1.0 * PPB, "ALK3" => 1.0 * PPB, "ALK4" => 0.5 * PPB,
         "ALK5" => 0.2 * PPB, "OLE1" => 0.3 * PPB, "OLE2" => 0.2 * PPB,
         "ARO1" => 0.5 * PPB, "ARO2" => 0.3 * PPB, "TERP" => 0.2 * PPB,
-        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB)),
+        "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB,
+        "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
 )
 
 # —— driver ———————————————————————————————————————————————————————————————
