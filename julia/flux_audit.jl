@@ -2,6 +2,7 @@
 #
 #   ranking     julia --project=<CMS> julia/flux_audit.jl <mech> <csv> <T1,T2> [t0_h t1_h]
 #   calibrate   julia --project=<CMS> julia/flux_audit.jl --calibrate <mech> <csv> <T1,T2> [t0_h t1_h]
+#   selfcheck   julia --project=<CMS> julia/flux_audit.jl --selfcheck
 #
 # ranking    — top production/consumption rows per target species.
 # calibrate  — compare the audited net rate P−L against the trajectory's
@@ -60,6 +61,18 @@ j_at(t_s, jtimes, jtable) =
     length(jtimes) == 1 ? jtable[1] :
     jtable[clamp(searchsortedfirst(jtimes, t_s), 1, length(jtable))]
 
+# Fcent with _troe_fcent_plan's sentinel semantics (ChemMechSim data/kinetics.jl):
+# exp(-T/x) terms collapse to 0 when |x| ≤ 1e-20 and to the bare coefficient when
+# |x| ≥ 1e20; exp(-x/T) collapses to 0 when |x| ≥ 1e20 and to 1.0 when |x| ≤ 1e-20;
+# otherwise the raw exponential. The sentinels matter because WRF mechanisms encode
+# fixed-Fc rows with T1/T2 = 1e30 sentinels in the Troe block.
+function _troe_fcent(alpha, T1, T2, T3, T)
+    t1 = abs(T3) <= 1e-20 ? 0.0 : abs(T3) >= 1e20 ? (1 - alpha) : (1 - alpha) * exp(-T / T3)
+    t2 = abs(T1) <= 1e-20 ? 0.0 : abs(T1) >= 1e20 ? alpha : alpha * exp(-T / T1)
+    t3 = abs(T2) >= 1e20 ? 0.0 : abs(T2) <= 1e-20 ? 1.0 : exp(-T2 / T)
+    return t1 + t2 + t3
+end
+
 "Flux of one reaction in molec cm⁻³ s⁻¹ under the given custom-unit hypothesis."
 function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
     kin = rx.kinetics
@@ -90,6 +103,34 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
         end
         k = kin.base.A * T^kin.base.b * exp(-kin.base.Ea / (R_GAS * T))
         return k * meff * own(conc_sim) * NA
+    elseif kin isa Union{TroeFalloff, LindemannFalloff}
+        # Simulator-native falloff rows (`type: falloff` — CRI trio): mirror
+        # symbolic_kf(::TroeFalloff/LindemannFalloff) exactly — kinf·Pr/(1+Pr)·F with
+        # Pr = k0(T)·[M]_eff/kinf(T), [M]_eff = Σ αᵢ·cᵢ over all species (unlisted α=1;
+        # same _meff convention the ThirdBodyArrhenius branch validated). The
+        # broadening is the Cantera Fcent form, NOT a fixed-Fc/N form: the runtime
+        # derives c and N from Fcent(T) via _troe_F_from_fcent (c = -0.4-0.67·lFc,
+        # N = 0.75-1.27·lFc, F = 10^(lFc/(1+((lPr+c)/(N-0.14·(lPr+c)))²))). Lindemann
+        # is the F≡1 special case. The 1e-30 Pr floor matches WrfTroeFc's
+        # _WRF_PR_FLOOR and only engages on degenerate (zero-concentration) states.
+        meff = sum(values(conc_sim))
+        for (sid, a) in kin.efficiencies
+            meff += (a - 1.0) * get(conc_sim, get(id2name, sid, "?"), 0.0)
+        end
+        kinf = kin.high_rate.A * T^kin.high_rate.b * exp(-kin.high_rate.Ea / (R_GAS * T))
+        k0 = kin.low_rate.A * T^kin.low_rate.b * exp(-kin.low_rate.Ea / (R_GAS * T))
+        Pr = max(k0 * meff / kinf, 1e-30)
+        F = 1.0
+        if kin isa TroeFalloff
+            lFc = log10(_troe_fcent(kin.troe.α, kin.troe.T1, kin.troe.T2, kin.troe.T3, T))
+            lPr = log10(Pr)
+            c = -0.4 - 0.67 * lFc
+            N = 0.75 - 1.27 * lFc
+            f1 = lPr + c
+            F = 10^(lFc / (1 + (f1 / (N - 0.14 * f1))^2))
+        end
+        k = kinf * (Pr / (1 + Pr)) * F
+        return k * own(conc_sim) * NA
     end
     # ---- WRF custom-rate families (unit hypothesis applies) ----
     cmap = custom_scale == 1.0 ? conc_cgs : conc_sim
@@ -97,7 +138,9 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
     M = get(cmap, "AIR", 0.0)
     k = if kin isa WrfK46 || kin isa SigmoidBranching
             wrf_k(kin, T)
-        elseif kin isa Union{WrfTroeFc, WrfDransfield, WrfEP2}
+        elseif kin isa Union{WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2}
+            # WrfChemAct (racm_soa_vbs k57 / racm_soa_vbs_het k63, CO+OH) shares the
+            # wrf_k single definition with the runtime — equality by construction.
             wrf_k(kin, T, M)
         elseif kin isa WrfEP3
             # F2b: bath is a SpeciesID (= Int), so `== ""` never fired and the
@@ -219,7 +262,100 @@ function calibrate(mech, csv, targets, t0h, t1h, id2name, jtimes, jtable)
     end
 end
 
+# --selfcheck: numeric check of the newly audited branches against independent
+# transcriptions of the runtime evaluators, on real mechanism rows.
+function selfcheck()
+    ok = true
+    T = 298.0
+
+    # 1) TroeFalloff — crimech "OH + NO (+M) => HONO (+M)" row:
+    #    low {7.4e-31, -2.4, 0}, high {3.3e-11, -0.3, 0},
+    #    Troe {A: 0.0, T3: 1420, T1: 1e30, T2: 1e30}.
+    troe_kin = TroeFalloff(ElementaryArrhenius(7.4e-31, -2.4, 0.0),
+                           ElementaryArrhenius(3.3e-11, -0.3, 0.0),
+                           Dict{Int,Float64}(), TroeParams(0.0, 1e30, 1e30, 1420.0))
+    rx = ReactionData(reactants=Dict(1 => 1.0, 2 => 1.0), products=Dict(3 => 1.0),
+                      kinetics=troe_kin)
+    conc_sim = Dict("OH" => 1.0, "NO" => 2.0, "HONO" => 0.0, "AIR" => 40.9)
+    conc_cgs = Dict(nm => v * NA for (nm, v) in conc_sim)
+    id2name = Dict{Any,String}(1 => "OH", 2 => "NO", 3 => "HONO")
+    fl = row_flux(rx, T, conc_sim, conc_cgs, id2name, Dict{String,Float64}(), 1.0)
+    # independent transcription of symbolic_kf(::TroeFalloff):
+    kinf = 3.3e-11 * T^(-0.3)
+    k0 = 7.4e-31 * T^(-2.4)
+    Pr = max(k0 * sum(values(conc_sim)) / kinf, 1e-30)
+    lFc = log10(exp(-T / 1420.0))    # T1/T2 sentinel terms: α·1 = 0, exp(-1e30/T) = 0
+    lPr = log10(Pr)
+    c = -0.4 - 0.67 * lFc
+    N = 0.75 - 1.27 * lFc
+    f1 = lPr + c
+    F = 10^(lFc / (1 + (f1 / (N - 0.14 * f1))^2))
+    fl_hand = kinf * (Pr / (1 + Pr)) * F * 2.0 * NA
+    ok1 = isapprox(fl, fl_hand; rtol = 1e-12)
+    ok &= ok1
+    @printf("selfcheck TroeFalloff (crimech OH+NO): audit=%.6e hand=%.6e rel=%.1e  %s\n",
+            fl, fl_hand, abs(fl - fl_hand) / fl, ok1 ? "OK" : "FAIL")
+
+    # 2) all-sentinel Troe has Fcent=1 → F=1, so it must equal the Lindemann branch
+    #    on the same limits (exercises the sentinel plan end to end).
+    lin_kin = LindemannFalloff(ElementaryArrhenius(2.0, -1.0, 0.0),
+                               ElementaryArrhenius(1.0, 0.0, 0.0), Dict{Int,Float64}())
+    deg_kin = TroeFalloff(ElementaryArrhenius(2.0, -1.0, 0.0),
+                          ElementaryArrhenius(1.0, 0.0, 0.0), Dict{Int,Float64}(),
+                          TroeParams(0.8, 1e30, 1e30, 1e30))
+    rxd = ReactionData(reactants=Dict(1 => 1.0), products=Dict(3 => 1.0), kinetics=deg_kin)
+    rxl = ReactionData(reactants=Dict(1 => 1.0), products=Dict(3 => 1.0), kinetics=lin_kin)
+    cs = Dict("OH" => 1.0, "NO" => 2.0, "HONO" => 0.0, "AIR" => 40.9)
+    cc = Dict(nm => v * NA for (nm, v) in cs)
+    idn = Dict{Any,String}(1 => "OH", 2 => "NO", 3 => "HONO")
+    fl_deg = row_flux(rxd, T, cs, cc, idn, Dict{String,Float64}(), 1.0)
+    fl_lin = row_flux(rxl, T, cs, cc, idn, Dict{String,Float64}(), 1.0)
+    ok2 = isapprox(fl_deg, fl_lin; rtol = 1e-14)
+    ok &= ok2
+    @printf("selfcheck Troe(sentinel)/Lindemann equivalence: %.6e vs %.6e  %s\n",
+            fl_deg, fl_lin, ok2 ? "OK" : "FAIL")
+
+    # 3) WrfChemAct — racm_soa_vbs k57 (CO + OH, registry values): k0=5.9e-33 n0=1.4;
+    #    kinf=1.1e-12 ninf=-1.3; Fc=0.6; kact=1.5e-13 nact=-0.6; kinf_act=2.9e9
+    #    ninf_act=-6.1 (registry handler maps b = -n, Ea = 0).
+    chem_kin = WrfChemAct(WrfArrLimit(5.9e-33, -1.4, 0.0), WrfArrLimit(1.1e-12, 1.3, 0.0),
+                          0.6, WrfArrLimit(1.5e-13, 0.6, 0.0), WrfArrLimit(2.9e9, 6.1, 0.0),
+                          1.0)
+    rxc = ReactionData(reactants=Dict(1 => 1.0, 2 => 1.0), products=Dict(3 => 1.0),
+                       kinetics=chem_kin)
+    ccgs = Dict("OH" => 1.0e10, "CO" => 2.0e12, "HOCO" => 0.0, "AIR" => 4.09e19)
+    csim = Dict(nm => v / NA for (nm, v) in ccgs)
+    idc = Dict{Any,String}(1 => "OH", 2 => "CO", 3 => "HOCO")
+    fl2 = row_flux(rxc, T, csim, ccgs, idc, Dict{String,Float64}(), 1.0)
+    # independent transcription of wrf_k(::WrfChemAct, T, M):
+    M = 4.09e19
+    k0c = 5.9e-33 * (T / 300.0)^(-1.4)
+    kinfc = 1.1e-12 * (T / 300.0)^(1.3)
+    Prc = max(k0c * M / kinfc, 1e-30)
+    troe = kinfc * (Prc / (1 + Prc)) * 0.6^(1 / (1 + (log10(Prc) / 1.0)^2))
+    kact = 1.5e-13 * (T / 300.0)^(0.6)
+    kinfa = 2.9e9 * (T / 300.0)^(6.1)
+    Pra = max(kact * M / kinfa, 1e-30)
+    cact = kact / (1 + Pra) * 0.6^(1 / (1 + (log10(Pra) / 1.0)^2))
+    fl2_hand = (troe + cact) * (1.0e10 * 2.0e12)
+    ok3 = isapprox(fl2, fl2_hand; rtol = 1e-12)
+    ok &= ok3
+    @printf("selfcheck WrfChemAct (racm_soa_vbs k57): audit=%.6e hand=%.6e rel=%.1e  %s\n",
+            fl2, fl2_hand, abs(fl2 - fl2_hand) / fl2, ok3 ? "OK" : "FAIL")
+    # equality with the runtime evaluator itself (the acceptance):
+    fl2_wrf = wrf_k(chem_kin, T, M) * 1.0e10 * 2.0e12
+    ok4 = isapprox(fl2, fl2_wrf; rtol = 1e-14)
+    ok &= ok4
+    @printf("selfcheck WrfChemAct == wrf_k(runtime): %.6e vs %.6e  %s\n",
+            fl2, fl2_wrf, ok4 ? "OK" : "FAIL")
+
+    ok || error("flux_audit --selfcheck FAILED")
+    println("selfcheck: all audited branches match the runtime evaluators.")
+    return nothing
+end
+
 function main(argv)
+    !isempty(argv) && argv[1] == "--selfcheck" && return selfcheck()
     cal = !isempty(argv) && argv[1] == "--calibrate"
     cal && popfirst!(argv)
     length(argv) >= 3 || error("usage: flux_audit.jl [--calibrate] <mech> <csv> <T1,T2> [t0_h t1_h]")
