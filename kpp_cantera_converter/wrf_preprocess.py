@@ -135,8 +135,8 @@ _ARR3MS_CALL = re.compile(
 # are WRF's collider/annotated-third-body notation. The KPP grammar treats them as
 # comments (so they never reach emitted equations); the pass strips them from BOTH
 # equation sides and mines the load-bearing content first (see the two fix_*
-# functions). Statement-leading `{NN:NN}` tags and rate-side/directive braces keep
-# their comment semantics untouched.
+# functions). Statement-leading `{NN:NN}` tags keep their comment semantics;
+# rate-side brace groups are stripped outright (see _transform_statement).
 # Same-line attachment only: `[ \t]*` must never cross a newline or a brace
 # comment tag at a continuation/statement start (`// photorates\n{001:J01} M+hv=...`
 # would otherwise lose its label and merge into the // comment, swallowing the row).
@@ -337,6 +337,11 @@ def _transform_statement(stmt: str) -> str:
         # No rate segment (e.g. species declaration lines): nothing else to do.
         return stmt
     eq, rate = stmt[:idx], stmt[idx:]
+    # Rate-side brace groups are KPP comments (crimech/cri S18's trailing
+    # `{ARR2(1.9d13,8661,TEMP)}` alternative-rate annotation): left in place the
+    # grammar swallowed the comment as a SECOND function call and the row was
+    # emitted as two duplicate channels, doubling the reaction's loss rate.
+    rate = _BRACE_GROUP.sub(" ", rate)
     eq = _STOICH_ASTERISK.sub(" ", eq)
     eq, rate = _fix_annotated_third_bodies(eq, rate)
     eq = _ATTACHED_BRACE.sub("", eq)

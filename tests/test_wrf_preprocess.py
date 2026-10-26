@@ -331,3 +331,16 @@ def test_spaced_directive_collapsed():
     out = wrf_preprocess(src)
     assert "#EQUATIONS" in out
     assert "# EQUATIONS" not in out
+
+
+def test_rate_side_brace_comment_stripped():
+    """crimech/cri S18 annotates the rate with a brace-enclosed alternative-rate
+    comment (`{ARR2(1.9d13,8661,TEMP)}`): KPP treats it as a comment, so it must
+    not reach the grammar — left in, it parsed as a SECOND function call and the
+    row was emitted as two duplicate channels, doubling the loss rate."""
+    src = ("{631:S18} CH3SO2 = SO2 + CH3OO :\t\tARR2(5.0d13,9673._dp,temp) "
+           "{ARR2(1.9d13,8661._dp,temp)} ;\n")
+    out = wrf_preprocess(src)
+    assert out.count("ARR2(") == 1
+    assert "1.9e13" not in out
+    assert "ARR2(5.0e13,9673,TEMP)" in out
