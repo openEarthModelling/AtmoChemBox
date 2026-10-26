@@ -466,6 +466,22 @@ def _extract_kmt_iupac(args, raw_args=None, coef=1.0):
     return _troe_fc(k0, -n, 0.0, kinf, -m, 0.0, fc, 0.75 - 1.27 * math.log10(fc))
 
 
+def _extract_kmt_oh_no(args, raw_args=None, coef=1.0):
+    """KMT_OH_NO(T,C_M) — OH+NO[+M], crimech.def #INLINE: hardcoded falloff
+    k0 = 7.4e-31*(300/T)^2.4, kinf = 3.3e-11*(300/T)^0.3 with the
+    TEMPERATURE-DEPENDENT broadening factor Fc = exp(-T/1420). Encoded as the
+    native Cantera falloff whose Troe
+      F_cent = (1-A)*exp(-T/T3) + A*exp(-T/T1) + exp(-T2/T)
+    at A = 0, T3 = 1420, T1 = T2 = 1e30 (sentinel exp(-1e30/T) underflows to
+    exactly 0) reproduces Fc = exp(-T/1420) exactly."""
+    return {
+        "cantera_type": "falloff",
+        "low": {"A": 7.4e-31, "b": -2.4, "Ea": 0.0},
+        "high": {"A": 3.3e-11, "b": -0.3, "Ea": 0.0},
+        "Troe": {"A": 0.0, "T3": 1420.0, "T1": 1e30, "T2": 1e30},
+    }
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -545,6 +561,7 @@ _ENTRIES = (
     ("K47", ("temp", "c_m"), _scaled(_extract_usr23, _LIMITS)),  # k47 == usr23 body
     ("KMT_IUPAC", ("k0_300", "n", "kinf_300", "m", "fc", "temp", "cair"),
      _scaled(_extract_kmt_iupac, _LIMITS)),
+    ("KMT_OH_NO", ("temp", "c_m"), _extract_kmt_oh_no),
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),

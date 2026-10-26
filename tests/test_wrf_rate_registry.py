@@ -421,3 +421,30 @@ def test_kmt_iupac_coef_fold_keeps_pr_invariant():
     assert out["low-A"] == pytest.approx(5.0e-30 * 0.364)
     assert out["high-A"] == pytest.approx(1.0e-12 * 0.364)
     assert out["Fc"] == pytest.approx(0.37)
+
+
+def test_kmt_oh_no_temperature_dependent_fc():
+    """crimech/cri KMT_OH_NO(TEMP,C_M): hardcoded OH+NO[+M] falloff with the
+    temperature-dependent broadening Fc = exp(-T/1420), encoded as the native
+    Cantera Troe F_cent = (1-A)exp(-T/T3)+A exp(-T/T1)+exp(-T2/T) at A=0,
+    T3=1420, T1=T2=1e30 — pinned against the crimech.def Fortran body."""
+    out = lookup_function("KMT_OH_NO", [None, None])
+    assert out["cantera_type"] == "falloff"
+    assert out["low"] == {"A": 7.4e-31, "b": -2.4, "Ea": 0.0}
+    assert out["high"] == {"A": 3.3e-11, "b": -0.3, "Ea": 0.0}
+    assert out["Troe"]["A"] == 0.0 and out["Troe"]["T3"] == pytest.approx(1420.0)
+    assert out["Troe"]["T1"] == 1e30 and out["Troe"]["T2"] == 1e30
+    T = 298.0
+    troe = out["Troe"]
+    fcent = ((1 - troe["A"]) * math.exp(-T / troe["T3"])
+             + troe["A"] * math.exp(-T / troe["T1"])
+             + math.exp(-troe["T2"] / T))
+    assert fcent == pytest.approx(math.exp(-T / 1420.0), rel=1e-15)
+    k0_t = 7.4e-31 * (300.0 / T) ** 2.4 * 2.46e19
+    kinf_t = 3.3e-11 * (300.0 / T) ** 0.3
+    kr = k0_t / kinf_t
+    nint = 0.75 - 1.27 * math.log10(fcent)
+    f_exp = fcent ** (1.0 / (1.0 + (math.log10(kr) / nint) ** 2))
+    direct = k0_t / (1.0 + kr) * f_exp
+    native = kinf_t * (kr / (1 + kr)) * fcent ** (1.0 / (1.0 + (math.log10(kr) / nint) ** 2))
+    assert native == pytest.approx(direct, rel=1e-12)
