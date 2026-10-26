@@ -703,6 +703,10 @@ _ENTRIES = (
     ("USR_N2O5_M", ("temp", "c_m"), _extract_usr_n2o5_m),
     # racm_soa_vbs_het local
     ("k268", ("temp", "c_m"), _scaled(_extract_k268, _LIMITS)),
+    # racm_soa_vbs / racm_soa_vbs_het locals: k45 ({045:022} HO+HNO3) and
+    # k50 ({049:022}, het twin) are byte-identical to the mozart usr5 body
+    ("k45", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),
+    ("k50", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),
     # t1_mozcart aerosol-uptake placeholders (host aerosol state; k = 0)
     *_AER_ENTRIES,
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —

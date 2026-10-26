@@ -601,3 +601,28 @@ def test_k268_fixed_fc_troe():
     prb = k00b / k11b
     assert troe_k(out, T2, M) == pytest.approx(
         k11b * (prb / (1 + prb)) * 0.6 ** (1 / (1 + math.log10(prb) ** 2)), rel=1e-12)
+
+
+def test_k45_k50_are_usr5_body_aliases():
+    """racm_soa_vbs k45 ({045:022} HO+HNO3=NO3+H2O) and its racm_soa_vbs_het
+    twin k50 ({049:022}) carry a byte-identical copy of the mozart usr5 body:
+    k0 = 2.4e-14*e^{+460/T} + Lindemann(k0 = 6.5e-34*e^{+1335/T}*M,
+    kinf = 2.7e-17*e^{+2199/T}) -> the wrf-ep2 custom-rate (same alias protocol
+    as USR_HNO3_OH). Pinned numerically against the Fortran body."""
+    for name in ("k45", "k50"):
+        assert lookup_function(name, [None, None]) == lookup_function("usr5", [None, None])
+    out = lookup_function("k45", [None, None])
+    assert out == {"cantera_type": "custom-rate", "class": "wrf-ep2",
+                   "a0": 2.4e-14, "c0": -460.0,
+                   "a2": 2.7e-17, "c2": -2199.0,
+                   "a3": 6.5e-34, "c3": -1335.0}
+    T, M = 298.0, 2.46e19
+    k0 = 2.4e-14 * math.exp(460.0 / T)
+    k2 = 2.7e-17 * math.exp(2199.0 / T)
+    k3 = 6.5e-34 * math.exp(1335.0 / T) * M
+    direct = k0 + k3 / (1 + k3 / k2)
+    assert direct == pytest.approx(1.543314e-13, rel=1e-6)     # hand anchor, 298 K
+    # EP2 param form: a0*e^{-c0/T} + a3*M/(1 + a3*M/(a2*e^{-c2/T}))
+    got = (out["a0"] * math.exp(-out["c0"] / T)
+           + out["a3"] * M / (1 + out["a3"] * M / (out["a2"] * math.exp(-out["c2"] / T))))
+    assert got == pytest.approx(direct, rel=1e-12)
