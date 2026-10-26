@@ -474,3 +474,39 @@ def test_iupac_ch3sch3_lindemann_exact():
     native = kinf_t * (k0_t / kinf_t) / (1.0 + k0_t / kinf_t)
     assert native == pytest.approx(direct, rel=1e-12)
     assert pr > 0
+
+
+def test_t1_mozcart_aliases_match_shared_bodies():
+    """t1_mozcart's CESM-renamed locals carry byte-identical bodies to the
+    registered shared laws (the def comments say so explicitly):
+    usr_CO_OH_a==usr8, usr_DMS_OH==usr24, usr_SO2_OH==usr23,
+    usr_HNO3_OH==usr5, usr_HO2_HO2==usr9."""
+    pairs = [("USR_CO_OH_A", "usr8", [None, None]),
+             ("USR_DMS_OH", "usr24", [None, None]),
+             ("USR_SO2_OH", "usr23", [None, None]),
+             ("USR_HNO3_OH", "usr5", [None, None]),
+             ("USR_HO2_HO2", "usr9", [None, None, None])]
+    for alias, base, args in pairs:
+        assert lookup_function(alias, list(args)) == lookup_function(base, list(args))
+
+
+def test_t1_mozcart_o_formation_arrhenius_forms():
+    """usr_O_O2 = 6.0e-34*(T/300)^-2.4 (O+O2+M third-body k; the row's explicit
+    M reactant keeps it order-3) and usr_O_O_M = 2.76e-34*exp(+720/T)."""
+    out = lookup_function("USR_O_O2", [None])
+    assert out["A"] == pytest.approx(6.0e-34 * 300.0 ** 2.4)
+    assert out["b"] == -2.4 and out["Ea"] == 0.0
+    assert lookup_function("USR_O_O_M", [None]) == {
+        "cantera_type": "arrhenius", "A": 2.76e-34, "b": 0.0, "Ea": -720.0}
+
+
+def test_t1_mozcart_acetone_oh_two_channels():
+    """usr_CH3COCH3_OH(T) = 3.82e-11*exp(-2000/T) + 1.33e-13: a sum of two
+    Arrhenius terms splits into two mass-action-equivalent channel rows (the
+    same protocol as racm's split CO+OH sum)."""
+    out = lookup_function("USR_CH3COCH3_OH", [None])
+    assert isinstance(out, list) and len(out) == 2
+    assert out[0] == {"cantera_type": "arrhenius", "A": 3.82e-11,
+                      "b": 0.0, "Ea": 2000.0}
+    assert out[1] == {"cantera_type": "arrhenius", "A": 1.33e-13,
+                      "b": 0.0, "Ea": 0.0}

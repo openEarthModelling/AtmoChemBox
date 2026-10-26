@@ -497,6 +497,28 @@ def _extract_iupac_ch3sch3(args, raw_args=None, coef=1.0):
     }
 
 
+def _extract_usr_o_o2(args, raw_args=None, coef=1.0):
+    """usr_O_O2(T) — O+O2+M third-body k, t1_mozcart.def: 6.0e-34*(T/300)^-2.4.
+    The row's explicit M reactant supplies the third body (order 3)."""
+    return _arr(6.0e-34 * 300.0 ** 2.4, -2.4, 0.0)
+
+
+def _extract_usr_o_o_m(args, raw_args=None, coef=1.0):
+    """usr_O_O_M(T) — t1_mozcart.def: 2.76e-34*exp(+720/T)."""
+    return _arr(2.76e-34, 0.0, -720.0)
+
+
+def _extract_usr_ch3coch3_oh(args, raw_args=None, coef=1.0):
+    """usr_CH3COCH3_OH(T) — acetone+OH, t1_mozcart.def:
+    3.82e-11*exp(-2000/T) + 1.33e-13. A sum of two Arrhenius terms: returned
+    as two mass-action-equivalent channel rows (same protocol as racm's
+    split CO+OH sum)."""
+    return [
+        _arr(3.82e-11, 0.0, 2000.0),
+        _arr(1.33e-13, 0.0, 0.0),
+    ]
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -579,6 +601,16 @@ _ENTRIES = (
     ("KMT_OH_NO", ("temp", "c_m"), _extract_kmt_oh_no),
     ("iupac_ch3sch3", ("a2", "b2", "a3", "b3", "cin_o2", "temp"),
      _extract_iupac_ch3sch3),
+    # t1_mozcart (CESM MOZART-T1) locals — exact-form aliases of shared bodies
+    ("USR_CO_OH_A", ("temp", "c_m"), _scaled(_extract_usr8, _TERMS2)),   # == usr8
+    ("USR_DMS_OH", ("temp", "c_m"), _scaled(_extract_usr24, _LIMITS)),   # == usr24
+    ("USR_SO2_OH", ("temp", "c_m"), _scaled(_extract_usr23, _LIMITS)),   # == usr23
+    ("USR_HNO3_OH", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),   # == usr5
+    ("USR_HO2_HO2", ("temp", "c_m", "c_h2o"),
+     _scaled(_extract_usr9, ("ko", "kinf", "fc"))),                      # == usr9
+    ("USR_O_O2", ("temp",), _extract_usr_o_o2),
+    ("USR_O_O_M", ("temp",), _extract_usr_o_o_m),
+    ("USR_CH3COCH3_OH", ("temp",), _extract_usr_ch3coch3_oh),
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
