@@ -267,7 +267,7 @@ class KPPtoCanteraDictTransformer:
         
         for i, equation_node in enumerate(equation_nodes):
             if progress_callback:
-                progress_callback(i, total_equations, "Processing equations...")
+                progress_callback(i + 1, total_equations, "Processing equations...")
                 
             expressions = list(equation_node.find_data('expression'))
             rate_nodes = list(equation_node.find_data('rate'))
@@ -284,7 +284,7 @@ class KPPtoCanteraDictTransformer:
                     label = str(first).replace('<', '').replace('>', '').strip()
             
             if progress_callback:
-                 progress_callback(i, total_equations, f"Analyzing {label}")
+                 progress_callback(i + 1, total_equations, f"Analyzing {label}")
 
             initial_reactants = self._process_expression(expressions[0])
             products = self._process_expression(expressions[1])
