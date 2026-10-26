@@ -482,6 +482,21 @@ def _extract_kmt_oh_no(args, raw_args=None, coef=1.0):
     }
 
 
+def _extract_iupac_ch3sch3(args, raw_args=None, coef=1.0):
+    """iupac_ch3sch3(a2,b2,a3,b3,cin_o2,T) — DMS+OH, crimech.def #INLINE
+    (IUPAC preferred values): tr = 1 + ARR2(a3,b3,T)*cin_o2;
+    k = ARR2(a2,b2,T)*cin_o2/tr. The single callsite passes
+    cin_o2 = C_M*0.2, so with x = ARR2(a3,b3,T)*0.2*M
+    k = ARR2(a2,b2,T) * x/(1+x) = kinf*Pr/(1+Pr) — an exact Lindemann falloff
+    with kinf = ARR2(a2,b2,T) (fold the 0.2 O2 fraction into the low limit)."""
+    a2, b2, a3, b3 = args[:4]
+    return {
+        "cantera_type": "falloff",
+        "low": {"A": a3 * 0.2, "b": 0.0, "Ea": b3},
+        "high": {"A": a2, "b": 0.0, "Ea": b2},
+    }
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -562,6 +577,8 @@ _ENTRIES = (
     ("KMT_IUPAC", ("k0_300", "n", "kinf_300", "m", "fc", "temp", "cair"),
      _scaled(_extract_kmt_iupac, _LIMITS)),
     ("KMT_OH_NO", ("temp", "c_m"), _extract_kmt_oh_no),
+    ("iupac_ch3sch3", ("a2", "b2", "a3", "b3", "cin_o2", "temp"),
+     _extract_iupac_ch3sch3),
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),

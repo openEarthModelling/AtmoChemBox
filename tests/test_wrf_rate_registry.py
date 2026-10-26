@@ -448,3 +448,29 @@ def test_kmt_oh_no_temperature_dependent_fc():
     direct = k0_t / (1.0 + kr) * f_exp
     native = kinf_t * (kr / (1 + kr)) * fcent ** (1.0 / (1.0 + (math.log10(kr) / nint) ** 2))
     assert native == pytest.approx(direct, rel=1e-12)
+
+
+def test_iupac_ch3sch3_lindemann_exact():
+    """crimech/cri iupac_ch3sch3(a2,b2,a3,b3,C_M*0.2,T): DMS+OH IUPAC form
+    k = ARR2(a2,b2,T)*x/(1+x) with x = ARR2(a3,b3,T)*0.2*M (crimech.def
+    #INLINE) — algebraically kinf*Pr/(1+Pr) with kinf = ARR2(a2,b2,T):
+    an exact Lindemann falloff with the 0.2 O2 fraction folded into k0."""
+    out = lookup_function("iupac_ch3sch3",
+                          [9.5e-39, 5270.0, 7.5e-29, 5610.0, None, None])
+    assert out["cantera_type"] == "falloff"
+    assert "Troe" not in out  # Lindemann: no broadening factor
+    assert out["low"]["A"] == pytest.approx(7.5e-29 * 0.2)
+    assert out["low"]["Ea"] == pytest.approx(5610.0)
+    assert out["high"]["A"] == pytest.approx(9.5e-39)
+    assert out["high"]["Ea"] == pytest.approx(5270.0)
+    T, M = 298.0, 2.46e19
+    k1 = 9.5e-39 * math.exp(-5270.0 / T)
+    k2 = 7.5e-29 * math.exp(-5610.0 / T)
+    x = k2 * 0.2 * M
+    direct = k1 * x / (1.0 + x)
+    pr = (k2 * 0.2) * M  # * exp terms carried in A/Ea below
+    k0_t = (7.5e-29 * 0.2) * math.exp(-5610.0 / T) * M
+    kinf_t = 9.5e-39 * math.exp(-5270.0 / T)
+    native = kinf_t * (k0_t / kinf_t) / (1.0 + k0_t / kinf_t)
+    assert native == pytest.approx(direct, rel=1e-12)
+    assert pr > 0
