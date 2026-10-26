@@ -150,28 +150,29 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 > **30/30 已全部完成转换并提交**（`julia/mechanisms/` 下 30 个 YAML 一一核对在位）。逐机制
 > 状态与 §8 批次日志指针如下。盒式/定标口径见 §8 序与 §8 Batch5 判定（frozen-noon 烟雾盒 +
-> O3 中位比 ~1.000 定标，**不是机制验证**）。总账：21/30 跑通盒式；15/30 留有批次日志内的
-> O3 定标记录（全部恰 1.000）；8/30 已转换待盒式（收官批转换、未跑）；cbm4 为唯一 ✗——
-> 已转换但盒式中止（ARR2 方言缺陷，§8 Batch5），待 wrf.py 逐族方言检测修复后重转。
+> O3 中位比 ~1.000 定标，**不是机制验证**）。总账：**30/30 跑通烟雾盒**（Batch6 补齐最后
+> 8 个孪生/同族机制 + cbm4 修复达标）；16/30 留有批次日志内的 O3 定标记录（全部恰 1.000，
+> Batch6 增 cbm4）。
 
 | 家族 | 机制（全部划线 = 已转换并提交；指针 = 状态出处） |
 | --- | --- |
 | 首批（§1） | ~~nmhc9~~、~~cbmz_bb~~、~~racm~~、~~mozart_mosaic_4bin~~、~~mozart_mosaic_4bin_aq~~、~~saprc99_mosaic_4bin_vbs2~~ — ✓ 冻结+日变化双跑通（§1 表） |
-| cbm4 | ~~cbm4~~（37 种 / 82 反）— ✗ 盒式中止：ARR2 方言缺陷（转换 §8 Batch3；复跑失败与根因、/tmp 诊断 §8 Batch5） |
+| cbm4 | ~~cbm4~~（37 种 / 82 反）— ✓ + 定标 1.000（§8 Batch6：ARR2 stock 方言整文件翻转 `8b2cfe6`/`f115d42`；`O{+O2+M}` 实为折入 [O2][M] 的伪一级常数，括号判文档 `583f4d0`/`737add0`——此前被悬空 AIR 杀死生成行） |
 | cb05 | ~~cb05_sorg_aq~~（102 种 / 191 反）、~~cb05_sorg_vbs_aq~~（110 种 / 198 反）— ✓+定标（§8 Batch3） |
 | cbmz | ~~cbmz_mosaic~~（71 种 / 143 反）— ✓+定标（§8 Batch2） |
 | CRI | ~~crimech~~（237 种 / 641 反）、~~cri_mosaic_4bin_aq~~（238 种 / 642 反）、~~cri_mosaic_8bin_aq~~（238 种 / 642 反，与 4bin 字节同源）— ✓ 盒式（§8 Batch4）+ 定标 O3 1.000（§8 Batch5） |
-| RACM 核心 | ~~racm_mim~~（85 种 / 250 反）— ✓+定标（§8 Batch1）；~~racmpm~~（78 种 / 240 反，提交 501943f）— 待盒式 |
-| RACM sorg | ~~racm_esrlsorg~~（85 种 / 247 反）— ✓+定标（§8 Batch1）；~~racmsorg~~（78 种 / 240 反，7023b9b）、~~racmsorg_aqchem~~（78 种 / 240 反，bff46fa）、~~racm_esrlsorg_aqchem~~（85 种 / 247 反，e3d39df）— 待盒式 |
-| RACM SOA/VBS | ~~racm_soa_vbs~~（95 种 / 261 反，终版 1794ad8）、~~racm_soa_vbs_het~~（102 种 / 285 反，e8326df）— ✓+定标（首转 §8 Batch4；终版重转+复跑+定标 §8 Batch5）；~~racm_soa_vbs_aqchem~~（95 种 / 261 反，879b419，与 racm_soa_vbs 字节孪生）— 待盒式 |
-| RADM2 | ~~radm2~~（64 种 / 160 反）— ✓+定标（§8 Batch2）；~~radm2sorg~~（64 种 / 160 反，83171c7）— 待盒式 |
-| MOZART | ~~mozart~~（86 种 / 196 反）— ✓+定标（§8 Batch2）；~~mozcart~~（86 种 / 196 反，8c6779e）— 待盒式；~~t1_mozcart~~（148 种 / 345 反）— ✓+定标（§8 Batch4） |
+| RACM 核心 | ~~racm_mim~~（85 种 / 250 反）— ✓+定标（§8 Batch1）；~~racmpm~~（78 种 / 240 反，提交 501943f）— ✓ 盒式（§8 Batch6） |
+| RACM sorg | ~~racm_esrlsorg~~（85 种 / 247 反）— ✓+定标（§8 Batch1）；~~racmsorg~~（78 种 / 240 反，7023b9b）、~~racmsorg_aqchem~~（78 种 / 240 反，bff46fa，与 racmsorg 字节孪生）、~~racm_esrlsorg_aqchem~~（85 种 / 247 反，e3d39df）— ✓ 盒式（§8 Batch6） |
+| RACM SOA/VBS | ~~racm_soa_vbs~~（95 种 / 261 反，终版 1794ad8）、~~racm_soa_vbs_het~~（102 种 / 285 反，e8326df）— ✓+定标（首转 §8 Batch4；终版重转+复跑+定标 §8 Batch5）；~~racm_soa_vbs_aqchem~~（95 种 / 261 反，879b419，与 racm_soa_vbs 字节孪生）— ✓ 盒式（§8 Batch6） |
+| RADM2 | ~~radm2~~（64 种 / 160 反）— ✓+定标（§8 Batch2）；~~radm2sorg~~（64 种 / 160 反，83171c7）— ✓ 盒式（§8 Batch6） |
+| MOZART | ~~mozart~~（86 种 / 196 反）— ✓+定标（§8 Batch2）；~~mozcart~~（86 种 / 196 反，8c6779e）— ✓ 盒式（§8 Batch6）；~~t1_mozcart~~（148 种 / 345 反）— ✓+定标（§8 Batch4） |
 | SAPRC99 | ~~saprc99~~（91 种 / 230 反）、~~saprc99_mosaic_8bin_vbs2_aq~~（103 种 / 256 反）— ✓+定标（§8 Batch4） |
-| 其他 | ~~gocartracm~~（78 种 / 240 反，da00ecd）— 待盒式 |
+| 其他 | ~~gocartracm~~（78 种 / 240 反，da00ecd）— ✓ 盒式（§8 Batch6） |
 
-收官旗标（详见 §8 Batch5）：① cbm4 待 wrf.py ARR2 逐族方言检测修复后重转，且重转之外还需
-进一步转换器工作（符号修正后 O3 仍被消灭）；② cb05/radm2/crimech 的负 Ea 行方言归属未判定
-（最深 -2300 / -3180 / -6830.6 K）；③ 上表标注待盒式的 8 个机制尚无烟雾盒记录。
+收官旗标：① ~~cbm4 待方言修复重转~~ 已收官（§8 Batch6：方言翻转后 O3 灭绝的第二根因是括号
+挖掘给无 M 物种的机制合成悬空 AIR 反应物，`_rate_leading_A` A≤1e-25 防护后盒式 O3
+9.85e11→1.28e12(24h)、定标 1.000）；② cb05/radm2/crimech 的负 Ea 行方言归属未判定
+（最深 -2300 / -3180 / -6830.6 K）；③ ~~8 个机制尚无烟雾盒记录~~ 已于 Batch6 补齐。
 
 ## 8. 批量转换日志（batch log）
 
@@ -390,3 +391,64 @@ cbm4 重转后复跑（失败，根因确诊，见下）。执行窗口 21:17–
   --mem 外全按配方（rodas5p、2 天、frozen；定标目标 O3,NO,NO2,HO2）。任一时刻队内仅本人
   一个 srun；外部作业（含另一项目的 bash 作业）一律未触碰；本批无转换、无 git 变更（收官
   docs 提交除外）。
+
+### Batch6（2026-10-26）— cbm4 收官：ARR2 stock 方言 + 括号文档语义双修复
+
+- **背景**：Batch3/5 的 cbm4 ✗（先崩溃、方言修复后 O3 仍灭绝）。本批连落两步修复，cbm4 达标，
+  并顺带救活 CRI 三件套的硫化学（同因、不同表象）。
+- **修复 1：ARR2 stock 方言检测 + 整文件 B 翻转**（预处理 `8b2cfe6`，重转 `f115d42`）：cbm4
+  的 .kpp 虽声明 WRF_conform，但内容全按 stock `UserRateLaws.f90`（k=A·EXP(+B/T)）撰写——
+  41 行 ARR2 中 18 行负 B（PAN −14000、N2O5 −10897、PNA −10121、ROR −8000），正 B 行同样
+  stock（O 行 +1175、O3+NO −1370、HONO +806）。内容指纹：**B≤−2000 且 A≥1e6**（conform
+  读法将得 k≥8e8 s⁻¹ 单分子，荒谬）；全 30 机制普查仅 cbm4.eqn 触发（crimech 的 −6830.6 行
+  A=3.9e-41，radm2/cb05 负 B 行均为小 |B| 负温依赖 JPL 拟合）。整文件翻转后逐行对 JPL 验值：
+  PAN 衰变 3.4e-4 s⁻¹ ✓、O3+NO 1.8e-14 ✓、HO+NO=HONO 6.7e-12 ✓。回归测试 3 个入
+  test_wrf_preprocess.py。
+- **修复 2：括号文档语义 A 量级防护**（预处理 `583f4d0`，重转 `737add0`）：方言修复后盒式可积
+  （5.9 s，峰 1.40 GiB）但 O3 仍被灭绝（9.85e11 → 6.8e-8 @24h）。诊断链：flux_audit 排名
+  **无 "O3 top PRODUCES" 段**（生成行通量为零）+ box_states.csv 的 AIR 列全程 0.0 → 根因是
+  `O{+O2+M}=O3 : ARR2(1.4D+3, 1175)` 的挖掘合成 `+ 2 M`（→AIR）在无 M 物种的 cbm4 成悬空
+  零浓度物种，O3 生成行死亡。**该行常数本身是折入 [O2][M] 的伪一级速率**：stock 读法
+  1.4e3·exp(1175/298)=7.2e4 s⁻¹ ≈ 真实 6e-34·(300/T)^2.4·[O2][M]=7.7e4 s⁻¹（括号是文档）。
+  防护：速率前导数值 A≤1e-25（JPL 三体 A 量级 1e-28..1e-34 cm⁶/molec²/s）才允许括号合成 M
+  反应物；A 大者必为折入常数 → 文档括号。普查：挖掘现全仓 0 行触发（防御性保留小 A 路径）。
+  `_rate_leading_A` 以"数字后单字母是 Fortran 指数记法"的负向后顾抹除标识符（`3.3D-31` 不被
+  腰斩）。
+- **同一防护救活 CRI 三件套 5 行硫化学**（crimech/cri_mosaic_4bin_aq/cri_mosaic_8bin_aq 各
+  5 行）：`DMS + NO3 {+O2}` 实为 1.9e-13·exp(520/T)=1.2e-12 双分子（JPL ✓）、
+  `CH3SCH2OO + CH3SCH2OO {+O2}` 1e-11 自反应、`CH3SO + NO2/O3 {+O2}`、`CH3SO3 {+H2O+O2}`
+  1.36e14·exp(−11071/T)=9.2e-3 s⁻¹ 伪单分子水解——此前被加 M+0.21 折叠后慢 1e19–1e20 倍，
+  DMS 化学实质死亡（盒式无 DMS 初始值故 O3 未受波及、未被发现）。
+- **测试**：test_wrf_brace_annotated_rows.py 双 fixture 重写（cbm4 stock 场景含 PAN 指纹行 /
+  CRI+cb05+真三体小 A 场景），test_wrf_preprocess.py 3 个 pin 更新为文档括号语义；全套 322 通过。
+- **cbm4 盒式**（rodas5p、2 天、frozen、--mem=2G）：37 种/82 反，36 s 编译 / 6.3 s 积分。
+  O3 **9.851e+11 → 1.283e+12（24 h，净增长）→ 8.073e+11（48 h，封闭盒 VOC/NOx 耗尽缓降）**；
+  HO 7.6e6 / HO2 1.2e9 / PAN 4.8e8 / H2O2 3.2e11 全部健康。判 ✓。
+- **cbm4 定标**（H2 生效，全程 48 h）：O3 比率 **1.000** ✓；NO 0.891 / NO2 1.007；HO2 111——
+  近稳态小差值放大（HO2 产 2.264e7 vs 消 2.259e7，差 0.2%，与 CRI 的 NO2 0.010 同类，非缺陷）。
+- **crimech 重转回归**（抽查代表 CRI 三件套；4bin/8bin 与其同源/字节孪生）：盒式 O3
+  9.851e+11 → 1.650e+12（24h）→ 1.361e+12；定标 O3 1.000、NO 0.967、NO2 0.010、HO2 0.818
+  ——与 Batch5 记录逐位一致，重转 YAML 复现已验证轨迹 ✓。三件套改动仅 5 行硫化学行，
+  X_INIT 无 DMS（城市情景）故旧行为本就不受影响；回归跑确认之。
+- **记档（非缺陷）**：cbm4.yaml 的三行 `+ M` 双侧行是 writer 的催化物种解法（CLAUDE.md 记载）：
+  `NO3+NO2=NO+NO2`（NO2 双侧）→ `NO3 + M => NO + M` + efficiencies {NO2:1.0} + default
+  0.0，语义 = k·[NO3]·[NO2] 精确等价；`ROR=…+0.02 ROR` 同理（ε(ROR)=1）。这也是 M→AIR 改名
+  跳过 three-body 行的原因（cbm4 全文件无 AIR 属预期）。
+- **本批提交**：`8b2cfe6`（方言检测+翻转）、`f115d42`（cbm4 重转）、`583f4d0`（A 量级防护）、
+  `737add0`（cbm4+CRI 三件套重转）+ 本 docs 提交。
+- **收官 8 机制烟雾盒**（Batch6，单 srun 顺序批，rodas5p、2 天、frozen、--mem=2G，全部
+  exit 0；孪生/同族机制不单独定标，家族代表已定标）：
+
+  | 机制 | O3 @24h → @48h（molec/cm³） | 备注 |
+  | --- | --- | --- |
+  | racmpm | 1.815e+12 → 1.559e+12 | racm 核心 |
+  | racmsorg | 1.815e+12 → 1.559e+12 | 与 racmpm 逐位同轨迹 |
+  | racmsorg_aqchem | 1.815e+12 → 1.559e+12 | **与 racmsorg 字节孪生**（新发现，cmp 零差；名义 aqchem 变体在本 checkout 与基版一致，与 cri 4/8bin 同类） |
+  | racm_esrlsorg_aqchem | 1.785e+12 → 1.471e+12 | esrlsorg 家族 |
+  | racm_soa_vbs_aqchem | 1.945e+12 → 1.763e+12 | = racm_soa_vbs 字节孪生（已定标 1.000） |
+  | radm2sorg | 1.847e+12 → 1.728e+12 | radm2 家族（radm2 已定标） |
+  | mozcart | 1.608e+12 → 1.356e+12 | mozart 家族（mozart 已定标） |
+  | gocartracm | 1.815e+12 → 1.559e+12 | 与 racmpm 逐位同轨迹（racm 核心同源） |
+
+  各盒 NO（3.6–6.1e8 @24h）、HO2（5.7–7.8e8 @24h）全部健康；家族内轨迹一致性是同核机制的
+  预期行为。**至此 30/30 机制全部有烟雾盒记录**。
