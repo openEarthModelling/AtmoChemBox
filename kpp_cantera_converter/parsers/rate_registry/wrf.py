@@ -519,6 +519,49 @@ def _extract_usr_ch3coch3_oh(args, raw_args=None, coef=1.0):
     ]
 
 
+# t1_mozcart CESM "*_M" thermal-decomposition rows: the Fortran divides TROEE
+# (or a 1/T Arrhenius) by C_M and the row carries the explicit M reactant —
+# the products cancel, so the registered law is the M-free form and the
+# preprocess strips the equation-side M tokens.
+
+def _extract_usr_mco3_no2(args, raw_args=None, coef=1.0):
+    """usr_MCO3_NO2(T,C_M) = 1.1e-11*300/(T*C_M): after M cancellation
+    k = 3.3e-9/T."""
+    return _arr(1.1e-11 * 300.0, -1.0, 0.0)
+
+
+def _extract_usr_mpan_m(args, raw_args=None, coef=1.0):
+    """usr_MPAN_M(T,C_M) = 1.2221e17*300*exp(-14000/T)/(T*C_M): after M
+    cancellation k = 3.6663e19*T^-1*exp(-14000/T)."""
+    return _arr(1.2221e17 * 300.0, -1.0, 14000.0)
+
+
+def _extract_usr_ho2no2_m(args, raw_args=None, coef=1.0):
+    """usr_HO2NO2_M(T,C_M) = TROEE(4.76e26,10900,1.8e-31,3.2,4.7e-12,1.4)/C_M:
+    TROEE with the outer Arrhenius absorbed into both limits (Pr invariant);
+    the /C_M cancels the row's explicit M reactant."""
+    a, b, k0, n, kinf, m = 4.76e26, 10900.0, 1.8e-31, 3.2, 4.7e-12, 1.4
+    return _troe_fc(k0 * a, -n, b, kinf * a, -m, b, 0.6)
+
+
+def _extract_usr_pan_m(args, raw_args=None, coef=1.0):
+    """usr_PAN_M(T,C_M) = TROEE(1.111e28,14000,8.5e-29,6.5,1.1e-11,0)/C_M."""
+    a, b, k0, n, kinf, m = 1.111e28, 14000.0, 8.5e-29, 6.5, 1.1e-11, 0.0
+    return _troe_fc(k0 * a, -n, b, kinf * a, -m, b, 0.6)
+
+
+def _extract_usr_pbznit_m(args, raw_args=None, coef=1.0):
+    """usr_PBZNIT_M(T,C_M) = TROEE(1.111e28,14000,9.7e-29,5.6,9.3e-12,0)/C_M."""
+    a, b, k0, n, kinf, m = 1.111e28, 14000.0, 9.7e-29, 5.6, 9.3e-12, 0.0
+    return _troe_fc(k0 * a, -n, b, kinf * a, -m, b, 0.6)
+
+
+def _extract_usr_n2o5_m(args, raw_args=None, coef=1.0):
+    """usr_N2O5_M(T,C_M) = TROEE(3.333e26,10900,2.2e-30,4.4,1.4e-12,0.7)/C_M."""
+    a, b, k0, n, kinf, m = 3.333e26, 10900.0, 2.2e-30, 4.4, 1.4e-12, 0.7
+    return _troe_fc(k0 * a, -n, b, kinf * a, -m, b, 0.6)
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -611,6 +654,15 @@ _ENTRIES = (
     ("USR_O_O2", ("temp",), _extract_usr_o_o2),
     ("USR_O_O_M", ("temp",), _extract_usr_o_o_m),
     ("USR_CH3COCH3_OH", ("temp",), _extract_usr_ch3coch3_oh),
+    # t1_mozcart CESM "*_M" label family: the rate body carries /C_M and the row
+    # lists the explicit M reactant that cancels it — net law has no [M]; the
+    # preprocess strips the equation-side M tokens for these rows.
+    ("USR_MCO3_NO2", ("temp", "c_m"), _extract_usr_mco3_no2),
+    ("USR_MPAN_M", ("temp", "c_m"), _extract_usr_mpan_m),
+    ("USR_HO2NO2_M", ("temp", "c_m"), _extract_usr_ho2no2_m),
+    ("USR_PAN_M", ("temp", "c_m"), _extract_usr_pan_m),
+    ("USR_PBZNIT_M", ("temp", "c_m"), _extract_usr_pbznit_m),
+    ("USR_N2O5_M", ("temp", "c_m"), _extract_usr_n2o5_m),
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),

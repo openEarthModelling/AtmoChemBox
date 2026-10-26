@@ -510,3 +510,42 @@ def test_t1_mozcart_acetone_oh_two_channels():
                       "b": 0.0, "Ea": 2000.0}
     assert out[1] == {"cantera_type": "arrhenius", "A": 1.33e-13,
                       "b": 0.0, "Ea": 0.0}
+
+
+def test_t1_mozcart_cesium_m_rows_cancel_to_troee():
+    """The CESM *_M thermal-decomposition rows divide TROEE by [M] because the
+    row lists M; after the preprocess strips the M reactant the net law is the
+    plain TROEE — pin the absorbed-A limits against the direct Fortran
+    evaluation for HO2NO2_M and the siblings' limit values."""
+    out = lookup_function("USR_HO2NO2_M", [None, None])
+    assert out["class"] == "wrf-troe-fc"
+    assert out["low-A"] == pytest.approx(1.8e-31 * 4.76e26)
+    assert out["high-A"] == pytest.approx(4.7e-12 * 4.76e26)
+    A, B = 4.76e26, 10900.0
+    T, M = 298.0, 2.46e19
+    k0 = 1.8e-31 * (300.0 / T) ** 3.2 * M
+    kinf = 4.7e-12 * (300.0 / T) ** 1.4
+    pr = k0 / kinf
+    direct = (A * math.exp(-B / T) * kinf * (pr / (1 + pr))
+              * 0.6 ** (1 / (1 + math.log10(pr) ** 2)))
+    assert troe_k(out, T, M) == pytest.approx(direct, rel=1e-12)
+    for name, la, lb, lea, ha in [
+            ("USR_PAN_M", 8.5e-29 * 1.111e28, -6.5, 14000.0, 1.1e-11 * 1.111e28),
+            ("USR_PBZNIT_M", 9.7e-29 * 1.111e28, -5.6, 14000.0, 9.3e-12 * 1.111e28),
+            ("USR_N2O5_M", 2.2e-30 * 3.333e26, -4.4, 10900.0, 1.4e-12 * 3.333e26)]:
+        out = lookup_function(name, [None, None])
+        assert out["low-A"] == pytest.approx(la) and out["low-b"] == lb
+        assert out["low-Ea"] == lea and out["high-A"] == pytest.approx(ha)
+        assert out["Fc"] == 0.6
+
+
+def test_t1_mozcart_mco3_mpan_arrhenius_inverse_t():
+    """usr_MCO3_NO2 = 1.1e-11*300/(T*C_M) and usr_MPAN_M =
+    1.2221e17*300*exp(-14000/T)/(T*C_M): after M cancellation both are pure
+    T^-1 Arrhenius forms (b = -1)."""
+    out = lookup_function("USR_MCO3_NO2", [None, None])
+    assert out == {"cantera_type": "arrhenius",
+                   "A": pytest.approx(1.1e-11 * 300.0), "b": -1.0, "Ea": 0.0}
+    out = lookup_function("USR_MPAN_M", [None, None])
+    assert out["A"] == pytest.approx(1.2221e17 * 300.0)
+    assert out["b"] == -1.0 and out["Ea"] == 14000.0
