@@ -4,6 +4,8 @@ import re
 import warnings
 from typing import Dict, Set, Tuple
 
+from .wrf_preprocess import wrf_fix_includes
+
 
 def _strip_file_header(content: str) -> str:
     """
@@ -73,6 +75,11 @@ def aggregate_kpp_files(root_path: str, encoding: str = 'utf-8') -> Tuple[str, D
 
         # Strip file-level header block (e.g., GEOS-Chem .eqn files starting with '{ filename')
         raw_content = _strip_file_header(raw_content)
+
+        # WRF dialect accommodation (no-op otherwise): cbm4 spells its element
+        # include `#include atoms` while shipping only `atoms_red`. The alias
+        # must run before #INCLUDE expansion (existence-gated, wrf_preprocess).
+        raw_content = wrf_fix_includes(raw_content, base_dir)
 
         for line in raw_content.splitlines(True):
             # Regex to match #INCLUDE and #MODEL directives (case-insensitive).

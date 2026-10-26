@@ -34,15 +34,44 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
 ``#INLINE F90_RATES ... #ENDINLINE`` blocks are protected verbatim (placeholder
 swap) so the Fortran function bodies are never mangled.
 
+One helper, ``wrf_fix_includes``, runs earlier — per-file, before #INCLUDE
+expansion, which include lines never survive (cbm4's bare ``#include atoms``).
+
 The pass is a no-op on GEOS-Chem/MCM input (gated on WRF markers).
 """
 
 from __future__ import annotations
 
+import os
 import re
 
 # --- gate: only touch text that carries WRF markers -------------------------------
 _WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS")
+
+# --- cbm4's legacy bare '#include atoms' (applied before #INCLUDE expansion) -------
+# Every WRF mechanism includes its element list as `#include atoms_red`; cbm4 alone
+# spells it `#include atoms` while shipping only `atoms_red` (no `atoms`), so the
+# aggregator's #INCLUDE expansion skipped the file with a warning and the atom
+# definitions were lost. Include lines never survive into the aggregated text this
+# module otherwise rewrites, so the alias is a separate helper applied per-file
+# before expansion. It is existence-gated: whenever the file named on the line
+# exists both spellings pass through unchanged (and when neither exists the
+# aggregator keeps its graceful skip — e.g. GEOS-Chem's absent atoms.kpp).
+_INCLUDE_ATOMS = re.compile(r"(?im)^([ \t]*#include[ \t]+(?:\./)?)atoms([ \t]*)$")
+
+
+def wrf_fix_includes(text: str, base_dir: str) -> str:
+    """Alias a bare ``#include atoms`` to ``#include atoms_red`` (cbm4).
+
+    Fires only when *base_dir* holds ``atoms_red`` but no ``atoms``; both
+    spellings pass through unchanged whenever the named file exists, and when
+    neither exists the text is left for the aggregator's graceful skip.
+    """
+    if os.path.exists(os.path.join(base_dir, "atoms")):
+        return text
+    if not os.path.exists(os.path.join(base_dir, "atoms_red")):
+        return text
+    return _INCLUDE_ATOMS.sub(r"\1atoms_red\2", text)
 
 # --- Fortran literal zoo ----------------------------------------------------------
 _DP_SUFFIX = re.compile(r"(?<=[0-9])\._dp\b|(?<=[0-9])_dp\b")

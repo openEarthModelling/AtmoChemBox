@@ -2,7 +2,8 @@
 
 import pytest
 
-from kpp_cantera_converter.wrf_preprocess import wrf_preprocess
+from kpp_cantera_converter.kpp_aggregator import aggregate_kpp_files
+from kpp_cantera_converter.wrf_preprocess import wrf_fix_includes, wrf_preprocess
 
 
 def test_noop_for_geoschem():
@@ -277,3 +278,46 @@ def test_cb05_no_no_row_folded_a_pin():
     assert cfg[0]["params"]["A"] == pytest.approx(0.21 * 3.3e-39)
     assert cfg[0]["params"]["b"] == 0.0
     assert cfg[0]["params"]["Ea_R"] == pytest.approx(-530.0)
+
+
+# ---------------------------------------------------------------------------
+# bare '#include atoms' include alias (cbm4) — pre-aggregation helper
+# ---------------------------------------------------------------------------
+
+def test_bare_atoms_include_aliased_when_only_atoms_red_exists(tmp_path):
+    """cbm4 spells `#include atoms` but ships only `atoms_red` (the spelling
+    every other WRF mechanism uses): the bare include is aliased so the
+    aggregator's #INCLUDE expansion finds the element list; the atoms_red
+    spelling itself passes through unchanged."""
+    (tmp_path / "atoms_red").write_text("#ATOMS\nH {1 Hydrogen};\n#ENDATOMS\n")
+    src = "#include atoms\n#include ./cbm4.spc\n"
+    out = wrf_fix_includes(src, str(tmp_path))
+    assert "#include atoms_red\n#include ./cbm4.spc" in out
+    assert "#include atoms\n" not in out
+    assert wrf_fix_includes("#include atoms_red\n", str(tmp_path)) == "#include atoms_red\n"
+
+
+def test_bare_atoms_include_passthrough_when_atoms_exists(tmp_path):
+    """Whenever the file named on the line exists, both spellings are untouched."""
+    (tmp_path / "atoms").write_text("#ATOMS\nH {1 Hydrogen};\n#ENDATOMS\n")
+    (tmp_path / "atoms_red").write_text("#ATOMS\nX {99};\n#ENDATOMS\n")
+    src = "#include atoms\n#include atoms_red\n"
+    assert wrf_fix_includes(src, str(tmp_path)) == src
+
+
+def test_bare_atoms_include_untouched_when_neither_file_exists(tmp_path):
+    """GEOS-Chem keeps its graceful skip: without an atoms_red fallback the
+    missing-file include line is left for the aggregator to warn about."""
+    src = "#include atoms\n"
+    assert wrf_fix_includes(src, str(tmp_path)) == src
+
+
+def test_aggregator_resolves_cbm4_atoms_include(tmp_path, recwarn):
+    """End-to-end through aggregate_kpp_files: the aliased include expands
+    atoms_red's content and no missing-file warning fires."""
+    (tmp_path / "atoms_red").write_text("#ATOMS\nH {1 Hydrogen};\n#ENDATOMS\n")
+    (tmp_path / "mech.def").write_text("#include atoms\nX = IGNORE ;\n")
+    kpp_content, _, _ = aggregate_kpp_files(str(tmp_path / "mech.def"))
+    assert "#ATOMS" in kpp_content and "#ENDATOMS" in kpp_content
+    assert "H {1 Hydrogen}" in kpp_content
+    assert not [w for w in recwarn.list if "Included file not found" in str(w.message)]
