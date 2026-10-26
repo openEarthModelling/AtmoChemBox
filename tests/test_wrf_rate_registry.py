@@ -549,3 +549,22 @@ def test_t1_mozcart_mco3_mpan_arrhenius_inverse_t():
     out = lookup_function("USR_MPAN_M", [None, None])
     assert out["A"] == pytest.approx(1.2221e17 * 300.0)
     assert out["b"] == -1.0 and out["Ea"] == 14000.0
+
+
+def test_t1_mozcart_aer_uptake_placeholders():
+    """The 12 t1_mozcart usr_*_aer first-order uptake rates sum over the host
+    aerosol size distribution (aero_srf_area(:)/aero_diam(:) arrays with no
+    KPP-visible value) — registered as documented k = 0.0 placeholders on the
+    RTDAT_AE_SO2/RC_N2O5 protocol; a driver supplies real values as scenario
+    inputs where aerosol uptake matters."""
+    three_arg = ("USR_HO2_AER", "USR_N2O5_AER", "USR_NO2_AER", "USR_NO3_AER",
+                 "USR_HONITR_AER", "USR_ISOPNIT_AER", "USR_NC4CH2OH_AER",
+                 "USR_NC4CHO_AER", "USR_NTERPOOH_AER", "USR_ONITR_AER",
+                 "USR_TERPNIT_AER")
+    for name in three_arg:
+        assert lookup_function(name, [None, None, None]) == {
+            "cantera_type": "arrhenius", "A": 0.0, "b": 0.0, "Ea": 0.0}
+    assert lookup_function("USR_GLYOXAL_AER", [None, None]) == {
+        "cantera_type": "arrhenius", "A": 0.0, "b": 0.0, "Ea": 0.0}
+    with pytest.raises(ValueError):
+        lookup_function("USR_HO2_AER", [None])  # arity enforced

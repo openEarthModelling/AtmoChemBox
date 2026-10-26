@@ -562,6 +562,33 @@ def _extract_usr_n2o5_m(args, raw_args=None, coef=1.0):
     return _troe_fc(k0 * a, -n, b, kinf * a, -m, b, 0.6)
 
 
+# ---------------------------------------------------------------------------
+# t1_mozcart usr_*_aer: first-order heterogeneous uptake over the host aerosol
+# size distribution —
+#   k = sum_i AREA_i / (0.5*D_i/dg + 4/(c_X*sqrt(T)*gamma_X))   [1/s]
+# (dg = 0.1 um; per-species gamma and c_X = (0.992-1.40)e3*sqrt(T) are
+# hardcoded in t1_mozcart.def #INLINE). AREA_i/D_i are the WRF host aerosol
+# arrays (aero_srf_area(:), aero_diam(:)) with no KPP-visible value — no
+# closed form in (T, M) exists: registered as fixed placeholders k = 0.0
+# (the equivalent of WRF's IAERORATE=0 switch, the RTDAT_AE_SO2/RC_N2O5
+# protocol). Supply the host formula as a scenario input where aerosol
+# uptake matters.
+# ---------------------------------------------------------------------------
+
+def _extract_usr_aer_placeholder(args, raw_args=None, coef=1.0):
+    """usr_*_aer: host-aerosol-state uptake; documented fixed placeholder k=0."""
+    return _arr(0.0, 0.0, 0.0)
+
+
+_AER_ENTRIES = tuple(
+    (name, ("aero_srf_area", "aero_diam", "temp"), _extract_usr_aer_placeholder)
+    for name in ("USR_HO2_AER", "USR_N2O5_AER", "USR_NO2_AER", "USR_NO3_AER",
+                 "USR_HONITR_AER", "USR_ISOPNIT_AER", "USR_NC4CH2OH_AER",
+                 "USR_NC4CHO_AER", "USR_NTERPOOH_AER", "USR_ONITR_AER",
+                 "USR_TERPNIT_AER")
+) + (("USR_GLYOXAL_AER", ("aero_srf_area", "temp"), _extract_usr_aer_placeholder),)
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -663,6 +690,8 @@ _ENTRIES = (
     ("USR_PAN_M", ("temp", "c_m"), _extract_usr_pan_m),
     ("USR_PBZNIT_M", ("temp", "c_m"), _extract_usr_pbznit_m),
     ("USR_N2O5_M", ("temp", "c_m"), _extract_usr_n2o5_m),
+    # t1_mozcart aerosol-uptake placeholders (host aerosol state; k = 0)
+    *_AER_ENTRIES,
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
     # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
     ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
