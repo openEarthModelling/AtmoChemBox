@@ -35,7 +35,8 @@ class FakeDataset(dict):
 class FakeCalculator:
     """Returns a (n_vert, n_label) rate-constant table per run()."""
 
-    photolysis_rate_names = sorted(set(tuv_photolysis.CHANNEL_MAP.values()))
+    photolysis_rate_names = sorted(
+        {t for t in tuv_photolysis.CHANNEL_MAP.values() if t is not None})
 
     def __init__(self, values=None, dims=("vertical_midpoint", "label")):
         n = len(self.photolysis_rate_names)
@@ -55,13 +56,19 @@ def column():
     return {label: i for i, label in enumerate(FakeCalculator.photolysis_rate_names)}
 
 
-def test_channel_map_covers_exactly_the_six_mechanism_union():
-    """The 38 entries are the exact Pj_* union referenced by the converted
+def test_channel_map_covers_exactly_the_mechanism_union():
+    """The 42 entries are the exact Pj_* union referenced by the WRF
     mechanisms — the provenance contract documented in the module docstring."""
-    assert len(tuv_photolysis.CHANNEL_MAP) == 38
+    assert len(tuv_photolysis.CHANNEL_MAP) == 42
     assert "Pj_no2" in tuv_photolysis.CHANNEL_MAP
     assert "Pj_o31d" in tuv_photolysis.CHANNEL_MAP
     assert "Pj_O2" in tuv_photolysis.CHANNEL_MAP
+    # chlorine block: exact TUV-x labels exist for Cl2/HOCl/ClNO2
+    assert tuv_photolysis.CHANNEL_MAP["Pj_cl2"] == "Cl2+hv->Cl+Cl"
+    assert tuv_photolysis.CHANNEL_MAP["Pj_hocl"] == "HOCl+hv->HO+Cl"
+    assert tuv_photolysis.CHANNEL_MAP["Pj_clno2"] == "ClNO2+hv->Cl+NO2"
+    # FMCL = formyl chloride: no ClCHO channel in TUV-x -> pinned to zero
+    assert tuv_photolysis.CHANNEL_MAP["Pj_fmcl"] is None
 
 
 def test_surface_j_night_is_zero_without_evaluating(column):
@@ -77,6 +84,7 @@ def test_surface_j_daylight_uses_unified_lowest_layer_rule(column):
     calc = FakeCalculator(values=[[1.0e-4] * n, [5.0e-4] * n])
     row = tuv_photolysis.surface_j(calc, column, sza_deg=30.0, esd_au=1.014)
     assert row["Pj_no2"] == pytest.approx(1.0e-4)     # surface layer, not layer 1
+    assert row["Pj_fmcl"] == 0.0                      # None-mapped channel
     assert len(calc.calls) == 1
     sza, esd = calc.calls[0]
     assert sza == pytest.approx(0.5236, abs=1e-3)     # 30 deg in radians

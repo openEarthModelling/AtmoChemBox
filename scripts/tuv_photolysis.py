@@ -22,9 +22,19 @@ frozen table is simply a single-row diurnal table):
 
 Channel-mapping provenance (CHANNEL_MAP below):
   * KEYS (Pj_* names) come from the WRF mechanisms themselves: the .eqn files
-    reference photolysis as j(Pj_xxx) (optionally scaled). The 38 entries are
-    exactly the union of the channels referenced by the six converted
-    mechanisms (verified 1:1, no gaps either way).
+    reference photolysis as j(Pj_xxx) (optionally scaled). The 42 entries are
+    exactly the union of the channels referenced by all 29 WRF mechanisms
+    (verified 1:1 by census, no gaps either way).
+  * Chlorine block (Pj_cl2/Pj_hocl/Pj_clno2/Pj_fmcl; used by the chlorine
+    chemistry of racm_soa_vbs_het and cb05_sorg_aq/cb05_sorg_vbs_aq): the
+    first three have exact TUV-x labels. Pj_fmcl is FMCL = formyl chloride
+    (HCOCl), the RACM surrogate for the stabilized Cl + alkene adduct
+    (formed by ETE/OLT/OLI/ISO + CL; lost via photolysis CL+CO+HO2 and
+    OH + FMCL -> CL+CO+H2O). tuv_5_4 has no ClCHO/HCOCl channel — its
+    nearest structural relative, phosgene CCl2O, photolyzes only in the
+    far UV-B and would be a badly slow surrogate — so Pj_fmcl maps to None
+    and is reported as J = 0.0 (formyl-chloride photolysis switched off in
+    the box driver rather than approximated by an unphysical rate).
   * VALUES (TUV-x reaction labels such as "NO2+hv->NO+O(3P)") must match the
     TUV-x built-in photolysis set (tuv_5_4.json, 109 reactions, resolved by
     the musica package); build_evaluator() validates every label at startup.
@@ -90,6 +100,14 @@ CHANNEL_MAP = {
     "Pj_n2o":      "N2O+hv->N2+O(1D)",
     "Pj_ch3coo2h": "CH3COOOH+hv->Products",           # peracetic acid
     "Pj_ch3ono2":  "CH3ONO2+hv->CH3O+NO2",
+    # Chlorine block (racm_soa_vbs_het; also cb05_sorg_aq/cb05_sorg_vbs_aq).
+    # A None value = no TUV-x channel exists; surface_j reports J = 0.0.
+    "Pj_cl2":      "Cl2+hv->Cl+Cl",
+    "Pj_hocl":     "HOCl+hv->HO+Cl",
+    "Pj_clno2":    "ClNO2+hv->Cl+NO2",
+    "Pj_fmcl":     None,                       # formyl chloride (HCOCl); no
+                                               # ClCHO channel in tuv_5_4 —
+                                               # see docstring
 }
 
 
@@ -101,7 +119,8 @@ def build_evaluator():
     """
     tuvx = get_tuvx_calculator()
     column = {label: i for i, label in enumerate(tuvx.photolysis_rate_names)}
-    missing = sorted({t for t in CHANNEL_MAP.values() if t not in column})
+    missing = sorted({t for t in CHANNEL_MAP.values()
+                      if t is not None and t not in column})
     if missing:
         sys.exit(f"tuv_photolysis: reactions not in the TUV-x config: {missing}")
     return tuvx, column
@@ -120,7 +139,8 @@ def surface_j(tuvx, column: dict, sza_deg: float, esd_au: float) -> dict[str, fl
     v = ds["photolysis_rate_constants"]
     vert = "vertical_midpoint" if "vertical_midpoint" in v.dims else "vertical_edge"
     surf = v.isel({vert: 0})                      # bottom-up: index 0 = surface
-    return {ch: float(surf.values[column[target]]) for ch, target in CHANNEL_MAP.items()}
+    return {ch: 0.0 if target is None else float(surf.values[column[target]])
+            for ch, target in CHANNEL_MAP.items()}
 
 
 def solar_geometry(times, lat: float, lon: float):
