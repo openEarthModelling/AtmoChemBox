@@ -626,3 +626,70 @@ def test_k45_k50_are_usr5_body_aliases():
     got = (out["a0"] * math.exp(-out["c0"] / T)
            + out["a3"] * M / (1 + out["a3"] * M / (out["a2"] * math.exp(-out["c2"] / T))))
     assert got == pytest.approx(direct, rel=1e-12)
+
+
+def _chem_act_k(p, T, M):
+    """Evaluate a wrf-chem-act param dict: kinf*Pr/(1+Pr)*F(Pr)
+    + kact/(1+Pr_a)*F(Pr_a), Pr = k0*(300/T)^n0*M/(kinf*(300/T)^ninf),
+    Pr_a = kact*(300/T)^nact*M/(kinf_act*(300/T)^ninf_act)."""
+    zt = 300.0 / T
+    k0 = p["k0"] * zt ** p["n0"] * M
+    kinf = p["kinf"] * zt ** p["ninf"]
+    pr = k0 / kinf
+    f = p["Fc"] ** (1 / (1 + (math.log10(pr) / p["N"]) ** 2))
+    troe = kinf * (pr / (1 + pr)) * f
+    kact = p["kact"] * zt ** p["nact"]
+    kia = p["kinf_act"] * zt ** p["ninf_act"]
+    pra = kact * M / kia
+    fa = p["Fc"] ** (1 / (1 + (math.log10(pra) / p["N"]) ** 2))
+    return troe + kact / (1 + pra) * fa
+
+
+def test_k57_k63_chemical_activation():
+    """racm_soa_vbs k57 ({057:034} CO+HO=HO2+CO2) == racm_soa_vbs_het k63
+    ({061:034}), byte-identical bodies: fixed-Fc=0.6/N=1 Troe falloff PLUS a
+    chemical-activation limb. NOTE the activation numerator carries NO *M —
+    the Fortran divides kinf_act by C_M (k57cact = k0_T'/(1+k_ratio)*F with
+    kinf_T' = 2.9e9*(300/T)^-6.1/C_M), so it is first-order at zero pressure
+    and vanishes at high pressure (the task brief's kact(T)*M form would be
+    off by a factor [M]; the source wins). New 'wrf-chem-act' custom-rate."""
+    out = lookup_function("k57", [None, None])
+    assert out == lookup_function("k63", [None, None])
+    assert out["class"] == "wrf-chem-act"
+    assert out["k0"] == 5.9e-33 and out["n0"] == pytest.approx(1.4)
+    assert out["kinf"] == 1.1e-12 and out["ninf"] == pytest.approx(-1.3)
+    assert out["Fc"] == 0.6 and out["N"] == 1.0
+    assert out["kact"] == 1.5e-13 and out["nact"] == pytest.approx(-0.6)
+    assert out["kinf_act"] == 2.9e9 and out["ninf_act"] == pytest.approx(-6.1)
+
+    # direct Fortran transcription (k57 in racm_soa_vbs.def)
+    def direct(T, M):
+        zt = 300.0 / T
+        k0 = 5.9e-33 * zt ** 1.4 * M
+        kinf = 1.1e-12 * zt ** (-1.3)
+        pr = k0 / kinf
+        troe = k0 / (1 + pr) * 0.6 ** (1 / (1 + math.log10(pr) ** 2))
+        ka = 1.5e-13 * zt ** (-0.6)
+        kia = 2.9e9 * zt ** (-6.1) / M
+        pra = ka / kia
+        cact = ka / (1 + pra) * 0.6 ** (1 / (1 + math.log10(pra) ** 2))
+        return troe + cact
+
+    for T, M in ((298.0, 2.46e19), (298.0, 1.0e16), (260.0, 2.46e19)):
+        assert _chem_act_k(out, T, M) == pytest.approx(direct(T, M), rel=1e-12)
+    assert direct(298.0, 2.46e19) == pytest.approx(2.378375e-13, rel=1e-6)  # hand anchor
+    assert direct(298.0, 1.0e16) == pytest.approx(1.475761e-13, rel=1e-6)   # hand anchor
+
+
+def test_k57_coef_fold_exact():
+    """A callsite prefactor (none today) must fold into all four A-params:
+    Pr and Pr_act stay invariant and both limb numerators scale linearly."""
+    base = lookup_function("k57", [None, None])
+    scaled = lookup_function("k57", [None, None], coef=0.21)
+    for key in ("k0", "kinf", "kact", "kinf_act"):
+        assert scaled[key] == pytest.approx(base[key] * 0.21)
+    for key in ("n0", "ninf", "nact", "ninf_act", "Fc", "N"):
+        assert scaled[key] == base[key]
+    T, M = 298.0, 2.46e19
+    assert _chem_act_k(scaled, T, M) == pytest.approx(0.21 * _chem_act_k(base, T, M),
+                                                      rel=1e-12)

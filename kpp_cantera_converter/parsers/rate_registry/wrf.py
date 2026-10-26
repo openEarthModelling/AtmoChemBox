@@ -20,8 +20,8 @@ Sign conventions (verified against the Fortran):
   RJPLEQ) divide both limits by f*exp(g/T): A/f, Ea+g — also exact.
 
 Targets that ChemMechSim.jl evaluates via ``wrf_rate_handlers()``:
-wrf-troe-fc, wrf-dransfield, wrf-ep2, wrf-ep3, wrf-peroxy, wrf-keff, wrf-keff2,
-wrf-vbs-yield, wrf-usr9, wrf-ho2ho2-h2o, wrf-k46, wrf-photolysis.
+wrf-troe-fc, wrf-chem-act, wrf-dransfield, wrf-ep2, wrf-ep3, wrf-peroxy, wrf-keff,
+wrf-keff2, wrf-vbs-yield, wrf-usr9, wrf-ho2ho2-h2o, wrf-k46, wrf-photolysis.
 """
 
 from __future__ import annotations
@@ -600,6 +600,27 @@ def _extract_k268(args, raw_args=None, coef=1.0):
     return _troe_fc(1.8e-31, -2.0, 0.0, 1.0e-10, -1.0, 0.0, 0.6)
 
 
+def _extract_k57(args, raw_args=None, coef=1.0):
+    """k57/k63(T,C_M): CO+OH[+M] — racm_soa_vbs.def k57 ({057:034}) and
+    racm_soa_vbs_het.def k63 ({061:034}), byte-identical bodies.
+
+    Fixed-Fc=0.6/N=1 Troe falloff PLUS a chemical-activation limb:
+      Troe:    k0 = 5.9e-33*(300/T)^1.4*M, kinf = 1.1e-12*(300/T)^-1.3
+      ChemAct: kact/(1+Pr_a)*F(Pr_a), kact = 1.5e-13*(300/T)^-0.6,
+               Pr_a = kact*M/(2.9e9*(300/T)^-6.1)
+    NOTE the activation numerator carries NO *M — the Fortran divides kinf_act
+    by C_M (k57cact = k0_T'/(1+k_ratio)*F with kinf_T' = 2.9e9*(300/T)^-6.1/C_M):
+    first-order (-> kact) at zero pressure, vanishing at high pressure. The new
+    'wrf-chem-act' custom-rate class evaluates exactly this form (WrfChemAct).
+    """
+    return {"cantera_type": "custom-rate", "class": "wrf-chem-act",
+            "k0": 5.9e-33, "n0": 1.4,
+            "kinf": 1.1e-12, "ninf": -1.3,
+            "Fc": 0.6, "N": 1.0,
+            "kact": 1.5e-13, "nact": -0.6,
+            "kinf_act": 2.9e9, "ninf_act": -6.1}
+
+
 def _scaled(extract, keys):
     """Fold a callsite's numeric prefactor (coef) into the returned parameters.
 
@@ -707,6 +728,12 @@ _ENTRIES = (
     # k50 ({049:022}, het twin) are byte-identical to the mozart usr5 body
     ("k45", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),
     ("k50", ("temp", "c_m"), _scaled(_extract_usr5, _TERMS3)),
+    # k57 ({057:034} CO+HO=HO2+CO2) == k63 ({061:034}, het twin): Troe +
+    # chemical activation -> 'wrf-chem-act'. A callsite prefactor folds into
+    # all four A-params: Pr and Pr_act stay invariant and both limb numerators
+    # scale linearly, so the fold is exact.
+    ("k57", ("temp", "c_m"), _scaled(_extract_k57, ("k0", "kinf", "kact", "kinf_act"))),
+    ("k63", ("temp", "c_m"), _scaled(_extract_k57, ("k0", "kinf", "kact", "kinf_act"))),
     # t1_mozcart aerosol-uptake placeholders (host aerosol state; k = 0)
     *_AER_ENTRIES,
     # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
