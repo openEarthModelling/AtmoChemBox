@@ -454,3 +454,33 @@ def test_slash_comment_lines_do_not_trap_directives():
     out = wrf_preprocess(src)
     assert "#EQUATIONS" in out and "# EQUATIONS" not in out
     assert "// Tag created from branch : T1mozcart" in out
+
+
+# --- stock-dialect ARR2 (cbm4) ------------------------------------------------------
+
+def test_stock_arr2_dialect_flip():
+    """cbm4's PAN/O-formation rows: whole-file B-sign flip when the stock
+    fingerprint (B <= -2000 with A >= 1e6) is present."""
+    src = (
+        "{50:39} PAN=C2O3+NO2 : ARR2(9.4D+16, -14000.0_dp,TEMP) ;\n"
+        "{12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n"
+        "{13:02} O3+NO=NO2 : ARR2(1.8D-12, -1370.0_dp,TEMP) ;\n"
+    )
+    out = wrf_preprocess(src)
+    assert "ARR2(9.4e+16, 14000.0" in out      # -14000 -> +14000 (Ea/R = +14000)
+    assert "0.21*ARR2(1.4e+3, -1175.0" in out  # +1175 -> -1175, 0.21 folded
+    assert "ARR2(1.8e-12, 1370.0" in out       # -1370 -> +1370
+
+
+def test_conform_arr2_dialect_not_flipped():
+    """radm2/cb05-style small-|B| negative-T-dependence rows stay conform."""
+    src = "{4} HO2+NO=NO2+OH : ARR2(3.7D-12, -240.0_dp, TEMP) ;\n"
+    out = wrf_preprocess(src)
+    assert "ARR2(3.7e-12, -240.0" in out
+
+
+def test_stock_detector_a_threshold_spares_crimech():
+    """crimech's SO3 row (B=-6830.6 but A=3.9e-41) must NOT trip the flip."""
+    src = "{134:039} SO3+H2O+H2O=H2SO4 : ARR2(3.9d-41,-6830.6_dp,TEMP) ;\n"
+    out = wrf_preprocess(src)
+    assert "ARR2(3.9e-41,-6830.6" in out

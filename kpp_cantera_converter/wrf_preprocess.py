@@ -51,6 +51,46 @@ import re
 # --- gate: only touch text that carries WRF markers -------------------------------
 _WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS")
 
+# --- stock-dialect ARR2 (cbm4) vs WRF_conform ARR2 ---------------------------------
+# WRF's KPP tree ships TWO UserRateLaws ARR2 definitions with opposite sign
+# conventions: kpp/kpp-2.1/util/UserRateLaws.f90 has ARR2 = A0*EXP(B0/TEMP)
+# (stock: Ea/R = -B0) while util/WRF_conform/WRFUserRateLaws.f90 has
+# ARR2 = A0*EXP(-B0/TEMP) (Ea/R = +B0 — what the rate registry implements).
+# cbm4 (the KPP-2.1 example lineage) is authored in the STOCK dialect even
+# though its .kpp declares WRF_conform: its thermal decays carry large
+# negative B with huge A (PAN = ARR2(9.4D+16, -14000) -> 3.4e-4 1/s under
+# stock, absurd 2e37 under conform) and its positive-B rows only match JPL
+# when read as stock (O{+O2+M}=O3 ARR2(1.4D+3, 1175) -> Ea = -1175 K, the
+# (300/T)^2.4 negative T-dependence; HO+NO=HONO -> 6.7e-12 vs JPL ~7e-12).
+# Content-based detector, whole-file (mechanism-level dialect): an ARR2 row
+# with B <= -2000 AND A >= 1e6 is an unambiguous stock fingerprint (a conform
+# reading would mean k >= 1e6*exp(2000/298) ~ 8e8 1/s). Census over all 30
+# WRF mechanisms: only cbm4.eqn trips (crimech's -6830 row has A = 3.9e-41;
+# radm2/cb05 negative-B rows are small-|B| negative-T-dependence fits).
+_ARR2_ARGS = re.compile(r"ARR2\s*\(\s*([0-9.+\-eEdD]+)\s*,\s*([0-9.+\-eEdD]+)")
+_ARR2_B = re.compile(r"(ARR2\s*\(\s*[0-9.+\-eEdD]+\s*,\s*)([+\-]?)([0-9.]+(?:[eEdD][+\-]?[0-9]+)?)")
+
+
+def _fnum(literal: str) -> float:
+    return float(literal.replace("D", "E").replace("d", "e"))
+
+
+def _is_stock_arr2_dialect(text: str) -> bool:
+    """True when any ARR2(A, B) row has B <= -2000 and A >= 1e6 (stock fingerprint)."""
+    return any(_fnum(b) <= -2000.0 and _fnum(a) >= 1e6
+               for a, b in _ARR2_ARGS.findall(text))
+
+
+def _flip_arr2_b_signs(text: str) -> str:
+    """Negate the B literal of every ARR2 call (stock -> registry Ea = -B0)."""
+
+    def _flip(m: re.Match) -> str:
+        prefix, sign, mantissa = m.group(1), m.group(2), m.group(3)
+        return prefix + ("" if sign == "-" else "-") + mantissa
+
+    return _ARR2_B.sub(_flip, text)
+
+
 # --- cbm4's legacy bare '#include atoms' (applied before #INCLUDE expansion) -------
 # Every WRF mechanism includes its element list as `#include atoms_red`; cbm4 alone
 # spells it `#include atoms` while shipping only `atoms_red` (no `atoms`), so the
@@ -388,6 +428,14 @@ def wrf_preprocess(text: str) -> str:
         return f"\x00WRF_INLINE_{len(inline_blocks) - 1}\x00"
 
     text = _INLINE_BLOCK.sub(_stash, text)
+
+    # Stock-dialect ARR2 flip (cbm4): detect + negate every ARR2 B sign BEFORE
+    # the statement transforms (they normalize D-notation/_dp and fold the
+    # collider-brace O2 coefficient into A — both must operate on flipped B).
+    # #INLINE blocks are already stashed, so Fortran function bodies containing
+    # ARR2-like text cannot trip the detector.
+    if _is_stock_arr2_dialect(text):
+        text = _flip_arr2_b_signs(text)
 
     # Directive-level fixes.
     text = _DIRECTIVE_DROP.sub("", text)
