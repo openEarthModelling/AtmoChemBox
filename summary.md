@@ -146,14 +146,16 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 ## 7. 尚未转换的 24 个机制
 
+> 2026-10-26 起批量转换推进：~~划线~~+✓ 的机制已完成端到端转换并跑通盒式模拟（逐批详情见 §8）。
+
 | 家族 | 机制 | 备注（评估要点） |
 | --- | --- | --- |
 | cbm4 | cbm4 | 共享速率库已全部就位（ARR2 等已注册）；剩余：`{+O2+M}` 胶括号碰撞体、负 PAR 系数的写出端支持、`atoms` 缺文件 |
 | cb05 | cb05_sorg_aq、cb05_sorg_vbs_aq | ARR2×81 + TROE/FALL/EP 均 已注册；`0.21*C_M*C_M*ARR`（R2，M 二次型）需定制 |
 | cbmz | cbmz_mosaic | 与 cbmz_bb 同族（peroxy/ARR3MS/TROEMS 均已实现），预期顺利 |
 | CRI | crimech、cri_mosaic_4bin_aq、cri_mosaic_8bin_aq | 大机制（234/636），逐组评估见分析文档 |
-| RACM 核心 | racm_mim、racmpm | 与 racm 同构（k46 等已实现） |
-| RACM sorg | racmsorg、racmsorg_aqchem、racm_esrlsorg、racm_esrlsorg_aqchem | 同上 |
+| RACM 核心 | ~~racm_mim~~（✓已转换：85 种 / 250 反）、racmpm | 与 racm 同构（k46 等已实现） |
+| RACM sorg | racmsorg、racmsorg_aqchem、~~racm_esrlsorg~~（✓已转换：85 种 / 247 反）、racm_esrlsorg_aqchem | 同上 |
 | RACM SOA/VBS | racm_soa_vbs、_aqchem、_het | _het 含非均相项，难度高 |
 | RADM2 | radm2、radm2sorg | 与 racm 族同源 |
 | MOZART | mozart、mozcart、t1_mozcart | usr 族/Keff 已实现；t1_mozcart 规模大 |
@@ -162,3 +164,33 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 批量转换前建议：① 先定位 saprc 失控根因（它代表性最广的未决风险）；② cbm4/cb05 的少量
 写出端缺口（负系数、碰撞体胶括号）补齐后，RACM/RADM2/cb05 族可成批推进。
+
+## 8. 批量转换日志（batch log）
+
+每批一议：机制 → 物种/反应计数、盒式判定、d[X]/dt 定标比率、显著警告。措辞约定：
+**frozen-noon 盒式运行只是场景烟雾测试，不构成机制验证**；定标
+（`julia/flux_audit.jl --calibrate <mech> <csv> O3,NO,NO2,HO2`，全程 48 h）比较审计净
+速率 P−L 与轨迹 d[X]/dt（molec cm⁻³ s⁻¹，中位比 aud/obs）。单位假设取 H2（定制速率行
+按模拟器单位 mol/m³ 喂入——模拟器实际约定）；H1（定制行喂 molec/cm³）为对照，两机制
+的 NO/NO2/HO2 在 H1 下均爆至 1e18–1e22，排除。
+
+### Batch1（2026-10-26）— racm_mim / racm_esrlsorg
+
+| 机制 | 物种 | 反应 | 盒式（2 天 frozen-noon rodas5p） | O3 | NO | NO2 | HO2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| racm_mim | 85 | 250 | ✓ 干净跑完（7.0 s，终行 states written，无 wrf_box 错误行） | 1.000 | 0.643 | 0.310 | 0.845 |
+| racm_esrlsorg | 85 | 247 | ✓ 干净跑完（7.1 s，同上） | 1.000 | 0.396 | 0.352 | 0.862 |
+
+- **判定**：主导奇氧行 O3 的 H2 中位比在两机制均为恰 1.000，基类行（Arrhenius/三体/光解）
+  降低与积分器自洽；HO2 0.85–0.86。批次通过（以烟雾测试口径）。
+- **记录在案的最大偏差（H2 逐字）**：racm_mim NO 0.643、NO2 0.310；racm_esrlsorg
+  NO 0.396、NO2 0.352。观察性解读（非结论）：NOx 净速率由 NO↔NO2/N2O5/PAN 快循环的
+  巨通量相消后的小差值决定，审计以 ~26 min 端点均值浓度×冻结 298 K 重算，相消的微差
+  即表现为净额比 <1；与"烟雾测试非验证"的定位一致，不做机制级断言。
+- **显著警告**：① 打印汇总表无 OH 行（驱动器固定清单只印 HO2）；已另从 box_states.csv
+  的 HO 列（×6.02214e17）核验：racm_mim HO 峰 8.5e6（≈HO2 的 1%）、racm_esrlsorg
+  1.1e7，均在 1e5–1e8 接受带内。② ISOP 行 1e-13 量级负值 = 零初值求解噪声（低 13+ 个
+  量级），无排放封闭盒中保持 ~0 属预期。③ NO2 由 4.93e10 衰减至 1e9 量级 = 无排放封闭
+  盒的 NOx→储库（PAN/有机硝酸酯）转化，非量级违例。④ 无 X_INIT 丢弃告警；唯一告警为
+  WrfRates 装载提示（预期）。⑤ sacct 在本集群禁用，exit 0 由日志终行 + 零错误行 +
+  完整 CSV（97 行×86 列，0–172800 s）推断。
