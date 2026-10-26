@@ -152,13 +152,13 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 | --- | --- | --- |
 | cbm4 | cbm4 | 共享速率库已全部就位（ARR2 等已注册）；剩余：`{+O2+M}` 胶括号碰撞体、负 PAR 系数的写出端支持、`atoms` 缺文件 |
 | cb05 | cb05_sorg_aq、cb05_sorg_vbs_aq | ARR2×81 + TROE/FALL/EP 均 已注册；`0.21*C_M*C_M*ARR`（R2，M 二次型）需定制 |
-| cbmz | cbmz_mosaic | 与 cbmz_bb 同族（peroxy/ARR3MS/TROEMS 均已实现），预期顺利 |
+| cbmz | ~~cbmz_mosaic~~（✓已转换：71 种 / 143 反） | 与 cbmz_bb 同族（peroxy/ARR3MS/TROEMS 均已实现），预期顺利 |
 | CRI | crimech、cri_mosaic_4bin_aq、cri_mosaic_8bin_aq | 大机制（234/636），逐组评估见分析文档 |
 | RACM 核心 | ~~racm_mim~~（✓已转换：85 种 / 250 反）、racmpm | 与 racm 同构（k46 等已实现） |
 | RACM sorg | racmsorg、racmsorg_aqchem、~~racm_esrlsorg~~（✓已转换：85 种 / 247 反）、racm_esrlsorg_aqchem | 同上 |
 | RACM SOA/VBS | racm_soa_vbs、_aqchem、_het | _het 含非均相项，难度高 |
-| RADM2 | radm2、radm2sorg | 与 racm 族同源 |
-| MOZART | mozart、mozcart、t1_mozcart | usr 族/Keff 已实现；t1_mozcart 规模大 |
+| RADM2 | ~~radm2~~（✓已转换：64 种 / 160 反）、radm2sorg | 与 racm 族同源 |
+| MOZART | ~~mozart~~（✓已转换：86 种 / 196 反）、mozcart、t1_mozcart | usr 族/Keff 已实现；t1_mozcart 规模大 |
 | SAPRC99 | saprc99、saprc99_mosaic_8bin_vbs2_aq | saprc99 已有同族经验；**saprc 系自由基失控根因未明，建议先排查再批量** |
 | 其他 | gocartracm | 与 racm 同构 |
 
@@ -194,3 +194,33 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
   盒的 NOx→储库（PAN/有机硝酸酯）转化，非量级违例。④ 无 X_INIT 丢弃告警；唯一告警为
   WrfRates 装载提示（预期）。⑤ sacct 在本集群禁用，exit 0 由日志终行 + 零错误行 +
   完整 CSV（97 行×86 列，0–172800 s）推断。
+
+### Batch2（2026-10-26）— radm2 / mozart / cbmz_mosaic
+
+| 机制 | 物种 | 反应 | 盒式（2 天 frozen-noon rodas5p） | O3 | NO | NO2 | HO2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| radm2 | 64 | 160 | ✓ 干净跑完（5.4 s，终行 states written，无 wrf_box 错误行） | 1.000 | 0.024 | -0.361 | 1.122 |
+| mozart | 86 | 196 | ✓ 干净跑完（5.8 s，同上） | 1.000 | 0.962 | 0.403 | 70.364 |
+| cbmz_mosaic | 71 | 143 | ✓ 干净跑完（5.8 s，同上） | 1.000 | 0.805 | 0.712 | -208.353 |
+
+- **判定**：主导奇氧行 O3 的 H2 中位比在三机制均为恰 1.000；批次通过（以烟雾测试口径）。
+  单位假设再次排除 H1——三机制 NO/NO2/HO2 在 H1 下爆至 1e18–1e59，与 Batch1 一致；
+  定标运行 `--calibrate <m> <csv> O3,NO,NO2,HO2` 三机制各 ~13 s exit 0（srun -c 2 --mem=16G）。
+- **记录在案的最大偏差（H2 逐字）**：radm2 NO 0.024、NO2 -0.361；mozart NO2 0.403；
+  cbmz_mosaic NO2 0.712。NOx 净速率由 NO↔NO2/N2O5/PAN 快循环巨通量相消后的小残差决定，
+  审计以 ~26 min 端点均值浓度×冻结 298 K 重算——与 Batch1 同一观察性解读，不做机制级断言。
+- **>5× 警告（仅记录在案，按批次口径不做修复）**：① mozart HO2 = 70.364（审计净
+  -3.3e4 vs 轨迹 -3.1e2 molec cm⁻³ s⁻¹）；② cbmz_mosaic HO2 = -208.353（审计净 -1.6e5
+  vs 轨迹 +2.0e2，符号翻转）；③ radm2 NO = 0.024（约 42× 偏低，符号翻转）。观察性解读
+  （非结论）：这些行的净速率同为巨型快循环（HO2↔RO2/NO/NO3、NO↔NO2）相消后的残差，
+  端点均值×冻结温度重算对残差敏感；**frozen-noon 盒式运行只是场景烟雾测试，不构成机制验证**。
+- **rc_n2o5 占位（radm2）**：N2O5 非均相水解行为宿主供给的 k=0 占位——其速率是场景输入
+  （由宿主模式在运行时提供），不是机制缺陷。本次运行 N2O5 初值为 0，仅积累至 ~6.4e4
+  （24 h）/ ~3.6e4（48 h）molec/cm³ 的小储库（无水解汇），与预期一致。
+- **其他显著警告**：① mozart/cbmz_mosaic 的 ISOP 在 ~24 h 前全耗尽，t=24h/t=end 残值为
+  1e-24–1e-5 量级负值 = 求解噪声（初值 4.93e10），物理上为零；② mozart 的 `AIR => 2 O`
+  监视行无异常（O3 全程峰 1.735e12 @ t=39600 s，远低于 1e17 失效阈；AIR 恒定 ~2.463e19，
+  漂移 <0.01%）；③ 三机制 YAML 中氢氧自由基均名为 OH（汇总表有 OH 行），无需 HO 列读数；
+  ④ 无 X_INIT 丢弃告警；唯一加载告警为 WrfRates 替换提示（预期）；⑤ sacct 在本集群禁用，
+  exit 0 由日志终行 + 零错误行 + 完整 CSV 推断（radm2 81.9 KB / 64 列至 172800 s；
+  mozart 97 态全程序列；cbmz_mosaic 90.9 KB）。
