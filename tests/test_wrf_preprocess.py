@@ -171,7 +171,7 @@ def test_braces_stripped_both_sides_documentation_rows():
     assert "{07:J07}" in out
     assert "{+2 O2}" not in out and "{+ O2}" not in out
     assert "HCHO+hv= 2 HO2+CO" in out
-    assert "j(pj_ch2or)" in out
+    assert "j(Pj_ch2or)" in out
     assert "ARR2(3.0e-12, 1500.0, TEMP)" in out
 
 
@@ -198,6 +198,52 @@ def test_cb05_o_atom_quadratic_cm_row():
     assert "O + 2 M" in out
     assert "C_M" not in out
     assert "0.21*ARR(6.0e-34, 0.0, -2.4, TEMP)" in out
+
+
+# ---------------------------------------------------------------------------
+# photolysis channel casing (cbm4 all-lowercase / crimech + cri_mosaic mixed)
+# The WRF host TUV-x table keys channels Pj_<name>; a lowercase or mixed-case
+# spelling in the .eqn made the box driver fail with 'no TUV-x J value for
+# channels'.
+# ---------------------------------------------------------------------------
+
+def test_photolysis_channel_casing_cbm4_all_lowercase():
+    """cbm4 spells every photolysis channel lowercase (j(pj_no2), ...); the
+    leading token is canonicalized to Pj_ with the remainder's case preserved."""
+    src = ("{001:J01} NO2 + hv = NO + O : 0.9_dp*j(pj_no2) ;\n"
+           "{002:J02} O3 + hv = O1D + O2 : j(pj_o31d) ;\n"
+           "{022:J22} HOCH2CHO+hv=HCHO+CO+HO2+HO2 : 9.64_dp*j(pj_ch2or) ;\n")
+    out = wrf_preprocess(src)
+    assert "j(Pj_no2)" in out and "j(Pj_o31d)" in out and "j(Pj_ch2or)" in out
+    assert "pj_" not in out
+    assert "0.9*j(Pj_no2)" in out and "9.64*j(Pj_ch2or)" in out
+
+
+def test_photolysis_channel_casing_mixed_file():
+    """crimech/cri_mosaic mix Pj_ch2or and pj_ch2or in one file: every row must
+    come out Pj_ch2or, and the already-canonical rows stay untouched."""
+    src = ("{009:J09} HCHO+hv=CO+HO2+HO2 : j(Pj_ch2or) ;\n"
+           "{022:J22} HOCH2CHO+hv=HCHO+CO+HO2+HO2 : 9.64_dp*j(pj_ch2or) ;\n")
+    out = wrf_preprocess(src)
+    assert out.count("j(Pj_ch2or)") == 2
+    assert "pj_" not in out and "9.64*j(Pj_ch2or)" in out
+
+
+def test_photolysis_channel_casing_idempotent_and_feeds_wrfphotcap():
+    """The rewrite is idempotent, and the min()-to-wrfphotcap rewrite receives
+    the canonical channel argument."""
+    src = "{41} H2O2 + hv = 2 OH : min(1.0D-08,0.5_dp*j(pj_h2o2)) ;\n"
+    out = wrf_preprocess(src)
+    assert "wrfphotcap(1.0e-08,0.5,Pj_h2o2)" in out
+    assert wrf_preprocess(out) == out
+
+
+def test_photolysis_channel_casing_non_channel_j_args_untouched():
+    """j() arguments that are not Pj_*/pj_* channels (MCM numeric indices, bare
+    names, PJ_-style tokens outside the j( call) pass through untouched."""
+    src = "{43} X + hv = Y : j(7) ;\n{44} A + hv = B : 0.5*j(CH) ;\n"
+    out = wrf_preprocess(src)
+    assert "j(7)" in out and "j(CH)" in out
 
 
 def test_cb05_no_no_m_row_folds_trailing_coef():

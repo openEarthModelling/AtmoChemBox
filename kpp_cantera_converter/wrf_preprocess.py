@@ -30,6 +30,9 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
    also synthesizes the M reactants a rate's depth-0 ``C_M`` powers need even when
    the equation has none (cb05_sorg_aq ``0.21*C_M*C_M*ARR(...)`` and
    ``ARR2(...)*0.21*C_M`` rows).
+11. Photolysis channel tokens inside ``j(...)`` canonicalized to the
+   ``Pj_<name>`` casing the WRF host/TUV-x table keys (cbm4 is all-lowercase
+   ``pj_no2``; crimech/cri_mosaic mix both spellings in one file).
 
 ``#INLINE F90_RATES ... #ENDINLINE`` blocks are protected verbatim (placeholder
 swap) so the Fortran function bodies are never mangled.
@@ -98,6 +101,15 @@ _STOICH_ASTERISK = re.compile(r"(?<=[0-9])\s*\*\s*(?=[A-Za-z_])")
 
 # --- rate-side rewrites -----------------------------------------------------------
 _NUM = r"([0-9.]+(?:[eE][+-]?[0-9]+)?)"
+# Photolysis channel tokens: the WRF host / TUV-x table keys channels as
+# ``Pj_<name>``, but mechanism files are inconsistent — cbm4 spells every channel
+# lowercase (``j(pj_no2)``) and crimech/cri_mosaic mix ``Pj_ch2or`` and
+# ``pj_ch2or`` in the same file, so the box driver failed with 'no TUV-x J value
+# for channels'. Canonicalize the leading token inside ``j(...)`` calls; the
+# remainder's case is preserved. Idempotent; runs BEFORE the min()-to-wrfphotcap
+# rewrite so the emitted channel argument is canonical too. j() calls that are
+# not ``Pj_*/pj_*`` (MCM numeric indices, bare names) pass through untouched.
+_PHOT_CHANNEL = re.compile(r"(?<![A-Za-z0-9_])j\s*\(\s*[Pp]j_(\w*)\s*\)")
 _MIN_PHOTO = re.compile(r"min\(\s*([^,()]+?)\s*,\s*" + _NUM + r"\s*\*\s*j\(\s*(\w+)\s*\)\s*\)")
 # Left boundary (?<![\w.]) so `2.5e-22+...` is not matched starting at the '22'.
 _H2O_ADD = re.compile(r"(?<![\w.])" + _NUM + r"\s*\+\s*C_H2O\s*\*\s*" + _NUM, re.IGNORECASE)
@@ -325,6 +337,7 @@ def _transform_rate(rate: str) -> str:
     """Rewrite special WRF rate forms into registry-resolvable calls, alias host
     scalars, and fix Fortran literals. Applied to the post-':' segment only."""
     rate = _fix_literals(rate)
+    rate = _PHOT_CHANNEL.sub(r"j(Pj_\1)", rate)
     rate = _MIN_PHOTO.sub(r"wrfphotcap(\1,\2,\3)", rate)
     rate = _RJPL_EQ.sub(r"RJPLEQ(\1,\2,\3)", rate)
     rate = _H2O_ADD.sub(r"wrfh2o(\1,\2)", rate)
