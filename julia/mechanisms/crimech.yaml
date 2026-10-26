@@ -908,13 +908,13 @@ reactions:
       - name: Pj_no2
         scale: 7.8e-05
 # None: HOCH2CHO = HCHO + CO + 2 HO2
-# Original Rate Expression: 9.64*j(pj_ch2or)
+# Original Rate Expression: 9.64*j(Pj_ch2or)
 # Expanded Rate Expression: 9.64*J_PJ_CH2OR
   - equation: HOCH2CHO => HCHO + CO + 2 HO2
     order: 1
     type: wrf-photolysis
     channels: &id002
-      - name: pj_ch2or
+      - name: Pj_ch2or
         scale: 9.64
 # None: UCARB10 = CH3CO3 + HCHO + HO2
 # Original Rate Expression: 2.0*1.9997*4.6e-4 * j(Pj_no2)
@@ -926,7 +926,7 @@ reactions:
       - name: Pj_no2
         scale: 0.00046
 # None: CARB3 = 2 CO + 2 HO2
-# Original Rate Expression: 9.64*j(pj_ch2or)
+# Original Rate Expression: 9.64*j(Pj_ch2or)
 # Expanded Rate Expression: 9.64*J_PJ_CH2OR
   - equation: CARB3 => 2 CO + 2 HO2
     order: 1
@@ -1024,7 +1024,7 @@ reactions:
     type: wrf-photolysis
     channels: *id005
 # None: TNCARB26 = RTN26O2 + HO2
-# Original Rate Expression: 9.64*j(pj_ch2or)
+# Original Rate Expression: 9.64*j(Pj_ch2or)
 # Expanded Rate Expression: 9.64*J_PJ_CH2OR
   - equation: TNCARB26 => RTN26O2 + HO2
     order: 1
