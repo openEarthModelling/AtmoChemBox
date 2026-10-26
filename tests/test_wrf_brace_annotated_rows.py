@@ -73,14 +73,14 @@ def _find_reaction(cantera_dict, rate_str):
 def test_photolysis_braces_are_documentation_only(tmp_path):
     """The {+2 O2} brace vanishes; the row stays wrf-photolysis, scale 1.0."""
     cantera_dict, _ = _convert(tmp_path)
-    rxn = _find_reaction(cantera_dict, "j(pj_ch2or)")
+    rxn = _find_reaction(cantera_dict, "j(Pj_ch2or)")
 
     lhs, rhs = rxn["equation"].split("=>")
     assert lhs.strip() == "HCHO"
     rc = rxn["rate-constant"]
     assert rc["type"] == "custom-rate"
     assert rc["rate_class"] == "wrf-photolysis"
-    assert rc["channels"] == [{"name": "pj_ch2or", "scale": 1.0}]
+    assert rc["channels"] == [{"name": "Pj_ch2or", "scale": 1.0}]
 
 
 def test_cbm4_o_row_fixed_o2_fold_and_order3(tmp_path):
@@ -155,7 +155,7 @@ def test_yaml_output_types_and_pins(tmp_path):
     photo = [r for r in rxns if r["equation"] == "HCHO => 2 HO2 + CO"]
     assert len(photo) == 1
     assert photo[0]["type"] == "wrf-photolysis"
-    assert photo[0]["channels"] == [{"name": "pj_ch2or", "scale": 1.0}]
+    assert photo[0]["channels"] == [{"name": "Pj_ch2or", "scale": 1.0}]
 
     # no raw brace annotations may leak into any emitted equation
     for r in rxns:
