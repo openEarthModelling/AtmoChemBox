@@ -242,6 +242,34 @@ class TestMozartSaprc:
 
 
 # ---------------------------------------------------------------------------
+# cb05_sorg_vbs_aq: bare host-injected rate variable
+# ---------------------------------------------------------------------------
+
+class TestCb05SorgVbsAq:
+    def test_rtdat_ae_so2_fixed_placeholder(self):
+        """R198 SO2 => SULF: the rate is the bare Fortran variable rtdat_ae_so2 =
+        RTDAT_AE(ISO2), filled at runtime by chem/aerorate_so2.F as a
+        first-order aerosol-surface loss rate RS = AREA/(R/D + 4/(v*gamma))
+        (gamma_SO2 = 1e-4 median, Jacob 2000). It depends on the host aerosol
+        size distribution, so no closed form in (T, M) exists; the registry
+        pins fixed k = 0.0 (WRF IAERORATE=0 equivalent). Lookup goes through
+        the lowercase eqn spelling (case-insensitive registry fallback)."""
+        out = lookup_function("rtdat_ae_so2", [])
+        assert out == {"cantera_type": "arrhenius", "A": 0.0, "b": 0.0, "Ea": 0.0}
+
+    def test_rtdat_ae_so2_bare_rate_resolves(self):
+        """The bare-variable rate must resolve through resolve_geoschem_rate rather
+        than fall to the SymPy path (which emitted a pseudo-species on both
+        equation sides and an undeclared species in the YAML)."""
+        from kpp_cantera_converter.parsers.rate_solver import RateEquationSolver
+
+        channels = RateEquationSolver().resolve_geoschem_rate("rtdat_ae_so2")
+        assert channels == [
+            {"type": "arrhenius", "params": {"A": 0.0, "b": 0.0, "Ea_R": 0.0}}
+        ]
+
+
+# ---------------------------------------------------------------------------
 # registry mechanics
 # ---------------------------------------------------------------------------
 

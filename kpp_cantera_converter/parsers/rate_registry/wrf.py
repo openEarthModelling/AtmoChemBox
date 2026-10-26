@@ -334,6 +334,24 @@ def _extract_zero(args, raw_args=None, coef=1.0):
 
 
 # ---------------------------------------------------------------------------
+# rtdat_ae_so2 (cb05_sorg_vbs_aq R198: SO2 => SULF): the eqn rate is a BARE
+# Fortran variable — rtdat_ae_so2 = RTDAT_AE(ISO2), filled at runtime by
+# chem/aerorate_so2.F as a first-order aerosol-surface loss rate
+#   RS = sum over sections AREA / (R/D + 4/(v*gamma))   [1/s]
+# with gamma_SO2 = 1e-4 (median value, Jacob 2000), v the mean molecular
+# speed, D the T/P-scaled gas diffusivity, and AREA/DPCTR from the host
+# aerosol size distribution. It depends on the aerosol loading, so no closed
+# form in (T, M) exists: registered as a fixed placeholder k = 0.0 (the
+# equivalent of WRF's IAERORATE=0 switch). Supply the host value as a
+# scenario input where aerosol uptake matters.
+# ---------------------------------------------------------------------------
+
+def _extract_rtdat_ae_so2(args, raw_args=None, coef=1.0):
+    """rtdat_ae_so2: bare host-injected variable; fixed placeholder k = 0.0."""
+    return _arr(0.0, 0.0, 0.0)
+
+
+# ---------------------------------------------------------------------------
 # vbs_yield (mozart_mosaic_4bin_aq.def): Murphy-Pandis 2009 / Tsimpidi 2010 /
 # Ahmadov 2012 4-bin x 9-precursor yield tables, transcribed from the Fortran DATA
 # block. Callsites pass table-index VARIABLES (vbs_<prec>, vbs_c<star>); the
@@ -488,6 +506,9 @@ _ENTRIES = (
     ("usr24", ("temp", "c_m"), _scaled(_extract_usr24, _LIMITS)),
     ("usr26", ("rh", "temp"), _extract_zero),
     ("vbs_yield", ("nume", "den", "voc_idx", "bin_idx"), _extract_vbs_yield),  # consumes coef
+    # cb05_sorg_vbs_aq local: a bare host-injected VARIABLE (no call parentheses) —
+    # reached via the bare-name branch in rate_solver.resolve_geoschem_rate
+    ("RTDAT_AE_SO2", (), _extract_rtdat_ae_so2),
 )
 
 for _name, _arg_names, _extract in _ENTRIES:

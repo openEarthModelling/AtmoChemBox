@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 _RE_K_MT = re.compile(r"\bK_MT\s*\(", re.IGNORECASE)
 _RE_K_CLD = re.compile(r"\bK_CLD\s*\(", re.IGNORECASE)
 _RE_FUNC_NAME = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+# A bare-variable rate: one Fortran identifier with no call parentheses and
+# no numeric value (cb05_sorg_vbs_aq R198 ``rtdat_ae_so2``).
+_RE_BARE_NAME = re.compile(r"[A-Za-z_]\w*")
 
 
 def _is_heterogeneous(rate_str: str) -> bool:
@@ -259,12 +262,39 @@ class RateEquationSolver:
             return channels if channels else None
 
         # --- Gas-phase path (existing logic) ---
-        from .function_call_parser import parse_rate_expression
+        from .function_call_parser import FunctionCall, parse_rate_expression
         from .rate_registry import lookup_function
 
         try:
             parsed = parse_rate_expression(rate_str)
         except (ValueError, IndexError):
+            # A bare-variable rate (single identifier: no parentheses, not
+            # numeric — e.g. WRF cb05_sorg_vbs_aq R198's host-injected
+            # "rtdat_ae_so2") raises inside parse_rate_expression's constant
+            # branch. Give the registry a chance to own the bare name before
+            # falling through to SymPy, which would misread the variable as a
+            # pseudo-species and duplicate it onto both equation sides.
+            bare = rate_str.strip().rstrip(";").strip()
+            if _RE_BARE_NAME.fullmatch(bare):
+                try:
+                    registered = lookup_function(bare, [])
+                except ValueError:
+                    registered = None
+                if registered is not None:
+                    logger.warning(
+                        "Rate %r is a bare host-supplied variable with no "
+                        "closed form; using registered fixed placeholder %r "
+                        "(provenance in parsers/rate_registry/wrf.py)",
+                        bare, registered,
+                    )
+                parsed = {
+                    "type": "function_calls",
+                    "calls": [FunctionCall(name=bare, args=[])],
+                    "operator": None,
+                }
+            else:
+                parsed = None
+        if parsed is None:
             return None
 
         # --- Photolysis: PHOTOL(N) ---
