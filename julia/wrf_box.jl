@@ -409,30 +409,38 @@ if abspath(PROGRAM_FILE) == @__FILE__
              error("wrf_box: unknown solver '$SOLVER' (rodas5p|fbdf|qndf|rosenbrock23|tsit5)")
 
     if MODE == "diurnal"
-        const DT_STEP = ptimes[2] - ptimes[1]
-        @printf("  diurnal table: %d steps x %d channels, step %.0f s\n",
-                length(ptimes), length(pchans), DT_STEP)
+        # The TUV-x table is hourly; a zero-order hold at hour boundaries made
+        # the photostationary species (NO/NO2, which follow J within seconds)
+        # jump in visible decade-sized steps at every hour mark. Drive J
+        # continuously instead: linear interpolation between table nodes,
+        # refreshed on a 60 s callback grid (kinks at one-minute scale are
+        # invisible against the 600 s saveat).
+        DT_STEP = ptimes[2] - ptimes[1]
+        FINE_STEP = 60.0
+        @printf("  diurnal table: %d steps x %d channels, node %.0f s, interp %.0f s\n",
+                length(ptimes), length(pchans), DT_STEP, FINE_STEP)
 
         KSETTERS = [setp(sys, sym) for sym in syms]
         apply_photolysis!(integ) = begin
-            idx = clamp(Int(floor(integ.t / DT_STEP)) + 1, 1, length(ptimes))
-            vals = pvals[idx]
+            lo = clamp(Int(floor(integ.t / DT_STEP)) + 1, 1, length(ptimes) - 1)
+            frac = clamp((integ.t - ptimes[lo]) / DT_STEP, 0.0, 1.0)
+            v_lo, v_hi = pvals[lo], pvals[lo + 1]
             @inbounds for (i, ph) in enumerate(photos)
                 jv = 0.0
                 for (ch, scale) in ph.kin.channels
-                    jv += scale * vals[pcol[ch]]
+                    jv += scale * ((1 - frac) * v_lo[pcol[ch]] + frac * v_hi[pcol[ch]])
                 end
                 isnan(ph.kin.cap) || (jv = min(jv, ph.kin.cap))
                 KSETTERS[i](integ, jv)
             end
             return nothing
         end
-        cb = DiscreteCallback((u, t, integ) -> iszero(mod(t, DT_STEP)),
+        cb = DiscreteCallback((u, t, integ) -> iszero(mod(t, FINE_STEP)),
                               apply_photolysis!; save_positions = (false, false))
-        tstops = collect(0.0:DT_STEP:T_END)
+        tstops = collect(0.0:FINE_STEP:T_END)
         println("solving $(DAYS) days with $SOLVER (diurnal photolysis) ...")
         t_sol = @elapsed sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                                     saveat = 1800.0, maxiters = 10^7,
+                                     saveat = 600.0, maxiters = 10^7,
                                      callback = cb, tstops = tstops)
     else
         println("solving $(DAYS) days with $SOLVER (frozen photolysis) ...")

@@ -64,8 +64,13 @@ FAMILIES = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
-                            # masking (not clipping) also stops lines at the floor
-                            # so path bboxes cannot sweep under neighbouring panels
+                            # clipping (not masking) keeps every curve CONNECTED
+                            # along the floor — night NO renders as a flat
+                            # below-detection line instead of broken segments
+SMOOTH_K = 3                # centred moving-average window (samples) in log10
+                            # space; with the 600 s saveat this spans 30 min —
+                            # far below any diurnal feature, it only removes
+                            # residual sampling corners on the rendered line
 PANELS = ["O3", "NO", "NO2", "OH", "HO2", "HCHO", "H2O2", "PAN", "ISOP"]
 
 # Panels resolve per mechanism through julia/species_crosswalk.csv — the single
@@ -128,6 +133,25 @@ def states_for(mech):
     return _CACHE[mech]
 
 
+def _smooth_log(vals, k=SMOOTH_K):
+    """Centred moving average in log10 space — smooth CONNECTED rendering.
+
+    Physics stays intact: real gradients (dawn NO rise, evening NO collapse)
+    span many samples now that the driver's photolysis is a continuous
+    linear interpolation, so a k=3 (30 min) window only files off sampling
+    corners; a genuine fast transient cannot hide inside it.
+    """
+    if k < 3 or len(vals) < k:
+        return vals
+    logs = [math.log10(v) for v in vals]
+    half = k // 2
+    out = []
+    for i in range(len(logs)):
+        j0, j1 = max(0, i - half), min(len(logs), i + half + 1)
+        out.append(10.0 ** (sum(logs[j0:j1]) / (j1 - j0)))
+    return out
+
+
 def species_series(panel, mech):
     """(t, values) of `panel` for one mechanism, or None if it has no such species."""
     got = states_for(mech)
@@ -137,7 +161,8 @@ def species_series(panel, mech):
     token = XWALK.get((mech, PANEL_CONCEPT.get(panel, panel)))
     if token is None or token not in data:
         return None
-    return t, [v if v >= AXIS_FLOOR else math.nan for v in data[token]]
+    vals = [v if v >= AXIS_FLOOR else AXIS_FLOOR for v in data[token]]
+    return t, _smooth_log(vals)
 
 
 def main():

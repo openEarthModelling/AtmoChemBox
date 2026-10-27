@@ -57,9 +57,18 @@ function load_jtable(path)
     return times, table
 end
 
-j_at(t_s, jtimes, jtable) =
-    length(jtimes) == 1 ? jtable[1] :
-    jtable[clamp(searchsortedfirst(jtimes, t_s), 1, length(jtable))]
+# Linear interpolation between table nodes — matches the driver's continuous
+# photolysis forcing (wrf_box.jl refreshes a linearly interpolated J on a 60 s
+# grid). The old zero-order hold read J at the wrong value for every audit
+# instant that fell between nodes.
+j_at(t_s, jtimes, jtable) = begin
+    n = length(jtimes)
+    n == 1 && return jtable[1]
+    i = clamp(searchsortedfirst(jtimes, t_s) - 1, 1, n - 1)
+    frac = clamp((t_s - jtimes[i]) / (jtimes[i + 1] - jtimes[i]), 0.0, 1.0)
+    lo, hi = jtable[i], jtable[i + 1]
+    Dict(k => (1 - frac) * lo[k] + frac * get(hi, k, lo[k]) for k in keys(lo))
+end
 
 # Fcent with _troe_fcent_plan's sentinel semantics (ChemMechSim data/kinetics.jl):
 # exp(-T/x) terms collapse to 0 when |x| ≤ 1e-20 and to the bare coefficient when

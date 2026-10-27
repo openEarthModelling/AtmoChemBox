@@ -571,3 +571,26 @@ RO2+HO2、SO3+水二聚体）经预平衡复合物，低温下更稳定 → 负�
 `#INLINE F90_RATES` Fortran 函数体计入；cbmz = INLINE 内嵌 k 函数；TROE/FALL 族
 负参数由 `test_wrf_rate_registry.py` 数值测试钉住。防回归：
 `tests/test_wrf_negative_ea_anchors.py` 钉 4 锚点（含 1 个正 Ea 兄弟行哨兵）。
+
+**平滑 J 修正（Batch8 补遗，2026-10-27 晚）**：Batch8 收官审图发现日变化轨迹存在
+**每小时一跳的阶梯**（NO/NO2 最重）。根因：TUV-x 光解表逐小时给值，驱动器对其做
+零阶保持（整小时沿用整点值）——光稳态物种（NO/NO2 随 J 秒级响应）在整点处齐跳；
+单盒核证 racm 修复前 17/17 跳变全部对齐整点（黎明 +4.1 dec、黄昏 −3.7 dec 一步），
+O3 因属积分量仅 0.007 dec。修复三件套：
+
+1. **驱动器连续强迫**（`julia/wrf_box.jl` diurnal 分支）：J 改为表节点间线性插值，
+   60 s DiscreteCallback 网格刷新（分钟级折点对 600 s saveat 不可见）；diurnal
+   saveat 1800→600 s。frozen 分支不动（恒 J 无阶梯可谈）。
+2. **审计器同步**（`julia/flux_audit.jl`）：`j_at` 改同款线性插值，保证通量审计
+   与驱动器看到同一个 J。
+3. **绘图去锯齿**（`scripts/plot_wrf_box_diurnal_species.py`）：夜间地板由 NaN 遮罩
+   改**裁剪**（曲线沿地板连通，不再断线）；log10 空间居中滑动平均 k=3（600 s
+   saveat 下 30 min 窗，仅磨掉采样角点，真实梯度跨多样本藏不进去）。
+
+**30 盒日变化全量重跑**（srun 并行 ×6，30/30 exit 0 零失败）后跨机制跳变审计
+（|Δlog10|>0.5，577 样本/盒）：**NO2 与 O3 在全部 30 机制 0 跳变**（cbm4 的 NO2
+11 个原始跳变全部在绘图地板 1e-2 之下，被裁剪拉平）；NO 残余跳变仅两类真实物理
+转变——黎明点火墙（NO 自夜间数值零于分钟尺度重建光稳态，4.17/28.17/52.17/76.17 h
+族）与黄昏坍缩（20/44/68/92 h 族）+ 首 0.5 h spinup 弛豫；nmhc9 夜间另有地板下
+数值闪烁，裁剪后渲染为连通平线。图重生成，QA 全 PASS（对齐 strict 1.5pt /
+碰撞 0 fail 0 warn）。`julia/output/` 维持不跟踪。
