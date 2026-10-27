@@ -452,3 +452,51 @@ cbm4 重转后复跑（失败，根因确诊，见下）。执行窗口 21:17–
 
   各盒 NO（3.6–6.1e8 @24h）、HO2（5.7–7.8e8 @24h）全部健康；家族内轨迹一致性是同核机制的
   预期行为。**至此 30/30 机制全部有烟雾盒记录**。
+
+### Batch7（2026-10-27）— 30 机制 4 天日变化盒 + 原 6 冻结轨迹订正 + 日变化物种图
+
+**数据一致性订正（先行）**：发现原 6 机制的磁盘冻结轨迹（2026-10-25 21:4x–21:5x）早于 X_INIT
+物种名修复 `04035da`（10-26 14:35）：racm 曾把异戊二烯注入 `ISOP`（peroxy 加成产物）而非母体
+`ISO`（依据 racm.spc/racm.eqn：`ISO+HO=ISOP`，ISO 才是参与 ISO+O3/ISO+NO3 的母体）；cbmz_bb
+丢失 ETH/OLE/MeOH（应 C2H4/OLET+OLEI/CH3OH）；mozart 双子丢失 HCHO/BENZ（应 CH2O/BENZENE）；
+saprc 丢失 ALK1/ALK2（应 C2H6/C3H8）。其余 24 机制均在修复后运行。本批用当前驱动器重跑原 6
+冻结盒（注入逐项核验：racm ISO t0=2.002 ppb/ISOP=0、C2H4=0.501、CH2O=1.001、C2H6=5.006 ✓）。
+订正后 30 机制冻结统计不变（O3@24h 41.8–82.7 ppb 中位 72.5，极值属 t1_mozcart/saprc 族）——
+原 6 的偏差对 O3@24h 影响 ≤2 ppb，但 racm 异戊二烯化学路径自此正确。
+
+**绘图列名修复**（`5ce37ac`）：RACM 族 11 机制的"ISOP"曲线此前画的是加成产物列；冻结 6/30
+面板两脚本改为按族解析母体（RACM=ISO、CRI=C5H8、CBM/MOZART=ISOP、SAPRC=ISOPRENE、cb05 小写
+isop）。
+
+**日变化 J 表重生成**：`photolysis_j_diurnal.csv` 是 6 机制时代产物（40 列，含小写 pj_ch2or
+笔误），cb05 双子缺 4 个氯通道（Pj_cl2/clno2/fmcl/hocl）首跑失败；以现行脚本重生成（96 h ×
+42 通道，与冻结表同并集，夜间行全零已验证），双子补跑成功。
+
+**30/30 日变化盒**（rodas5p、4 天、40°N/0°E、2026-07-01 起、TUV-x 逐时光解，单 srun 顺序批 +
+双子补批，全部 exit 0）。跨机制结果（第 2 天窗口）：
+
+| 指标 | 范围（30 机制） | 中位 |
+| --- | --- | --- |
+| O3 日峰 | 36.1–74.0 ppb | ~66 ppb |
+| O3 @96h | 21.1–70.2 ppb | — |
+| OH 日峰 | 4.3–17.2e6 | ~9.3e6 molec/cm³ |
+| OH 夜谷 | 0.015–0.12e6 | — （昼夜对比 100–500×） |
+| HO2 日峰 | 5.9–11.9e8 | ~8e8 molec/cm³ |
+| ISOP @48h | 全部 0（2 ppb 初值两天内全耗尽） | — |
+
+- 30 机制共享同一光解时钟：OH 突起时刻全部 07:30（采样格内一致）；夜间 O3 损耗仅
+  0.09–0.61%（NO 耗尽后无滴定损耗，符合封闭盒物理）；NO 昼夜对比 >4 个量级。
+- 孪生关系在日变化下复现：cbmz_bb≡cbmz_mosaic、radm2≡radm2sorg、racm≡racmpm≡racmsorg≡
+  gocartracm≡racmsorg_aqchem、esrlsorg 对、soa_vbs 三连、CRI 三连、mozart≡mozcart、saprc 三连。
+- 离群与冻结一致：t1_mozcart（O3 54.8→35.0 持续下降、OH 峰最高 17.2e6；usr_*_aer k=0 占位）
+  与 cbm4（36.1→21.1；折算 O3 生成路径）；saprc 族 O3 日 2–日 4 持平 66.3→66.4（NOx 保持最
+  高）。多数机制日 2→日 4 衰减 ~10%（封闭盒 VOC/NOx 耗尽）。
+
+**图**：`scripts/plot_wrf_box_diurnal_species.py` 扩展为 30 机制版（3×3 物种面板、6 族
+Okabe-Ito 配色 30 条 0.7pt α=0.55 曲线、pvlib 夜间阴影、族图例含成员数、按族异戊二烯列名、
+大小写不敏感解析、CSV 读取缓存）；`figure_wrf_box_diurnal_species.{pdf,svg,png}` 三项 QA 全
+PASS（对齐 strict 1.5pt / 字号 ≥5pt 零违例 / 碰撞 0 fail）。冻结两图（6 面板、30 面板）随订正
+数据重新生成，QA 同全 PASS。
+
+**运维记录**：队列两次堵塞（外来 32 核 bash 3005 优先级锁 + AllocMem 249.7/250 GB 内存锁），
+经用户授权取消 3005/2962/3007 后放行；对方工作流已自行重新提交（3017/3018），未再触碰。
