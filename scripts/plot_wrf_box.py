@@ -54,6 +54,9 @@ SPECIES = [
     ("PAN",   "PAN",   "#457b9d"),
 ]
 ISOP_TOKENS = ("ISOP", "ISOPRENE")
+# RACM names the isoprene PARENT ISO — its ISOP is the peroxy adduct, so the
+# token loop below must not pick ISOP for racm
+ISOP_PARENT = {"racm": "ISO"}
 ISOP_LABEL = "ISOP"
 ISOP_COLOR = "#7f5539"
 
@@ -97,8 +100,8 @@ def main():
             if token in data:
                 h, = ax.plot(t, _clean(data[token]), color=color, lw=1.0, label=label)
                 handles[label] = h
-        for token in ISOP_TOKENS:
-            if token in data:
+        for token in ((ISOP_PARENT.get(mech),) if mech in ISOP_PARENT else ISOP_TOKENS):
+            if token is not None and token in data:
                 h, = ax.plot(t, _clean(data[token]), color=ISOP_COLOR, lw=1.2, ls="--",
                              label=ISOP_LABEL)
                 handles[ISOP_LABEL] = h

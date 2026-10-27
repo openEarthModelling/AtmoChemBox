@@ -66,6 +66,16 @@ SPECIES = [
 ]
 AXIS_FLOOR = 1e-2   # stop lines at the axis floor: below-floor segments would
                     # extend the PDF path bbox under the panel below
+# RACM names the isoprene PARENT ISO — its ISOP is the peroxy adduct, so the
+# first-token-hit rule above would plot the adduct for the RACM family; CRI
+# likewise resolves by parent name. The isoprene column is per-family.
+ISOP_PARENT = {**{m: "iso" for m in (
+                    "radm2", "radm2sorg", "racm", "racm_mim", "racmpm",
+                    "racmsorg", "racmsorg_aqchem", "racm_esrlsorg",
+                    "racm_esrlsorg_aqchem", "racm_soa_vbs",
+                    "racm_soa_vbs_aqchem", "racm_soa_vbs_het", "gocartracm")},
+               **{m: "c5h8" for m in (
+                    "crimech", "cri_mosaic_4bin_aq", "cri_mosaic_8bin_aq")}}
 
 
 def read_states(path):
@@ -106,8 +116,12 @@ def main():
     for i, (ax, (mech, title)) in enumerate(zip(axes.flat, MECHS)):
         t, data = read_states(os.path.join(OUT, mech, "box_states.csv"))
         for label, tokens, color in SPECIES:
-            series = next((data[tok] for tok in tokens if tok in data), None)
-            if series is not None:
+            if label == "ISOP" and mech in ISOP_PARENT:
+                token = ISOP_PARENT[mech]      # parent column, not the adduct
+            else:
+                token = next((tk for tk in tokens if tk in data), None)
+            if token is not None and token in data:
+                series = data[token]
                 h, = ax.plot(t, _clean(series), color=color,
                              lw=1.2 if label == "ISOP" else 1.0,
                              ls="--" if label == "ISOP" else "-", label=label)
