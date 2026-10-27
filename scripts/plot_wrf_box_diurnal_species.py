@@ -1,19 +1,28 @@
 #!/usr/bin/env python
-"""Figure: four-day diurnal box runs — one panel per species, six mechanisms overlaid.
+"""Figure: four-day diurnal box runs — one panel per species, 30 mechanisms overlaid.
 
 Figure contract:
 1. Core conclusion: with realistic day/night photolysis (TUV-x driven by pvlib
-   solar positions), the six converted WRF-Chem mechanisms reproduce multi-day
-   diurnal photochemistry — daytime OH peaks, NO/NO2 photostationary cycling,
-   isoprene consumption, nightly radical collapse.
-2. Evidence chain: each panel = one species; the six curves in it are six
-   independent mechanism conversions (distinct lumping/rate-law families), so
-   the inter-mechanism spread of each species is directly visible.
+   solar positions), all thirty converted WRF-Chem mechanisms reproduce
+   multi-day diurnal photochemistry — daytime OH peaks, NO/NO2 photostationary
+   cycling, isoprene consumption, nightly radical collapse — and the
+   inter-family spread of every species stays within the band expected from
+   mechanism lumping differences.
+2. Evidence chain: each panel = one species; the 30 curves in it are the 30
+   independent mechanism conversions grouped into six lumping/rate-law
+   families (one Okabe-Ito colour per family), so the inter-mechanism spread
+   is directly visible as the family band.
 3. Archetype: quantitative grid (3 x 3), log y, night shading.
 4. Backend: Python / matplotlib (saved preference). QA is vendored in-repo
    (scripts/figure_qa/) — no dependency outside this checkout.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
+
+Isoprene column differs per family and is declared at the family level: RACM
+names the parent ISO (ISOP in racm.spc is its peroxy adduct — the parent/adduct
+pair must not be conflated), CBM/MOZART use ISOP, CRI C5H8, SAPRC ISOPRENE.
+Other species resolve case-insensitively with aliases: OH/HO, HCHO/CH2O/form
+(cb05 lowercase).
 
 Input: julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
@@ -33,14 +42,24 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "julia", "output")
-# One curve per mechanism; colorblind-safe Okabe-Ito palette.
-MECHS = [
-    ("nmhc9", "NMHC9", "#0072B2"),
-    ("cbmz_bb", "CBMZ", "#E69F00"),
-    ("racm", "RACM", "#009E73"),
-    ("mozart_mosaic_4bin", "MOZART-4/MOSAIC-4bin", "#CC79A7"),
-    ("mozart_mosaic_4bin_aq", "MOZART-4/MOSAIC-4bin aq", "#56B4E9"),
-    ("saprc99_mosaic_4bin_vbs2", "SAPRC99-VBS", "#D55E00"),
+
+# (family label, Okabe-Ito colour, isoprene column, members) — 30 mechanisms
+# in six lumping families; the family colour is the primary encoding, member
+# curves shade the family band.
+FAMILIES = [
+    ("CBM", "#0072B2", "ISOP",
+     ["nmhc9", "cbm4", "cbmz_bb", "cbmz_mosaic", "cb05_sorg_aq", "cb05_sorg_vbs_aq"]),
+    ("RADM2/RACM", "#E69F00", "ISO",
+     ["radm2", "radm2sorg", "racm", "racm_mim", "racmpm", "racmsorg", "gocartracm"]),
+    ("RACM sorg/SOA", "#009E73", "ISO",
+     ["racmsorg_aqchem", "racm_esrlsorg", "racm_esrlsorg_aqchem",
+      "racm_soa_vbs", "racm_soa_vbs_aqchem", "racm_soa_vbs_het"]),
+    ("CRI", "#CC79A7", "C5H8",
+     ["crimech", "cri_mosaic_4bin_aq", "cri_mosaic_8bin_aq"]),
+    ("MOZART", "#000000", "ISOP",
+     ["mozart", "mozcart", "t1_mozcart", "mozart_mosaic_4bin", "mozart_mosaic_4bin_aq"]),
+    ("SAPRC", "#D55E00", "ISOPRENE",
+     ["saprc99", "saprc99_mosaic_4bin_vbs2", "saprc99_mosaic_8bin_vbs2_aq"]),
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
@@ -48,8 +67,11 @@ AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
                             # so path bboxes cannot sweep under neighbouring panels
 PANELS = ["O3", "NO", "NO2", "OH", "HO2", "HCHO", "H2O2", "PAN", "ISOP"]
 SPECIES_TOKENS = {"OH": ("OH", "HO"),        # RACM names hydroxyl HO
-                  "HCHO": ("HCHO", "CH2O")}  # MOZART names formaldehyde CH2O
-ISOP_TOKENS = ("ISOP", "ISOPRENE")   # the isoprene lumping differs per mechanism
+                  "HCHO": ("HCHO", "CH2O", "FORM")}  # mozart CH2O, cb05 form
+ISOP_TOKEN = {mech: tok.lower()              # family-level isoprene column
+              for _, _, tok, members in FAMILIES for mech in members}
+
+_CACHE = {}
 
 
 def night_bands(lat=40.0, lon=0.0, days=4.0, start="2026-07-01"):
@@ -77,24 +99,34 @@ def night_bands(lat=40.0, lon=0.0, days=4.0, start="2026-07-01"):
     return bands
 
 
-def read_states(path):
-    with open(path) as f:
-        rows = list(csv.reader(f))
-    names = rows[0][1:]
-    t = [float(r[0]) / 3600.0 for r in rows[1:]]
-    # names[k] pairs with field k+1 (field 0 is t_s); skip the trailing
-    # empty name left by the CSV's trailing comma
-    data = {n: [float(row[i]) * NA for row in rows[1:]]
-            for i, n in enumerate(names, start=1) if n}
-    return t, data
+def states_for(mech):
+    """Cached (t, lowercase-name -> values) read, or None while a run is missing."""
+    if mech not in _CACHE:
+        path = os.path.join(OUT, mech, "box_states_diurnal.csv")
+        if not os.path.exists(path):
+            _CACHE[mech] = None
+        else:
+            with open(path) as f:
+                rows = list(csv.reader(f))
+            t = [float(r[0]) / 3600.0 for r in rows[1:]]
+            data = {n.strip().lower(): [float(row[i]) * NA for row in rows[1:]]
+                    for i, n in enumerate(rows[0][1:], start=1) if n.strip()}
+            _CACHE[mech] = (t, data)
+    return _CACHE[mech]
 
 
-def species_series(panel, mech_name):
+def species_series(panel, mech):
     """(t, values) of `panel` for one mechanism, or None if it has no such species."""
-    t, data = read_states(os.path.join(OUT, mech_name, "box_states_diurnal.csv"))
-    tokens = SPECIES_TOKENS.get(panel, ISOP_TOKENS if panel == "ISOP" else (panel,))
-    token = next((tk for tk in tokens if tk in data), None)
-    if token is None:
+    got = states_for(mech)
+    if got is None:
+        return None
+    t, data = got
+    if panel == "ISOP":
+        token = ISOP_TOKEN[mech]
+    else:
+        tokens = SPECIES_TOKENS.get(panel, (panel.lower(),))
+        token = next((tk.lower() for tk in tokens if tk.lower() in data), None)
+    if token is None or token not in data:
         return None
     return t, [v if v >= AXIS_FLOOR else math.nan for v in data[token]]
 
@@ -121,16 +153,19 @@ def main():
         for h0, h1 in bands:
             ax.axvspan(h0, h1, color="0.92", zorder=0, lw=0, edgecolor="none")
         lo, hi = math.inf, -math.inf
-        for mech, label, color in MECHS:
-            series = species_series(panel, mech)
-            if series is None:
-                continue
-            t, vals = series
-            ax.plot(t, vals, color=color, lw=0.9, label=label)
-            finite = [v for v in vals if math.isfinite(v)]
-            if finite:
-                lo = min(lo, min(finite))
-                hi = max(hi, max(finite))
+        for fam_label, color, _, members in FAMILIES:
+            for mech in members:
+                series = species_series(panel, mech)
+                if series is None:
+                    continue
+                t, vals = series
+                # 30 thin translucent curves: family agreement reads as a
+                # saturated band, disagreements as spread
+                ax.plot(t, vals, color=color, lw=0.7, alpha=0.55)
+                finite = [v for v in vals if math.isfinite(v)]
+                if finite:
+                    lo = min(lo, min(finite))
+                    hi = max(hi, max(finite))
         if hi <= lo:                       # species absent everywhere: keep the panel
             lo, hi = 1e-2, 1e0             # visibly empty rather than dropping it
         ax.set_yscale("log")
@@ -149,9 +184,12 @@ def main():
     for ax in axes[:, 0]:
         ax.set_ylabel("Concentration (molec cm$^{-3}$)")
 
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, ncol=3, loc="lower center", bbox_to_anchor=(0.5, -0.005),
-               fontsize=6.5, handlelength=1.6, columnspacing=1.0, labelspacing=0.35)
+    # one legend entry per family (colour proxy line, member count in the label)
+    proxies = [plt.Line2D([], [], color=color, lw=1.2)
+               for _, color, _, _ in FAMILIES]
+    labels = [f"{fam} ({len(m)})" for fam, _, _, m in FAMILIES]
+    fig.legend(proxies, labels, ncol=6, loc="lower center", bbox_to_anchor=(0.5, -0.005),
+               fontsize=6.5, handlelength=1.3, columnspacing=1.0, labelspacing=0.35)
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.115,
                         wspace=0.26, hspace=0.42)
