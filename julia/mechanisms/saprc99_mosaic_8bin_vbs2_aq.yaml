@@ -9,372 +9,283 @@ phases:
   - name: gas
     thermo: ideal-gas
     kinetics: gas
-    species: [ACET, AIR, ALK3, ALK4, ALK5, ANT1_c, ARO1, ARO2, BACL, BALD, BIOG1_c, BZCO_O2, BZNO2_O, BZ_O, C2H2, C2H6, C3H6, C3H8, CCHO, CCO_O2, CCO_OH, CCO_OOH, CH4, CO, CO2, COOH, CRES, C_O2, DCB1, DCB2, DCB3, DEN, ETHENE, ETOH, GLY, H2O, H2O2, H2SO4, HCHO, HCOOH, HNO3, HNO4, HO2, HOCOO, HONO, ISOPRENE, ISOPROD, MA_PAN, MA_RCO3, MEK, MEOH, METHACRO, MGLY, MVK, N2, N2O5, NO, NO2, NO3, NPHE, NUME, O1D, O2, O3, O3P, OH, OLE1, OLE2, OPCG1_B_C, OPCG1_B_O, OPCG1_F_C, OPCG1_F_O, PAN, PAN2, PBZN, PCG1_B_C, PCG1_B_O, PCG1_F_C, PCG1_F_O, PCG2_B_C, PCG2_B_O, PCG2_F_C, PCG2_F_O, PHEN, PROD, PROD2, PSD1, PSD2, R2O2, RCHO, RCO_O2, RCO_OH, RCO_OOH, RNO3, RO2_N, RO2_R, ROOH, SESQ, SO2, TBU_O, TERP, XC, XN]
+    species: [ACET, ALK3, ALK4, ALK5, ANT1_c, ARO1, ARO2, BACL, BALD, BIOG1_c, BZCO_O2, BZNO2_O, BZ_O, C2H2, C2H6, C3H6, C3H8, CCHO, CCO_O2, CCO_OH, CCO_OOH, CH4, CO, CO2, COOH, CRES, C_O2, DCB1, DCB2, DCB3, DEN, ETHENE, ETOH, GLY, H2O, H2O2, H2SO4, HCHO, HCOOH, HNO3, HNO4, HO2, HOCOO, HONO, ISOPRENE, ISOPROD, MA_PAN, MA_RCO3, MEK, MEOH, METHACRO, MGLY, MVK, N2, N2O5, NO, NO2, NO3, NPHE, NUME, O1D, O2, O3, O3P, OH, OLE1, OLE2, OPCG1_B_C, OPCG1_B_O, OPCG1_F_C, OPCG1_F_O, PAN, PAN2, PBZN, PCG1_B_C, PCG1_B_O, PCG1_F_C, PCG1_F_O, PCG2_B_C, PCG2_B_O, PCG2_F_C, PCG2_F_O, PHEN, PROD, PROD2, PSD1, PSD2, R2O2, RCHO, RCO_O2, RCO_OH, RCO_OOH, RNO3, RO2_N, RO2_R, ROOH, SESQ, SO2, TBU_O, TERP, XC, XN]
     explicit-third-body-duplicates: mark-duplicate
 species:
   - name: ACET
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ALK3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ALK4
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ALK5
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ANT1_c
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ARO1
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ARO2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BACL
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BALD
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BIOG1_c
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BZCO_O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BZNO2_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: BZ_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: C2H2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: C2H6
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: C3H6
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: C3H8
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CCHO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CCO_O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CCO_OH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CCO_OOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CH4
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CO2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: COOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: CRES
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: C_O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: DCB1
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: DCB2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: DCB3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: DEN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ETHENE
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ETOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: GLY
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: H2O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: H2O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: H2SO4
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HCHO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HCOOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HNO3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HNO4
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HO2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HOCOO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: HONO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ISOPRENE
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ISOPROD
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
-  - name: AIR
-    composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MA_PAN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MA_RCO3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MEK
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MEOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: METHACRO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MGLY
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: MVK
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: N2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: N2O5
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: NO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: NO2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: NO3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: NPHE
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: NUME
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: O1D
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: O3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: O3P
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OLE1
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OLE2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OPCG1_B_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OPCG1_B_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OPCG1_F_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: OPCG1_F_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PAN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PAN2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PBZN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG1_B_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG1_B_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG1_F_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG1_F_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG2_B_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG2_B_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG2_F_C
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PCG2_F_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PHEN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PROD
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PROD2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PSD1
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: PSD2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: R2O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RCHO
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RCO_O2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RCO_OH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RCO_OOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RNO3
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RO2_N
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: RO2_R
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: ROOH
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: SESQ
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: SO2
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: TBU_O
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: TERP
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: XC
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
   - name: XN
     composition: {}
-    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
 reactions:
-# None: NO2 = NO + O3P
+# 1: NO2 = NO + O3P
 # Original Rate Expression: j(Pj_no2)
 # Expanded Rate Expression: J_PJ_NO2
   - equation: NO2 => NO + O3P
+    id: R001
+    note: '{1}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_no2
         scale: 1.0
-# None: O3P + 2 M = O3
-# Original Rate Expression: 0.20946e0*ARR(5.68e-34,0.0,-2.80,TEMP)
-# Expanded Rate Expression: 0.20946*ARR(5.68e-34, 0.0, -2.8, T)
-  - equation: O3P + 2 AIR => O3
+# 2: O3P + O2 + M = O3
+# Original Rate Expression: ARR(5.68e-34,0.0,-2.80,TEMP)
+# Expanded Rate Expression: ARR(5.68e-34, 0.0, -2.8, T)
+  - equation: O3P + O2 + M => O3 + M
+    id: R002
+    note: '{2}'
     order: 3
+    type: three-body
+    efficiencies: {N2: 1.0, O2: 1.0, H2O: 1.0}
+    default-efficiency: 0.0
     rate-constant:
-      type: arrhenius
-      A: 1.0266e-27
+      A: 4.9010e-27
       b: -2.8
       Ea: 0.0
-# None: O3P + O3 = M
+# 3: O3P + O3 = 2 O2
 # Original Rate Expression: ARR(8.00e-12,2060.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(8.0e-12, 2060.0, 0.0, T)
-  - equation: O3P + O3 => AIR
+  - equation: O3P + O3 => 2 O2
+    id: R003
+    note: '{3}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 8.0000e-12
       b: 0.0
       Ea: 2060.0
-# None: O3P + NO + M = NO2
+# 4: O3P + NO + M = NO2
 # Original Rate Expression: ARR(1.00e-31,0.0,-1.60,TEMP)
 # Expanded Rate Expression: ARR(1.0e-31, 0.0, -1.6, T)
-  - equation: O3P + NO + AIR => NO2
+  - equation: O3P + NO + M => NO2 + M
+    id: R004
+    note: '{4}'
     order: 3
+    type: three-body
+    efficiencies: {N2: 1.0, O2: 1.0, H2O: 1.0}
+    default-efficiency: 0.0
     rate-constant:
-      type: arrhenius
       A: 9.1917e-28
       b: -1.6
       Ea: 0.0
-# None: O3P + NO2 = NO
+# 5: O3P + NO2 = NO
 # Original Rate Expression: ARR(6.50e-12,-120.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(6.5e-12, -120.0, 0.0, T)
   - equation: O3P + NO2 => NO
+    id: R005
+    note: '{5}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 6.5000e-12
       b: 0.0
       Ea: -120.0
-# None: O3P + NO2 = NO3
+# 6: O3P + NO2 = NO3
 # Original Rate Expression: FALL(9.00e-32,0.0,-2.00,2.20e-11,0.0,0.0,0.80,TEMP,M)
 # Expanded Rate Expression: FALL(9.0e-32, 0.0, -2.0, 2.2e-11, 0.0, 0.0, 0.8, T, M)
   - equation: O3P + NO2 => NO3
+    id: R006
+    note: '{6}'
     order: 2
     type: wrf-troe-fc
     low-A: 9.0000e-32
@@ -385,50 +296,60 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 8.0000e-01
     N: 1.0000e+00
-# None: O3 + NO = NO2
+# 7: O3 + NO = NO2
 # Original Rate Expression: ARR(1.80e-12,1370.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.8e-12, 1370.0, 0.0, T)
   - equation: O3 + NO => NO2
+    id: R007
+    note: '{7}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-12
       b: 0.0
       Ea: 1370.0
-# None: O3 + NO2 = NO3
+# 8: O3 + NO2 = NO3
 # Original Rate Expression: ARR(1.40e-13,2470.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-13, 2470.0, 0.0, T)
   - equation: O3 + NO2 => NO3
+    id: R008
+    note: '{8}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-13
       b: 0.0
       Ea: 2470.0
-# None: NO + NO3 = 2 NO2
+# 9: NO + NO3 = 2 NO2
 # Original Rate Expression: ARR(1.80e-11,-110.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.8e-11, -110.0, 0.0, T)
   - equation: NO + NO3 => 2 NO2
+    id: R009
+    note: '{9}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-11
       b: 0.0
       Ea: -110.0
-# None: 2 NO + M = 2 NO2
-# Original Rate Expression: 0.20946e0*ARR(3.30e-39,-530.0,0.0,TEMP)
-# Expanded Rate Expression: 0.20946*ARR(3.3e-39, -530.0, 0.0, T)
-  - equation: 2 NO + AIR => 2 NO2
+# 10: 2 NO + O2 = 2 NO2
+# Original Rate Expression: ARR(3.30e-39,-530.0,0.0,TEMP)
+# Expanded Rate Expression: ARR(3.3e-39, -530.0, 0.0, T)
+  - equation: 2 NO + O2 => 2 NO2
+    id: R010
+    note: '{10}'
     order: 3
     rate-constant:
       type: arrhenius
-      A: 6.9122e-40
+      A: 3.3000e-39
       b: 0.0
       Ea: -530.0
-# None: NO2 + NO3 = N2O5
+# 11: NO2 + NO3 = N2O5
 # Original Rate Expression: FALL(2.80e-30,0.0,-3.50,2.00e-12,0.0,0.20,0.45,TEMP,M)
 # Expanded Rate Expression: FALL(2.8e-30, 0.0, -3.5, 2.0e-12, 0.0, 0.2, 0.45, T, M)
   - equation: NO2 + NO3 => N2O5
+    id: R011
+    note: '{11}'
     order: 2
     type: wrf-troe-fc
     low-A: 2.8000e-30
@@ -439,10 +360,12 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 4.5000e-01
     N: 1.0000e+00
-# None: N2O5 = NO2 + NO3
+# 12: N2O5 = NO2 + NO3
 # Original Rate Expression: FALL(1.e-3,11000.0,-3.5,9.7e14,11080.0,0.1,0.45,TEMP,M)
 # Expanded Rate Expression: FALL(0.001, 11000.0, -3.5, 970000000000000.0, 11080.0, 0.1, 0.45, T, M)
   - equation: N2O5 => NO2 + NO3
+    id: R012
+    note: '{12}'
     order: 1
     type: wrf-troe-fc
     low-A: 1.0000e-03
@@ -453,21 +376,24 @@ reactions:
     high-Ea: 1.1080e+04
     Fc: 4.5000e-01
     N: 1.0000e+00
-# None: N2O5 + H2O = 2 HNO3
+# 13: N2O5 + H2O = 2 HNO3
 # Original Rate Expression: 2.60e-22
 # Expanded Rate Expression: 2.60000000000000e-22
   - equation: N2O5 + H2O => 2 HNO3
+    id: R013
+    note: '{13}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.6000e-22
       b: 0.0
       Ea: 0.0
-# None: NO2 + NO3 = NO + NO2
+# 14: NO2 + NO3 = NO + NO2
 # Original Rate Expression: ARR(4.50e-14,1260.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.5e-14, 1260.0, 0.0, T)
   - equation: NO3 + M => NO + M
-    note: ' [Converted to Three-Body to preserve catalyst NO2]'
+    id: R014
+    note: '{14} [Converted to Three-Body to preserve catalyst NO2]'
     order: 2
     type: three-body
     efficiencies: {NO2: 1.0}
@@ -476,66 +402,82 @@ reactions:
       A: 4.5000e-14
       b: 0.0
       Ea: 1260.0
-# None: NO3 = NO
+# 15: NO3 = NO
 # Original Rate Expression: j(Pj_no3o2)
 # Expanded Rate Expression: J_PJ_NO3O2
   - equation: NO3 => NO
+    id: R015
+    note: '{15}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_no3o2
         scale: 1.0
-# None: NO3 = NO2 + O3P
+# 16: NO3 = NO2 + O3P
 # Original Rate Expression: j(Pj_no3o)
 # Expanded Rate Expression: J_PJ_NO3O
   - equation: NO3 => NO2 + O3P
+    id: R016
+    note: '{16}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_no3o
         scale: 1.0
-# None: O3 = O3P
+# 17: O3 = O3P
 # Original Rate Expression: j(Pj_o33p)
 # Expanded Rate Expression: J_PJ_O33P
   - equation: O3 => O3P
+    id: R017
+    note: '{17}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_o33p
         scale: 1.0
-# None: O3 = O1D
+# 18: O3 = O1D
 # Original Rate Expression: j(Pj_o31d)
 # Expanded Rate Expression: J_PJ_O31D
   - equation: O3 => O1D
+    id: R018
+    note: '{18}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_o31d
         scale: 1.0
-# None: O1D + H2O = 2 OH
+# 19: O1D + H2O = 2 OH
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: O1D + H2O => 2 OH
+    id: R019
+    note: '{19}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: O1D + M = O3P
+# 20: O1D + M = O3P
 # Original Rate Expression: ARR(2.09e-11,-95.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.09e-11, -95.0, 0.0, T)
-  - equation: O1D + AIR => O3P
+  - equation: O1D + M => O3P + M
+    id: R020
+    note: '{20}'
     order: 2
+    type: three-body
+    efficiencies: {N2: 1.0, O2: 1.0, H2O: 1.0}
+    default-efficiency: 0.0
     rate-constant:
-      type: arrhenius
       A: 2.0900e-11
       b: 0.0
       Ea: -95.0
-# None: OH + NO = HONO + PSD1
+# 21: OH + NO = HONO + PSD1
 # Original Rate Expression: FALL(7.00e-31,0.0,-2.60,3.60e-11,0.0,-0.10,0.60,TEMP,M)
 # Expanded Rate Expression: FALL(7.0e-31, 0.0, -2.6, 3.6e-11, 0.0, -0.1, 0.6, T, M)
   - equation: OH + NO => HONO + PSD1
+    id: R021
+    note: '{21}'
     order: 2
     type: wrf-troe-fc
     low-A: 7.0000e-31
@@ -546,38 +488,46 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 6.0000e-01
     N: 1.0000e+00
-# None: HONO = OH + NO
+# 22: HONO = OH + NO
 # Original Rate Expression: 0.9000*j(Pj_hno2)
 # Expanded Rate Expression: 0.9*J_PJ_HNO2
   - equation: HONO => OH + NO
+    id: R022
+    note: '{22}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hno2
         scale: 0.9
-# None: HONO = HO2 + NO2
+# 23: HONO = HO2 + NO2
 # Original Rate Expression: 0.1000*j(Pj_hno2)
 # Expanded Rate Expression: 0.1*J_PJ_HNO2
   - equation: HONO => HO2 + NO2
+    id: R023
+    note: '{23}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hno2
         scale: 0.1
-# None: OH + HONO = NO2 + PSD1
+# 24: OH + HONO = NO2 + PSD1
 # Original Rate Expression: ARR(2.70e-12,-260.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.7e-12, -260.0, 0.0, T)
   - equation: OH + HONO => NO2 + PSD1
+    id: R024
+    note: '{24}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.7000e-12
       b: 0.0
       Ea: -260.0
-# None: OH + NO2 = HNO3 + PSD1
+# 25: OH + NO2 = HNO3 + PSD1
 # Original Rate Expression: FALL(2.43e-30, 0.0,-3.10,1.67e-11,0.0,-2.10,0.60,TEMP,M)
 # Expanded Rate Expression: FALL(2.43e-30, 0.0, -3.1, 1.67e-11, 0.0, -2.1, 0.6, T, M)
   - equation: OH + NO2 => HNO3 + PSD1
+    id: R025
+    note: '{25}'
     order: 2
     type: wrf-troe-fc
     low-A: 2.4300e-30
@@ -588,20 +538,24 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 6.0000e-01
     N: 1.0000e+00
-# None: OH + NO3 = HO2 + NO2 + PSD1
+# 26: OH + NO3 = HO2 + NO2 + PSD1
 # Original Rate Expression: 2.00e-11
 # Expanded Rate Expression: 2.00000000000000e-11
   - equation: OH + NO3 => HO2 + NO2 + PSD1
+    id: R026
+    note: '{26}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-11
       b: 0.0
       Ea: 0.0
-# None: OH + HNO3 = NO3 + PSD1
+# 27: OH + HNO3 = NO3 + PSD1
 # Original Rate Expression: EP2(7.20e-15,-785.0,4.10e-16,-1440.0,1.90e-33,-725.0,TEMP,M)
 # Expanded Rate Expression: EP2(7.2e-15, -785.0, 4.1e-16, -1440.0, 1.9e-33, -725.0, T, M)
   - equation: OH + HNO3 => NO3 + PSD1
+    id: R027
+    note: '{27}'
     order: 2
     type: wrf-ep2
     a0: 7.2000e-15
@@ -610,19 +564,23 @@ reactions:
     c2: -1.4400e+03
     a3: 1.9000e-33
     c3: -7.2500e+02
-# None: HNO3 = OH + NO2
+# 28: HNO3 = OH + NO2
 # Original Rate Expression: j(Pj_hno3)
 # Expanded Rate Expression: J_PJ_HNO3
   - equation: HNO3 => OH + NO2
+    id: R028
+    note: '{28}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hno3
         scale: 1.0
-# None: OH + CO = HO2 + PSD1
+# 29: OH + CO = HO2 + PSD1
 # Original Rate Expression: EP3(1.30e-13,0.0,3.19e-33,0.0,TEMP,M)
 # Expanded Rate Expression: EP3(1.3e-13, 0.0, 3.19e-33, 0.0, T, M)
   - equation: OH + CO => HO2 + PSD1
+    id: R029
+    note: '{29}'
     order: 2
     type: wrf-ep3
     a1: 1.3000e-13
@@ -632,30 +590,36 @@ reactions:
     b2: 0.0000e+00
     c2: 0.0000e+00
     bath: ''
-# None: OH + O3 = HO2 + PSD1
+# 30: OH + O3 = HO2 + PSD1
 # Original Rate Expression: ARR(1.90e-12,1000.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.9e-12, 1000.0, 0.0, T)
   - equation: OH + O3 => HO2 + PSD1
+    id: R030
+    note: '{30}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.9000e-12
       b: 0.0
       Ea: 1000.0
-# None: HO2 + NO = OH + NO2
+# 31: HO2 + NO = OH + NO2
 # Original Rate Expression: ARR(3.40e-12,-270.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.4e-12, -270.0, 0.0, T)
   - equation: HO2 + NO => OH + NO2
+    id: R031
+    note: '{31}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.4000e-12
       b: 0.0
       Ea: -270.0
-# None: HO2 + NO2 = HNO4
+# 32: HO2 + NO2 = HNO4
 # Original Rate Expression: FALL(1.80e-31,0.0,-3.20,4.70e-12,0.0,0.0,0.60,TEMP,M)
 # Expanded Rate Expression: FALL(1.8e-31, 0.0, -3.2, 4.7e-12, 0.0, 0.0, 0.6, T, M)
   - equation: HO2 + NO2 => HNO4
+    id: R032
+    note: '{32}'
     order: 2
     type: wrf-troe-fc
     low-A: 1.8000e-31
@@ -666,10 +630,12 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 6.0000e-01
     N: 1.0000e+00
-# None: HNO4 = HO2 + NO2
+# 33: HNO4 = HO2 + NO2
 # Original Rate Expression: FALL(4.10e-05,10650.0,0.0,5.7e15,11170.0,0.0,0.5,TEMP,M)
 # Expanded Rate Expression: FALL(4.1e-5, 10650.0, 0.0, 5.7e+15, 11170.0, 0.0, 0.5, T, M)
   - equation: HNO4 => HO2 + NO2
+    id: R033
+    note: '{33}'
     order: 1
     type: wrf-troe-fc
     low-A: 4.1000e-05
@@ -680,39 +646,47 @@ reactions:
     high-Ea: 1.1170e+04
     Fc: 5.0000e-01
     N: 1.0000e+00
-# None: HNO4 = 0.61 HO2 + 0.61 NO2 + 0.39 OH + 0.39 NO3
+# 34: HNO4 = 0.61 HO2 + 0.61 NO2 + 0.39 OH + 0.39 NO3
 # Original Rate Expression: j(Pj_hno4)
 # Expanded Rate Expression: J_PJ_HNO4
   - equation: HNO4 => 0.61 HO2 + 0.61 NO2 + 0.39 OH + 0.39 NO3
+    id: R034
+    note: '{34}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hno4
         scale: 1.0
-# None: HNO4 + OH = NO2
+# 35: HNO4 + OH = NO2
 # Original Rate Expression: ARR(1.50e-12,-360.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.5e-12, -360.0, 0.0, T)
   - equation: HNO4 + OH => NO2
+    id: R035
+    note: '{35}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.5000e-12
       b: 0.0
       Ea: -360.0
-# None: HO2 + O3 = OH
+# 36: HO2 + O3 = OH
 # Original Rate Expression: ARR(1.40e-14,600.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-14, 600.0, 0.0, T)
   - equation: HO2 + O3 => OH
+    id: R036
+    note: '{36}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-14
       b: 0.0
       Ea: 600.0
-# None: 2 HO2 = H2O2
+# 37: 2 HO2 = H2O2
 # Original Rate Expression: EP3(2.20e-13,-600.0,1.85e-33,-980.0,TEMP,M)
 # Expanded Rate Expression: EP3(2.2e-13, -600.0, 1.85e-33, -980.0, T, M)
   - equation: 2 HO2 => H2O2
+    id: R037
+    note: '{37}'
     order: 2
     type: wrf-ep3
     a1: 2.2000e-13
@@ -722,10 +696,12 @@ reactions:
     b2: 0.0000e+00
     c2: -9.8000e+02
     bath: ''
-# None: 2 HO2 + H2O = H2O2
+# 38: 2 HO2 + H2O = H2O2
 # Original Rate Expression: EP3(3.08e-34,-2800.0,2.59e-54,-3180.0,TEMP,M)
 # Expanded Rate Expression: EP3(3.08e-34, -2800.0, 2.59e-54, -3180.0, T, M)
   - equation: 2 HO2 + H2O => H2O2
+    id: R038
+    note: '{38}'
     order: 3
     type: wrf-ep3
     a1: 3.0800e-34
@@ -735,59 +711,71 @@ reactions:
     b2: 0.0000e+00
     c2: -3.1800e+03
     bath: ''
-# None: NO3 + HO2 = 0.8 OH + 0.8 NO2 + 0.2 HNO3
+# 39: NO3 + HO2 = 0.8 OH + 0.8 NO2 + 0.2 HNO3
 # Original Rate Expression: 4.00e-12
 # Expanded Rate Expression: 4.00000000000000e-12
   - equation: NO3 + HO2 => 0.8 OH + 0.8 NO2 + 0.2 HNO3
+    id: R039
+    note: '{39}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.0000e-12
       b: 0.0
       Ea: 0.0
-# None: 2 NO3 = 2 NO2
+# 40: 2 NO3 = 2 NO2
 # Original Rate Expression: ARR(8.50e-13,2450.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(8.5e-13, 2450.0, 0.0, T)
   - equation: 2 NO3 => 2 NO2
+    id: R040
+    note: '{40}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 8.5000e-13
       b: 0.0
       Ea: 2450.0
-# None: H2O2 = 2 OH
+# 41: H2O2 = 2 OH
 # Original Rate Expression: j(Pj_h2o2)
 # Expanded Rate Expression: J_PJ_H2O2
   - equation: H2O2 => 2 OH
+    id: R041
+    note: '{41}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_h2o2
         scale: 1.0
-# None: H2O2 + OH = HO2
+# 42: H2O2 + OH = HO2
 # Original Rate Expression: ARR(2.90e-12,160.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.9e-12, 160.0, 0.0, T)
   - equation: H2O2 + OH => HO2
+    id: R042
+    note: '{42}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: 160.0
-# None: OH + HO2 = H2O + M + PSD1
+# 43: OH + HO2 = H2O + O2 + PSD1
 # Original Rate Expression: ARR(4.80e-11,-250.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.8e-11, -250.0, 0.0, T)
-  - equation: OH + HO2 => H2O + AIR + PSD1
+  - equation: OH + HO2 => H2O + O2 + PSD1
+    id: R043
+    note: '{43}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.8000e-11
       b: 0.0
       Ea: -250.0
-# None: OH + SO2 = HO2 + H2SO4 + PSD1
+# 44: OH + SO2 = HO2 + H2SO4 + PSD1
 # Original Rate Expression: FALL(4.00e-31,0.0,-3.30,2.00e-12,0.0,0.0,0.45,TEMP,M)
 # Expanded Rate Expression: FALL(4.0e-31, 0.0, -3.3, 2.0e-12, 0.0, 0.0, 0.45, T, M)
   - equation: OH + SO2 => HO2 + H2SO4 + PSD1
+    id: R044
+    note: '{44}'
     order: 2
     type: wrf-troe-fc
     low-A: 4.0000e-31
@@ -798,131 +786,158 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 4.5000e-01
     N: 1.0000e+00
-# None: OH + M = HO2 + PSD1
+# 45: OH + M = HO2 + PSD1
 # Original Rate Expression: 5.40e-7*ARR(7.70e-12,2100.0,0.0,TEMP)
 # Expanded Rate Expression: 5.4e-7*ARR(7.7e-12, 2100.0, 0.0, T)
-  - equation: OH + AIR => HO2 + PSD1
+  - equation: OH + M => HO2 + PSD1 + M
+    id: R045
+    note: '{45}'
     order: 2
+    type: three-body
+    efficiencies: {N2: 1.0, O2: 1.0, H2O: 1.0}
+    default-efficiency: 0.0
     rate-constant:
-      type: arrhenius
       A: 4.1580e-18
       b: 0.0
       Ea: 2100.0
-# None: C_O2 + NO = NO2 + HCHO + HO2 + NUME
+# 46: C_O2 + NO = NO2 + HCHO + HO2 + NUME
 # Original Rate Expression: ARR(2.80e-12,-285.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.8e-12, -285.0, 0.0, T)
   - equation: C_O2 + NO => NO2 + HCHO + HO2 + NUME
+    id: R046
+    note: '{46}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.8000e-12
       b: 0.0
       Ea: -285.0
-# None: C_O2 + HO2 = COOH + DEN
+# 47: C_O2 + HO2 = COOH + DEN
 # Original Rate Expression: ARR(3.80e-13,-780.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.8e-13, -780.0, 0.0, T)
   - equation: C_O2 + HO2 => COOH + DEN
+    id: R047
+    note: '{47}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.8000e-13
       b: 0.0
       Ea: -780.0
-# None: C_O2 + NO3 = HCHO + HO2 + NO2 + NUME
+# 48: C_O2 + NO3 = HCHO + HO2 + NO2 + NUME
 # Original Rate Expression: 1.30e-12
 # Expanded Rate Expression: 1.30000000000000e-12
   - equation: C_O2 + NO3 => HCHO + HO2 + NO2 + NUME
+    id: R048
+    note: '{48}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.3000e-12
       b: 0.0
       Ea: 0.0
-# None: 2 C_O2 = MEOH + HCHO + DEN
+# 49: 2 C_O2 = MEOH + HCHO + DEN
 # Original Rate Expression: ARR(2.45e-14,-710.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.45e-14, -710.0, 0.0, T)
   - equation: 2 C_O2 => MEOH + HCHO + DEN
+    id: R049
+    note: '{49}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.4500e-14
       b: 0.0
       Ea: -710.0
-# None: 2 C_O2 = 2 HCHO + 2 HO2 + DEN
+# 50: 2 C_O2 = 2 HCHO + 2 HO2 + DEN
 # Original Rate Expression: ARR(5.90e-13,509.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(5.9e-13, 509.0, 0.0, T)
   - equation: 2 C_O2 => 2 HCHO + 2 HO2 + DEN
+    id: R050
+    note: '{50}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.9000e-13
       b: 0.0
       Ea: 509.0
-# None: RO2_R + NO = NUME + NO2 + HO2
+# 51: RO2_R + NO = NUME + NO2 + HO2
 # Original Rate Expression: ARR(2.70e-12,-360.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.7e-12, -360.0, 0.0, T)
   - equation: RO2_R + NO => NUME + NO2 + HO2
+    id: R051
+    note: '{51}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.7000e-12
       b: 0.0
       Ea: -360.0
-# None: RO2_R + HO2 = ROOH + DEN
+# 52: RO2_R + HO2 = ROOH + DEN
 # Original Rate Expression: ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.9e-13, -1300.0, 0.0, T)
   - equation: RO2_R + HO2 => ROOH + DEN
+    id: R052
+    note: '{52}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.9000e-13
       b: 0.0
       Ea: -1300.0
-# None: RO2_R + NO3 = NO2 + HO2 + NUME
+# 53: RO2_R + NO3 = NO2 + HO2 + NUME
 # Original Rate Expression: 2.30e-12
 # Expanded Rate Expression: 2.30000000000000e-12
   - equation: RO2_R + NO3 => NO2 + HO2 + NUME
+    id: R053
+    note: '{53}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 0.0
-# None: RO2_R + C_O2 = HO2 + 0.75 HCHO + 0.25 MEOH + DEN
+# 54: RO2_R + C_O2 = HO2 + 0.75 HCHO + 0.25 MEOH + DEN
 # Original Rate Expression: 2.00e-13
 # Expanded Rate Expression: 2.00000000000000e-13
   - equation: RO2_R + C_O2 => HO2 + 0.75 HCHO + 0.25 MEOH + DEN
+    id: R054
+    note: '{54}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-13
       b: 0.0
       Ea: 0.0
-# None: 2 RO2_R = HO2 + DEN
+# 55: 2 RO2_R = HO2 + DEN
 # Original Rate Expression: 3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
   - equation: 2 RO2_R => HO2 + DEN
+    id: R055
+    note: '{55}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.5000e-14
       b: 0.0
       Ea: 0.0
-# None: R2O2 + NO = NO2 + NUME
+# 56: R2O2 + NO = NO2 + NUME
 # Original Rate Expression: 1.0*ARR(2.70e-12,-360.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.7e-12, -360.0, 0.0, T)
   - equation: R2O2 + NO => NO2 + NUME
+    id: R056
+    note: '{56}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.7000e-12
       b: 0.0
       Ea: -360.0
-# None: R2O2 + HO2 = HO2 + DEN
+# 57: R2O2 + HO2 = HO2 + DEN
 # Original Rate Expression: 1.0*ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.9e-13, -1300.0, 0.0, T)
   - equation: R2O2 + M => DEN + M
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
+    id: R057
+    note: '{57} [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
     type: three-body
     efficiencies: {HO2: 1.0}
@@ -932,21 +947,24 @@ reactions:
       b: 0.0
       Ea: -1300.0
     duplicate: true
-# None: R2O2 + NO3 = NO2 + NUME
+# 58: R2O2 + NO3 = NO2 + NUME
 # Original Rate Expression: 1.0*2.30e-12
 # Expanded Rate Expression: 2.30000000000000e-12
   - equation: R2O2 + NO3 => NO2 + NUME
+    id: R058
+    note: '{58}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 0.0
-# None: R2O2 + C_O2 = C_O2 + DEN
+# 59: R2O2 + C_O2 = C_O2 + DEN
 # Original Rate Expression: 1.0*2.00e-13
 # Expanded Rate Expression: 2.00000000000000e-13
   - equation: R2O2 + M => DEN + M
-    note: ' [Converted to Three-Body to preserve catalyst C_O2]'
+    id: R059
+    note: '{59} [Converted to Three-Body to preserve catalyst C_O2]'
     order: 2
     type: three-body
     efficiencies: {C_O2: 1.0}
@@ -956,11 +974,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: R2O2 + RO2_R = RO2_R + DEN
+# 60: R2O2 + RO2_R = RO2_R + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
   - equation: R2O2 + M => DEN + M
-    note: ' [Converted to Three-Body to preserve catalyst RO2_R]'
+    id: R060
+    note: '{60} [Converted to Three-Body to preserve catalyst RO2_R]'
     order: 2
     type: three-body
     efficiencies: {RO2_R: 1.0}
@@ -970,11 +989,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: 2 R2O2 = 2 R2O2 + DEN
+# 61: 2 R2O2 = 2 R2O2 + DEN
 # Original Rate Expression: 0.0
 # Expanded Rate Expression: 0.0
   - equation: M => DEN + M
-    note: ' [Converted to Three-Body to preserve catalyst R2O2]'
+    id: R061
+    note: '{61} [Converted to Three-Body to preserve catalyst R2O2]'
     order: 2
     type: three-body
     efficiencies: {R2O2: 1.0}
@@ -983,61 +1003,72 @@ reactions:
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-# None: RO2_N + NO = RNO3 + NUME
+# 62: RO2_N + NO = RNO3 + NUME
 # Original Rate Expression: 1.0*ARR(2.70e-12,-360.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.7e-12, -360.0, 0.0, T)
   - equation: RO2_N + NO => RNO3 + NUME
+    id: R062
+    note: '{62}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.7000e-12
       b: 0.0
       Ea: -360.0
-# None: RO2_N + HO2 = ROOH + DEN
+# 63: RO2_N + HO2 = ROOH + DEN
 # Original Rate Expression: 1.0*ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.9e-13, -1300.0, 0.0, T)
   - equation: RO2_N + HO2 => ROOH + DEN
+    id: R063
+    note: '{63}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.9000e-13
       b: 0.0
       Ea: -1300.0
-# None: RO2_N + C_O2 = HO2 + 0.25 MEOH + 0.5 MEK + 0.5 PROD2 + 0.75 HCHO + DEN
+# 64: RO2_N + C_O2 = HO2 + 0.25 MEOH + 0.5 MEK + 0.5 PROD2 + 0.75 HCHO + DEN
 # Original Rate Expression: 1.0*2.00e-13
 # Expanded Rate Expression: 2.00000000000000e-13
   - equation: RO2_N + C_O2 => HO2 + 0.25 MEOH + 0.5 MEK + 0.5 PROD2 + 0.75 HCHO + DEN
+    id: R064
+    note: '{64}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-13
       b: 0.0
       Ea: 0.0
-# None: RO2_N + NO3 = NO2 + HO2 + MEK + NUME
+# 65: RO2_N + NO3 = NO2 + HO2 + MEK + NUME
 # Original Rate Expression: 1.0*2.30e-12
 # Expanded Rate Expression: 2.30000000000000e-12
   - equation: RO2_N + NO3 => NO2 + HO2 + MEK + NUME
+    id: R065
+    note: '{65}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 0.0
-# None: RO2_N + RO2_R = HO2 + 0.5 MEK + 0.5 PROD2 + DEN
+# 66: RO2_N + RO2_R = HO2 + 0.5 MEK + 0.5 PROD2 + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
   - equation: RO2_N + RO2_R => HO2 + 0.5 MEK + 0.5 PROD2 + DEN
+    id: R066
+    note: '{66}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.5000e-14
       b: 0.0
       Ea: 0.0
-# None: RO2_N + R2O2 = RO2_N + DEN
+# 67: RO2_N + R2O2 = RO2_N + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
   - equation: R2O2 + M => DEN + M
-    note: ' [Converted to Three-Body to preserve catalyst RO2_N]'
+    id: R067
+    note: '{67} [Converted to Three-Body to preserve catalyst RO2_N]'
     order: 2
     type: three-body
     efficiencies: {RO2_N: 1.0}
@@ -1047,20 +1078,24 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: 2 RO2_N = MEK + HO2 + PROD2 + DEN
+# 68: 2 RO2_N = MEK + HO2 + PROD2 + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
   - equation: 2 RO2_N => MEK + HO2 + PROD2 + DEN
+    id: R068
+    note: '{68}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.5000e-14
       b: 0.0
       Ea: 0.0
-# None: CCO_O2 + NO2 = PAN
+# 69: CCO_O2 + NO2 = PAN
 # Original Rate Expression: FALL(2.70e-28,0.0,-7.10,1.20e-11,0.0,-0.90,0.30,TEMP,M)
 # Expanded Rate Expression: FALL(2.7e-28, 0.0, -7.1, 1.2e-11, 0.0, -0.9, 0.3, T, M)
   - equation: CCO_O2 + NO2 => PAN
+    id: R069
+    note: '{69}'
     order: 2
     type: wrf-troe-fc
     low-A: 2.7000e-28
@@ -1071,10 +1106,12 @@ reactions:
     high-Ea: 0.0000e+00
     Fc: 3.0000e-01
     N: 1.0000e+00
-# None: PAN = CCO_O2 + NO2
+# 70: PAN = CCO_O2 + NO2
 # Original Rate Expression: FALL(4.90e-3,12100.0,0.0,4.0e16,13600.0,0,0.3,TEMP,M)
 # Expanded Rate Expression: FALL(0.0049, 12100.0, 0.0, 4.0e+16, 13600.0, 0, 0.3, T, M)
   - equation: PAN => CCO_O2 + NO2
+    id: R070
+    note: '{70}'
     order: 1
     type: wrf-troe-fc
     low-A: 4.9000e-03
@@ -1085,61 +1122,72 @@ reactions:
     high-Ea: 1.3600e+04
     Fc: 3.0000e-01
     N: 1.0000e+00
-# None: CCO_O2 + NO = C_O2 + NO2
+# 71: CCO_O2 + NO = C_O2 + NO2
 # Original Rate Expression: ARR(7.80e-12,-300.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(7.8e-12, -300.0, 0.0, T)
   - equation: CCO_O2 + NO => C_O2 + NO2
+    id: R071
+    note: '{71}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.8000e-12
       b: 0.0
       Ea: -300.0
-# None: CCO_O2 + HO2 = 0.75 CCO_OOH + 0.25 CCO_OH + 0.25 O3
+# 72: CCO_O2 + HO2 = 0.75 CCO_OOH + 0.25 CCO_OH + 0.25 O3
 # Original Rate Expression: ARR(4.30e-13,-1040.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.3e-13, -1040.0, 0.0, T)
   - equation: CCO_O2 + HO2 => 0.75 CCO_OOH + 0.25 CCO_OH + 0.25 O3
+    id: R072
+    note: '{72}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
-# None: CCO_O2 + NO3 = C_O2 + NO2
+# 73: CCO_O2 + NO3 = C_O2 + NO2
 # Original Rate Expression: 4.00e-12
 # Expanded Rate Expression: 4.00000000000000e-12
   - equation: CCO_O2 + NO3 => C_O2 + NO2
+    id: R073
+    note: '{73}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.0000e-12
       b: 0.0
       Ea: 0.0
-# None: CCO_O2 + C_O2 = CCO_OH + HCHO
+# 74: CCO_O2 + C_O2 = CCO_OH + HCHO
 # Original Rate Expression: ARR(1.80e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.8e-12, -500.0, 0.0, T)
   - equation: CCO_O2 + C_O2 => CCO_OH + HCHO
+    id: R074
+    note: '{74}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-12
       b: 0.0
       Ea: -500.0
-# None: CCO_O2 + RO2_R = CCO_OH
+# 75: CCO_O2 + RO2_R = CCO_OH
 # Original Rate Expression: 7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: CCO_O2 + RO2_R => CCO_OH
+    id: R075
+    note: '{75}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: CCO_O2 + R2O2 = CCO_O2
+# 76: CCO_O2 + R2O2 = CCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: R2O2 + M => M
-    note: ' [Converted to Three-Body to preserve catalyst CCO_O2]'
+    id: R076
+    note: '{76} [Converted to Three-Body to preserve catalyst CCO_O2]'
     order: 2
     type: three-body
     efficiencies: {CCO_O2: 1.0}
@@ -1149,101 +1197,120 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: CCO_O2 + RO2_N = CCO_OH + PROD2
+# 77: CCO_O2 + RO2_N = CCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: CCO_O2 + RO2_N => CCO_OH + PROD2
+    id: R077
+    note: '{77}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: 2 CCO_O2 = 2 C_O2
+# 78: 2 CCO_O2 = 2 C_O2
 # Original Rate Expression: ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.9e-12, -500.0, 0.0, T)
   - equation: 2 CCO_O2 => 2 C_O2
+    id: R078
+    note: '{78}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: RCO_O2 + NO2 = PAN2
+# 79: RCO_O2 + NO2 = PAN2
 # Original Rate Expression: ARR(1.20e-11,0.0,-0.90,TEMP)
 # Expanded Rate Expression: ARR(1.2e-11, 0.0, -0.9, T)
   - equation: RCO_O2 + NO2 => PAN2
+    id: R079
+    note: '{79}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0351e-09
       b: -0.9
       Ea: 0.0
-# None: PAN2 = RCO_O2 + NO2
+# 80: PAN2 = RCO_O2 + NO2
 # Original Rate Expression: ARR(2.00e15,12800.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.0e+15, 12800.0, 0.0, T)
   - equation: PAN2 => RCO_O2 + NO2
+    id: R080
+    note: '{80}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.0000e+15
       b: 0.0
       Ea: 12800.0
-# None: RCO_O2 + NO = NO2 + CCHO + RO2_R
+# 81: RCO_O2 + NO = NO2 + CCHO + RO2_R
 # Original Rate Expression: ARR(1.25e-11,-240.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.25e-11, -240.0, 0.0, T)
   - equation: RCO_O2 + NO => NO2 + CCHO + RO2_R
+    id: R081
+    note: '{81}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.2500e-11
       b: 0.0
       Ea: -240.0
-# None: RCO_O2 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+# 82: RCO_O2 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
 # Original Rate Expression: 1.0*ARR(4.30e-13,-1040.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(4.3e-13, -1040.0, 0.0, T)
   - equation: RCO_O2 + HO2 => 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+    id: R082
+    note: '{82}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
-# None: RCO_O2 + NO3 = NO2 + CCHO + RO2_R
+# 83: RCO_O2 + NO3 = NO2 + CCHO + RO2_R
 # Original Rate Expression: 1.0*4.00e-12
 # Expanded Rate Expression: 4.00000000000000e-12
   - equation: RCO_O2 + NO3 => NO2 + CCHO + RO2_R
+    id: R083
+    note: '{83}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.0000e-12
       b: 0.0
       Ea: 0.0
-# None: RCO_O2 + C_O2 = RCO_OH + HCHO
+# 84: RCO_O2 + C_O2 = RCO_OH + HCHO
 # Original Rate Expression: 1.0*ARR(1.80e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.8e-12, -500.0, 0.0, T)
   - equation: RCO_O2 + C_O2 => RCO_OH + HCHO
+    id: R084
+    note: '{84}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-12
       b: 0.0
       Ea: -500.0
-# None: RCO_O2 + RO2_R = RCO_OH
+# 85: RCO_O2 + RO2_R = RCO_OH
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: RCO_O2 + RO2_R => RCO_OH
+    id: R085
+    note: '{85}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: RCO_O2 + R2O2 = RCO_O2
+# 86: RCO_O2 + R2O2 = RCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: R2O2 + M => M
-    note: ' [Converted to Three-Body to preserve catalyst RCO_O2]'
+    id: R086
+    note: '{86} [Converted to Three-Body to preserve catalyst RCO_O2]'
     order: 2
     type: three-body
     efficiencies: {RCO_O2: 1.0}
@@ -1253,111 +1320,132 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: RCO_O2 + RO2_N = RCO_OH + PROD2
+# 87: RCO_O2 + RO2_N = RCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: RCO_O2 + RO2_N => RCO_OH + PROD2
+    id: R087
+    note: '{87}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: RCO_O2 + CCO_O2 = C_O2 + CCHO + RO2_R
+# 88: RCO_O2 + CCO_O2 = C_O2 + CCHO + RO2_R
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: RCO_O2 + CCO_O2 => C_O2 + CCHO + RO2_R
+    id: R088
+    note: '{88}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: 2 RCO_O2 = 2 CCHO + 2 RO2_R
+# 89: 2 RCO_O2 = 2 CCHO + 2 RO2_R
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: 2 RCO_O2 => 2 CCHO + 2 RO2_R
+    id: R089
+    note: '{89}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: BZCO_O2 + NO2 = PBZN
+# 90: BZCO_O2 + NO2 = PBZN
 # Original Rate Expression: 1.37e-11
 # Expanded Rate Expression: 1.37000000000000e-11
   - equation: BZCO_O2 + NO2 => PBZN
+    id: R090
+    note: '{90}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.3700e-11
       b: 0.0
       Ea: 0.0
-# None: PBZN = BZCO_O2 + NO2
+# 91: PBZN = BZCO_O2 + NO2
 # Original Rate Expression: ARR(7.90e16,14000.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(7.9e+16, 14000.0, 0.0, T)
   - equation: PBZN => BZCO_O2 + NO2
+    id: R091
+    note: '{91}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 7.9000e+16
       b: 0.0
       Ea: 14000.0
-# None: BZCO_O2 + NO = NO2 + BZ_O + R2O2
+# 92: BZCO_O2 + NO = NO2 + BZ_O + R2O2
 # Original Rate Expression: 1.0*ARR(1.25e-11,-240.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.25e-11, -240.0, 0.0, T)
   - equation: BZCO_O2 + NO => NO2 + BZ_O + R2O2
+    id: R092
+    note: '{92}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.2500e-11
       b: 0.0
       Ea: -240.0
-# None: BZCO_O2 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+# 93: BZCO_O2 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
 # Original Rate Expression: 1.0*ARR(4.30e-13,-1040.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(4.3e-13, -1040.0, 0.0, T)
   - equation: BZCO_O2 + HO2 => 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+    id: R093
+    note: '{93}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
-# None: BZCO_O2 + NO3 = NO2 + BZ_O + R2O2
+# 94: BZCO_O2 + NO3 = NO2 + BZ_O + R2O2
 # Original Rate Expression: 1.0*4.00e-12
 # Expanded Rate Expression: 4.00000000000000e-12
   - equation: BZCO_O2 + NO3 => NO2 + BZ_O + R2O2
+    id: R094
+    note: '{94}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.0000e-12
       b: 0.0
       Ea: 0.0
-# None: BZCO_O2 + C_O2 = RCO_OH + HCHO
+# 95: BZCO_O2 + C_O2 = RCO_OH + HCHO
 # Original Rate Expression: 1.0*ARR(1.80e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.8e-12, -500.0, 0.0, T)
   - equation: BZCO_O2 + C_O2 => RCO_OH + HCHO
+    id: R095
+    note: '{95}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-12
       b: 0.0
       Ea: -500.0
-# None: BZCO_O2 + RO2_R = RCO_OH
+# 96: BZCO_O2 + RO2_R = RCO_OH
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: BZCO_O2 + RO2_R => RCO_OH
+    id: R096
+    note: '{96}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: BZCO_O2 + R2O2 = BZCO_O2
+# 97: BZCO_O2 + R2O2 = BZCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: R2O2 + M => M
-    note: ' [Converted to Three-Body to preserve catalyst BZCO_O2]'
+    id: R097
+    note: '{97} [Converted to Three-Body to preserve catalyst BZCO_O2]'
     order: 2
     type: three-body
     efficiencies: {BZCO_O2: 1.0}
@@ -1367,121 +1455,144 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: BZCO_O2 + RO2_N = RCO_OH + PROD2
+# 98: BZCO_O2 + RO2_N = RCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: BZCO_O2 + RO2_N => RCO_OH + PROD2
+    id: R098
+    note: '{98}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: BZCO_O2 + CCO_O2 = C_O2 + BZ_O + R2O2
+# 99: BZCO_O2 + CCO_O2 = C_O2 + BZ_O + R2O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: BZCO_O2 + CCO_O2 => C_O2 + BZ_O + R2O2
+    id: R099
+    note: '{99}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: BZCO_O2 + RCO_O2 = CCHO + RO2_R + BZ_O + R2O2
+# 100: BZCO_O2 + RCO_O2 = CCHO + RO2_R + BZ_O + R2O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: BZCO_O2 + RCO_O2 => CCHO + RO2_R + BZ_O + R2O2
+    id: R100
+    note: '{100}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: 2 BZCO_O2 = 2 BZ_O + 2 R2O2
+# 101: 2 BZCO_O2 = 2 BZ_O + 2 R2O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: 2 BZCO_O2 => 2 BZ_O + 2 R2O2
+    id: R101
+    note: '{101}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: MA_RCO3 + NO2 = MA_PAN
+# 102: MA_RCO3 + NO2 = MA_PAN
 # Original Rate Expression: 1.0*ARR(1.20e-11,0.0,-0.90,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.2e-11, 0.0, -0.9, T)
   - equation: MA_RCO3 + NO2 => MA_PAN
+    id: R102
+    note: '{102}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0351e-09
       b: -0.9
       Ea: 0.0
-# None: MA_PAN = MA_RCO3 + NO2
+# 103: MA_PAN = MA_RCO3 + NO2
 # Original Rate Expression: ARR(1.60e16,13486.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.6e+16, 13486.0, 0.0, T)
   - equation: MA_PAN => MA_RCO3 + NO2
+    id: R103
+    note: '{103}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 1.6000e+16
       b: 0.0
       Ea: 13486.0
-# None: MA_RCO3 + NO = NO2 + HCHO + CCO_O2
+# 104: MA_RCO3 + NO = NO2 + HCHO + CCO_O2
 # Original Rate Expression: 1.0*ARR(1.25e-11,-240.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.25e-11, -240.0, 0.0, T)
   - equation: MA_RCO3 + NO => NO2 + HCHO + CCO_O2
+    id: R104
+    note: '{104}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.2500e-11
       b: 0.0
       Ea: -240.0
-# None: MA_RCO3 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+# 105: MA_RCO3 + HO2 = 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
 # Original Rate Expression: 1.0*ARR(4.30e-13,-1040.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(4.3e-13, -1040.0, 0.0, T)
   - equation: MA_RCO3 + HO2 => 0.75 RCO_OOH + 0.25 RCO_OH + 0.25 O3
+    id: R105
+    note: '{105}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
-# None: MA_RCO3 + NO3 = NO2 + HCHO + CCO_O2
+# 106: MA_RCO3 + NO3 = NO2 + HCHO + CCO_O2
 # Original Rate Expression: 1.0*4.00e-12
 # Expanded Rate Expression: 4.00000000000000e-12
   - equation: MA_RCO3 + NO3 => NO2 + HCHO + CCO_O2
+    id: R106
+    note: '{106}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.0000e-12
       b: 0.0
       Ea: 0.0
-# None: MA_RCO3 + C_O2 = RCO_OH + HCHO
+# 107: MA_RCO3 + C_O2 = RCO_OH + HCHO
 # Original Rate Expression: 1.0*ARR(1.80e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.8e-12, -500.0, 0.0, T)
   - equation: MA_RCO3 + C_O2 => RCO_OH + HCHO
+    id: R107
+    note: '{107}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8000e-12
       b: 0.0
       Ea: -500.0
-# None: MA_RCO3 + RO2_R = RCO_OH
+# 108: MA_RCO3 + RO2_R = RCO_OH
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: MA_RCO3 + RO2_R => RCO_OH
+    id: R108
+    note: '{108}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: MA_RCO3 + R2O2 = MA_RCO3
+# 109: MA_RCO3 + R2O2 = MA_RCO3
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: R2O2 + M => M
-    note: ' [Converted to Three-Body to preserve catalyst MA_RCO3]'
+    id: R109
+    note: '{109} [Converted to Three-Body to preserve catalyst MA_RCO3]'
     order: 2
     type: three-body
     efficiencies: {MA_RCO3: 1.0}
@@ -1491,21 +1602,24 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: MA_RCO3 + RO2_N = 2 RCO_OH
+# 110: MA_RCO3 + RO2_N = 2 RCO_OH
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
   - equation: MA_RCO3 + RO2_N => 2 RCO_OH
+    id: R110
+    note: '{110}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-# None: MA_RCO3 + CCO_O2 = C_O2 + HCHO + CCO_O2
+# 111: MA_RCO3 + CCO_O2 = C_O2 + HCHO + CCO_O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: MA_RCO3 + M => C_O2 + HCHO + M
-    note: ' [Converted to Three-Body to preserve catalyst CCO_O2]'
+    id: R111
+    note: '{111} [Converted to Three-Body to preserve catalyst CCO_O2]'
     order: 2
     type: three-body
     efficiencies: {CCO_O2: 1.0}
@@ -1514,305 +1628,366 @@ reactions:
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: MA_RCO3 + RCO_O2 = HCHO + CCO_O2 + CCHO + RO2_R
+# 112: MA_RCO3 + RCO_O2 = HCHO + CCO_O2 + CCHO + RO2_R
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: MA_RCO3 + RCO_O2 => HCHO + CCO_O2 + CCHO + RO2_R
+    id: R112
+    note: '{112}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: MA_RCO3 + BZCO_O2 = HCHO + CCO_O2 + BZ_O + R2O2
+# 113: MA_RCO3 + BZCO_O2 = HCHO + CCO_O2 + BZ_O + R2O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: MA_RCO3 + BZCO_O2 => HCHO + CCO_O2 + BZ_O + R2O2
+    id: R113
+    note: '{113}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: 2 MA_RCO3 = 2 HCHO + 2 CCO_O2
+# 114: 2 MA_RCO3 = 2 HCHO + 2 CCO_O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
   - equation: 2 MA_RCO3 => 2 HCHO + 2 CCO_O2
+    id: R114
+    note: '{114}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
-# None: TBU_O + NO2 = RNO3
+# 115: TBU_O + NO2 = RNO3
 # Original Rate Expression: 2.40e-11
 # Expanded Rate Expression: 2.40000000000000e-11
   - equation: TBU_O + NO2 => RNO3
+    id: R115
+    note: '{115}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.4000e-11
       b: 0.0
       Ea: 0.0
-# None: TBU_O = ACET + C_O2
+# 116: TBU_O = ACET + C_O2
 # Original Rate Expression: ARR(7.50e14,8152.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(750000000000000.0, 8152.0, 0.0, T)
   - equation: TBU_O => ACET + C_O2
+    id: R116
+    note: '{116}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 7.5000e+14
       b: 0.0
       Ea: 8152.0
-# None: BZ_O + NO2 = NPHE
+# 117: BZ_O + NO2 = NPHE
 # Original Rate Expression: ARR(2.30e-11,-150.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.3e-11, -150.0, 0.0, T)
   - equation: BZ_O + NO2 => NPHE
+    id: R117
+    note: '{117}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.3000e-11
       b: 0.0
       Ea: -150.0
-# None: BZ_O + HO2 = PHEN
+# 118: BZ_O + HO2 = PHEN
 # Original Rate Expression: 1.0*ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.9e-13, -1300.0, 0.0, T)
   - equation: BZ_O + HO2 => PHEN
+    id: R118
+    note: '{118}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.9000e-13
       b: 0.0
       Ea: -1300.0
-# None: BZ_O = PHEN
+# 119: BZ_O = PHEN
 # Original Rate Expression: 1.00e-03
 # Expanded Rate Expression: 0.00100000000000000
   - equation: BZ_O => PHEN
+    id: R119
+    note: '{119}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 1.0000e-03
       b: 0.0
       Ea: 0.0
-# None: BZNO2_O + NO2 = 2 XN + 6 XC
+# 120: BZNO2_O + NO2 = 2 XN + 6 XC
 # Original Rate Expression: 1.0*ARR(7.50e14,8152.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(750000000000000.0, 8152.0, 0.0, T)
   - equation: BZNO2_O + NO2 => 2 XN + 6 XC
+    id: R120
+    note: '{120}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5000e+14
       b: 0.0
       Ea: 8152.0
-# None: BZNO2_O + HO2 = NPHE
+# 121: BZNO2_O + HO2 = NPHE
 # Original Rate Expression: 1.0*ARR(2.30e-11,-150.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.3e-11, -150.0, 0.0, T)
   - equation: BZNO2_O + HO2 => NPHE
+    id: R121
+    note: '{121}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.3000e-11
       b: 0.0
       Ea: -150.0
-# None: BZNO2_O = NPHE
+# 122: BZNO2_O = NPHE
 # Original Rate Expression: 1.0*1.0*ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.9e-13, -1300.0, 0.0, T)
   - equation: BZNO2_O => NPHE
+    id: R122
+    note: '{122}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 1.9000e-13
       b: 0.0
       Ea: -1300.0
-# None: HCHO = 2 HO2 + CO
+# 123: HCHO = 2 HO2 + CO
 # Original Rate Expression: j(Pj_ch2or)
 # Expanded Rate Expression: J_PJ_CH2OR
   - equation: HCHO => 2 HO2 + CO
+    id: R123
+    note: '{123}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 1.0
-# None: HCHO = CO
+# 124: HCHO = CO
 # Original Rate Expression: j(Pj_ch2om)
 # Expanded Rate Expression: J_PJ_CH2OM
   - equation: HCHO => CO
+    id: R124
+    note: '{124}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2om
         scale: 1.0
-# None: HCHO + OH = HO2 + CO + PSD1
+# 125: HCHO + OH = HO2 + CO + PSD1
 # Original Rate Expression: ARR(8.60e-12,-20.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(8.6e-12, -20.0, 0.0, T)
   - equation: HCHO + OH => HO2 + CO + PSD1
+    id: R125
+    note: '{125}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 8.6000e-12
       b: 0.0
       Ea: -20.0
-# None: HCHO + HO2 = HOCOO
+# 126: HCHO + HO2 = HOCOO
 # Original Rate Expression: ARR(9.70e-15,-625.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(9.7e-15, -625.0, 0.0, T)
   - equation: HCHO + HO2 => HOCOO
+    id: R126
+    note: '{126}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 9.7000e-15
       b: 0.0
       Ea: -625.0
-# None: HOCOO = HO2 + HCHO
+# 127: HOCOO = HO2 + HCHO
 # Original Rate Expression: ARR(2.40e12,7000.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2400000000000.0, 7000.0, 0.0, T)
   - equation: HOCOO => HO2 + HCHO
+    id: R127
+    note: '{127}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.4000e+12
       b: 0.0
       Ea: 7000.0
-# None: HOCOO + NO = HCOOH + NO2 + HO2
+# 128: HOCOO + NO = HCOOH + NO2 + HO2
 # Original Rate Expression: 1.0*ARR(2.80e-12,-285.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.8e-12, -285.0, 0.0, T)
   - equation: HOCOO + NO => HCOOH + NO2 + HO2
+    id: R128
+    note: '{128}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.8000e-12
       b: 0.0
       Ea: -285.0
-# None: HCHO + NO3 = HNO3 + HO2 + CO
+# 129: HCHO + NO3 = HNO3 + HO2 + CO
 # Original Rate Expression: ARR(2.00e-12,2431.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.0e-12, 2431.0, 0.0, T)
   - equation: HCHO + NO3 => HNO3 + HO2 + CO
+    id: R129
+    note: '{129}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-12
       b: 0.0
       Ea: 2431.0
-# None: CCHO + OH = CCO_O2 + PSD1
+# 130: CCHO + OH = CCO_O2 + PSD1
 # Original Rate Expression: ARR(5.60e-12,-310.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(5.6e-12, -310.0, 0.0, T)
   - equation: CCHO + OH => CCO_O2 + PSD1
+    id: R130
+    note: '{130}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.6000e-12
       b: 0.0
       Ea: -310.0
-# None: CCHO = CO + HO2 + C_O2
+# 131: CCHO = CO + HO2 + C_O2
 # Original Rate Expression: 0.1900*j(Pj_ch2or)
 # Expanded Rate Expression: 0.19*J_PJ_CH2OR
   - equation: CCHO => CO + HO2 + C_O2
+    id: R131
+    note: '{131}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 0.19
-# None: CCHO + NO3 = HNO3 + CCO_O2
+# 132: CCHO + NO3 = HNO3 + CCO_O2
 # Original Rate Expression: ARR(1.40e-12,1860.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-12, 1860.0, 0.0, T)
   - equation: CCHO + NO3 => HNO3 + CCO_O2
+    id: R132
+    note: '{132}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-12
       b: 0.0
       Ea: 1860.0
-# None: RCHO + OH = 0.034 RO2_R + 0.001 RO2_N + 0.965 RCO_O2 + 0.034 CO + 0.034 CCHO + PSD1
+# 133: RCHO + OH = 0.034 RO2_R + 0.001 RO2_N + 0.965 RCO_O2 + 0.034 CO + 0.034 CCHO + PSD1
 # Original Rate Expression: 2.00e-11
 # Expanded Rate Expression: 2.00000000000000e-11
   - equation: RCHO + OH => 0.034 RO2_R + 0.001 RO2_N + 0.965 RCO_O2 + 0.034 CO + 0.034 CCHO + PSD1
+    id: R133
+    note: '{133}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-11
       b: 0.0
       Ea: 0.0
-# None: RCHO = CCHO + RO2_R + CO + HO2
+# 134: RCHO = CCHO + RO2_R + CO + HO2
 # Original Rate Expression: 0.6500*j(Pj_ch2or)
 # Expanded Rate Expression: 0.65*J_PJ_CH2OR
   - equation: RCHO => CCHO + RO2_R + CO + HO2
+    id: R134
+    note: '{134}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 0.65
-# None: RCHO + NO3 = HNO3 + RCO_O2
+# 135: RCHO + NO3 = HNO3 + RCO_O2
 # Original Rate Expression: ARR(1.40e-12,1771.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-12, 1771.0, 0.0, T)
   - equation: RCHO + NO3 => HNO3 + RCO_O2
+    id: R135
+    note: '{135}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-12
       b: 0.0
       Ea: 1771.0
-# None: ACET + OH = HCHO + CCO_O2 + R2O2 + PSD1
+# 136: ACET + OH = HCHO + CCO_O2 + R2O2 + PSD1
 # Original Rate Expression: ARR(1.10e-12,520.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.1e-12, 520.0, 0.0, T)
   - equation: ACET + OH => HCHO + CCO_O2 + R2O2 + PSD1
+    id: R136
+    note: '{136}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.1000e-12
       b: 0.0
       Ea: 520.0
-# None: ACET = CCO_O2 + C_O2
+# 137: ACET = CCO_O2 + C_O2
 # Original Rate Expression: 0.0230*j(Pj_ch2or)
 # Expanded Rate Expression: 0.023*J_PJ_CH2OR
   - equation: ACET => CCO_O2 + C_O2
+    id: R137
+    note: '{137}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 0.023
-# None: MEK + OH = 0.37 RO2_R + 0.042 RO2_N + 0.616 R2O2 + 0.492 CCO_O2 + 0.096 RCO_O2 + 0.115 HCHO + 0.482 CCHO + 0.37 RCHO + PSD1
+# 138: MEK + OH = 0.37 RO2_R + 0.042 RO2_N + 0.616 R2O2 + 0.492 CCO_O2 + 0.096 RCO_O2 + 0.115 HCHO + 0.482 CCHO + 0.37 RCHO + PSD1
 # Original Rate Expression: ARR(1.30e-12,25.0,2.0,TEMP)
 # Expanded Rate Expression: ARR(1.3e-12, 25.0, 2.0, T)
   - equation: MEK + OH => 0.37 RO2_R + 0.042 RO2_N + 0.616 R2O2 + 0.492 CCO_O2 + 0.096 RCO_O2 + 0.115 HCHO + 0.482 CCHO + 0.37 RCHO + PSD1
+    id: R138
+    note: '{138}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4444e-17
       b: 2.0
       Ea: 25.0
-# None: MEK = CCO_O2 + CCHO + RO2_R
+# 139: MEK = CCO_O2 + CCHO + RO2_R
 # Original Rate Expression: 0.0650*j(Pj_ch2or)
 # Expanded Rate Expression: 0.065*J_PJ_CH2OR
   - equation: MEK => CCO_O2 + CCHO + RO2_R
+    id: R139
+    note: '{139}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 0.065
-# None: MEOH + OH = HCHO + HO2 + PSD1
+# 140: MEOH + OH = HCHO + HO2 + PSD1
 # Original Rate Expression: ARR(3.10e-12,360.0,2.0,TEMP)
 # Expanded Rate Expression: ARR(3.1e-12, 360.0, 2.0, T)
   - equation: MEOH + OH => HCHO + HO2 + PSD1
+    id: R140
+    note: '{140}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.4444e-17
       b: 2.0
       Ea: 360.0
-# None: ETOH + OH = 0.95 HO2 + 0.05 RO2_R + 0.081 HCHO + 0.96 CCHO + PSD1
+# 141: ETOH + OH = 0.95 HO2 + 0.05 RO2_R + 0.081 HCHO + 0.96 CCHO + PSD1
 # Original Rate Expression: ARR(0.0,0.0,1.0,TEMP)
 # Expanded Rate Expression: ARR(0.0, 0.0, 1.0, T)
   - equation: ETOH + OH => 0.95 HO2 + 0.05 RO2_R + 0.081 HCHO + 0.96 CCHO + PSD1
+    id: R141
+    note: '{141}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 0.0000e+00
       b: 1.0
       Ea: 0.0
-# None: COOH + OH = 0.35 HCHO + 0.35 OH + 0.65 C_O2 + PSD1
+# 142: COOH + OH = 0.35 HCHO + 0.35 OH + 0.65 C_O2 + PSD1
 # Original Rate Expression: ARR(2.90e-12,-190.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.9e-12, -190.0, 0.0, T)
   - equation: COOH + M => 0.35 HCHO + 0.65 C_O2 + PSD1 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    id: R142
+    note: '{142} [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
     efficiencies: {OH: 1.0}
@@ -1821,20 +1996,23 @@ reactions:
       A: 2.9000e-12
       b: 0.0
       Ea: -190.0
-# None: COOH = HCHO + HO2 + OH
+# 143: COOH = HCHO + HO2 + OH
 # Original Rate Expression: j(Pj_ch3o2h)
 # Expanded Rate Expression: J_PJ_CH3O2H
   - equation: COOH => HCHO + HO2 + OH
+    id: R143
+    note: '{143}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch3o2h
         scale: 1.0
-# None: ROOH + OH = RCHO + 0.34 RO2_R + 0.66 OH + PSD1
+# 144: ROOH + OH = RCHO + 0.34 RO2_R + 0.66 OH + PSD1
 # Original Rate Expression: 1.10e-11
 # Expanded Rate Expression: 1.10000000000000e-11
   - equation: ROOH + M => RCHO + 0.34 RO2_R + PSD1 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    id: R144
+    note: '{144} [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
     efficiencies: {OH: 1.0}
@@ -1843,302 +2021,363 @@ reactions:
       A: 1.1000e-11
       b: 0.0
       Ea: 0.0
-# None: ROOH = RCHO + HO2 + OH
+# 145: ROOH = RCHO + HO2 + OH
 # Original Rate Expression: 0.2100*j(Pj_ch2or)
 # Expanded Rate Expression: 0.21*J_PJ_CH2OR
   - equation: ROOH => RCHO + HO2 + OH
+    id: R145
+    note: '{145}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 0.21
-# None: GLY = 2 CO + 2 HO2
+# 146: GLY = 2 CO + 2 HO2
 # Original Rate Expression: j(Pj_hcochob)
 # Expanded Rate Expression: J_PJ_HCOCHOB
   - equation: GLY => 2 CO + 2 HO2
+    id: R146
+    note: '{146}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hcochob
         scale: 1.0
-# None: GLY = HCHO + CO
+# 147: GLY = HCHO + CO
 # Original Rate Expression: 0.2000*j(Pj_hcocho)
 # Expanded Rate Expression: 0.2*J_PJ_HCOCHO
   - equation: GLY => HCHO + CO
+    id: R147
+    note: '{147}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hcocho
         scale: 0.2
-# None: GLY + OH = 0.63 HO2 + 1.26 CO + 0.37 RCO_O2 + PSD1
+# 148: GLY + OH = 0.63 HO2 + 1.26 CO + 0.37 RCO_O2 + PSD1
 # Original Rate Expression: 1.10e-11
 # Expanded Rate Expression: 1.10000000000000e-11
   - equation: GLY + OH => 0.63 HO2 + 1.26 CO + 0.37 RCO_O2 + PSD1
+    id: R148
+    note: '{148}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.1000e-11
       b: 0.0
       Ea: 0.0
-# None: GLY + NO3 = HNO3 + 0.63 HO2 + 1.26 CO + 0.37 RCO_O2
+# 149: GLY + NO3 = HNO3 + 0.63 HO2 + 1.26 CO + 0.37 RCO_O2
 # Original Rate Expression: ARR(2.80e-12,2376.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.8e-12, 2376.0, 0.0, T)
   - equation: GLY + NO3 => HNO3 + 0.63 HO2 + 1.26 CO + 0.37 RCO_O2
+    id: R149
+    note: '{149}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.8000e-12
       b: 0.0
       Ea: 2376.0
-# None: MGLY = HO2 + CO + CCO_O2
+# 150: MGLY = HO2 + CO + CCO_O2
 # Original Rate Expression: 1.3000*j(Pj_ch3cocho)
 # Expanded Rate Expression: 1.3*J_PJ_CH3COCHO
   - equation: MGLY => HO2 + CO + CCO_O2
+    id: R150
+    note: '{150}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch3cocho
         scale: 1.3
-# None: MGLY + OH = CO + CCO_O2 + PSD1
+# 151: MGLY + OH = CO + CCO_O2 + PSD1
 # Original Rate Expression: 1.50e-11
 # Expanded Rate Expression: 1.50000000000000e-11
   - equation: MGLY + OH => CO + CCO_O2 + PSD1
+    id: R151
+    note: '{151}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.5000e-11
       b: 0.0
       Ea: 0.0
-# None: MGLY + NO3 = HNO3 + CO + CCO_O2
+# 152: MGLY + NO3 = HNO3 + CO + CCO_O2
 # Original Rate Expression: ARR(1.40e-12,1895.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-12, 1895.0, 0.0, T)
   - equation: MGLY + NO3 => HNO3 + CO + CCO_O2
+    id: R152
+    note: '{152}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-12
       b: 0.0
       Ea: 1895.0
-# None: BACL = 2 CCO_O2
+# 153: BACL = 2 CCO_O2
 # Original Rate Expression: 2.3000*j(Pj_ch3cocho)
 # Expanded Rate Expression: 2.3*J_PJ_CH3COCHO
   - equation: BACL => 2 CCO_O2
+    id: R153
+    note: '{153}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch3cocho
         scale: 2.3
-# None: PHEN + OH = 0.24 BZ_O + 0.76 RO2_R + 0.23 GLY + PSD1
+# 154: PHEN + OH = 0.24 BZ_O + 0.76 RO2_R + 0.23 GLY + PSD1
 # Original Rate Expression: 2.63e-11
 # Expanded Rate Expression: 2.63000000000000e-11
   - equation: PHEN + OH => 0.24 BZ_O + 0.76 RO2_R + 0.23 GLY + PSD1
+    id: R154
+    note: '{154}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.6300e-11
       b: 0.0
       Ea: 0.0
-# None: PHEN + NO3 = HNO3 + BZ_O
+# 155: PHEN + NO3 = HNO3 + BZ_O
 # Original Rate Expression: 3.78e-12
 # Expanded Rate Expression: 3.78000000000000e-12
   - equation: PHEN + NO3 => HNO3 + BZ_O
+    id: R155
+    note: '{155}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.7800e-12
       b: 0.0
       Ea: 0.0
-# None: CRES + OH = 0.24 BZ_O + 0.76 RO2_R + 0.23 MGLY + PSD1
+# 156: CRES + OH = 0.24 BZ_O + 0.76 RO2_R + 0.23 MGLY + PSD1
 # Original Rate Expression: 4.20e-11
 # Expanded Rate Expression: 4.20000000000000e-11
   - equation: CRES + OH => 0.24 BZ_O + 0.76 RO2_R + 0.23 MGLY + PSD1
+    id: R156
+    note: '{156}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.2000e-11
       b: 0.0
       Ea: 0.0
-# None: CRES + NO3 = HNO3 + BZ_O
+# 157: CRES + NO3 = HNO3 + BZ_O
 # Original Rate Expression: 1.37e-11
 # Expanded Rate Expression: 1.37000000000000e-11
   - equation: CRES + NO3 => HNO3 + BZ_O
+    id: R157
+    note: '{157}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.3700e-11
       b: 0.0
       Ea: 0.0
-# None: NPHE + NO3 = HNO3 + BZNO2_O
+# 158: NPHE + NO3 = HNO3 + BZNO2_O
 # Original Rate Expression: 1.0*2.63e-11
 # Expanded Rate Expression: 2.63000000000000e-11
   - equation: NPHE + NO3 => HNO3 + BZNO2_O
+    id: R158
+    note: '{158}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.6300e-11
       b: 0.0
       Ea: 0.0
-# None: BALD + OH = BZCO_O2 + PSD1
+# 159: BALD + OH = BZCO_O2 + PSD1
 # Original Rate Expression: 1.29e-11
 # Expanded Rate Expression: 1.29000000000000e-11
   - equation: BALD + OH => BZCO_O2 + PSD1
+    id: R159
+    note: '{159}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.2900e-11
       b: 0.0
       Ea: 0.0
-# None: BALD = 7 XC
+# 160: BALD = 7 XC
 # Original Rate Expression: 1.7000*j(Pj_ch2or)
 # Expanded Rate Expression: 1.7*J_PJ_CH2OR
   - equation: BALD => 7 XC
+    id: R160
+    note: '{160}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2or
         scale: 1.7
-# None: BALD + NO3 = HNO3 + BZCO_O2
+# 161: BALD + NO3 = HNO3 + BZCO_O2
 # Original Rate Expression: ARR(1.40e-12,1872.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.4e-12, 1872.0, 0.0, T)
   - equation: BALD + NO3 => HNO3 + BZCO_O2
+    id: R161
+    note: '{161}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.4000e-12
       b: 0.0
       Ea: 1872.0
-# None: METHACRO + OH = 0.5 RO2_R + 0.416 CO + 0.084 HCHO + 0.416 MEK + 0.084 MGLY + 0.5 MA_RCO3 + PSD1
+# 162: METHACRO + OH = 0.5 RO2_R + 0.416 CO + 0.084 HCHO + 0.416 MEK + 0.084 MGLY + 0.5 MA_RCO3 + PSD1
 # Original Rate Expression: ARR(1.86e-11,-176.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.86e-11, -176.0, 0.0, T)
   - equation: METHACRO + OH => 0.5 RO2_R + 0.416 CO + 0.084 HCHO + 0.416 MEK + 0.084 MGLY + 0.5 MA_RCO3 + PSD1
+    id: R162
+    note: '{162}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8600e-11
       b: 0.0
       Ea: -176.0
-# None: METHACRO + O3 = 0.008 HO2 + 0.1 RO2_R + 0.208 OH + 0.1 RCO_O2 + 0.45 CO + 0.2 HCHO + 0.9 MGLY + 0.333 HCOOH
+# 163: METHACRO + O3 = 0.008 HO2 + 0.1 RO2_R + 0.208 OH + 0.1 RCO_O2 + 0.45 CO + 0.2 HCHO + 0.9 MGLY + 0.333 HCOOH
 # Original Rate Expression: ARR(1.36e-15,2114.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.36e-15, 2114.0, 0.0, T)
   - equation: METHACRO + O3 => 0.008 HO2 + 0.1 RO2_R + 0.208 OH + 0.1 RCO_O2 + 0.45 CO + 0.2 HCHO + 0.9 MGLY + 0.333 HCOOH
+    id: R163
+    note: '{163}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.3600e-15
       b: 0.0
       Ea: 2114.0
-# None: METHACRO + NO3 = 0.5 HNO3 + 0.5 RO2_R + 0.5 CO + 0.5 MA_RCO3
+# 164: METHACRO + NO3 = 0.5 HNO3 + 0.5 RO2_R + 0.5 CO + 0.5 MA_RCO3
 # Original Rate Expression: ARR(1.50e-12,1726.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.5e-12, 1726.0, 0.0, T)
   - equation: METHACRO + NO3 => 0.5 HNO3 + 0.5 RO2_R + 0.5 CO + 0.5 MA_RCO3
+    id: R164
+    note: '{164}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.5000e-12
       b: 0.0
       Ea: 1726.0
-# None: METHACRO + O3P = RCHO
+# 165: METHACRO + O3P = RCHO
 # Original Rate Expression: 6.34e-12
 # Expanded Rate Expression: 6.34000000000000e-12
   - equation: METHACRO + O3P => RCHO
+    id: R165
+    note: '{165}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 6.3400e-12
       b: 0.0
       Ea: 0.0
-# None: METHACRO = 0.34 HO2 + 0.33 RO2_R + 0.33 OH + 0.67 CCO_O2 + 0.67 CO + 0.67 HCHO + 0.33 MA_RCO3
+# 166: METHACRO = 0.34 HO2 + 0.33 RO2_R + 0.33 OH + 0.67 CCO_O2 + 0.67 CO + 0.67 HCHO + 0.33 MA_RCO3
 # Original Rate Expression: 0.0470*j(Pj_ch2om)
 # Expanded Rate Expression: 0.047*J_PJ_CH2OM
   - equation: METHACRO => 0.34 HO2 + 0.33 RO2_R + 0.33 OH + 0.67 CCO_O2 + 0.67 CO + 0.67 HCHO + 0.33 MA_RCO3
+    id: R166
+    note: '{166}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch2om
         scale: 0.047
-# None: MVK + OH = 0.3 RO2_R + 0.025 RO2_N + 0.675 R2O2 + 0.675 CCO_O2 + 0.3 HCHO + 0.675 RCHO + 0.3 MGLY + PSD1
+# 167: MVK + OH = 0.3 RO2_R + 0.025 RO2_N + 0.675 R2O2 + 0.675 CCO_O2 + 0.3 HCHO + 0.675 RCHO + 0.3 MGLY + PSD1
 # Original Rate Expression: ARR(4.14e-12,-453.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.14e-12, -453.0, 0.0, T)
   - equation: MVK + OH => 0.3 RO2_R + 0.025 RO2_N + 0.675 R2O2 + 0.675 CCO_O2 + 0.3 HCHO + 0.675 RCHO + 0.3 MGLY + PSD1
+    id: R167
+    note: '{167}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.1400e-12
       b: 0.0
       Ea: -453.0
-# None: MVK + O3 = 0.064 HO2 + 0.05 RO2_R + 0.164 OH + 0.05 RCO_O2 + 0.475 CO + 0.1 HCHO + 0.95 MGLY + 0.351 HCOOH
+# 168: MVK + O3 = 0.064 HO2 + 0.05 RO2_R + 0.164 OH + 0.05 RCO_O2 + 0.475 CO + 0.1 HCHO + 0.95 MGLY + 0.351 HCOOH
 # Original Rate Expression: ARR(7.51e-16,1520.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(7.51e-16, 1520.0, 0.0, T)
   - equation: MVK + O3 => 0.064 HO2 + 0.05 RO2_R + 0.164 OH + 0.05 RCO_O2 + 0.475 CO + 0.1 HCHO + 0.95 MGLY + 0.351 HCOOH
+    id: R168
+    note: '{168}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.5100e-16
       b: 0.0
       Ea: 1520.0
-# None: MVK + O3P = 0.45 RCHO + 0.55 MEK
+# 169: MVK + O3P = 0.45 RCHO + 0.55 MEK
 # Original Rate Expression: 4.32e-12
 # Expanded Rate Expression: 4.32000000000000e-12
   - equation: MVK + O3P => 0.45 RCHO + 0.55 MEK
+    id: R169
+    note: '{169}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.3200e-12
       b: 0.0
       Ea: 0.0
-# None: MVK = 0.3 C_O2 + 0.7 CO + 0.7 PROD2 + 0.3 MA_RCO3
+# 170: MVK = 0.3 C_O2 + 0.7 CO + 0.7 PROD2 + 0.3 MA_RCO3
 # Original Rate Expression: 0.6300*j(Pj_macr)
 # Expanded Rate Expression: 0.63*J_PJ_MACR
   - equation: MVK => 0.3 C_O2 + 0.7 CO + 0.7 PROD2 + 0.3 MA_RCO3
+    id: R170
+    note: '{170}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_macr
         scale: 0.63
-# None: ISOPROD + OH = 0.67 RO2_R + 0.041 RO2_N + 0.289 MA_RCO3 + 0.336 CO + 0.055 HCHO + 0.129 CCHO + 0.013 RCHO + 0.15 MEK + 0.332 PROD2 + 0.15 GLY + 0.174 MGLY + PSD1
+# 171: ISOPROD + OH = 0.67 RO2_R + 0.041 RO2_N + 0.289 MA_RCO3 + 0.336 CO + 0.055 HCHO + 0.129 CCHO + 0.013 RCHO + 0.15 MEK + 0.332 PROD2 + 0.15 GLY + 0.174 MGLY + PSD1
 # Original Rate Expression: 6.19e-11
 # Expanded Rate Expression: 6.19000000000000e-11
   - equation: ISOPROD + OH => 0.67 RO2_R + 0.041 RO2_N + 0.289 MA_RCO3 + 0.336 CO + 0.055 HCHO + 0.129 CCHO + 0.013 RCHO + 0.15 MEK + 0.332 PROD2 + 0.15 GLY + 0.174 MGLY + PSD1
+    id: R171
+    note: '{171}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 6.1900e-11
       b: 0.0
       Ea: 0.0
-# None: ISOPROD + O3 = 0.4 HO2 + 0.048 RO2_R + 0.048 RCO_O2 + 0.285 OH + 0.498 CO + 0.125 HCHO + 0.047 CCHO + 0.21 MEK + 0.023 GLY + 0.742 MGLY + 0.1 HCOOH + 0.372 RCO_OH
+# 172: ISOPROD + O3 = 0.4 HO2 + 0.048 RO2_R + 0.048 RCO_O2 + 0.285 OH + 0.498 CO + 0.125 HCHO + 0.047 CCHO + 0.21 MEK + 0.023 GLY + 0.742 MGLY + 0.1 HCOOH + 0.372 RCO_OH
 # Original Rate Expression: 4.18e-18
 # Expanded Rate Expression: 4.18000000000000e-18
   - equation: ISOPROD + O3 => 0.4 HO2 + 0.048 RO2_R + 0.048 RCO_O2 + 0.285 OH + 0.498 CO + 0.125 HCHO + 0.047 CCHO + 0.21 MEK + 0.023 GLY + 0.742 MGLY + 0.1 HCOOH + 0.372 RCO_OH
+    id: R172
+    note: '{172}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.1800e-18
       b: 0.0
       Ea: 0.0
-# None: ISOPROD + NO3 = 0.799 RO2_R + 0.051 RO2_N + 0.15 MA_RCO3 + 0.572 CO + 0.15 HNO3 + 0.227 HCHO + 0.218 RCHO + 0.008 MGLY + 0.572 RNO3
+# 173: ISOPROD + NO3 = 0.799 RO2_R + 0.051 RO2_N + 0.15 MA_RCO3 + 0.572 CO + 0.15 HNO3 + 0.227 HCHO + 0.218 RCHO + 0.008 MGLY + 0.572 RNO3
 # Original Rate Expression: 1.00e-13
 # Expanded Rate Expression: 1.00000000000000e-13
   - equation: ISOPROD + NO3 => 0.799 RO2_R + 0.051 RO2_N + 0.15 MA_RCO3 + 0.572 CO + 0.15 HNO3 + 0.227 HCHO + 0.218 RCHO + 0.008 MGLY + 0.572 RNO3
+    id: R173
+    note: '{173}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.0000e-13
       b: 0.0
       Ea: 0.0
-# None: ISOPROD = 1.233 HO2 + 0.467 CCO_O2 + 0.3 RCO_O2 + 1.233 CO + 0.3 HCHO + 0.467 CCHO + 0.233 MEK
+# 174: ISOPROD = 1.233 HO2 + 0.467 CCO_O2 + 0.3 RCO_O2 + 1.233 CO + 0.3 HCHO + 0.467 CCHO + 0.233 MEK
 # Original Rate Expression: 0.0038*j(Pj_hcochest)
 # Expanded Rate Expression: 0.0038*J_PJ_HCOCHEST
   - equation: ISOPROD => 1.233 HO2 + 0.467 CCO_O2 + 0.3 RCO_O2 + 1.233 CO + 0.3 HCHO + 0.467 CCHO + 0.233 MEK
+    id: R174
+    note: '{174}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hcochest
         scale: 0.0038
-# None: PROD2 + OH = 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + 0.329 PROD2 + PSD1
+# 175: PROD2 + OH = 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + 0.329 PROD2 + PSD1
 # Original Rate Expression: 1.50e-11
 # Expanded Rate Expression: 1.50000000000000e-11
   - equation: OH + M => 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + PSD1 + M
-    note: ' [Converted to Three-Body to preserve catalyst PROD2]'
+    id: R175
+    note: '{175} [Converted to Three-Body to preserve catalyst PROD2]'
     order: 2
     type: three-body
     efficiencies: {PROD2: 1.0}
@@ -2147,20 +2386,23 @@ reactions:
       A: 1.5000e-11
       b: 0.0
       Ea: 0.0
-# None: PROD2 = 0.96 RO2_R + 0.04 RO2_N + 0.515 R2O2 + 0.667 CCO_O2 + 0.333 RCO_O2 + 0.506 HCHO + 0.246 CCHO + 0.71 RCHO
+# 176: PROD2 = 0.96 RO2_R + 0.04 RO2_N + 0.515 R2O2 + 0.667 CCO_O2 + 0.333 RCO_O2 + 0.506 HCHO + 0.246 CCHO + 0.71 RCHO
 # Original Rate Expression: 0.3000*j(Pj_ch3coc2h5)
 # Expanded Rate Expression: 0.3*J_PJ_CH3COC2H5
   - equation: PROD2 => 0.96 RO2_R + 0.04 RO2_N + 0.515 R2O2 + 0.667 CCO_O2 + 0.333 RCO_O2 + 0.506 HCHO + 0.246 CCHO + 0.71 RCHO
+    id: R176
+    note: '{176}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch3coc2h5
         scale: 0.3
-# None: RNO3 + OH = 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + 0.31 RNO3 + PSD1
+# 177: RNO3 + OH = 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + 0.31 RNO3 + PSD1
 # Original Rate Expression: 7.80e-12
 # Expanded Rate Expression: 7.80000000000000e-12
   - equation: OH + M => 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + PSD1 + M
-    note: ' [Converted to Three-Body to preserve catalyst RNO3]'
+    id: R177
+    note: '{177} [Converted to Three-Body to preserve catalyst RNO3]'
     order: 2
     type: three-body
     efficiencies: {RNO3: 1.0}
@@ -2169,268 +2411,321 @@ reactions:
       A: 7.8000e-12
       b: 0.0
       Ea: 0.0
-# None: RNO3 = NO2 + 0.341 HO2 + 0.564 RO2_R + 0.095 RO2_N + 0.152 R2O2 + 0.134 HCHO + 0.431 CCHO + 0.147 RCHO + 0.02 ACET + 0.243 MEK + 0.435 PROD2
+# 178: RNO3 = NO2 + 0.341 HO2 + 0.564 RO2_R + 0.095 RO2_N + 0.152 R2O2 + 0.134 HCHO + 0.431 CCHO + 0.147 RCHO + 0.02 ACET + 0.243 MEK + 0.435 PROD2
 # Original Rate Expression: 1.2000*j(Pj_ch3ono2)
 # Expanded Rate Expression: 1.2*J_PJ_CH3ONO2
   - equation: RNO3 => NO2 + 0.341 HO2 + 0.564 RO2_R + 0.095 RO2_N + 0.152 R2O2 + 0.134 HCHO + 0.431 CCHO + 0.147 RCHO + 0.02 ACET + 0.243 MEK + 0.435 PROD2
+    id: R178
+    note: '{178}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_ch3ono2
         scale: 1.2
-# None: DCB1 + OH = RCHO + RO2_R + CO + PSD1
+# 179: DCB1 + OH = RCHO + RO2_R + CO + PSD1
 # Original Rate Expression: 5.00e-11
 # Expanded Rate Expression: 5.00000000000000e-11
   - equation: DCB1 + OH => RCHO + RO2_R + CO + PSD1
+    id: R179
+    note: '{179}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.0000e-11
       b: 0.0
       Ea: 0.0
-# None: DCB1 + O3 = 1.5 HO2 + 0.5 OH + 1.5 CO + GLY
+# 180: DCB1 + O3 = 1.5 HO2 + 0.5 OH + 1.5 CO + GLY
 # Original Rate Expression: 2.00e-18
 # Expanded Rate Expression: 2.00000000000000e-18
   - equation: DCB1 + O3 => 1.5 HO2 + 0.5 OH + 1.5 CO + GLY
+    id: R180
+    note: '{180}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0000e-18
       b: 0.0
       Ea: 0.0
-# None: DCB2 + OH = R2O2 + RCHO + CCO_O2 + PSD1
+# 181: DCB2 + OH = R2O2 + RCHO + CCO_O2 + PSD1
 # Original Rate Expression: 5.00e-11
 # Expanded Rate Expression: 5.00000000000000e-11
   - equation: DCB2 + OH => R2O2 + RCHO + CCO_O2 + PSD1
+    id: R181
+    note: '{181}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.0000e-11
       b: 0.0
       Ea: 0.0
-# None: DCB2 = RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
+# 182: DCB2 = RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
 # Original Rate Expression: 2.0000*j(Pj_hcochest)
 # Expanded Rate Expression: 2.0*J_PJ_HCOCHEST
   - equation: DCB2 => RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
+    id: R182
+    note: '{182}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hcochest
         scale: 2.0
-# None: DCB3 + OH = R2O2 + RCHO + CCO_O2 + PSD1
+# 183: DCB3 + OH = R2O2 + RCHO + CCO_O2 + PSD1
 # Original Rate Expression: 5.00e-11
 # Expanded Rate Expression: 5.00000000000000e-11
   - equation: DCB3 + OH => R2O2 + RCHO + CCO_O2 + PSD1
+    id: R183
+    note: '{183}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.0000e-11
       b: 0.0
       Ea: 0.0
-# None: DCB3 = RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
+# 184: DCB3 = RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
 # Original Rate Expression: 6.8000*j(Pj_hcochest)
 # Expanded Rate Expression: 6.8*J_PJ_HCOCHEST
   - equation: DCB3 => RO2_R + 0.5 CCO_O2 + 0.5 HO2 + CO + R2O2 + 0.5 GLY + 0.5 MGLY
+    id: R184
+    note: '{184}'
     order: 1
     type: wrf-photolysis
     channels:
       - name: Pj_hcochest
         scale: 6.8
-# None: CH4 + OH = C_O2 + PSD1
+# 185: CH4 + OH = C_O2 + PSD1
 # Original Rate Expression: ARR(2.15e-12,1735.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.15e-12, 1735.0, 0.0, T)
   - equation: CH4 + OH => C_O2 + PSD1
+    id: R185
+    note: '{185}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.1500e-12
       b: 0.0
       Ea: 1735.0
-# None: ETHENE + OH = RO2_R + 1.61 HCHO + 0.195 CCHO + PSD1
+# 186: ETHENE + OH = RO2_R + 1.61 HCHO + 0.195 CCHO + PSD1
 # Original Rate Expression: ARR(1.96e-12,-438.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.96e-12, -438.0, 0.0, T)
   - equation: ETHENE + OH => RO2_R + 1.61 HCHO + 0.195 CCHO + PSD1
+    id: R186
+    note: '{186}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.9600e-12
       b: 0.0
       Ea: -438.0
-# None: ETHENE + O3 = 0.12 OH + 0.12 HO2 + 0.5 CO + HCHO + 0.37 HCOOH
+# 187: ETHENE + O3 = 0.12 OH + 0.12 HO2 + 0.5 CO + HCHO + 0.37 HCOOH
 # Original Rate Expression: ARR(9.14e-15,2580.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(9.14e-15, 2580.0, 0.0, T)
   - equation: ETHENE + O3 => 0.12 OH + 0.12 HO2 + 0.5 CO + HCHO + 0.37 HCOOH
+    id: R187
+    note: '{187}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 9.1400e-15
       b: 0.0
       Ea: 2580.0
-# None: ETHENE + NO3 = RO2_R + RCHO
+# 188: ETHENE + NO3 = RO2_R + RCHO
 # Original Rate Expression: ARR(4.39e-13,2282.0,2.0,TEMP)
 # Expanded Rate Expression: ARR(4.39e-13, 2282.0, 2.0, T)
   - equation: ETHENE + NO3 => RO2_R + RCHO
+    id: R188
+    note: '{188}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.8778e-18
       b: 2.0
       Ea: 2282.0
-# None: ETHENE + O3P = 0.5 HO2 + 0.2 RO2_R + 0.3 C_O2 + 0.491 CO + 0.191 HCHO + 0.25 CCHO + 0.009 GLY
+# 189: ETHENE + O3P = 0.5 HO2 + 0.2 RO2_R + 0.3 C_O2 + 0.491 CO + 0.191 HCHO + 0.25 CCHO + 0.009 GLY
 # Original Rate Expression: ARR(1.04e-11,792.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.04e-11, 792.0, 0.0, T)
   - equation: ETHENE + O3P => 0.5 HO2 + 0.2 RO2_R + 0.3 C_O2 + 0.491 CO + 0.191 HCHO + 0.25 CCHO + 0.009 GLY
+    id: R189
+    note: '{189}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.0400e-11
       b: 0.0
       Ea: 792.0
-# None: ISOPRENE + OH = 0.907 RO2_R + 0.093 RO2_N + 0.079 R2O2 + 0.624 HCHO + 0.23 METHACRO + 0.32 MVK + 0.357 ISOPROD + PSD1
+# 190: ISOPRENE + OH = 0.907 RO2_R + 0.093 RO2_N + 0.079 R2O2 + 0.624 HCHO + 0.23 METHACRO + 0.32 MVK + 0.357 ISOPROD + PSD1
 # Original Rate Expression: ARR(2.50e-11,-408.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.5e-11, -408.0, 0.0, T)
   - equation: ISOPRENE + OH => 0.907 RO2_R + 0.093 RO2_N + 0.079 R2O2 + 0.624 HCHO + 0.23 METHACRO + 0.32 MVK + 0.357 ISOPROD + PSD1
+    id: R190
+    note: '{190}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.5000e-11
       b: 0.0
       Ea: -408.0
-# None: ISOPRENE + O3 = 0.266 OH + 0.066 RO2_R + 0.008 RO2_N + 0.126 R2O2 + 0.192 MA_RCO3 + 0.275 CO + 0.592 HCHO + 0.1 PROD2 + 0.39 METHACRO + 0.16 MVK + 0.204 HCOOH + 0.15 RCO_OH
+# 191: ISOPRENE + O3 = 0.266 OH + 0.066 RO2_R + 0.008 RO2_N + 0.126 R2O2 + 0.192 MA_RCO3 + 0.275 CO + 0.592 HCHO + 0.1 PROD2 + 0.39 METHACRO + 0.16 MVK + 0.204 HCOOH + 0.15 RCO_OH
 # Original Rate Expression: ARR(7.86e-15,1912.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(7.86e-15, 1912.0, 0.0, T)
   - equation: ISOPRENE + O3 => 0.266 OH + 0.066 RO2_R + 0.008 RO2_N + 0.126 R2O2 + 0.192 MA_RCO3 + 0.275 CO + 0.592 HCHO + 0.1 PROD2 + 0.39 METHACRO + 0.16 MVK + 0.204 HCOOH + 0.15 RCO_OH
+    id: R191
+    note: '{191}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.8600e-15
       b: 0.0
       Ea: 1912.0
-# None: ISOPRENE + NO3 = 0.187 NO2 + 0.749 RO2_R + 0.064 RO2_N + 0.187 R2O2 + 0.936 ISOPROD
+# 192: ISOPRENE + NO3 = 0.187 NO2 + 0.749 RO2_R + 0.064 RO2_N + 0.187 R2O2 + 0.936 ISOPROD
 # Original Rate Expression: ARR(3.03e-12,448.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.03e-12, 448.0, 0.0, T)
   - equation: ISOPRENE + NO3 => 0.187 NO2 + 0.749 RO2_R + 0.064 RO2_N + 0.187 R2O2 + 0.936 ISOPROD
+    id: R192
+    note: '{192}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.0300e-12
       b: 0.0
       Ea: 448.0
-# None: ISOPRENE + O3P = 0.01 RO2_N + 0.24 R2O2 + 0.25 C_O2 + 0.24 MA_RCO3 + 0.24 HCHO + 0.75 PROD2
+# 193: ISOPRENE + O3P = 0.01 RO2_N + 0.24 R2O2 + 0.25 C_O2 + 0.24 MA_RCO3 + 0.24 HCHO + 0.75 PROD2
 # Original Rate Expression: 3.60e-11
 # Expanded Rate Expression: 3.60000000000000e-11
   - equation: ISOPRENE + O3P => 0.01 RO2_N + 0.24 R2O2 + 0.25 C_O2 + 0.24 MA_RCO3 + 0.24 HCHO + 0.75 PROD2
+    id: R193
+    note: '{193}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.6000e-11
       b: 0.0
       Ea: 0.0
-# None: TERP + OH = 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
+# 194: TERP + OH = 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
 # Original Rate Expression: ARR(1.83e-11,-449.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.83e-11, -449.0, 0.0, T)
   - equation: TERP + OH => 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
+    id: R194
+    note: '{194}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8300e-11
       b: 0.0
       Ea: -449.0
-# None: TERP + O3 = 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
+# 195: TERP + O3 = 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
 # Original Rate Expression: ARR(1.08e-15,821.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.08e-15, 821.0, 0.0, T)
   - equation: TERP + O3 => 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
+    id: R195
+    note: '{195}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.0800e-15
       b: 0.0
       Ea: 821.0
-# None: TERP + NO3 = 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
+# 196: TERP + NO3 = 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
 # Original Rate Expression: ARR(3.66e-12,-175.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.66e-12, -175.0, 0.0, T)
   - equation: TERP + NO3 => 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
+    id: R196
+    note: '{196}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.6600e-12
       b: 0.0
       Ea: -175.0
-# None: TERP + O3P = 0.147 RCHO + 0.853 PROD2
+# 197: TERP + O3P = 0.147 RCHO + 0.853 PROD2
 # Original Rate Expression: 3.27e-11
 # Expanded Rate Expression: 3.27000000000000e-11
   - equation: TERP + O3P => 0.147 RCHO + 0.853 PROD2
+    id: R197
+    note: '{197}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.2700e-11
       b: 0.0
       Ea: 0.0
-# None: SESQ + OH = 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
+# 198: SESQ + OH = 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
 # Original Rate Expression: 6.80e-11
 # Expanded Rate Expression: 6.80000000000000e-11
   - equation: SESQ + OH => 0.75 RO2_R + 0.25 RO2_N + 0.5 R2O2 + 0.276 HCHO + 0.474 RCHO + 0.276 PROD2 + PSD1
+    id: R198
+    note: '{198}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 6.8000e-11
       b: 0.0
       Ea: 0.0
-# None: SESQ + O3 = 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
+# 199: SESQ + O3 = 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
 # Original Rate Expression: 6.21e-17
 # Expanded Rate Expression: 6.21000000000000e-17
   - equation: SESQ + O3 => 0.567 OH + 0.033 HO2 + 0.031 RO2_R + 0.18 RO2_N + 0.729 R2O2 + 0.123 CCO_O2 + 0.201 RCO_O2 + 0.157 CO + 0.235 HCHO + 0.205 RCHO + 0.13 ACET + 0.276 PROD2 + 0.001 GLY + 0.031 BACL + 0.103 HCOOH + 0.189 RCO_OH
+    id: R199
+    note: '{199}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 6.2100e-17
       b: 0.0
       Ea: 0.0
-# None: SESQ + NO3 = 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
+# 200: SESQ + NO3 = 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
 # Original Rate Expression: 8.29e-12
 # Expanded Rate Expression: 8.29000000000000e-12
   - equation: SESQ + NO3 => 0.474 NO2 + 0.276 RO2_R + 0.25 RO2_N + 0.75 R2O2 + 0.474 RCHO + 0.276 RNO3
+    id: R200
+    note: '{200}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 8.2900e-12
       b: 0.0
       Ea: 0.0
-# None: SESQ + O3P = 0.147 RCHO + 0.853 PROD2
+# 201: SESQ + O3P = 0.147 RCHO + 0.853 PROD2
 # Original Rate Expression: 3.27e-11
 # Expanded Rate Expression: 3.27000000000000e-11
   - equation: SESQ + O3P => 0.147 RCHO + 0.853 PROD2
+    id: R201
+    note: '{201}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 3.2700e-11
       b: 0.0
       Ea: 0.0
-# None: C2H6 + OH = RO2_R + CCHO + PSD1
+# 202: C2H6 + OH = RO2_R + CCHO + PSD1
 # Original Rate Expression: ARR(1.37e-12,498.0,2.0,TEMP)
 # Expanded Rate Expression: ARR(1.37e-12, 498.0, 2.0, T)
   - equation: C2H6 + OH => RO2_R + CCHO + PSD1
+    id: R202
+    note: '{202}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.5222e-17
       b: 2.0
       Ea: 498.0
-# None: C3H8 + OH = 0.965 RO2_R + 0.035 RO2_N + 0.261 RCHO + 0.704 ACET + PSD1
+# 203: C3H8 + OH = 0.965 RO2_R + 0.035 RO2_N + 0.261 RCHO + 0.704 ACET + PSD1
 # Original Rate Expression: ARR(0.0,0.0,1.0,TEMP)
 # Expanded Rate Expression: ARR(0.0, 0.0, 1.0, T)
   - equation: C3H8 + OH => 0.965 RO2_R + 0.035 RO2_N + 0.261 RCHO + 0.704 ACET + PSD1
+    id: R203
+    note: '{203}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 0.0000e+00
       b: 1.0
       Ea: 0.0
-# None: C2H2 + OH = 0.603 OH + 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1
+# 204: C2H2 + OH = 0.603 OH + 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1
 # Original Rate Expression: ARR(9.87e-12,671.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(9.87e-12, 671.0, 0.0, T)
   - equation: C2H2 + M => 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    id: R204
+    note: '{204} [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
     efficiencies: {OH: 1.0}
@@ -2439,260 +2734,312 @@ reactions:
       A: 9.8700e-12
       b: 0.0
       Ea: 671.0
-# None: ALK3 + OH = 0.695 RO2_R + 0.07 RO2_N + 0.559 R2O2 + 0.236 TBU_O + 0.026 HCHO + 0.445 CCHO + 0.122 RCHO + 0.024 ACET + 0.332 MEK + PSD1
+# 205: ALK3 + OH = 0.695 RO2_R + 0.07 RO2_N + 0.559 R2O2 + 0.236 TBU_O + 0.026 HCHO + 0.445 CCHO + 0.122 RCHO + 0.024 ACET + 0.332 MEK + PSD1
 # Original Rate Expression: ARR(1.019e-11,434.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.019e-11, 434.0, 0.0, T)
   - equation: ALK3 + OH => 0.695 RO2_R + 0.07 RO2_N + 0.559 R2O2 + 0.236 TBU_O + 0.026 HCHO + 0.445 CCHO + 0.122 RCHO + 0.024 ACET + 0.332 MEK + PSD1
+    id: R205
+    note: '{205}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.0190e-11
       b: 0.0
       Ea: 434.0
-# None: ALK4 + OH = 0.835 RO2_R + 0.143 RO2_N + 0.936 R2O2 + 0.011 C_O2 + 0.011 CCO_O2 + 0.002 CO + 0.024 HCHO + 0.455 CCHO + 0.244 RCHO + 0.452 ACET + 0.11 MEK + 0.125 PROD2 + PSD1
+# 206: ALK4 + OH = 0.835 RO2_R + 0.143 RO2_N + 0.936 R2O2 + 0.011 C_O2 + 0.011 CCO_O2 + 0.002 CO + 0.024 HCHO + 0.455 CCHO + 0.244 RCHO + 0.452 ACET + 0.11 MEK + 0.125 PROD2 + PSD1
 # Original Rate Expression: ARR(5.946e-12,91.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(5.946e-12, 91.0, 0.0, T)
   - equation: ALK4 + OH => 0.835 RO2_R + 0.143 RO2_N + 0.936 R2O2 + 0.011 C_O2 + 0.011 CCO_O2 + 0.002 CO + 0.024 HCHO + 0.455 CCHO + 0.244 RCHO + 0.452 ACET + 0.11 MEK + 0.125 PROD2 + PSD1
+    id: R206
+    note: '{206}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.9460e-12
       b: 0.0
       Ea: 91.0
-# None: ALK5 + OH = 0.653 RO2_R + 0.347 RO2_N + 0.948 R2O2 + 0.026 HCHO + 0.099 CCHO + 0.204 RCHO + 0.072 ACET + 0.089 MEK + 0.417 PROD2 + PSD1
+# 207: ALK5 + OH = 0.653 RO2_R + 0.347 RO2_N + 0.948 R2O2 + 0.026 HCHO + 0.099 CCHO + 0.204 RCHO + 0.072 ACET + 0.089 MEK + 0.417 PROD2 + PSD1
 # Original Rate Expression: ARR(1.112e-11,52.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.112e-11, 52.0, 0.0, T)
   - equation: ALK5 + OH => 0.653 RO2_R + 0.347 RO2_N + 0.948 R2O2 + 0.026 HCHO + 0.099 CCHO + 0.204 RCHO + 0.072 ACET + 0.089 MEK + 0.417 PROD2 + PSD1
+    id: R207
+    note: '{207}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.1120e-11
       b: 0.0
       Ea: 52.0
-# None: ARO1 + OH = 0.224 HO2 + 0.765 RO2_R + 0.011 RO2_N + 0.055 PROD2 + 0.118 GLY + 0.119 MGLY + 0.017 PHEN + 0.207 CRES + 0.059 BALD + 0.491 DCB1 + 0.108 DCB2 + 0.051 DCB3 + PSD1
+# 208: ARO1 + OH = 0.224 HO2 + 0.765 RO2_R + 0.011 RO2_N + 0.055 PROD2 + 0.118 GLY + 0.119 MGLY + 0.017 PHEN + 0.207 CRES + 0.059 BALD + 0.491 DCB1 + 0.108 DCB2 + 0.051 DCB3 + PSD1
 # Original Rate Expression: ARR(1.81e-12,-355.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.81e-12, -355.0, 0.0, T)
   - equation: ARO1 + OH => 0.224 HO2 + 0.765 RO2_R + 0.011 RO2_N + 0.055 PROD2 + 0.118 GLY + 0.119 MGLY + 0.017 PHEN + 0.207 CRES + 0.059 BALD + 0.491 DCB1 + 0.108 DCB2 + 0.051 DCB3 + PSD1
+    id: R208
+    note: '{208}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.8100e-12
       b: 0.0
       Ea: -355.0
-# None: ARO2 + OH = 0.187 HO2 + 0.804 RO2_R + 0.009 RO2_N + 0.097 GLY + 0.287 MGLY + 0.087 BACL + 0.187 CRES + 0.05 BALD + 0.561 DCB1 + 0.099 DCB2 + 0.093 DCB3 + PSD1
+# 209: ARO2 + OH = 0.187 HO2 + 0.804 RO2_R + 0.009 RO2_N + 0.097 GLY + 0.287 MGLY + 0.087 BACL + 0.187 CRES + 0.05 BALD + 0.561 DCB1 + 0.099 DCB2 + 0.093 DCB3 + PSD1
 # Original Rate Expression: 2.640e-11
 # Expanded Rate Expression: 2.64000000000000e-11
   - equation: ARO2 + OH => 0.187 HO2 + 0.804 RO2_R + 0.009 RO2_N + 0.097 GLY + 0.287 MGLY + 0.087 BACL + 0.187 CRES + 0.05 BALD + 0.561 DCB1 + 0.099 DCB2 + 0.093 DCB3 + PSD1
+    id: R209
+    note: '{209}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.6400e-11
       b: 0.0
       Ea: 0.0
-# None: OLE1 + OH = 0.91 RO2_R + 0.09 RO2_N + 0.205 R2O2 + 0.732 HCHO + 0.294 CCHO + 0.497 RCHO + 0.005 ACET + 0.119 PROD2 + PSD1
+# 210: OLE1 + OH = 0.91 RO2_R + 0.09 RO2_N + 0.205 R2O2 + 0.732 HCHO + 0.294 CCHO + 0.497 RCHO + 0.005 ACET + 0.119 PROD2 + PSD1
 # Original Rate Expression: ARR(7.095e-12,-451.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(7.095e-12, -451.0, 0.0, T)
   - equation: OLE1 + OH => 0.91 RO2_R + 0.09 RO2_N + 0.205 R2O2 + 0.732 HCHO + 0.294 CCHO + 0.497 RCHO + 0.005 ACET + 0.119 PROD2 + PSD1
+    id: R210
+    note: '{210}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.0950e-12
       b: 0.0
       Ea: -451.0
-# None: OLE1 + O3 = 0.155 OH + 0.056 HO2 + 0.022 RO2_R + 0.001 RO2_N + 0.076 C_O2 + 0.345 CO + 0.5 HCHO + 0.154 CCHO + 0.363 RCHO + 0.001 ACET + 0.215 PROD2 + 0.185 HCOOH + 0.05 CCO_OH + 0.119 RCO_OH
+# 211: OLE1 + O3 = 0.155 OH + 0.056 HO2 + 0.022 RO2_R + 0.001 RO2_N + 0.076 C_O2 + 0.345 CO + 0.5 HCHO + 0.154 CCHO + 0.363 RCHO + 0.001 ACET + 0.215 PROD2 + 0.185 HCOOH + 0.05 CCO_OH + 0.119 RCO_OH
 # Original Rate Expression: ARR(2.617e-15,1640.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.617e-15, 1640.0, 0.0, T)
   - equation: OLE1 + O3 => 0.155 OH + 0.056 HO2 + 0.022 RO2_R + 0.001 RO2_N + 0.076 C_O2 + 0.345 CO + 0.5 HCHO + 0.154 CCHO + 0.363 RCHO + 0.001 ACET + 0.215 PROD2 + 0.185 HCOOH + 0.05 CCO_OH + 0.119 RCO_OH
+    id: R211
+    note: '{211}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.6170e-15
       b: 0.0
       Ea: 1640.0
-# None: OLE1 + NO3 = 0.824 RO2_R + 0.176 RO2_N + 0.488 R2O2 + 0.009 CCHO + 0.037 RCHO + 0.024 ACET + 0.511 RNO3
+# 212: OLE1 + NO3 = 0.824 RO2_R + 0.176 RO2_N + 0.488 R2O2 + 0.009 CCHO + 0.037 RCHO + 0.024 ACET + 0.511 RNO3
 # Original Rate Expression: ARR(4.453e-14,376.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.453e-14, 376.0, 0.0, T)
   - equation: OLE1 + NO3 => 0.824 RO2_R + 0.176 RO2_N + 0.488 R2O2 + 0.009 CCHO + 0.037 RCHO + 0.024 ACET + 0.511 RNO3
+    id: R212
+    note: '{212}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 4.4530e-14
       b: 0.0
       Ea: 376.0
-# None: OLE1 + O3P = 0.45 RCHO + 0.437 MEK + 0.113 PROD2
+# 213: OLE1 + O3P = 0.45 RCHO + 0.437 MEK + 0.113 PROD2
 # Original Rate Expression: ARR(1.074e-11,234.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.074e-11, 234.0, 0.0, T)
   - equation: OLE1 + O3P => 0.45 RCHO + 0.437 MEK + 0.113 PROD2
+    id: R213
+    note: '{213}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.0740e-11
       b: 0.0
       Ea: 234.0
-# None: OLE2 + OH = 0.918 RO2_R + 0.082 RO2_N + 0.001 R2O2 + 0.244 HCHO + 0.732 CCHO + 0.511 RCHO + 0.127 ACET + 0.072 MEK + 0.061 BALD + 0.025 METHACRO + 0.025 ISOPROD + PSD1
+# 214: OLE2 + OH = 0.918 RO2_R + 0.082 RO2_N + 0.001 R2O2 + 0.244 HCHO + 0.732 CCHO + 0.511 RCHO + 0.127 ACET + 0.072 MEK + 0.061 BALD + 0.025 METHACRO + 0.025 ISOPROD + PSD1
 # Original Rate Expression: ARR(1.743e-11,-384.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(1.743e-11, -384.0, 0.0, T)
   - equation: OLE2 + OH => 0.918 RO2_R + 0.082 RO2_N + 0.001 R2O2 + 0.244 HCHO + 0.732 CCHO + 0.511 RCHO + 0.127 ACET + 0.072 MEK + 0.061 BALD + 0.025 METHACRO + 0.025 ISOPROD + PSD1
+    id: R214
+    note: '{214}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 1.7430e-11
       b: 0.0
       Ea: -384.0
-# None: OLE2 + O3 = 0.378 OH + 0.003 HO2 + 0.033 RO2_R + 0.002 RO2_N + 0.137 R2O2 + 0.197 C_O2 + 0.137 CCO_O2 + 0.006 RCO_O2 + 0.265 CO + 0.269 HCHO + 0.456 CCHO + 0.305 RCHO + 0.045 ACET + 0.026 MEK + 0.043 PROD2 + 0.042 BALD + 0.026 METHACRO + 0.019 MVK + 0.073 HCOOH + 0.129 CCO_OH + 0.247 RCO_OH
+# 215: OLE2 + O3 = 0.378 OH + 0.003 HO2 + 0.033 RO2_R + 0.002 RO2_N + 0.137 R2O2 + 0.197 C_O2 + 0.137 CCO_O2 + 0.006 RCO_O2 + 0.265 CO + 0.269 HCHO + 0.456 CCHO + 0.305 RCHO + 0.045 ACET + 0.026 MEK + 0.043 PROD2 + 0.042 BALD + 0.026 METHACRO + 0.019 MVK + 0.073 HCOOH + 0.129 CCO_OH + 0.247 RCO_OH
 # Original Rate Expression: ARR(5.022e-16,461.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(5.022e-16, 461.0, 0.0, T)
   - equation: OLE2 + O3 => 0.378 OH + 0.003 HO2 + 0.033 RO2_R + 0.002 RO2_N + 0.137 R2O2 + 0.197 C_O2 + 0.137 CCO_O2 + 0.006 RCO_O2 + 0.265 CO + 0.269 HCHO + 0.456 CCHO + 0.305 RCHO + 0.045 ACET + 0.026 MEK + 0.043 PROD2 + 0.042 BALD + 0.026 METHACRO + 0.019 MVK + 0.073 HCOOH + 0.129 CCO_OH + 0.247 RCO_OH
+    id: R215
+    note: '{215}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.0220e-16
       b: 0.0
       Ea: 461.0
-# None: OLE2 + NO3 = 0.391 NO2 + 0.442 RO2_R + 0.136 RO2_N + 0.711 R2O2 + 0.03 C_O2 + 0.079 HCHO + 0.507 CCHO + 0.151 RCHO + 0.102 ACET + 0.001 MEK + 0.015 BALD + 0.048 MVK + 0.321 RNO3
+# 216: OLE2 + NO3 = 0.391 NO2 + 0.442 RO2_R + 0.136 RO2_N + 0.711 R2O2 + 0.03 C_O2 + 0.079 HCHO + 0.507 CCHO + 0.151 RCHO + 0.102 ACET + 0.001 MEK + 0.015 BALD + 0.048 MVK + 0.321 RNO3
 # Original Rate Expression: 7.265e-13
 # Expanded Rate Expression: 7.26500000000000e-13
   - equation: OLE2 + NO3 => 0.391 NO2 + 0.442 RO2_R + 0.136 RO2_N + 0.711 R2O2 + 0.03 C_O2 + 0.079 HCHO + 0.507 CCHO + 0.151 RCHO + 0.102 ACET + 0.001 MEK + 0.015 BALD + 0.048 MVK + 0.321 RNO3
+    id: R216
+    note: '{216}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 7.2650e-13
       b: 0.0
       Ea: 0.0
-# None: OLE2 + O3P = 0.013 HO2 + 0.012 RO2_R + 0.001 RO2_N + 0.012 CO + 0.069 RCHO + 0.659 MEK + 0.259 PROD2 + 0.012 METHACRO
+# 217: OLE2 + O3P = 0.013 HO2 + 0.012 RO2_R + 0.001 RO2_N + 0.012 CO + 0.069 RCHO + 0.659 MEK + 0.259 PROD2 + 0.012 METHACRO
 # Original Rate Expression: 2.085e-11
 # Expanded Rate Expression: 2.08500000000000e-11
   - equation: OLE2 + O3P => 0.013 HO2 + 0.012 RO2_R + 0.001 RO2_N + 0.012 CO + 0.069 RCHO + 0.659 MEK + 0.259 PROD2 + 0.012 METHACRO
+    id: R217
+    note: '{217}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.0850e-11
       b: 0.0
       Ea: 0.0
-# None: C2H2 + O3 = 0.5 OH + 1.5 HO2 + 1.5 CO + 0.5 CO2
+# 218: C2H2 + O3 = 0.5 OH + 1.5 HO2 + 1.5 CO + 0.5 CO2
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: C2H2 + O3 => 0.5 OH + 1.5 HO2 + 1.5 CO + 0.5 CO2
+    id: R218
+    note: '{218}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: C3H6 + OH = 0.984 RO2_R + 0.016 RO2_N + 0.984 HCHO + 0.984 CCHO + 0.048 XC + PSD1
+# 219: C3H6 + OH = 0.984 RO2_R + 0.016 RO2_N + 0.984 HCHO + 0.984 CCHO + 0.048 XC + PSD1
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: C3H6 + OH => 0.984 RO2_R + 0.016 RO2_N + 0.984 HCHO + 0.984 CCHO + 0.048 XC + PSD1
+    id: R219
+    note: '{219}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: C3H6 + O3 = 0.32 OH + 0.06 HO2 + 0.26 C_O2 + 0.51 CO + 0.135 CO2 + 0.5 HCHO + 0.5 CCHO + 0.185 HCOOH + 0.17 CCO_OH + 0.07 XC
+# 220: C3H6 + O3 = 0.32 OH + 0.06 HO2 + 0.26 C_O2 + 0.51 CO + 0.135 CO2 + 0.5 HCHO + 0.5 CCHO + 0.185 HCOOH + 0.17 CCO_OH + 0.07 XC
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: C3H6 + O3 => 0.32 OH + 0.06 HO2 + 0.26 C_O2 + 0.51 CO + 0.135 CO2 + 0.5 HCHO + 0.5 CCHO + 0.185 HCOOH + 0.17 CCO_OH + 0.07 XC
+    id: R220
+    note: '{220}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: C3H6 + NO3 = 0.949 RO2_R + 0.051 RO2_N + 2.693 XC + XN
+# 221: C3H6 + NO3 = 0.949 RO2_R + 0.051 RO2_N + 2.693 XC + XN
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: C3H6 + NO3 => 0.949 RO2_R + 0.051 RO2_N + 2.693 XC + XN
+    id: R221
+    note: '{221}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: C3H6 + O3P = 0.45 RCHO + 0.55 MEK + 0.55 XC
+# 222: C3H6 + O3P = 0.45 RCHO + 0.55 MEK + 0.55 XC
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: C3H6 + O3P => 0.45 RCHO + 0.55 MEK + 0.55 XC
+    id: R222
+    note: '{222}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: SO2 = H2SO4
+# 223: SO2 = H2SO4
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: SO2 => H2SO4
+    id: R223
+    note: '{223}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: HO2 = PROD
+# 224: HO2 = PROD
 # Original Rate Expression: 7.0e-7
 # Expanded Rate Expression: 7.00000000000000e-7
   - equation: HO2 => PROD
+    id: R224
+    note: '{224}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 7.0000e-07
       b: 0.0
       Ea: 0.0
-# None: SO2 = PROD
+# 225: SO2 = PROD
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: SO2 => PROD
+    id: R225
+    note: '{225}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: H2SO4 = PROD
+# 226: H2SO4 = PROD
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: H2SO4 => PROD
+    id: R226
+    note: '{226}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: HNO3 = PROD
+# 227: HNO3 = PROD
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: HNO3 => PROD
+    id: R227
+    note: '{227}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: H2O2 = PROD
+# 228: H2O2 = PROD
 # Original Rate Expression: 2.20e-10
 # Expanded Rate Expression: 2.20000000000000e-10
   - equation: H2O2 => PROD
+    id: R228
+    note: '{228}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 2.2000e-10
       b: 0.0
       Ea: 0.0
-# None: CO2 = PROD
+# 229: CO2 = PROD
 # Original Rate Expression: 7.0e-7
 # Expanded Rate Expression: 7.00000000000000e-7
   - equation: CO2 => PROD
+    id: R229
+    note: '{229}'
     order: 1
     rate-constant:
       type: arrhenius
       A: 7.0000e-07
       b: 0.0
       Ea: 0.0
-# None: ALK4 + OH = ANT1_c + ALK4 + OH
+# 230: ALK4 + OH = ANT1_c + ALK4 + OH
 # Original Rate Expression: Keff(5.946e-12,91.0,0.0,TEMP,nume,den,0.011,0.022)
 # Expanded Rate Expression: KEFF(5.946e-12, 91.0, 0.0, T, NUME, DEN, 0.011, 0.022)
   - equation: ALK4 + OH => ANT1_c + ALK4 + OH
+    id: R230
+    note: '{230}'
     order: 2
     type: wrf-keff
     A0: 5.9460e-12
@@ -2702,10 +3049,12 @@ reactions:
     y2: 2.2000e-02
     nume: NUME
     den: DEN
-# None: ALK5 + OH = ANT1_c + ALK5 + OH
+# 231: ALK5 + OH = ANT1_c + ALK5 + OH
 # Original Rate Expression: Keff(1.112e-11,52.0,0.0,TEMP,nume,den,0.064,0.128)
 # Expanded Rate Expression: KEFF(1.112e-11, 52.0, 0.0, T, NUME, DEN, 0.064, 0.128)
   - equation: ALK5 + OH => ANT1_c + ALK5 + OH
+    id: R231
+    note: '{231}'
     order: 2
     type: wrf-keff
     A0: 1.1120e-11
@@ -2715,10 +3064,12 @@ reactions:
     y2: 1.2800e-01
     nume: NUME
     den: DEN
-# None: OLE1 + OH = ANT1_c + OLE1 + OH
+# 232: OLE1 + OH = ANT1_c + OLE1 + OH
 # Original Rate Expression: Keff(7.095e-12,-451.0,0.0,TEMP,nume,den,0.0002,0.0012)
 # Expanded Rate Expression: KEFF(7.095e-12, -451.0, 0.0, T, NUME, DEN, 0.0002, 0.0012)
   - equation: OLE1 + OH => ANT1_c + OLE1 + OH
+    id: R232
+    note: '{232}'
     order: 2
     type: wrf-keff
     A0: 7.0950e-12
@@ -2728,10 +3079,12 @@ reactions:
     y2: 1.2000e-03
     nume: NUME
     den: DEN
-# None: OLE2 + OH = ANT1_c + OLE2 + OH
+# 233: OLE2 + OH = ANT1_c + OLE2 + OH
 # Original Rate Expression: Keff(1.743e-11,-384.0,0.0,TEMP,nume,den,0.0009,0.0073)
 # Expanded Rate Expression: KEFF(1.743e-11, -384.0, 0.0, T, NUME, DEN, 0.0009, 0.0073)
   - equation: OLE2 + OH => ANT1_c + OLE2 + OH
+    id: R233
+    note: '{233}'
     order: 2
     type: wrf-keff
     A0: 1.7430e-11
@@ -2741,10 +3094,12 @@ reactions:
     y2: 7.3000e-03
     nume: NUME
     den: DEN
-# None: ARO1 + OH = ANT1_c + ARO1 + OH
+# 234: ARO1 + OH = ANT1_c + ARO1 + OH
 # Original Rate Expression: Keff(1.81e-12,-355.0,0.0,TEMP,nume,den,0.0322,0.1447)
 # Expanded Rate Expression: KEFF(1.81e-12, -355.0, 0.0, T, NUME, DEN, 0.0322, 0.1447)
   - equation: ARO1 + OH => ANT1_c + ARO1 + OH
+    id: R234
+    note: '{234}'
     order: 2
     type: wrf-keff
     A0: 1.8100e-12
@@ -2754,10 +3109,12 @@ reactions:
     y2: 1.4470e-01
     nume: NUME
     den: DEN
-# None: ARO2 + OH = ANT1_c + ARO2 + OH
+# 235: ARO2 + OH = ANT1_c + ARO2 + OH
 # Original Rate Expression: Keff2(2.640e-11,nume,den,0.0228,0.1367)
 # Expanded Rate Expression: KEFF2(2.64e-11, NUME, DEN, 0.0228, 0.1367)
   - equation: ARO2 + OH => ANT1_c + ARO2 + OH
+    id: R235
+    note: '{235}'
     order: 2
     type: wrf-keff2
     C0: 2.6400e-11
@@ -2765,10 +3122,12 @@ reactions:
     y2: 1.3670e-01
     nume: NUME
     den: DEN
-# None: ISOPRENE + OH = BIOG1_c + ISOPRENE + OH
+# 236: ISOPRENE + OH = BIOG1_c + ISOPRENE + OH
 # Original Rate Expression: Keff(2.50e-11,-408.0,0.0,TEMP,nume,den,0.0038,0.0109)
 # Expanded Rate Expression: KEFF(2.5e-11, -408.0, 0.0, T, NUME, DEN, 0.0038, 0.0109)
   - equation: ISOPRENE + OH => BIOG1_c + ISOPRENE + OH
+    id: R236
+    note: '{236}'
     order: 2
     type: wrf-keff
     A0: 2.5000e-11
@@ -2778,10 +3137,12 @@ reactions:
     y2: 1.0900e-02
     nume: NUME
     den: DEN
-# None: ISOPRENE + O3 = BIOG1_c + ISOPRENE + O3
+# 237: ISOPRENE + O3 = BIOG1_c + ISOPRENE + O3
 # Original Rate Expression: Keff(7.86e-15,1912.0,0.0,TEMP,nume,den,0.0019,0.0038)
 # Expanded Rate Expression: KEFF(7.86e-15, 1912.0, 0.0, T, NUME, DEN, 0.0019, 0.0038)
   - equation: ISOPRENE + O3 => BIOG1_c + ISOPRENE + O3
+    id: R237
+    note: '{237}'
     order: 2
     type: wrf-keff
     A0: 7.8600e-15
@@ -2791,23 +3152,26 @@ reactions:
     y2: 3.8000e-03
     nume: NUME
     den: DEN
-# None: ISOPRENE + NO3 = 0.0327 BIOG1_c + ISOPRENE + NO3
+# 238: ISOPRENE + NO3 = 0.0327 BIOG1_c + ISOPRENE + NO3
 # Original Rate Expression: ARR(3.03e-12,448.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.03e-12, 448.0, 0.0, T)
-  - equation: ISOPRENE + M => 0.0327 BIOG1_c + ISOPRENE + M
-    note: ' [Converted to Three-Body to preserve catalyst NO3]'
+  - equation: NO3 + M => 0.0327 BIOG1_c + NO3 + M
+    id: R238
+    note: '{238} [Converted to Three-Body to preserve catalyst ISOPRENE]'
     order: 2
     type: three-body
-    efficiencies: {NO3: 1.0}
+    efficiencies: {ISOPRENE: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 3.0300e-12
       b: 0.0
       Ea: 448.0
-# None: TERP + OH = BIOG1_c + TERP + OH
+# 239: TERP + OH = BIOG1_c + TERP + OH
 # Original Rate Expression: Keff(1.83e-11,-449.0,0.0,TEMP,nume,den,0.036,0.2065)
 # Expanded Rate Expression: KEFF(1.83e-11, -449.0, 0.0, T, NUME, DEN, 0.036, 0.2065)
   - equation: TERP + OH => BIOG1_c + TERP + OH
+    id: R239
+    note: '{239}'
     order: 2
     type: wrf-keff
     A0: 1.8300e-11
@@ -2817,10 +3181,12 @@ reactions:
     y2: 2.0650e-01
     nume: NUME
     den: DEN
-# None: TERP + O3 = BIOG1_c + TERP + O3
+# 240: TERP + O3 = BIOG1_c + TERP + O3
 # Original Rate Expression: Keff(1.08e-15,821.0,0.0,TEMP,nume,den,0.0109,0.0545)
 # Expanded Rate Expression: KEFF(1.08e-15, 821.0, 0.0, T, NUME, DEN, 0.0109, 0.0545)
   - equation: TERP + O3 => BIOG1_c + TERP + O3
+    id: R240
+    note: '{240}'
     order: 2
     type: wrf-keff
     A0: 1.0800e-15
@@ -2830,23 +3196,26 @@ reactions:
     y2: 5.4500e-02
     nume: NUME
     den: DEN
-# None: TERP + NO3 = 0.0545 BIOG1_c + TERP + NO3
+# 241: TERP + NO3 = 0.0545 BIOG1_c + TERP + NO3
 # Original Rate Expression: ARR(3.66e-12,-175.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(3.66e-12, -175.0, 0.0, T)
-  - equation: TERP + M => 0.0545 BIOG1_c + TERP + M
-    note: ' [Converted to Three-Body to preserve catalyst NO3]'
+  - equation: NO3 + M => 0.0545 BIOG1_c + NO3 + M
+    id: R241
+    note: '{241} [Converted to Three-Body to preserve catalyst TERP]'
     order: 2
     type: three-body
-    efficiencies: {NO3: 1.0}
+    efficiencies: {TERP: 1.0}
     default-efficiency: 0.0
     rate-constant:
       A: 3.6600e-12
       b: 0.0
       Ea: -175.0
-# None: SESQ + OH = BIOG1_c + SESQ + OH
+# 242: SESQ + OH = BIOG1_c + SESQ + OH
 # Original Rate Expression: Keff2(6.80e-11,nume,den,0.6912,0.3403)
 # Expanded Rate Expression: KEFF2(6.8e-11, NUME, DEN, 0.6912, 0.3403)
   - equation: SESQ + OH => BIOG1_c + SESQ + OH
+    id: R242
+    note: '{242}'
     order: 2
     type: wrf-keff2
     C0: 6.8000e-11
@@ -2854,10 +3223,12 @@ reactions:
     y2: 3.4030e-01
     nume: NUME
     den: DEN
-# None: SESQ + O3 = BIOG1_c + SESQ + O3
+# 243: SESQ + O3 = BIOG1_c + SESQ + O3
 # Original Rate Expression: Keff2(6.21e-17,nume,den,0.0163,0.0816)
 # Expanded Rate Expression: KEFF2(6.21e-17, NUME, DEN, 0.0163, 0.0816)
   - equation: SESQ + O3 => BIOG1_c + SESQ + O3
+    id: R243
+    note: '{243}'
     order: 2
     type: wrf-keff2
     C0: 6.2100e-17
@@ -2865,11 +3236,12 @@ reactions:
     y2: 8.1600e-02
     nume: NUME
     den: DEN
-# None: SESQ + NO3 = 0.0816 BIOG1_c + SESQ + NO3
+# 244: SESQ + NO3 = 0.0816 BIOG1_c + SESQ + NO3
 # Original Rate Expression: 8.29e-12
 # Expanded Rate Expression: 8.29000000000000e-12
   - equation: NO3 + M => 0.0816 BIOG1_c + NO3 + M
-    note: ' [Converted to Three-Body to preserve catalyst SESQ]'
+    id: R244
+    note: '{244} [Converted to Three-Body to preserve catalyst SESQ]'
     order: 2
     type: three-body
     efficiencies: {SESQ: 1.0}
@@ -2878,11 +3250,12 @@ reactions:
       A: 8.2900e-12
       b: 0.0
       Ea: 0.0
-# None: PCG1_B_C + OH = PCG1_B_C + PSD2
+# 245: PCG1_B_C + OH = PCG1_B_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_B_C]'
+    id: R245
+    note: '{245} [Converted to Three-Body to preserve catalyst PCG1_B_C]'
     order: 2
     type: three-body
     efficiencies: {PCG1_B_C: 1.0}
@@ -2892,11 +3265,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: PCG1_B_O + OH = PCG1_B_O + OH + PSD2
+# 246: PCG1_B_O + OH = PCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_B_O]'
+    id: R246
+    note: '{246} [Converted to Three-Body to preserve catalyst PCG1_B_O]'
     order: 2
     type: three-body
     efficiencies: {PCG1_B_O: 1.0}
@@ -2906,11 +3280,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: OPCG1_B_C + OH = OPCG1_B_C + PSD2
+# 247: OPCG1_B_C + OH = OPCG1_B_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OPCG1_B_C]'
+    id: R247
+    note: '{247} [Converted to Three-Body to preserve catalyst OPCG1_B_C]'
     order: 2
     type: three-body
     efficiencies: {OPCG1_B_C: 1.0}
@@ -2920,11 +3295,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: OPCG1_B_O + OH = OPCG1_B_O + OH + PSD2
+# 248: OPCG1_B_O + OH = OPCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OPCG1_B_O]'
+    id: R248
+    note: '{248} [Converted to Three-Body to preserve catalyst OPCG1_B_O]'
     order: 2
     type: three-body
     efficiencies: {OPCG1_B_O: 1.0}
@@ -2934,11 +3310,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: PCG1_F_C + OH = PCG1_F_C + PSD2
+# 249: PCG1_F_C + OH = PCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_F_C]'
+    id: R249
+    note: '{249} [Converted to Three-Body to preserve catalyst PCG1_F_C]'
     order: 2
     type: three-body
     efficiencies: {PCG1_F_C: 1.0}
@@ -2948,11 +3325,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: PCG1_F_O + OH = PCG1_F_O + OH + PSD2
+# 250: PCG1_F_O + OH = PCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst PCG1_F_O]'
+    id: R250
+    note: '{250} [Converted to Three-Body to preserve catalyst PCG1_F_O]'
     order: 2
     type: three-body
     efficiencies: {PCG1_F_O: 1.0}
@@ -2962,11 +3340,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: OPCG1_F_C + OH = OPCG1_F_C + PSD2
+# 251: OPCG1_F_C + OH = OPCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OPCG1_F_C]'
+    id: R251
+    note: '{251} [Converted to Three-Body to preserve catalyst OPCG1_F_C]'
     order: 2
     type: three-body
     efficiencies: {OPCG1_F_C: 1.0}
@@ -2976,11 +3355,12 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: OPCG1_F_O + OH = OPCG1_F_O + OH + PSD2
+# 252: OPCG1_F_O + OH = OPCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
   - equation: OH + M => OH + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OPCG1_F_O]'
+    id: R252
+    note: '{252} [Converted to Three-Body to preserve catalyst OPCG1_F_O]'
     order: 2
     type: three-body
     efficiencies: {OPCG1_F_O: 1.0}
@@ -2990,21 +3370,24 @@ reactions:
       b: 0.0
       Ea: 0.0
     duplicate: true
-# None: PCG2_B_C + OH = OPCG1_B_C + 0.5 OPCG1_B_O + PSD2
+# 253: PCG2_B_C + OH = OPCG1_B_C + 0.5 OPCG1_B_O + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
   - equation: PCG2_B_C + OH => OPCG1_B_C + 0.5 OPCG1_B_O + PSD2
+    id: R253
+    note: '{253}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.7140e-12
       b: 0.0
       Ea: 0.0
-# None: PCG2_B_O + OH = OPCG1_B_O + OH + PSD2
+# 254: PCG2_B_O + OH = OPCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
   - equation: PCG2_B_O + M => OPCG1_B_O + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    id: R254
+    note: '{254} [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
     efficiencies: {OH: 1.0}
@@ -3013,21 +3396,24 @@ reactions:
       A: 5.7140e-12
       b: 0.0
       Ea: 0.0
-# None: PCG2_F_C + OH = OPCG1_F_C + 0.5 OPCG1_F_O + PSD2
+# 255: PCG2_F_C + OH = OPCG1_F_C + 0.5 OPCG1_F_O + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
   - equation: PCG2_F_C + OH => OPCG1_F_C + 0.5 OPCG1_F_O + PSD2
+    id: R255
+    note: '{255}'
     order: 2
     rate-constant:
       type: arrhenius
       A: 5.7140e-12
       b: 0.0
       Ea: 0.0
-# None: PCG2_F_O + OH = OPCG1_F_O + OH + PSD2
+# 256: PCG2_F_O + OH = OPCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
   - equation: PCG2_F_O + M => OPCG1_F_O + PSD2 + M
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
+    id: R256
+    note: '{256} [Converted to Three-Body to preserve catalyst OH]'
     order: 2
     type: three-body
     efficiencies: {OH: 1.0}
