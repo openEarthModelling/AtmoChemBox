@@ -153,21 +153,26 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 > O3 中位比 ~1.000 定标，**不是机制验证**）。总账：**30/30 跑通烟雾盒**（Batch6 补齐最后
 > 8 个孪生/同族机制 + cbm4 修复达标）；16/30 留有批次日志内的 O3 定标记录（全部恰 1.000，
 > Batch6 增 cbm4）。
+>
+> **Batch8（2026-10-27）重生成后口径**：上表种数/反应数已按 Batch8 YAML 更新——全 30 机制
+> 删除 M/AIR 物种（各 −1 种；载体 N2/O2/H2O 由 X_INIT 0.779/0.209/0.012 提供），惰性自反应行
+> 删除（cbmz 两机制各 −3 反、crimech −2、cri 孪生各 −3、saprc99 −1），每反应带源标签 id
+> `R<NNN>`，物种热力学省略（`:kinetic` 盒式）。逐项语义与回归见 §8 Batch8。
 
 | 家族 | 机制（全部划线 = 已转换并提交；指针 = 状态出处） |
 | --- | --- |
 | 首批（§1） | ~~nmhc9~~、~~cbmz_bb~~、~~racm~~、~~mozart_mosaic_4bin~~、~~mozart_mosaic_4bin_aq~~、~~saprc99_mosaic_4bin_vbs2~~ — ✓ 冻结+日变化双跑通（§1 表） |
-| cbm4 | ~~cbm4~~（37 种 / 82 反）— ✓ + 定标 1.000（§8 Batch6：ARR2 stock 方言整文件翻转 `8b2cfe6`/`f115d42`；`O{+O2+M}` 实为折入 [O2][M] 的伪一级常数，括号判文档 `583f4d0`/`737add0`——此前被悬空 AIR 杀死生成行） |
-| cb05 | ~~cb05_sorg_aq~~（102 种 / 191 反）、~~cb05_sorg_vbs_aq~~（110 种 / 198 反）— ✓+定标（§8 Batch3） |
-| cbmz | ~~cbmz_mosaic~~（71 种 / 143 反）— ✓+定标（§8 Batch2） |
-| CRI | ~~crimech~~（237 种 / 641 反）、~~cri_mosaic_4bin_aq~~（238 种 / 642 反）、~~cri_mosaic_8bin_aq~~（238 种 / 642 反，与 4bin 字节同源）— ✓ 盒式（§8 Batch4）+ 定标 O3 1.000（§8 Batch5） |
-| RACM 核心 | ~~racm_mim~~（85 种 / 250 反）— ✓+定标（§8 Batch1）；~~racmpm~~（78 种 / 240 反，提交 501943f）— ✓ 盒式（§8 Batch6） |
-| RACM sorg | ~~racm_esrlsorg~~（85 种 / 247 反）— ✓+定标（§8 Batch1）；~~racmsorg~~（78 种 / 240 反，7023b9b）、~~racmsorg_aqchem~~（78 种 / 240 反，bff46fa，与 racmsorg 字节孪生）、~~racm_esrlsorg_aqchem~~（85 种 / 247 反，e3d39df）— ✓ 盒式（§8 Batch6） |
-| RACM SOA/VBS | ~~racm_soa_vbs~~（95 种 / 261 反，终版 1794ad8）、~~racm_soa_vbs_het~~（102 种 / 285 反，e8326df）— ✓+定标（首转 §8 Batch4；终版重转+复跑+定标 §8 Batch5）；~~racm_soa_vbs_aqchem~~（95 种 / 261 反，879b419，与 racm_soa_vbs 字节孪生）— ✓ 盒式（§8 Batch6） |
-| RADM2 | ~~radm2~~（64 种 / 160 反）— ✓+定标（§8 Batch2）；~~radm2sorg~~（64 种 / 160 反，83171c7）— ✓ 盒式（§8 Batch6） |
-| MOZART | ~~mozart~~（86 种 / 196 反）— ✓+定标（§8 Batch2）；~~mozcart~~（86 种 / 196 反，8c6779e）— ✓ 盒式（§8 Batch6）；~~t1_mozcart~~（148 种 / 345 反）— ✓+定标（§8 Batch4） |
-| SAPRC99 | ~~saprc99~~（91 种 / 230 反）、~~saprc99_mosaic_8bin_vbs2_aq~~（103 种 / 256 反）— ✓+定标（§8 Batch4） |
-| 其他 | ~~gocartracm~~（78 种 / 240 反，da00ecd）— ✓ 盒式（§8 Batch6） |
+| cbm4 | ~~cbm4~~（36 种 / 82 反）— ✓ + 定标 1.000（§8 Batch6：ARR2 stock 方言整文件翻转 `8b2cfe6`/`f115d42`；`O{+O2+M}` 实为折入 [O2][M] 的伪一级常数，括号判文档 `583f4d0`/`737add0`——此前被悬空 AIR 杀死生成行） |
+| cb05 | ~~cb05_sorg_aq~~（101 种 / 191 反）、~~cb05_sorg_vbs_aq~~（109 种 / 198 反）— ✓+定标（§8 Batch3） |
+| cbmz | ~~cbmz_mosaic~~（70 种 / 140 反）— ✓+定标（§8 Batch2） |
+| CRI | ~~crimech~~（236 种 / 639 反）、~~cri_mosaic_4bin_aq~~（237 种 / 639 反）、~~cri_mosaic_8bin_aq~~（237 种 / 639 反，与 4bin 字节同源）— ✓ 盒式（§8 Batch4）+ 定标 O3 1.000（§8 Batch5） |
+| RACM 核心 | ~~racm_mim~~（84 种 / 250 反）— ✓+定标（§8 Batch1）；~~racmpm~~（77 种 / 240 反，提交 501943f）— ✓ 盒式（§8 Batch6） |
+| RACM sorg | ~~racm_esrlsorg~~（84 种 / 249 反）— ✓+定标（§8 Batch1）；~~racmsorg~~（77 种 / 240 反，7023b9b）、~~racmsorg_aqchem~~（77 种 / 240 反，bff46fa，与 racmsorg 字节孪生）、~~racm_esrlsorg_aqchem~~（84 种 / 249 反，e3d39df）— ✓ 盒式（§8 Batch6） |
+| RACM SOA/VBS | ~~racm_soa_vbs~~（94 种 / 261 反，终版 1794ad8）、~~racm_soa_vbs_het~~（101 种 / 285 反，e8326df）— ✓+定标（首转 §8 Batch4；终版重转+复跑+定标 §8 Batch5）；~~racm_soa_vbs_aqchem~~（94 种 / 261 反，879b419，与 racm_soa_vbs 字节孪生）— ✓ 盒式（§8 Batch6） |
+| RADM2 | ~~radm2~~（63 种 / 160 反）— ✓+定标（§8 Batch2）；~~radm2sorg~~（63 种 / 160 反，83171c7）— ✓ 盒式（§8 Batch6） |
+| MOZART | ~~mozart~~（85 种 / 196 反）— ✓+定标（§8 Batch2）；~~mozcart~~（85 种 / 196 反，8c6779e）— ✓ 盒式（§8 Batch6）；~~t1_mozcart~~（147 种 / 345 反）— ✓+定标（§8 Batch4） |
+| SAPRC99 | ~~saprc99~~（90 种 / 229 反）、~~saprc99_mosaic_8bin_vbs2_aq~~（102 种 / 256 反）— ✓+定标（§8 Batch4） |
+| 其他 | ~~gocartracm~~（77 种 / 240 反，da00ecd）— ✓ 盒式（§8 Batch6） |
 
 收官旗标：① ~~cbm4 待方言修复重转~~ 已收官（§8 Batch6：方言翻转后 O3 灭绝的第二根因是括号
 挖掘给无 M 物种的机制合成悬空 AIR 反应物，`_rate_leading_A` A≤1e-25 防护后盒式 O3
@@ -500,3 +505,53 @@ PASS（对齐 strict 1.5pt / 字号 ≥5pt 零违例 / 碰撞 0 fail）。冻结
 
 **运维记录**：队列两次堵塞（外来 32 核 bash 3005 优先级锁 + AllocMem 249.7/250 GB 内存锁），
 经用户授权取消 3005/2962/3007 后放行；对方工作流已自行重新提交（3017/3018），未再触碰。
+
+### Batch8（2026-10-27）— 反应 id / AIR 解引用三体载体 / 移项审计收官
+
+**本批决策**（用户两轮 grill 确认）：反应 `id: R<NNN>`（源 `.eqn` 标签，多通道 `-a`/`-b`，
+`note` 存归一化标签，仅 WRF；无标签机制顺次编号）；`:kinetic` 模式永久化 + writer
+`--no-species-thermo` 旗标（默认仍发热力学；30 个 YAML 以无热力学口径生成）；交叉表
+`julia/species_crosswalk.csv` 以概念键（O3/OH/HO2/NO/NO2/ISOP）索引，**不**改名物种
+（cb05 族保持小写）；**AIR 物种整体删除**，载体集 N2/O2/H2O 进入每个 YAML（X_INIT
+0.779/0.209/0.012）；载体行→真实 O2/N2 质量作用、浴行→原生 three-body
+（+M 双侧、eff {N2:1,O2:1,H2O:1} 默认 0）；不做组分推断；允许重冻结（30 盒 + 双图重出）；
+**移项审计门：任一机制 O3/OH/HO2 偏移 >5% 须归因后方可提交**。
+
+**转换器改动**（代码+测试）：`wrf_preprocess.py` 增 `_deref_air`（载体行 `M{=O2}`/
+`M {O2+air}`/裸 M+0.21 折叠→真实质量作用；折叠显式时与 WRF 积分器精确一致，须从标准
+分数恢复时为预登记 ~0.2–0.5% 快类）、产物注记回收载体（`M{2O2}`→2 O2、`0.21 M`→O2、
+`H2O +0.21M`→H2O+O2）、无主裸 M 汇→PROD、惰性自反应行整行删除、`_fix_cm_quadratic_m`
+为深度 0 C_M 幂合成 `+ M` 反应物、分号黏连标签重缓冲（saprc99 `{236}`）；`transformer.py`
+末端发 id/note 并把剩余浴-M Arrhenius 行提升为原生 three-body、M 移出物种表；
+`writer.py` 增 `--no-species-thermo` 与催化物确定性选取（按方程自身反应物序取首个，
+修复 mozart_mosaic VBS 双催化行跨进程 set 序随机）；新增测试
+`test_wrf_air_deref.py`/`test_wrf_reaction_ids.py`/`test_writer_catalyst_determinism.py`/
+`test_writer_no_species_thermo.py` 及括号注记/方言行扩展，套件 **399 passed**。
+
+**5 个迟到修复**：① saprc99 分号黏连标签（丢则其后顺次 id 全体错位）；② 括号挖掘防护
+（单词 Arrhenius 行 termolecular 尺度 A≤1e-25 不折叠空气）；③ 催化物确定性；④
+`--no-species-thermo`；⑤ **`#EQUATIONS {}` 空括号吞噬**——COMMENT 规则首字符 `[^{]`
+吃掉 `#EQUATIONS {}` 自身的 `}`，惰性匹配直奔下一个 `}`：标签改写为 `<NNN:JNN>` 后
+恰是 56 行尾的 `{fixed H2 ...}`，**11 个 racm 族机制整段光解块 R001–R056 被吞（240→182
+反，零光解仍"跑通"）**。预治理 `_DIRECTIVE_EMPTY_BRACE` 剥空括号修复（TDD 2 测），
+11 个 YAML 重生成、22 盒重跑全 exit 0。教训入库：逐机制反应数与源文件核对——
+"loader 可载 + 有 id"检不出吞噬。
+
+**30 YAML 重生成与验证**：全 30 以当前代码字节级可复现（对照副本逐一 sha 相同）；QC 全
+30 CLEAN（无 AIR/M 物种、载体三兄弟在位、每反应有 id、falloff 感知装载安全）；交叉表
+重生成字节不变（516 行）。
+
+**移项审计（门通过）**：`scripts/audit_batch8_shift.py` 对 Batch7 基线（HEAD 工作树副本）
+比较 frozen@24h 与 diurnal@96h 五概念，**89/300 超 ±5% 门，全部归因**：
+
+| 类 | 数量 | 归因 |
+| --- | --- | --- |
+| A | 65（28 机制，+2~7%） | **旧基线浴浓度双计**：装载器 `_meff` 对 WRF 压强参数速率取 α=1 全物种和；旧物种表 AIR+O2+H2O 并存 → 浴 = 49.9352 mol/m³ = **1.2210× 真实空气数密度**（29/30 机制一致）；新载体集 Σ=40.8970 恰等于 WRF 主机传入 C_M 的 cair。受影响行（每机制 13 个 wrf-troe-fc + ep3/ep2 等）参数两代相同、仅浴值变。mozart 深挖：行/载体均等价，CO+OH（ep3 M 线性项）旧浴下汇快 +8.4% ⇒ 新 OH +5~8%，方向一致；cbm4 无压强依赖行 → 比恰 1.000 的阴性对照。偏移为系统性纠偏，非回归 |
+| B | 若干（已抑制） | 夜端点 NO 轨迹噪声：NO 落至 1e-27~1e-24 mol/m³（≈1e-10~1e-7 cm⁻³，零附近正负振荡），比值 159×/0.004/inf 均除零噪声；审计脚本加 trace 守卫（<1e5 cm⁻³ 不标记） |
+| C | 16（esrlsorg 双子） | 已提交 Batch7 YAML 系陈旧副本（2026-10-24 生成，早于 k45/k57 注册项）：缺 `CO+HO=>HO2+CO2`（k57）与 `HO+HNO3=>NO3+H2O`（k45）两行——OH 0.734 / NO2 1.867 比值与缺行逐一吻合；Batch8 重生成恢复化学，属纠正非回归 |
+| D | 8（t1_mozcart） | 旧 YAML `O1D+M=>O+M` eff={N2:1.0} 而旧 X_INIT 无 N2 → **[N2]≡0 整程**（CSV 无 n2 列 = 消去常量铁证）→ N2 猝灭死、旧 OH 虚高 2×、旧 O3 午后不升反降；载体初始化纠正的潜在基线缺陷 |
+
+**复跑与图**：30 frozen + 30 diurnal + racm 族 22 重跑全 exit 0；racm 族 11 盒健康
+（O3 75–81 ppb@24h、HO 8–9e6、HO2 8e8，回 Batch7 带）。双图（30 面板冻结图 + 3×3
+日变化物种图）随重跑数据重生成，QA 全 PASS（对齐 strict 1.5pt / 碰撞 0 fail 0 warn）。
+`julia/output/` 维持不跟踪（73eb0af 口径，图与轨迹仅在明确要求时提交）。
