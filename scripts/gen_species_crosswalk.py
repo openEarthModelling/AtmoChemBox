@@ -1,0 +1,97 @@
+#!/usr/bin/env python
+"""Generate julia/species_crosswalk.csv — concept-keyed species resolution.
+
+Mechanism species names are NEVER renamed across the 30 WRF conversions
+(Batch8 decision D); the crosswalk is the single analysis-side table mapping
+cross-mechanism CONCEPTS (O3, OH, formaldehyde, the isoprene parent, ...) to
+each mechanism's actual species name. The box driver and the figure scripts
+read it instead of hardcoding alias lists.
+
+Concept resolution: case-insensitive exact match, first candidate wins
+(candidates ordered most-canonical first). The isoprene PARENT is resolved
+per family: RACM/RADM2 name the parent ISO (their ISOP is the peroxy adduct —
+parent and adduct must not be conflated), CRI uses C5H8, SAPRC ISOPRENE.
+A concept a mechanism genuinely lacks gets no row.
+
+Run after regenerating julia/mechanisms/*.yaml (stale rows are the failure
+mode the box driver's startup check catches):
+
+  python3 scripts/gen_species_crosswalk.py
+"""
+
+import csv
+import os
+import sys
+
+import ruamel.yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MECH_DIR = os.path.join(HERE, "..", "julia", "mechanisms")
+OUT = os.path.join(HERE, "..", "julia", "species_crosswalk.csv")
+
+# ordered candidate names per concept; first present in the mechanism wins
+CONCEPTS = [
+    ("O3",    ["O3"]),
+    ("NO",    ["NO"]),
+    ("NO2",   ["NO2"]),
+    ("OH",    ["OH", "HO"]),
+    ("HO2",   ["HO2"]),
+    ("H2O2",  ["H2O2"]),
+    ("HCHO",  ["HCHO", "CH2O", "FORM"]),   # mozart CH2O, cb05 form
+    ("PAN",   ["PAN", "PNA"]),             # cbm4's peroxyacyl nitrate is PNA
+    ("CO",    ["CO"]),
+    ("CH4",   ["CH4"]),
+    ("HNO3",  ["HNO3"]),
+    ("HONO",  ["HONO", "HNO2"]),
+    ("NO3",   ["NO3"]),
+    ("SO2",   ["SO2"]),
+    ("NH3",   ["NH3"]),
+    ("HCOOH", ["HCOOH", "ORA1"]),          # RACM formic acid
+    ("CH3OH", ["CH3OH", "MEOH"]),
+    ("C2H6",  ["C2H6"]),
+    ("DMS",   ["DMS"]),
+]
+
+# isoprene PARENT: family-specific first candidate, then the generic ladder
+ISOP_FAMILIES = [
+    (("radm2", "radm2sorg", "racm", "racm_mim", "racmpm", "racmsorg",
+      "racmsorg_aqchem", "racm_esrlsorg", "racm_esrlsorg_aqchem",
+      "racm_soa_vbs", "racm_soa_vbs_aqchem", "racm_soa_vbs_het", "gocartracm"),
+     ["ISO"]),
+    (("crimech", "cri_mosaic_4bin_aq", "cri_mosaic_8bin_aq"), ["C5H8"]),
+]
+ISOP_LADDER = ["ISOP", "ISOPRENE", "C5H8", "ISO"]
+
+
+def isop_candidates(mech):
+    for members, first in ISOP_FAMILIES:
+        if mech in members:
+            return first + [c for c in ISOP_LADDER if c not in first]
+    return ISOP_LADDER
+
+
+def main():
+    yaml = ruamel.yaml.YAML(typ="safe")
+    mechs = sorted(f[:-5] for f in os.listdir(MECH_DIR) if f.endswith(".yaml"))
+    if not mechs:
+        sys.exit(f"no mechanisms under {MECH_DIR}")
+    rows = []
+    for mech in mechs:
+        with open(os.path.join(MECH_DIR, f"{mech}.yaml")) as f:
+            names = {n.upper(): n for n in yaml.load(f)["phases"][0]["species"]}
+        concepts = [("ISOP_PARENT", isop_candidates(mech))] + CONCEPTS
+        for concept, candidates in concepts:
+            hit = next((names[c.upper()] for c in candidates if c.upper() in names), None)
+            if hit is not None:
+                rows.append((concept, mech, hit))
+    with open(OUT, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["concept", "mech", "species"])
+        w.writerows(rows)
+    n_isop = sum(1 for r in rows if r[0] == "ISOP_PARENT")
+    print(f"{OUT}: {len(rows)} rows, {len(mechs)} mechanisms, "
+          f"isop parent resolved for {n_isop}/{len(mechs)}")
+
+
+if __name__ == "__main__":
+    main()

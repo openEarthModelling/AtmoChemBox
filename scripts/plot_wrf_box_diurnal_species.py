@@ -18,11 +18,12 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
-Isoprene column differs per family and is declared at the family level: RACM
-names the parent ISO (ISOP in racm.spc is its peroxy adduct — the parent/adduct
-pair must not be conflated), CBM/MOZART use ISOP, CRI C5H8, SAPRC ISOPRENE.
-Other species resolve case-insensitively with aliases: OH/HO, HCHO/CH2O/form
-(cb05 lowercase).
+Every panel resolves its species per mechanism through julia/species_crosswalk.csv
+(the generated single-source-of-truth alias table): RACM hydroxyl is HO, mozart
+formaldehyde CH2O and cb05's form, and the isoprene PARENT is the family column
+(RACM ISO — ISOP in racm.spc is its peroxy adduct and must not be conflated —
+CRI C5H8, SAPRC ISOPRENE). Regenerate the CSV with
+scripts/gen_species_crosswalk.py after re-converting the mechanisms.
 
 Input: julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
@@ -43,22 +44,22 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "julia", "output")
 
-# (family label, Okabe-Ito colour, isoprene column, members) — 30 mechanisms
-# in six lumping families; the family colour is the primary encoding, member
-# curves shade the family band.
+# (family label, Okabe-Ito colour, members) — 30 mechanisms in six lumping
+# families; the family colour is the primary encoding, member curves shade the
+# family band.
 FAMILIES = [
-    ("CBM", "#0072B2", "ISOP",
+    ("CBM", "#0072B2",
      ["nmhc9", "cbm4", "cbmz_bb", "cbmz_mosaic", "cb05_sorg_aq", "cb05_sorg_vbs_aq"]),
-    ("RADM2/RACM", "#E69F00", "ISO",
+    ("RADM2/RACM", "#E69F00",
      ["radm2", "radm2sorg", "racm", "racm_mim", "racmpm", "racmsorg", "gocartracm"]),
-    ("RACM sorg/SOA", "#009E73", "ISO",
+    ("RACM sorg/SOA", "#009E73",
      ["racmsorg_aqchem", "racm_esrlsorg", "racm_esrlsorg_aqchem",
       "racm_soa_vbs", "racm_soa_vbs_aqchem", "racm_soa_vbs_het"]),
-    ("CRI", "#CC79A7", "C5H8",
+    ("CRI", "#CC79A7",
      ["crimech", "cri_mosaic_4bin_aq", "cri_mosaic_8bin_aq"]),
-    ("MOZART", "#000000", "ISOP",
+    ("MOZART", "#000000",
      ["mozart", "mozcart", "t1_mozcart", "mozart_mosaic_4bin", "mozart_mosaic_4bin_aq"]),
-    ("SAPRC", "#D55E00", "ISOPRENE",
+    ("SAPRC", "#D55E00",
      ["saprc99", "saprc99_mosaic_4bin_vbs2", "saprc99_mosaic_8bin_vbs2_aq"]),
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
@@ -66,10 +67,22 @@ AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
                             # masking (not clipping) also stops lines at the floor
                             # so path bboxes cannot sweep under neighbouring panels
 PANELS = ["O3", "NO", "NO2", "OH", "HO2", "HCHO", "H2O2", "PAN", "ISOP"]
-SPECIES_TOKENS = {"OH": ("OH", "HO"),        # RACM names hydroxyl HO
-                  "HCHO": ("HCHO", "CH2O", "FORM")}  # mozart CH2O, cb05 form
-ISOP_TOKEN = {mech: tok.lower()              # family-level isoprene column
-              for _, _, tok, members in FAMILIES for mech in members}
+
+# Panels resolve per mechanism through julia/species_crosswalk.csv — the single
+# source of truth for species aliases (RACM hydroxyl HO, mozart CH2O / cb05
+# form for formaldehyde, the isoprene PARENT column: RACM ISO, CRI C5H8,
+# SAPRC ISOPRENE; RACM's ISOP is the peroxy adduct, never the parent).
+PANEL_CONCEPT = {"ISOP": "ISOP_PARENT"}   # every other panel == its concept
+
+
+def _load_crosswalk():
+    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+        return {(mech, concept): species.lower()
+                for concept, mech, species in csv.reader(f)
+                if concept != "concept"}
+
+
+XWALK = _load_crosswalk()
 
 _CACHE = {}
 
@@ -121,11 +134,7 @@ def species_series(panel, mech):
     if got is None:
         return None
     t, data = got
-    if panel == "ISOP":
-        token = ISOP_TOKEN[mech]
-    else:
-        tokens = SPECIES_TOKENS.get(panel, (panel.lower(),))
-        token = next((tk.lower() for tk in tokens if tk.lower() in data), None)
+    token = XWALK.get((mech, PANEL_CONCEPT.get(panel, panel)))
     if token is None or token not in data:
         return None
     return t, [v if v >= AXIS_FLOOR else math.nan for v in data[token]]
@@ -153,7 +162,7 @@ def main():
         for h0, h1 in bands:
             ax.axvspan(h0, h1, color="0.92", zorder=0, lw=0, edgecolor="none")
         lo, hi = math.inf, -math.inf
-        for fam_label, color, _, members in FAMILIES:
+        for fam_label, color, members in FAMILIES:
             for mech in members:
                 series = species_series(panel, mech)
                 if series is None:
@@ -186,8 +195,8 @@ def main():
 
     # one legend entry per family (colour proxy line, member count in the label)
     proxies = [plt.Line2D([], [], color=color, lw=1.2)
-               for _, color, _, _ in FAMILIES]
-    labels = [f"{fam} ({len(m)})" for fam, _, _, m in FAMILIES]
+               for _, color, _ in FAMILIES]
+    labels = [f"{fam} ({len(m)})" for fam, _, m in FAMILIES]
     fig.legend(proxies, labels, ncol=6, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.3, columnspacing=1.0, labelspacing=0.35)
 

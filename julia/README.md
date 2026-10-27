@@ -30,6 +30,36 @@ python scripts/plot_wrf_box.py                   # six-panel figure + QA artifac
 `--project` must point at the ChemMechSim package itself (its bundled examples
 environment is incomplete).
 
+## Batch8 semantics (AIR dereference, ids, kinetic mode)
+
+The committed YAMLs are regenerated with three changes over the 2026-10-24
+generation:
+
+- **No fixed-air species.** WRF's `M`/`AIR` is gone: carrier rows carry real
+  O2/N2 mass action (folds absorbed — exact vs the WRF integrator when the
+  fold is explicit), bath rows promote to native Cantera `three-body` with the
+  standard carrier set as the bath (`[M]eff = [N2]+[O2]+[H2O]`,
+  efficiencies 1/1/1, default 0). `X_INIT` supplies the carriers as mole
+  fractions 0.779 / 0.209 / 0.012 (sums to 1.000 = the old fixed `[AIR]`).
+- **Reaction ids.** Every reaction carries `id: R<NNN>` from the source `.eqn`
+  statement tag (`note:` holds the normalized `{NN:TAG}`); multi-channel
+  splits get `-a`/`-b` suffixes. Cross-mechanism comparisons cite these ids.
+- **`:kinetic` mode, no thermo.** Generated with the converter's
+  `--no-species-thermo` flag: the box runs fixed T/P kinetics (T is a
+  parameter, no EOS, no entropies) — mechanism comparison never needed the
+  thermo anyway.
+
+`species_crosswalk.csv` (concept,mech,species) is the single analysis-side
+alias table: it maps cross-mechanism concepts (OH, HCHO, the isoprene PARENT
+— RACM `ISO`/CRI `C5H8`/SAPRC `ISOPRENE`, never RACM's `ISOP` peroxy adduct)
+to each mechanism's actual species name. The figure scripts resolve panels
+through it, and wrf_box.jl refuses to run when it names a species the loaded
+YAML lacks. Regenerate after re-converting:
+
+```
+python3 scripts/gen_species_crosswalk.py
+```
+
 ## Mechanisms (converted 2026-10-24; all convert 100%)
 
 | file | species/reactions | special rate families exercised |
@@ -55,9 +85,10 @@ environment is incomplete).
 | `wrf-k46` | k46 | T-only rational Arrhenius |
 | `wrf-photolysis` | j(Pj_*) | J from `photolysis_j.csv` (TUV-x); scales + min-cap applied by the driver |
 
-External-environment inputs the driver supplies: `T` (parameter), `AIR`/`H2O`
-(fixed-abundance states), the TUV-x J table, and mechanism-specific initial
-mixing ratios (`X_INIT` in wrf_box.jl).
+External-environment inputs the driver supplies: `T` (parameter), the
+`N2`/`O2`/`H2O` carrier states (Batch8 — the bath of every promoted three-body
+row), the TUV-x J table, and mechanism-specific initial mixing ratios
+(`X_INIT` in wrf_box.jl).
 
 ## Tests
 

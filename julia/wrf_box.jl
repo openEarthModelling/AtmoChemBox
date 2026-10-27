@@ -40,18 +40,21 @@ const H2O_MOLFRAC = 1.2e-2        # ≈ RH 40% at 298 K
 
 # Initial conditions in mole fractions; unlisted species start at exactly 0.0
 # (a FULL u0 is mandatory — partial u0 leaves arbitrary values, see mcm_box.jl).
-# The WRF fixed total-air species M is renamed to AIR by the converter (Cantera
-# reserves the M token for third bodies).
+# Batch8 AIR dereference: the WRF fixed total-air species M no longer exists as
+# a species — carrier rows carry real O2/N2 mass action and bath rows promote to
+# native three-body with the standard carrier set as the bath ([M]eff =
+# [N2]+[O2]+[H2O] = 0.779+0.209+0.012 = 1.000 of total air, matching the old
+# fixed [AIR] exactly).
 const PPB = 1.0e-9
 const PPM = 1.0e-6
-# AIR/H2O/O2 are the only keys shared by every mechanism spc (AIR = the WRF
-# fixed total-air M renamed by the converter; O2 is a converter-added pool
-# species present in every converted YAML). CH4/CO/O3/NO/NO2/H2O2/HNO3 live in
-# X_INIT_URBAN because the cb05_* spc files are lowercase and cbm4 has no CH4.
-# HCHO/HCOOH are strictly per-mechanism: mozart* uses CH2O for formaldehyde,
-# and the RACM/RADM2 families plus cbm4/cb05 have no formic-acid species.
+# N2/H2O/O2 are the only keys shared by every mechanism spc (the converter's
+# standard carrier set — injected into every YAML). CH4/CO/O3/NO/NO2/H2O2/HNO3
+# live in X_INIT_URBAN because the cb05_* spc files are lowercase and cbm4 has
+# no CH4. HCHO/HCOOH are strictly per-mechanism: mozart* uses CH2O for
+# formaldehyde, and the RACM/RADM2 families plus cbm4/cb05 have no formic-acid
+# species.
 const X_INIT_COMMON = Dict{String,Float64}(
-    "AIR" => 1.0, "H2O" => H2O_MOLFRAC, "O2" => 0.209,
+    "N2" => 0.779, "H2O" => H2O_MOLFRAC, "O2" => 0.209,
 )
 const X_INIT_URBAN = Dict{String,Float64}(
     "CH4" => 1.8 * PPM, "CO" => 150 * PPB, "O3" => 40 * PPB,
@@ -104,10 +107,12 @@ const X_INIT = Dict{String,Dict{String,Float64}}(
     # CB4 / CB05 lumped names. cb05_* species are lowercase, so the urban
     # background is restated locally in matching case (uppercase X_INIT_URBAN
     # keys would all be dropped); cb05 has no formic-acid species. cbm4's spc
-    # has no fixed-air M (collider braces only), no CH4 and no HCOOH, so its
-    # entry is fully explicit and carries no AIR/CH4/HCOOH key.
+    # has no CH4 and no HCOOH, so its entry is fully explicit (only the
+    # N2/H2O/O2 carrier keys from X_INIT_COMMON could apply) and carries no
+    # CH4/HCOOH key.
     "cbm4" => Dict{String,Float64}(
-        "H2O" => H2O_MOLFRAC, "O2" => 0.209, "CO" => 150 * PPB, "O3" => 40 * PPB,
+        "N2" => 0.779, "H2O" => H2O_MOLFRAC, "O2" => 0.209,
+        "CO" => 150 * PPB, "O3" => 40 * PPB,
         "NO" => 0.5 * PPB, "NO2" => 2.0 * PPB, "H2O2" => 1.0 * PPB,
         "HNO3" => 0.5 * PPB,
         "ISOP" => 2.0 * PPB, "ETH" => 0.5 * PPB, "OLE" => 0.3 * PPB,
@@ -279,6 +284,24 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("loading ", basename(SRC), " ...")
     mech = load_mechanism(SRC; rate_type_handlers = wrf_rate_handlers())
     @printf("  %d species, %d reactions\n", length(mech.species), length(mech.reactions))
+
+    # —— crosswalk sync check ————————————————————————————————————————————————
+    # julia/species_crosswalk.csv (concept,mech,species) is the analysis-side
+    # alias table the figure scripts read; a row naming a species this YAML
+    # lacks means the CSV predates the current conversion — regenerate it:
+    #   python3 scripts/gen_species_crosswalk.py
+    xwfile = joinpath(@__DIR__, "species_crosswalk.csv")
+    if isfile(xwfile)
+        names = Set(String(sp.name) for sp in mech.species)
+        for (i, ln) in enumerate(eachline(xwfile))
+            (i == 1 || isempty(strip(ln))) && continue    # header / blank
+            concept, m, sp = String.(strip.(split(ln, ",")))
+            if m == MECH_NAME && !(sp in names)
+                error("crosswalk stale: $concept -> $sp is not a species of ",
+                      MECH_NAME, " — run scripts/gen_species_crosswalk.py")
+            end
+        end
+    end
 
     photos = [(j = j, kin = rx.kinetics) for (j, rx) in enumerate(mech.reactions)
               if rx.kinetics isa WrfRates.WrfPhotolysis]

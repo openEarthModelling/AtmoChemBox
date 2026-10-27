@@ -52,30 +52,35 @@ MECHS = [
     ("saprc99_mosaic_8bin_vbs2_aq", "SAPRC99- VBS aq"), ("gocartracm", "GOCART/ RACM"),
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
-# (label, [lower-case csv tokens], color); first token present wins per mechanism
+# (label, crosswalk concept, color); the concept resolves per mechanism via
+# julia/species_crosswalk.csv (single source of truth for species aliases —
+# RACM hydroxyl HO, mozart formaldehyde CH2O, cb05 form, the family-specific
+# isoprene PARENT: RACM ISO / CRI C5H8 / SAPRC ISOPRENE; RACM's ISOP is the
+# peroxy adduct and must not be plotted as the parent).
 SPECIES = [
-    ("O3",   ["o3"],             "#264653"),
-    ("NO",   ["no"],             "#e76f51"),
-    ("NO2",  ["no2"],            "#e9c46a"),
-    ("OH",   ["oh", "ho"],       "#2a9d8f"),
-    ("HO2",  ["ho2"],            "#8ab17d"),
-    ("HCHO", ["hcho", "ch2o", "form"], "#6d597a"),
-    ("H2O2", ["h2o2"],           "#b56576"),
-    ("PAN",  ["pan"],            "#457b9d"),
-    ("ISOP", ["isop", "isoprene", "iso", "c5h8"], "#7f5539"),
+    ("O3",   "O3",    "#264653"),
+    ("NO",   "NO",    "#e76f51"),
+    ("NO2",  "NO2",   "#e9c46a"),
+    ("OH",   "OH",    "#2a9d8f"),
+    ("HO2",  "HO2",   "#8ab17d"),
+    ("HCHO", "HCHO",  "#6d597a"),
+    ("H2O2", "H2O2",  "#b56576"),
+    ("PAN",  "PAN",   "#457b9d"),
+    ("ISOP", "ISOP_PARENT", "#7f5539"),
 ]
+
+
+def _load_crosswalk():
+    """{(mech, concept): lower-case species token} from the generated CSV."""
+    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+        return {(mech, concept): species.lower()
+                for concept, mech, species in csv.reader(f)
+                if concept != "concept"}
+
+
+XWALK = _load_crosswalk()
 AXIS_FLOOR = 1e-2   # stop lines at the axis floor: below-floor segments would
                     # extend the PDF path bbox under the panel below
-# RACM names the isoprene PARENT ISO — its ISOP is the peroxy adduct, so the
-# first-token-hit rule above would plot the adduct for the RACM family; CRI
-# likewise resolves by parent name. The isoprene column is per-family.
-ISOP_PARENT = {**{m: "iso" for m in (
-                    "radm2", "radm2sorg", "racm", "racm_mim", "racmpm",
-                    "racmsorg", "racmsorg_aqchem", "racm_esrlsorg",
-                    "racm_esrlsorg_aqchem", "racm_soa_vbs",
-                    "racm_soa_vbs_aqchem", "racm_soa_vbs_het", "gocartracm")},
-               **{m: "c5h8" for m in (
-                    "crimech", "cri_mosaic_4bin_aq", "cri_mosaic_8bin_aq")}}
 
 
 def read_states(path):
@@ -115,11 +120,8 @@ def main():
     handles = {}
     for i, (ax, (mech, title)) in enumerate(zip(axes.flat, MECHS)):
         t, data = read_states(os.path.join(OUT, mech, "box_states.csv"))
-        for label, tokens, color in SPECIES:
-            if label == "ISOP" and mech in ISOP_PARENT:
-                token = ISOP_PARENT[mech]      # parent column, not the adduct
-            else:
-                token = next((tk for tk in tokens if tk in data), None)
+        for label, concept, color in SPECIES:
+            token = XWALK.get((mech, concept))
             if token is not None and token in data:
                 series = data[token]
                 h, = ax.plot(t, _clean(series), color=color,

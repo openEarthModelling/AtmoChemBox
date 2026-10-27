@@ -41,7 +41,10 @@ MECHS = [
     ("saprc99_mosaic_4bin_vbs2", "SAPRC99- VBS"),
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
-# Shared species set with visible diurnal structure.
+# Shared species set with visible diurnal structure; each label resolves per
+# mechanism through julia/species_crosswalk.csv (RACM hydroxyl is HO, cb05
+# formaldehyde form, the isoprene PARENT is the family column — RACM ISO,
+# SAPRC ISOPRENE — never RACM's ISOP peroxy adduct).
 SPECIES = [
     ("O3",    "O3",    "#264653"),
     ("NO",    "NO",    "#e76f51"),
@@ -52,9 +55,20 @@ SPECIES = [
     ("H2O2",  "H2O2",  "#b56576"),
     ("PAN",   "PAN",   "#457b9d"),
 ]
-ISOP_TOKENS = ("ISOP", "ISOPRENE")
 ISOP_LABEL = "ISOP"
 ISOP_COLOR = "#7f5539"
+
+
+def _load_crosswalk():
+    """{(mech, concept): species name} from the generated CSV (YAML case —
+    the box CSV header keeps the mechanism's own species casing)."""
+    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+        return {(mech, concept): species
+                for concept, mech, species in csv.reader(f)
+                if concept != "concept"}
+
+
+XWALK = _load_crosswalk()
 
 # —— night bands from pvlib (the same solar geometry the driver scenario uses) ——
 def night_bands(lat=40.0, lon=0.0, days=4.0, start="2026-07-01"):
@@ -120,16 +134,16 @@ def main():
 
         for h0, h1 in bands:
             ax.axvspan(h0, h1, color="0.92", zorder=0, lw=0, edgecolor="none")
-        for token, label, color in SPECIES:
-            if token in data:
+        for label, concept, color in SPECIES:
+            token = XWALK.get((mech, concept))
+            if token is not None and token in data:
                 h, = ax.plot(t, _clean(data[token]), color=color, lw=0.9, label=label)
                 handles[label] = h
-        for token in ISOP_TOKENS:
-            if token in data:
-                h, = ax.plot(t, _clean(data[token]), color=ISOP_COLOR, lw=1.1, ls="--",
-                             label=ISOP_LABEL)
-                handles[ISOP_LABEL] = h
-                break
+        token = XWALK.get((mech, "ISOP_PARENT"))
+        if token is not None and token in data:
+            h, = ax.plot(t, _clean(data[token]), color=ISOP_COLOR, lw=1.1, ls="--",
+                         label=ISOP_LABEL)
+            handles[ISOP_LABEL] = h
         ax.set_yscale("log")
         ax.set_ylim(1e-2, 3e14)
         ax.set_xlim(0, 96)
