@@ -71,8 +71,13 @@ class CanteraYamlWriter:
     - Structuring for readability (Flow style vs Block style).
     """
 
-    def __init__(self, mechanism_name="gas"):
+    def __init__(self, mechanism_name="gas", emit_species_thermo=True):
         self.mechanism_name = mechanism_name
+        # Batch8: per-species constant-cp thermo blocks are dead weight for
+        # kinetics-only consumers; `--no-species-thermo` omits them. The phase
+        # `thermo: ideal-gas` line and per-species `composition` stay in both
+        # modes — loaders (ChemMechSim) require both.
+        self.emit_species_thermo = emit_species_thermo
         self.yaml = ruamel.yaml.YAML()
         # Set indentation: mapping (keys) 2 spaces, sequences (lists) 4 spaces
         self.yaml.indent(mapping=2, sequence=4, offset=2)
@@ -168,10 +173,11 @@ class CanteraYamlWriter:
 
         # Initialize simple thermo data (Constant Cp) for all species
         # In a real scenario, this should come from a thermo database.
-        for s in cantera_dict['species']:
-            s['thermo'] = {
-                'model': 'constant-cp', 'T0': 298.15, 'h0': 0, 's0': 0, 'cp0': 0
-            }
+        if self.emit_species_thermo:
+            for s in cantera_dict['species']:
+                s['thermo'] = {
+                    'model': 'constant-cp', 'T0': 298.15, 'h0': 0, 's0': 0, 'cp0': 0
+                }
 
         final_reactions = CommentedSeq()
         
@@ -205,9 +211,15 @@ class CanteraYamlWriter:
                     {nm for nm, c in prods.items() if c > 0}
                 
                 if common:
-                    cand = list(common)[0]
+                    # Two-catalyst VBS rows (mozart_mosaic `{S021} OH + TOLUENE
+                    # = OH + TOLUENE + CVASOA4`) reach here with both species
+                    # valid: pick deterministically — the first catalyst in the
+                    # equation's own reactant order. `common` is a set, so
+                    # `list(common)[0]` was hash-seed-random across processes
+                    # and two runs of the same mechanism emitted different YAML.
+                    cand = next((nm for nm in reacs if nm in common), None)
                     # Check if the catalyst is explicitly required in the rate order
-                    if 'orders' in r and cand in r['orders']:
+                    if cand is not None and 'orders' in r and cand in r['orders']:
                         catalyst_species = cand
                         is_catalytic_fix = True
 
@@ -251,6 +263,7 @@ class CanteraYamlWriter:
                 rxn['equation'] = r['equation']
             
             # --- Copy Properties ---
+            if r.get('id'): rxn['id'] = r['id']
             if r.get('duplicate'): rxn['duplicate'] = True
             if 'note' in r: rxn['note'] = r['note']
             if r.get('negative-A'): rxn['negative-A'] = True

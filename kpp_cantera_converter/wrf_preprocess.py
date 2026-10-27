@@ -11,9 +11,8 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
    ``#STOICMAT``, ``#INTEGRATOR WRF_conform/rosenbrock``).
 4. ``IGNORE + <atoms>`` species compositions reduced to ``IGNORE`` (lumped species
    carry no composition in WRF mechanisms).
-5. Dummy reactants ``M {=O2}`` / ``M {=H2}`` (fixed-abundance notations) keep their M
-   reactant (the KPP rate was derived with its mass action); the braces themselves
-   are comments and are stripped by (9).
+5. Dummy reactant notations ``M {=O2}`` / ``M {=H2}`` dereference per (10);
+   every other species-attached brace is a comment and strips via (9).
 6. Stoichiometric ``N * SPECIES`` rewritten to ``N SPECIES`` (equation sides only).
 7. Host scalars in rate text aliased: C_M/c_m -> M, C_H2O/c_h2o -> H2O, cair -> M,
    temp -> TEMP (rate side only; the solver environment defines M/H2O/TEMP).
@@ -24,12 +23,17 @@ parser/grammar cannot accept directly. This module rewrites the AGGREGATED text
 9. Species-attached collider braces stripped from BOTH equation sides
    (``O{+O2+M}``, ``hv{+2 O2}``, product-side ``{+ O2}``); statement-leading
    ``{NN:NN}`` tags and non-equation braces keep their KPP comment semantics.
-10. Brace-annotated third bodies are mined before stripping: on plain-Arrhenius
-   rows a reactant-side ``{+O2+M}`` folds the fixed-O2 0.21 factor into the rate
-   and adds ``2 M`` reactants (order-3 O-formation, cbm4); ``_fix_cm_quadratic_m``
-   also synthesizes the M reactants a rate's depth-0 ``C_M`` powers need even when
-   the equation has none (cb05_sorg_aq ``0.21*C_M*C_M*ARR(...)`` and
-   ``ARR2(...)*0.21*C_M`` rows).
+10. The fixed-air species M is dereferenced (Batch8): carrier-annotated rows
+   (``M{=O2}``, ``M {O2+air}``, bare M + a single ``0.21``/``0.20946``/``0.78084``
+   rate fold) become real O2/N2 mass action with the fold absorbed — exact
+   against the WRF integrator when the fold is explicit, a documented ~0.2-0.5%
+   fast when it must be recovered from the standard fraction; product
+   annotations recover their carriers (``M{2O2}`` -> ``2 O2``); untracked sinks
+   (bare product M on rows without a reactant M) become PROD; species-brace
+   colliders are mined before stripping (``{+O2+M}`` -> ``+ O2`` consuming one
+   depth-0 C_M). Bath rows keep M for the transformer's native three-body
+   promotion; ``_fix_cm_quadratic_m`` still synthesizes the ``+ M`` reactants a
+   rate's remaining depth-0 ``C_M`` powers need.
 11. Photolysis channel tokens inside ``j(...)`` canonicalized to the
    ``Pj_<name>`` casing the WRF host/TUV-x table keys (cbm4 is all-lowercase
    ``pj_no2``; crimech/cri_mosaic mix both spellings in one file).
@@ -50,6 +54,18 @@ import re
 
 # --- gate: only touch text that carries WRF markers -------------------------------
 _WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS")
+
+# Set to True whenever the pass actually rewrites (the WRF dialect is active).
+# The transformer reads this to gate WRF-only behaviors (Batch8 reaction ids);
+# a module-level flag is safe here — the CLI runs one conversion per process.
+_wrf_active = False
+
+# Statement-leading equation tags `{NN:TAG}` / `{N}` (WRF .eqn numbering) are
+# lexed away as comments by the grammar; rewrite them into the grammar's
+# `<...>` label slot so the transformer can emit source-numbered reaction ids.
+# Inner spaces allowed (mozart writes `{ 39:001 }`); GEOS-Chem's `{ 1}` comment
+# tags never reach here — the whole pass is WRF-gated.
+_EQN_TAG = re.compile(r"^(\s*)\{\s*(\d{1,4})\s*(?::\s*(\w+)\s*)?\}(\s*)")
 
 # --- stock-dialect ARR2 (cbm4) vs WRF_conform ARR2 ---------------------------------
 # WRF's KPP tree ships TWO UserRateLaws ARR2 definitions with opposite sign
@@ -129,6 +145,14 @@ _INTEGRATOR_ARG = re.compile(r"^(\s*#INTEGRATOR)\s+\S+/\S+", re.IGNORECASE | re.
 # CESM-exported mechanisms spell directives with a space (`# EQUATIONS `,
 # t1_mozcart.eqn) — the grammar only knows the joined `#KEYWORD` form.
 _SPACED_DIRECTIVE = re.compile(r"^(\s*#)[ \t]+(?=[A-Za-z_])")
+# racm-family .eqn line 1 is `#EQUATIONS {}` — an empty trailing comment. The
+# grammar's COMMENT rule consumes its closing `}` as the first body character
+# and runs to the NEXT `}` in the file: with tags still brace-comments that was
+# the first tag's own `}` (harmless coincidence), but once Batch8 rewrote tags
+# to `<NNN:TAG>` labels the comment swallowed everything up to row 56's
+# `{fixed H2 ...}` tail — the whole photolysis block, all 11 racm-family
+# mechanisms. Strip the marker; it carries no content.
+_DIRECTIVE_EMPTY_BRACE = re.compile(r"^(\s*#\w+)[ \t]*\{\}[ \t]*$")
 
 # --- species compositions ---------------------------------------------------------
 _IGNORE_COMP = re.compile(r"=\s*IGNORE\s*\+[^;]+?;", re.IGNORECASE)
@@ -176,7 +200,6 @@ _INLINE_BLOCK = re.compile(r"#INLINE[^\n]*\n[\s\S]*?#ENDINLINE")
 # linear in [M] and ~1e19x too slow (the O3-formation dead-row class that collapsed
 # cbmz/racm/mozart ozone). Rewrite: double the M reactant (explicit order-3
 # equation, grammar-supported `2 M`) and drop the C_M factor from the rate.
-_CM_TOKEN = re.compile(r"\bC_M\b")
 _BARE_M = re.compile(r"(?<![A-Za-z0-9_])M(?![A-Za-z0-9_])")
 _BRACE_GROUP = re.compile(r"\{[^{}]*\}")
 _ARR3MS_CALL = re.compile(
@@ -198,10 +221,6 @@ _BRACE_O2 = re.compile(r"(?<![A-Za-z0-9_.])O2(?![A-Za-z0-9_])")
 _BRACE_WEIGHTED_M = re.compile(
     r"(?<![A-Za-z0-9_.])([0-9]+(?:\.[0-9]+)?)\s*\*?\s*M(?![A-Za-z0-9_])"
 )
-# WRF's canonical fixed-O2 mole fraction for brace-annotated rows (racm/cbmz spell
-# 0.20946 out explicitly in the rate text; brace notation leaves it implicit and
-# the WRF Fortran folds 0.21*air).
-_BRACE_O2_FRACTION = 0.21
 # Law calls a brace-annotated row may use for its braces to be load-bearing: plain
 # Arrhenius families and arithmetic EXP. Pressure-dependent laws (TROE/FALL/EP...)
 # take their own C_M argument and treat {+M} annotations as documentation.
@@ -298,59 +317,240 @@ def _append_m_reactants(head: str, count: int) -> str:
     return head.rstrip() + " + " + add
 
 
-def _fix_annotated_third_bodies(eq: str, rate: str):
-    """Mine species-attached brace annotations on plain-Arrhenius rows (cbm4's
-    legacy collider notation) where the brace content carries physics the rate
-    text lacks::
+# --- Batch8: dereference the fixed-air species M into real carriers ----------------
+# WRF's M is the total-air density (C_M/cair alias on the rate side). Carrier rows
+# spell the actual collider in a reactant brace (``M{=O2}``, ``M {O2+air}``) or
+# fold the carrier fraction into the rate (``.20946e0*``, ``0.21*``, ``.78084*``);
+# the integrator multiplies by total [M] either way. _deref_air rewrites them into
+# real carrier mass action — exact against the WRF integrator when the fold is
+# explicit (k*fold*[M] == k*[carrier]), a pre-registered ~0.2-0.5% fast when the
+# fold is recovered from the standard fraction against a runtime X of 0.209.
+# Complementary folds (``.79 + .21`` sums), O2+N2 mixtures and {=H2}/{AIR}
+# annotations are bath usage and keep M for the transformer's three-body promotion.
+_O2_FOLD_VALS = frozenset({0.21, 0.20946, 0.2095})
+_N2_FOLD_VALS = frozenset({0.78084, 0.7809, 0.78})
+_FOLD_FACTOR = re.compile(r"(?<![\w.])([0-9]*\.\d+(?:[eE]0)?)\s*\*")
+_M_BRACE = re.compile(r"(?<![A-Za-z0-9_])M[ \t]*\{([^{}]*)\}")
+_MIN_FOLD_PHOTO = re.compile(
+    r"min\(\s*([0-9.]+(?:[eE][+-]?[0-9]+)?)\s*,\s*([0-9]*\.\d+(?:[eE]0)?)\s*\*\s*j\(")
+# Product-side carrier recovery (``M {2O2}`` -> ``2 O2`` etc.). Same-line
+# attachment only, like _ATTACHED_BRACE. cbmz writes the weighted forms GLUED
+# (``=0.42M {2O2}``, ``H2O +0.21M``) and every M pattern below guards the
+# token boundary with a lookbehind or a required space, so the spacing is
+# normalized first. 0.42 = 2 x 0.21: the coefficient multiplies out exactly
+# and is consumed with the token; when the source also carries the {2O2}
+# annotation the pair goes together — the brace content is authoritative and
+# stripping the M alone would splice ``0.42`` into ``2 O2``.
+_GLUED_COEF_M = re.compile(r"(\d)[ \t]*M(?![A-Za-z0-9_])")
+_TAIL_TWO_O2 = re.compile(
+    r"(?<![A-Za-z0-9_])M[ \t]*\{[ \t]*=?[ \t]*(?:2[ \t]*O2|O2[ \t]*\+[ \t]*O2)[ \t]*\}")
+_TAIL_O2_N2 = re.compile(
+    r"(?<![A-Za-z0-9_])M[ \t]*\{[ \t]*=?[ \t]*(?:O2[ \t]*\+[ \t]*N2|N2[ \t]*\+[ \t]*O2)[ \t]*\}")
+_TAIL_BRACED_O2 = re.compile(
+    r"(?<![A-Za-z0-9_])M[ \t]*\{[ \t]*=?[ \t]*\+?[ \t]*O2[ \t]*\}")
+_TAIL_WEIGHTED_BRACED = re.compile(
+    r"(?<![\w.])0\.42[ \t]+M[ \t]*\{[ \t]*=?[ \t]*(?:2[ \t]*O2|O2[ \t]*\+[ \t]*O2)[ \t]*\}")
+_TAIL_WEIGHTED_M = re.compile(r"(?<![\w.])(0\.(?:21|42|20946|2095))(?:[eE]0)?[ \t]+M(?![A-Za-z0-9_])")
 
-        {12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP)
 
-    ``{+O2+M}`` = fixed O2 (0.21*air, folded into A like racm's explicit
-    ``0.20946e0*`` prefix) + third body M -> ``O + 2 M = O3 : 0.21*ARR2(...)``
-    (order 3, A folded x0.21) — but only when the leading constant is
-    termolecular-scale (``_FOLDED_A_MAX``): larger A values are folded
-    pseudo-constants whose braces are documentation (cbm4's O row is the
-    pseudo-first-order O+O2+M rate itself; CRI's sulfur rows are plain
-    bimolecular/unimolecular constants) — stripped, nothing synthesized or
-    folded. Photolysis rows (``hv`` reactant), rows with an explicit M
-    reactant, rows whose rate carries depth-0 C_M/ARR3MS factors
-    (``_fix_cm_quadratic_m`` territory), and rows using pressure-dependent law
-    calls keep pure documentation semantics: braces are stripped, nothing folded.
+def _weighted_product_m(m):
+    """0.21 M -> O2; 0.42 M (2 x 0.21) -> 2 O2; likewise the exact fractions."""
+    return "2 O2" if m.group(1) == "0.42" else "O2"
+
+
+def _brace_content_is_o2(content: str) -> bool:
+    """True when a brace annotation names the O2 carrier (``air`` ballast
+    allowed): ``=O2``, ``O2``, ``O2+air`` — but not mixtures (``=O2,N2``),
+    ``=H2`` or ``AIR``."""
+    tokens = [t for t in re.split(r"\+", re.sub(r"[=\s]", "", content)) if t]
+    return "O2" in tokens and set(tokens) <= {"O2", "air"}
+
+
+def _divide_leading_constant(rate: str, factor: float) -> str:
+    """Divide the rate's leading numeric constant (k*[M] -> k/[X_O2] so real
+    [O2] mass action replaces the omitted fold)."""
+    m = re.search(r"(?<![\w.])([0-9][0-9.]*(?:[eE][+-]?[0-9]+)?)", rate)
+    if m is None:
+        return rate
+    try:
+        val = float(m.group(1))
+    except ValueError:
+        return rate
+    return rate[:m.start()] + f"{val / factor:.6g}" + rate[m.end():]
+
+
+def _strip_one_o2_fold(rate: str) -> str:
+    """Remove the first O2-valued air fold (number and its ``*``), if any."""
+    for m in _FOLD_FACTOR.finditer(rate):
+        if float(m.group(1)) in _O2_FOLD_VALS:
+            return rate[:m.start()] + rate[m.end():]
+    return rate
+
+
+def _drop_one_cm(rate: str) -> str:
+    """Remove one depth-0 C_M factor (its mass action becomes the carrier's)."""
+    new = re.sub(r"\bC_M\b[ \t]*\*[ \t]*", "", rate, count=1)
+    if new != rate:
+        return new
+    return re.sub(r"[ \t]*\*[ \t]*\bC_M\b", "", rate, count=1)
+
+
+def _strip_air_folds(rate: str) -> str:
+    """Remove every air-fraction fold factor (O2- and N2-valued). Guard-only
+    helper: the termolecular-scale leading-A check must not be fooled by a
+    fold standing before the constant (cb05 ``0.21*C_M*C_M*ARR(6.0D-34...)``)."""
+    def _drop(m):
+        return "" if float(m.group(1)) in _O2_FOLD_VALS | _N2_FOLD_VALS else m.group(0)
+    return _FOLD_FACTOR.sub(_drop, rate)
+
+
+def _unfold_carrier_rate(rate: str) -> str:
+    """Absorb the carrier fold of an annotated carrier row (R1): strip it when
+    explicit (k*fold*[M] == k*[O2] exactly), scale a min() photolysis cap, or
+    divide the leading constant when the source omits the fold entirely."""
+    mm = _MIN_FOLD_PHOTO.search(rate)
+    if mm is not None and float(mm.group(2)) in _O2_FOLD_VALS:
+        cap = float(mm.group(1)) / float(mm.group(2))
+        return rate[:mm.start()] + f"min({cap:.6g},1.0*j(" + rate[mm.end():]
+    folds = [m for m in _FOLD_FACTOR.finditer(rate) if float(m.group(1)) in _O2_FOLD_VALS]
+    if len(folds) == 1:
+        m = folds[0]
+        return rate[:m.start()] + rate[m.end():]
+    if not folds:
+        return _divide_leading_constant(rate, 0.20946)
+    return rate
+
+
+def _substitute_single_fold_m(head: str, rate: str) -> tuple[str, str]:
+    """R2: a bare reactant M with a single-term rate carrying exactly one air
+    fold is that carrier in disguise (racm ``O1D + M = O3{+O2}`` ->
+    ``O1D + O2 = O3``); the fold is stripped. Complementary-fold sums and
+    fold-less rows are bath usage and pass through untouched."""
+    if not _BARE_M.search(_BRACE_GROUP.sub("", head)):
+        return head, rate
+    if _has_top_level_plus(rate):
+        return head, rate
+    folds = [m for m in _FOLD_FACTOR.finditer(rate)
+             if float(m.group(1)) in _O2_FOLD_VALS | _N2_FOLD_VALS]
+    if len(folds) != 1:
+        return head, rate
+    m = folds[0]
+    carrier = "N2" if float(m.group(1)) in _N2_FOLD_VALS else "O2"
+    # documentation braces on the head (an M-brace this row did not dereference,
+    # species annotations) vanish with the rewrite
+    head = _BARE_M.sub(carrier, _BRACE_GROUP.sub("", head), count=1)
+    return head, rate[:m.start()] + rate[m.end():]
+
+
+def _mine_species_braces(head: str, rate: str) -> tuple[str, str]:
+    """R4: species-attached collider braces (``{+O2+M}``, ``{+0.21M}``) on
+    plain-Arrhenius rows with termolecular-scale leading constants — the
+    load-bearing cb05 notation. ``+ O2`` is mined as a real reactant (consuming
+    one depth-0 C_M when the rate carries it; an explicit O2 fold is stripped);
+    the brace's third-body M is synthesized from a remaining C_M by
+    ``_fix_cm_quadratic_m`` or emitted directly when the rate has none.
+
+    Everything else is documentation and only gets stripped (the generic
+    ``_ATTACHED_BRACE`` pass): photolysis rows, pressure-dependent law calls,
+    folded pseudo-constants above ``_FOLDED_A_MAX`` (cbm4's ``O{+O2+M}``,
+    CRI's sulfur braces), O2-less content, and rows that already carry their
+    own M reactant.
     """
-    if _CM_TOKEN.search(rate) or "ARR3MS" in rate:
-        return eq, rate
-    head, sep, tail = eq.partition("=")
     if _PHOTOLYSIS_ROW.search(head):
-        return eq, rate
+        return head, rate
     if _BARE_M.search(_ATTACHED_BRACE.sub("", head)):
-        return eq, rate
+        return head, rate
     calls = {m.group(1).upper() for m in _CALL_NAME.finditer(rate)}
     if calls - _PLAIN_ARRHENIUS_CALLS:
-        return eq, rate
-    # A-magnitude guard: only termolecular-scale leading constants may
-    # synthesize third-body reactants; folded pseudo-constants mean the
-    # braces document chemistry the numbers already contain.
-    lead_a = _rate_leading_A(rate)
+        return head, rate
+    lead_a = _rate_leading_A(_strip_air_folds(rate))
     if lead_a is None or lead_a > _FOLDED_A_MAX:
+        return head, rate
+    braces = _ATTACHED_BRACE.findall(head)
+    content = " ".join(braces)
+    has_o2 = bool(_BRACE_O2.search(content))
+    has_m = bool(_BARE_M.search(content))
+    weighted = _BRACE_WEIGHTED_M.search(content)
+    if not (has_o2 or has_m or weighted):
+        return head, rate
+    n_cm = _depth0_cm_count(rate)
+    emit_o2 = has_o2 or weighted is not None
+    # the third-body M must trace to an air factor: a remaining C_M (handled by
+    # _fix_cm_quadratic_m) or the interpretation-only no-C_M case
+    emit_m = has_m and n_cm == 0
+    if not (emit_o2 or emit_m):
+        return head, rate
+    if emit_o2:
+        # strip the fold first: ``ARR2(...)*0.21*C_M`` leaves a trailing
+        # ``*0.21`` no fold regex can reach once the C_M drop ran
+        rate = _strip_one_o2_fold(rate)
+        if n_cm >= 1:
+            rate = _drop_one_cm(rate)
+    head = head.rstrip() + (" + O2" if emit_o2 else "") + (" + M" if emit_m else "")
+    return head, rate
+
+
+def _eq_partition(eq: str) -> tuple[str, str, str]:
+    """Partition an equation at its reactant/product ``=`` — brace groups are
+    KPP comments and may carry their own (``M{=O2}``, ``M{ = O2 }``), so a
+    plain partition would split mid-annotation."""
+    depth = 0
+    for i, ch in enumerate(eq):
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        elif ch == "=" and depth == 0:
+            return eq[:i], eq[i], eq[i + 1:]
+    return eq, "", ""
+
+
+def _deref_air(eq: str, rate: str) -> tuple[str, str]:
+    """Batch8 AIR dereference (see tests/test_wrf_air_deref.py for semantics).
+
+    R1  reactant ``M{...}`` naming a single O2 carrier: the token becomes O2,
+        the fold absorbed (stripped / min-cap rescaled / leading constant
+        divided — ``_unfold_carrier_rate``).
+    R2  bare reactant M + a single-term rate with exactly one air fold: the M
+        token becomes that carrier (``_substitute_single_fold_m``).
+    R4  species-attached collider braces mined (``_mine_species_braces``).
+    P   product annotations recover their carriers (``M{2O2}`` -> ``2 O2``,
+        ``M{=O2+N2}`` -> ``N2 + O2``, weighted ``0.21 M`` -> ``O2``); a bare
+        product M on a row whose reactant side carries no M is an untracked
+        sink and becomes PROD.
+    """
+    head, sep, tail = _eq_partition(eq)
+    if not sep:
         return eq, rate
-    powers = 0
-    fold = 1.0
-    for brace in _ATTACHED_BRACE.findall(head):
-        if _BRACE_O2.search(brace):
-            powers += 1
-            fold *= _BRACE_O2_FRACTION
-        weighted = _BRACE_WEIGHTED_M.search(brace)
-        if weighted:
-            fold *= float(weighted.group(1))
-            powers += 1
-        elif _BARE_M.search(brace):
-            powers += 1
-    if powers == 0:
-        return eq, rate
-    head = _append_m_reactants(head, powers)
-    if fold != 1.0:
-        fold_str = f"{fold:g}"
-        rate = re.sub(r"^\s*:\s*", lambda m: m.group(0) + fold_str + "*", rate, count=1)
+
+    m = _M_BRACE.search(head)
+    if (m is not None and _brace_content_is_o2(m.group(1))
+            and not _has_top_level_plus(rate)):
+        rate = _unfold_carrier_rate(rate)
+        head = head[:m.start()] + "O2" + head[m.end():]
+    else:
+        head, rate = _substitute_single_fold_m(head, rate)
+
+    head, rate = _mine_species_braces(head, rate)
+
+    orig_tail = tail
+    tail = _GLUED_COEF_M.sub(r"\1 M", tail)
+    tail = _TAIL_WEIGHTED_BRACED.sub("2 O2", tail)
+    tail = _TAIL_TWO_O2.sub("2 O2", tail)
+    tail = _TAIL_O2_N2.sub("N2 + O2", tail)
+    tail = _TAIL_BRACED_O2.sub("O2", tail)
+    tail = _TAIL_WEIGHTED_M.sub(_weighted_product_m, tail)
+    if tail != orig_tail:
+        # A product term was substituted: space the neighbors the source (or
+        # the substitution) left glued — `=2 O2`, `H2O +O2`. Not `e+11`: the
+        # lookbehind rejects an exponent sign.
+        tail = re.sub(r"^(\d)", r" \1", tail)
+        tail = re.sub(r"(?<=[A-Za-z0-9_])(?<![eE])[ \t]*\+[ \t]*(?=[A-Za-z0-9_.])", " + ", tail)
+    head_bare = _ATTACHED_BRACE.sub("", head)
+    tail_bare = _ATTACHED_BRACE.sub("", tail)
+    if _BARE_M.search(tail_bare) and not _BARE_M.search(head_bare):
+        tail = _BARE_M.sub("PROD", tail_bare)
+
     return head + sep + tail, rate
 
 
@@ -419,17 +619,61 @@ def _transform_rate(rate: str) -> str:
     return rate
 
 
+_EQ_TERM = re.compile(r"(?:(\d+(?:\.\d+)?)\s+)?([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _side_terms(side: str) -> list[str] | None:
+    """Canonical ``name:coeff`` terms of one equation side, or None when the
+    side holds anything but plain species terms (a `{...}`-tagged compound,
+    hv, ...)."""
+    terms = []
+    for t in _ATTACHED_BRACE.sub("", side).split("+"):
+        m = _EQ_TERM.fullmatch(t.strip())
+        if m is None:
+            return None
+        terms.append(f"{m.group(2)}:{m.group(1) or '1'}")
+    return sorted(terms)
+
+
+def _is_inert_self_row(eq: str) -> bool:
+    """True for placeholder rows with identical reactant and product sides
+    (cbmz ``HCl = HCl : 1.0``, saprc99 ``R2O2 + R2O2 = R2O2 + R2O2 : 0.0``).
+
+    These are exact zeros in the ODE — kept in WRF only so inert transported
+    species appear in the KPP system. Under Batch8 semantics they degenerate
+    to ``M => M`` three-bodies referencing no species at all, so they are
+    dropped; the species themselves stay declared.
+    """
+    eq = re.sub(r"^\s*<[^>]*>", "", eq)          # cb05 angle labels / eqn tags
+    head, sep, tail = _eq_partition(eq)
+    if not sep or not head.strip() or not tail.strip():
+        return False
+    lhs = _side_terms(head)
+    return lhs is not None and lhs == _side_terms(tail)
+
+
 def _transform_statement(stmt: str) -> str:
-    """Fix one ';'-terminated statement (equation side + rate side)."""
+    """Fix one ';'-terminated statement (equation side + rate side).
+
+    Returns _DROPPED_STMT for statements removed entirely (inert self-rows).
+    """
     if stmt.lstrip().startswith("#"):
         return stmt
     # `_dp`/leading-dot fixes apply everywhere first (labels/comments are inert text).
     stmt = _fix_literals(stmt)
-    idx = stmt.rfind(":")
-    if idx < 0:
+    if stmt.rfind(":") < 0:
         # No rate segment (e.g. species declaration lines): nothing else to do.
+        # nmhc9's spc section also tags declarations (`{1} O3 = 3O`); those
+        # tags must STAY KPP comments — the grammar has no label slot there —
+        # so the tag rewrite below only runs on rate-carrying equations.
         return stmt
+    # Equation tags first: `{024:011}` -> `<024:011>` (Batch8 reaction ids).
+    stmt = _EQN_TAG.sub(lambda m: f"{m.group(1)}<{m.group(2)}{':' + m.group(3) if m.group(3) else ''}>{m.group(4)}", stmt, count=1)
+    idx = stmt.rfind(":")
     eq, rate = stmt[:idx], stmt[idx:]
+    if _is_inert_self_row(eq):
+        # HCl = HCl-style placeholder: dropped, so emit nothing for it.
+        return _DROPPED_STMT
     # Rate-side brace groups are KPP comments (crimech/cri S18's trailing
     # `{ARR2(1.9d13,8661,TEMP)}` alternative-rate annotation): left in place the
     # grammar swallowed the comment as a SECOND function call and the row was
@@ -438,11 +682,22 @@ def _transform_statement(stmt: str) -> str:
     if _CESM_M_RATE.search(rate):
         eq = _EQ_M_REACTANT.sub("", eq)
     eq = _STOICH_ASTERISK.sub(" ", eq)
-    eq, rate = _fix_annotated_third_bodies(eq, rate)
+    eq, rate = _deref_air(eq, rate)
     eq = _ATTACHED_BRACE.sub("", eq)
     eq, rate = _fix_cm_quadratic_m(eq, rate)
     rate = _transform_rate(rate)
     return eq + rate
+
+
+_DROPPED_STMT = "\x00WRF_DROPPED\x00"   # sentinel: never a legal statement body
+
+
+def _emit(res: str, term: str = ";") -> str:
+    """Statement text for the output buffer: dropped statements vanish with
+    their terminator, everything else keeps it. The trailing buffer is
+    UNTERMINATED text (racm.def ends at its stashed #INLINE placeholder) and
+    must gain no terminator."""
+    return "" if res is _DROPPED_STMT else res + term
 
 
 def wrf_preprocess(text: str) -> str:
@@ -452,6 +707,9 @@ def wrf_preprocess(text: str) -> str:
     """
     if not _WRF_MARK.search(text):
         return text
+
+    global _wrf_active
+    _wrf_active = True
 
     # Protect #INLINE Fortran blocks verbatim.
     inline_blocks: list[str] = []
@@ -488,6 +746,8 @@ def wrf_preprocess(text: str) -> str:
         # a following '# EQUATIONS' merges into the blob and its directive
         # fix never fires. The grammar ignores // comment lines at top level.
         if (stripped.startswith("#") or stripped.startswith("//")) and not buf.strip():
+            if _DIRECTIVE_EMPTY_BRACE.match(line):
+                line = _DIRECTIVE_EMPTY_BRACE.sub(r"\1", line)
             out.append(_SPACED_DIRECTIVE.sub(r"\1", line))
             continue
         buf += line
@@ -499,14 +759,24 @@ def wrf_preprocess(text: str) -> str:
             # end and drop the parenthetical remnant after it.
             head, _, tail = buf.partition(";")
             if head.rstrip().endswith(")") and re.fullmatch(r"\s*\)\s*;?\s*", tail):
-                out.append(_transform_statement(head) + ";"
+                out.append(_emit(_transform_statement(head))
                            + ("\n" if tail.endswith("\n") else ""))
                 buf = ""
                 continue
-            out.append(_transform_statement(head) + ";" + tail)
+            if re.match(r"\s*\{\s*\d{1,4}\s*[:}]", tail):
+                # saprc99 {236} rides the previous statement's tail
+                # (`... ;{236} SESQ + OH = ...`): re-buffer it so the tag
+                # reaches the label rewrite (id R236) and the statement its
+                # transforms, instead of being emitted as a KPP comment —
+                # which left the row a sequential id that shifted when an
+                # upstream inert self-row was dropped.
+                out.append(_emit(_transform_statement(head)))
+                buf = tail
+                continue
+            out.append(_emit(_transform_statement(head)) + tail)
             buf = ""
     if buf.strip():
-        out.append(_transform_statement(buf))
+        out.append(_emit(_transform_statement(buf), ""))
 
     text = "".join(out)
 

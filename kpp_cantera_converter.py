@@ -141,6 +141,8 @@ def main():
                            help=f"Parse species compositions from KPP #DEFVAR/#DEFFIX (default: {DEFAULT_CONFIG['parse_compositions']}).")
     conv_group.add_argument("--no-parse-compositions", action="store_false", dest="parse_compositions",
                            help="Skip species composition parsing (keeps empty compositions).")
+    conv_group.add_argument("--no-species-thermo", action="store_false", dest="emit_species_thermo",
+                           help="Omit per-species constant-cp thermo blocks from the output YAML (default: emit).")
 
     # Group: Debugging & Intermediate Outputs
     debug_group = parser.add_argument_group("Debugging & Outputs")
@@ -251,7 +253,9 @@ def main():
 
         # --- Step 4: Writing YAML ---
         with console.status("[bold green]Generating Cantera YAML...", spinner="dots"):
-            yaml_writer = CanteraYamlWriter()
+            yaml_writer = CanteraYamlWriter(
+                emit_species_thermo=config.get('emit_species_thermo', True)
+            )
             units_config = {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
             yaml_string = yaml_writer.to_yaml(cantera_dict, units=units_config)
             

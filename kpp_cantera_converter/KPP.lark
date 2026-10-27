@@ -59,8 +59,12 @@ species_definition: CNAME ["=" species_composition] ";"
 species_composition: atom_count ("+" atom_count)* | "IGNORE"
 atom_count: [NUMBER] CNAME
 
-equation: ["<" (CNAME|SIGNED_NUMBER) ">"] expression "=" expression ":" rate ";"
+equation: ["<" (CNAME|SIGNED_NUMBER|WRF_LABEL) ">"] expression "=" expression ":" rate ";"
 rate: /[^;]+/
+
+// WRF equation tags rewritten into the label slot by wrf_preprocess
+// (`{024:011}` -> `<024:011>`); CNAME/SIGNED_NUMBER alone cannot carry the colon.
+WRF_LABEL.2: /\d+:\w+/
 
 expression: term (ADDOP term)*
 ADDOP: "+" | "-"

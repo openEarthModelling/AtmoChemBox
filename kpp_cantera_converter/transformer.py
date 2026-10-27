@@ -101,29 +101,37 @@ class KPPtoCanteraDictTransformer:
         self._ensure_m_species(species_list) # Ensure third-body 'M' is defined
         species_list = sorted(species_list, key=lambda x: x['name'])
 
-        # WRF dialect: the fixed total-air species is literally named M, which collides
-        # with Cantera's third-body token (ChemMechSim's equation parser strips bare M
-        # terms as third bodies — that emptied e.g. nmhc9's "M => 2 O3" photolysis row).
-        # Only genuine species-M terms are renamed M -> AIR. The rate config rides in
-        # `rate-constant` at this stage, so third-body/falloff equations (whose M tokens
-        # were ADDED by the transformer above) are excluded by its `type`; the writer's
-        # own catalytic "+ M" tokens are added after this stage and are unaffected.
+        # Batch8 AIR dereference: the fixed-air species M collides with
+        # Cantera's third-body token, so rows still carrying M as a mass-action
+        # reactant (bath usage — carrier rows were rewritten to real O2/N2 by
+        # wrf_preprocess._deref_air) are promoted to native three-body form:
+        # the M tokens become third-body markers backed by the standard carrier
+        # set ([M]_eff = [N2]+[O2]+[H2O], every other species 0), which
+        # reproduces the WRF integrator's k*prod[M_tokens] exactly. `order`
+        # already counts the M reactant. Three-body/falloff/custom rows are
+        # excluded by type: their M tokens were added by the transformer above
+        # or never existed.
         import re as _re
-        _TB_TYPES = ('three-body', 'falloff')
-        if any(_re.search(r"\bM\b", rxn.get('equation', '') or '')
-               for rxn in reactions_list
-               if rxn.get('rate-constant', {}).get('type') not in _TB_TYPES):
+        try:
+            from .wrf_preprocess import _wrf_active
+        except ImportError:
+            _wrf_active = False
+        if _wrf_active:
             for rxn in reactions_list:
-                if rxn.get('rate-constant', {}).get('type') in _TB_TYPES:
-                    continue
+                rc = rxn.get('rate-constant') or {}
                 eq = rxn.get('equation') or ''
-                if _re.search(r"\bM\b", eq):
-                    rxn['equation'] = _re.sub(r"\bM\b", 'AIR', eq)
-            for sp in species_list:
-                if sp['name'] == 'M':
-                    sp['name'] = 'AIR'
-            if not any(sp['name'] == 'AIR' for sp in species_list):
-                species_list.append({'name': 'AIR', 'composition': {}})
+                if rc.get('type', 'arrhenius') != 'arrhenius':
+                    continue
+                if not _re.search(r"\bM\b", eq):
+                    continue
+                _head, _, _tail = eq.partition('=>')
+                if not _re.search(r"\bM\b", _tail):
+                    rxn['equation'] = eq + ' + M'
+                rc['type'] = 'three-body'
+                rc['efficiencies'] = {'N2': 1.0, 'O2': 1.0, 'H2O': 1.0}
+                rc['default-efficiency'] = 0.0
+            # M is now a pure third-body token, not a species
+            species_list[:] = [s for s in species_list if s['name'] != 'M']
 
         return {
             'species': species_list,
@@ -276,12 +284,37 @@ class KPPtoCanteraDictTransformer:
 
             if len(expressions) != 2: continue
 
-            # Extract Label (e.g., <R1>)
+            # Extract Label (e.g., <R1>, or <024:011> from WRF tags)
             label = f"R{i+1}"
+            has_source_label = False
             if len(equation_node.children) > 0:
                 first = equation_node.children[0]
-                if not isinstance(first, Tree):
+                # Lark's maybe_placeholders emits None for an absent
+                # optional label slot — that is "no label", not str(None).
+                if first is not None and not isinstance(first, Tree):
                     label = str(first).replace('<', '').replace('>', '').strip()
+                    has_source_label = bool(label)
+
+            # Batch8 reaction ids (WRF-only decision): source-numbered tags
+            # `{24:011}` (rewritten to `<24:011>` by the preprocess) become
+            # id R024 + note {24:011}; angle labels (cb05 `< R2>`) pass through
+            # verbatim; untagged WRF rows fall back to sequential ids.
+            rxn_id = None
+            tag_note = None
+            try:
+                from .wrf_preprocess import _wrf_active
+            except ImportError:
+                _wrf_active = False
+            if _wrf_active:
+                m = re.match(r'^(\d{1,4})(?::(\w+))?$', label if has_source_label else '')
+                if m:
+                    rxn_id = f"R{int(m.group(1)):03d}"
+                    tag_note = "{" + str(int(m.group(1))) \
+                        + (f":{m.group(2)}" if m.group(2) else "") + "}"
+                elif has_source_label:
+                    rxn_id = label
+                else:
+                    rxn_id = f"R{i+1:03d}"
             
             if progress_callback:
                  progress_callback(i + 1, total_equations, f"Analyzing {label}")
@@ -426,6 +459,11 @@ class KPPtoCanteraDictTransformer:
                         if 'negative-A' in low_p: del low_p['negative-A']
                         if 'negative-A' in high_p: del high_p['negative-A']
 
+                # Batch8: multi-channel splits suffix the id (-a, -b, ...)
+                current_id = None
+                if rxn_id:
+                    current_id = f"{rxn_id}-{chr(97 + j)}" if is_multi_channel else rxn_id
+
                 # Handle unrecognized/complex rates by preserving original info
                 if rc_copy.get('is_unrecognized'):
                     rc_copy.pop('is_unrecognized')
@@ -457,6 +495,10 @@ class KPPtoCanteraDictTransformer:
                         rxn_dict['negative-A'] = True
                     if kpp_equation_str in self.reaction_comments:
                         rxn_dict['kpp-comment'] = self.reaction_comments[kpp_equation_str]
+                if current_id:
+                    rxn_dict['id'] = current_id
+                    if tag_note:
+                        rxn_dict.setdefault('note', tag_note)
 
                 if 'note' in rxn_dict:
                     self.unrecognized_reactions.append({

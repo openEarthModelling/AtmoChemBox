@@ -18,14 +18,15 @@ Verbatim cbm4 / CRI / cb05_sorg_aq rows must convert with correct types:
      synthesized ``+ 2 M`` would dangle as an unsupplied AIR species and kill
      the row (the O3-annihilation bug this guards against).
   4. ``X + Y {+O2+M} = Z : ARR2(3.3D-31, -960)`` — a termolecular-scale A
-     (<= 1e-25) IS load-bearing: ``X + Y + 2 AIR => Z`` (order 4) with the
-     0.21 O2 fraction folded into A.
-  5. ``O {+ O2 + M} = O3 : 0.21*C_M*C_M*ARR(...)`` — both C_M powers become
-     ``+ 2 M`` (order 3); A = 0.21*6.0e-34*300**2.4.
-  6. ``NO + NO {+0.21M} = 2 NO2 : ARR2(...)*0.21*C_M`` — three-body semantics
-     with one synthesized M reactant; the trailing *0.21 folds into A
-     (A = 0.21*3.3e-39, the cb05 sibling of racm's pinned 6.9122e-40 row),
-     and the detector path must NOT fall into an A=0 placeholder.
+     (<= 1e-25) IS load-bearing: ``X + Y + O2 + M => Z + M`` (order 4) with
+     real [O2] mass action and the promoted M bath, A = 3.3e-31 unfolded.
+  5. ``O {+ O2 + M} = O3 : 0.21*C_M*C_M*ARR(...)`` — one C_M powers the O2
+     carrier (fold stripped), the other the promoted M bath: three-body,
+     A = 6.0e-34*300**2.4, b = -2.4.
+  6. ``NO + NO {+0.21M} = 2 NO2 : ARR2(...)*0.21*C_M`` — the weighted-M brace
+     names the O2 carrier: ``2 NO + O2 => 2 NO2`` with the trailing fold+C_M
+     consumed (no M reactant at all), A = 3.3e-39; the detector path must NOT
+     fall into an A=0 placeholder.
 """
 
 from pathlib import Path
@@ -156,40 +157,43 @@ def test_cri_sulfur_braces_are_documentation_only(tmp_path):
 
 
 def test_termolecular_scale_braces_still_mine(tmp_path):
-    """A <= 1e-25 keeps load-bearing semantics: +2 AIR reactants, order 3,
-    0.21 folded into A = 6.93e-32."""
+    """A <= 1e-25 keeps load-bearing semantics: real O2 carrier plus the
+    promoted M bath (order 4), A = 3.3e-31 unfolded."""
     cantera_dict, _ = _convert(tmp_path, KPP_SNIPPET)
-    rxn = _find_by_equation(cantera_dict, "X + Y + 2 AIR => Z")
+    rxn = _find_by_equation(cantera_dict, "X + Y + O2 + M => Z + M")
 
     rc = rxn["rate-constant"]
-    assert rc["type"] == "arrhenius"
-    assert rc["A"] == pytest.approx(0.21 * 3.3e-31)
+    assert rc["type"] == "three-body"
+    assert rc["A"] == pytest.approx(3.3e-31)
     assert rc["Ea"] == pytest.approx(-960.0)
+    assert rc["efficiencies"] == {"N2": 1.0, "O2": 1.0, "H2O": 1.0}
+    assert rc["default-efficiency"] == 0.0
 
 
 def test_cb05_r2_cm_squared_row_order3(tmp_path):
-    """0.21*C_M*C_M*ARR(...): two synthesized M reactants, coef folded by the
-    registry's _scaled path -> A = 0.21*6.0e-34*300**2.4, b = -2.4."""
+    """0.21*C_M*C_M*ARR(...): one C_M powers the O2 carrier (fold stripped),
+    the other the promoted M bath -> three-body, A = 6.0e-34*300**2.4, b = -2.4."""
     cantera_dict, _ = _convert(tmp_path, KPP_SNIPPET)
-    rxn = _find_by_equation(cantera_dict, "O + 2 AIR => O3")
+    rxn = _find_by_equation(cantera_dict, "O + O2 + M => O3 + M")
 
     rc = rxn["rate-constant"]
-    assert rc["type"] == "arrhenius"
-    assert rc["A"] == pytest.approx(0.21 * 6.0e-34 * 300.0 ** 2.4)
+    assert rc["type"] == "three-body"
+    assert rc["A"] == pytest.approx(6.0e-34 * 300.0 ** 2.4)
     assert rc["b"] == pytest.approx(-2.4)
     assert rc["Ea"] == 0.0
 
 
 def test_cb05_r22_three_body_semantics_with_folded_a(tmp_path):
-    """ARR2(...)*0.21*C_M: one synthesized M reactant (three-body semantics in M),
-    trailing coef hoisted and folded -> A = 6.93e-40, Ea = -530 K. Regression
-    guard: this must not fall into an A=0 placeholder."""
+    """ARR2(...)*0.21*C_M with a {+0.21M} brace: the weighted M is the O2
+    carrier — fold stripped, C_M dropped, no M reactant at all:
+    ``2 NO + O2 => 2 NO2``, A = 3.3e-39, Ea = -530 K. Regression guard:
+    this must not fall into an A=0 placeholder."""
     cantera_dict, _ = _convert(tmp_path, KPP_SNIPPET)
-    rxn = _find_by_equation(cantera_dict, "2 NO + AIR => 2 NO2")
+    rxn = _find_by_equation(cantera_dict, "2 NO + O2 => 2 NO2")
 
     rc = rxn["rate-constant"]
     assert rc["type"] == "arrhenius"
-    assert rc["A"] == pytest.approx(0.21 * 3.3e-39)
+    assert rc["A"] == pytest.approx(3.3e-39)
     assert rc["b"] == 0.0
     assert rc["Ea"] == pytest.approx(-530.0)
 
@@ -204,25 +208,25 @@ def test_yaml_output_types_and_pins(tmp_path):
     parsed = ruamel.yaml.YAML().load(yaml_str)
     rxns = parsed["reactions"]
 
-    o_row = [r for r in rxns if r["equation"] == "O + 2 AIR => O3"]
+    o_row = [r for r in rxns if r["equation"] == "O + O2 + M => O3 + M"]
     assert len(o_row) == 1
-    assert float(o_row[0]["rate-constant"]["A"]) == pytest.approx(0.21 * 6.0e-34 * 300.0 ** 2.4)
-    assert o_row[0]["order"] == 3
-    assert o_row[0]["rate-constant"]["type"] == "arrhenius"
+    assert float(o_row[0]["rate-constant"]["A"]) == pytest.approx(6.0e-34 * 300.0 ** 2.4)
+    assert float(o_row[0]["rate-constant"]["b"]) == pytest.approx(-2.4)
+    assert o_row[0]["type"] == "three-body"  # hoisted to the reaction level
 
-    xy_row = [r for r in rxns if r["equation"] == "X + Y + 2 AIR => Z"]
+    xy_row = [r for r in rxns if r["equation"] == "X + Y + O2 + M => Z + M"]
     assert len(xy_row) == 1
-    assert float(xy_row[0]["rate-constant"]["A"]) == pytest.approx(0.21 * 3.3e-31)
-    assert xy_row[0]["order"] == 4  # X + Y + AIR + AIR
+    assert float(xy_row[0]["rate-constant"]["A"]) == pytest.approx(3.3e-31)
+    assert xy_row[0]["type"] == "three-body"
 
     dms_row = [r for r in rxns if r["equation"] == "DMS + NO3 => CH3SCH2OO + HNO3"]
     assert len(dms_row) == 1
     assert float(dms_row[0]["rate-constant"]["A"]) == pytest.approx(1.9e-13)
     assert dms_row[0]["order"] == 2
 
-    no_row = [r for r in rxns if r["equation"] == "2 NO + AIR => 2 NO2"]
+    no_row = [r for r in rxns if r["equation"] == "2 NO + O2 => 2 NO2"]
     assert len(no_row) == 1
-    assert float(no_row[0]["rate-constant"]["A"]) == pytest.approx(0.21 * 3.3e-39)
+    assert float(no_row[0]["rate-constant"]["A"]) == pytest.approx(3.3e-39)
     assert float(no_row[0]["rate-constant"]["Ea"]) == pytest.approx(-530.0)
     assert no_row[0]["order"] == 3
 

@@ -14,6 +14,7 @@ DEFAULT_CONFIG = {
     # Conversion Options
     "convert_units": False,
     "parse_compositions": False,  # Parse species compositions from KPP (default: False for MCM compatibility)
+    "emit_species_thermo": True,  # Emit per-species constant-cp thermo blocks (--no-species-thermo strips them)
 
     # Debugging & Outputs
     "debug": False,      # Corresponds to --debug
@@ -48,6 +49,7 @@ def load_yaml_config(config_path):
     # 2. Conversion Options Group
     conv = data.get('conversion', {})
     if 'convert_units' in conv: flat_config['convert_units'] = bool(conv['convert_units'])
+    if 'emit_species_thermo' in conv: flat_config['emit_species_thermo'] = bool(conv['emit_species_thermo'])
     
     # 3. Debugging & Outputs Group
     debug_cfg = data.get('debugging', {})

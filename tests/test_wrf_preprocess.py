@@ -95,7 +95,8 @@ def test_directive_line_does_not_swallow_next_statement():
     first photolysis row start with '#' and skip all fixes."""
     src = "#EQUATIONS\n{J001} M{ = O2} + hv = O + O : .20946_dp*j(Pj_o2) ;\n"
     out = wrf_preprocess(src)
-    assert "0.20946*j(Pj_o2)" in out
+    # AIR deref absorbs the fold too: O2 mass action * j is the exact row
+    assert "O2 + hv = O + O : j(Pj_o2)" in out
 
 
 def test_stoich_asterisk_equation_side_only():
@@ -111,19 +112,22 @@ def test_stoich_asterisk_equation_side_only():
 # ---------------------------------------------------------------------------
 
 def test_cm_quadratic_doubles_m_reactant_and_drops_cm():
-    """mozart T001: rate quadratic in [M]; emit an explicit order-3 equation."""
+    """mozart T001: M{=O2} is the carrier, the explicit C_M the quadratic air
+    factor — `O + O2 + M` with the fold stripped (exact vs the integrator)."""
     line = "{T001} O + M{ = O2}         = O3  : 0.20946*(C_M *6.00e-34_dp*(TEMP/300._dp)**(-2.3_dp)) ;\n"
     out = wrf_preprocess(line)
-    assert "O + 2 M" in out
+    assert "O + O2 + M= O3" in out
     assert "C_M" not in out
-    assert "0.20946*(6.00e-34*(TEMP/300)**(-2.3))" in out
+    assert "0.20946" not in out
+    assert "(6.00e-34*(TEMP/300)**(-2.3))" in out
 
 
 def test_cm_quadratic_saprc_arr_form():
     line = "{2} O3P + M {O2+air} = O3 : 0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n"
     out = wrf_preprocess(line)
-    assert "O3P + 2 M" in out
-    assert "0.20946e0*ARR(5.68e-34,0.0,-2.80,TEMP)" in out
+    assert "O3P + O2 + M= O3" in out
+    assert "ARR(5.68e-34,0.0,-2.80,TEMP)" in out
+    assert "0.20946" not in out
 
 
 def test_cm_quadratic_cbmz_arr3ms_form():
@@ -131,16 +135,20 @@ def test_cm_quadratic_cbmz_arr3ms_form():
     Both M and C_M spellings of the last argument occur in the wild."""
     line = "{023:003} O3P+M{+O2} = O3                              : .21*ARR3MS(6.0D-34,2.3_dp,TEMP,C_M) ;\n"
     out = wrf_preprocess(line)
-    assert "O3P+2 M" in out
+    assert "O3P+O2 + M= O3" in out
     assert "ARR3MS" not in out
-    assert "0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+    assert "ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+    assert "0.21" not in out
 
 
 def test_cm_quadratic_cbmz_arr3ms_bare_m_variant():
     line = "{021:002} O3P+M = O3 : 0.21*ARR3MS(6.0e-34,2.3,TEMP,M) ;\n"
     out = wrf_preprocess(line)
-    assert "O3P+2 M" in out
-    assert "0.21*ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+    # bare M becomes the O2 carrier (single fold); ARR3MS's M argument keeps
+    # the quadratic air factor as the synthesized + M
+    assert "O3P+O2 + M= O3" in out
+    assert "ARR(6.0e-34, 0.0, -2.3, TEMP)" in out
+    assert "0.21" not in out
 
 
 def test_cm_quadratic_leaves_falloff_brace_rows_alone():
@@ -167,8 +175,8 @@ def test_braces_stripped_both_sides_documentation_rows():
         "<  R3>  O3   + NO          = NO2      {+ O2}          : ARR2(3.0D-12, 1500.0_dp, TEMP);\n"
     )
     out = wrf_preprocess(src)
-    # statement-leading {NN:NN} tags keep their comment semantics
-    assert "{07:J07}" in out
+    # statement-leading {NN:NN} tags become <NN:NN> labels (Batch8 ids)
+    assert "<07:J07>" in out
     assert "{+2 O2}" not in out and "{+ O2}" not in out
     assert "HCHO+hv= 2 HO2+CO" in out
     assert "j(Pj_ch2or)" in out
@@ -176,29 +184,28 @@ def test_braces_stripped_both_sides_documentation_rows():
 
 
 def test_cbm4_label_and_brace_documentation_row():
-    """cbm4 {12:01}: the leading {NN:NN} tag survives as a comment (must not break
-    the statement parser) while the species-attached {+O2+M} is documentation —
+    """cbm4 {12:01}: the leading {NN:NN} tag becomes a <NN:NN> label (must not
+    break the statement parser) while the species-attached {+O2+M} is documentation —
     cbm4 folds [O2][M] into the numeric constant (A = 1.4e3 is a folded
     pseudo-first-order rate, far above any termolecular A), so braces strip and
     nothing is synthesized or folded."""
     line = "{12:01} O{+O2+M}=O3                           :  ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n"
     out = wrf_preprocess(line)
-    assert "{12:01} O=O3" in out
+    assert "<12:01> O=O3" in out
     assert "{+O2+M}" not in out
     assert "ARR2(1.4e+3, 1175.0,TEMP)" in out
 
 
 def test_cb05_o_atom_quadratic_cm_row():
-    """cb05 R2: bare O reactant with 0.21*C_M*C_M*ARR(...) — braces stripped,
-    both C_M powers synthesized as `+ 2 M` (order 3), the numeric 0.21 left for
-    the registry's _scaled path to fold into A."""
+    """cb05 R2: 0.21*C_M*C_M*ARR(...) — one C_M consumed by the O2 carrier
+    (fold stripped), the other synthesized as the + M bath reactant."""
     line = ("<  R2>  O   {+ O2    + M}  = O3       {+ M}           : "
             "0.21*C_M*C_M*ARR(6.0D-34, 0.0_dp, -2.4_dp, TEMP);\n")
     out = wrf_preprocess(line)
     assert "{" not in out
-    assert "O + 2 M" in out
+    assert "O + O2 + M= O3" in out
     assert "C_M" not in out
-    assert "0.21*ARR(6.0e-34, 0.0, -2.4, TEMP)" in out
+    assert "ARR(6.0e-34, 0.0, -2.4, TEMP)" in out
 
 
 # ---------------------------------------------------------------------------
@@ -248,15 +255,15 @@ def test_photolysis_channel_casing_non_channel_j_args_untouched():
 
 
 def test_cb05_no_no_m_row_folds_trailing_coef():
-    """cb05 R22: 0.21 already explicit in the rate; the trailing *C_M gains one M
-    reactant (three-body semantics in M) and the trailing *0.21 hoists to leading
-    position so the function-call parser folds it into A."""
+    """cb05 R22: the weighted-M brace names the O2 carrier — trailing *0.21*C_M
+    becomes real [O2] mass action (fold stripped, C_M dropped), no M left."""
     line = ("< R22>  NO   + NO {+0.21M} = 2 NO2                    : "
             "ARR2(3.3D-39, -530.0_dp, TEMP)*0.21*C_M; \n")
     out = wrf_preprocess(line)
     assert "{+0.21M}" not in out
-    assert "NO   + NO + M" in out
-    assert "0.21*ARR2(3.3e-39, -530.0, TEMP)" in out
+    assert "NO   + NO + O2= 2 NO2" in out
+    assert "ARR2(3.3e-39, -530.0, TEMP)" in out
+    assert "0.21" not in out and "C_M" not in out
 
 
 def test_annotated_braces_leave_sum_and_law_rows_alone():
@@ -300,7 +307,7 @@ def test_cbm4_o_row_pseudo_first_order_pin():
            "{12:01} O{+O2+M}=O3 : ARR2(1.4D+3, 1175.0_dp,TEMP) ;\n")
     out = wrf_preprocess(src)
     # _resolve_rate resolves one statement: isolate the (already flipped) O row
-    o_stmt = next(l for l in out.splitlines() if l.startswith("{12:01}"))
+    o_stmt = next(l for l in out.splitlines() if l.startswith("<12:01>"))
     o_row = _resolve_rate(o_stmt)[0]
     assert o_row["type"] == "arrhenius"
     assert o_row["params"]["A"] == pytest.approx(1.4e3)
@@ -386,6 +393,26 @@ def test_spaced_directive_collapsed():
     assert "# EQUATIONS" not in out
 
 
+def test_equations_empty_brace_directive_stripped():
+    """racm-family .eqn line 1 is `#EQUATIONS {}` — a trailing empty brace.
+    The grammar's COMMENT rule (`\\{(?![+-]\\s*M\\s*\\})[^{][\\s\\S]*?\\}`)
+    takes the closing `}` as its required first body character, so the comment
+    runs on to the NEXT `}` in the file. Before Batch8 that was the first
+    statement tag's own `{001:J01}` (tags were comments — the swallow ended
+    zero statements in, by coincidence); with tags rewritten to `<001:J01>`
+    labels the comment ran through row 56's `{fixed H2 ...}` tail, deleting
+    the photolysis block (R001-R056) in all 11 racm-family mechanisms. The
+    `{}` is an empty trailing comment: strip it."""
+    src = ("#EQUATIONS {}\n"
+           "{001:J01} NO2+hv=O3P+NO : j(Pj_no2) ;\n"
+           "{056:033} HO+NO2=HNO3 : 5.31D-7_dp ;{fixed H2 Novelli '99}\n")
+    out = wrf_preprocess(src)
+    assert "#EQUATIONS {}\n" not in out
+    # The photolysis row keeps its rewritten label and its own statement.
+    assert "<001:J01> NO2+hv=O3P+NO" in out
+    assert "<056:033> HO+NO2=HNO3" in out
+
+
 def test_rate_side_brace_comment_stripped():
     """crimech/cri S18 annotates the rate with a brace-enclosed alternative-rate
     comment (`{ARR2(1.9d13,8661,TEMP)}`): KPP treats it as a comment, so it must
@@ -423,28 +450,27 @@ def test_cesium_m_rate_row_m_reactant_cancelled():
            "{102:7742} HO2NO2+M=HO2+NO2+M : usr_HO2NO2_M( temp, c_m ) ;\n"
            "{197} MCO3+NO2+M=MPAN+M : usr_MCO3_NO2( temp, c_m ) ;\n")
     out = wrf_preprocess(src)
-    assert "{102:7742} HO2NO2=HO2+NO2" in out
+    assert "<102:7742> HO2NO2=HO2+NO2" in out
     assert "usr_HO2NO2_M( TEMP, M )" in out
-    assert "{197} MCO3+NO2=MPAN" in out
+    assert "<197> MCO3+NO2=MPAN" in out
     # the non-_M usr row keeps its (M-free) equation untouched
-    assert "{0} X + hv = Y" in out
+    assert "<0> X + hv = Y" in out
 
 
 def test_saprc99_o_formation_order3_in_air_pin():
     """saprc99 rxn-2 O-formation (`O3P + M {O2+air} = O3 :
-    0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP)`): the explicit C_M adds a
-    SECOND air-density power on top of the row's M reactant, so the emitted
-    equation must be order-3 in M (`O3P + 2 M` after the dialect pass; the
-    transformer renders M as AIR) with the 0.20946 O2 fraction folded into A.
-    Pin: A = 0.20946*5.68e-34*300^2.8 = 1.0266e-27 as emitted in
-    julia/mechanisms/saprc99.yaml."""
+    0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP)`): the row is quadratic in
+    air — the M token dereferences to the real O2 carrier and the explicit C_M
+    stays as the promoted M bath (`O3P + O2 + M => O3 + M`, order 3) with A
+    unfolded: the 0.20946 lives in the [O2]/[M] split, not in A.
+    Pin: A = 5.68e-34*300^2.8 for the regenerated julia/mechanisms/saprc99.yaml."""
     out = wrf_preprocess(
         "{2} O3P + M {O2+air} = O3 : "
         "0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n")
     cfg = _resolve_rate(out)
-    assert "2 M" in out
+    assert "O3P + O2 + M= O3" in out
     assert cfg[0]["type"] == "arrhenius"
-    assert cfg[0]["params"]["A"] == pytest.approx(0.20946 * 5.68e-34 * 300.0 ** 2.8)
+    assert cfg[0]["params"]["A"] == pytest.approx(5.68e-34 * 300.0 ** 2.8)
     assert cfg[0]["params"]["b"] == pytest.approx(-2.8)
     assert cfg[0]["params"]["Ea_R"] == 0.0
 
