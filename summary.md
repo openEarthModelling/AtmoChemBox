@@ -176,8 +176,8 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 收官旗标：① ~~cbm4 待方言修复重转~~ 已收官（§8 Batch6：方言翻转后 O3 灭绝的第二根因是括号
 挖掘给无 M 物种的机制合成悬空 AIR 反应物，`_rate_leading_A` A≤1e-25 防护后盒式 O3
-9.85e11→1.28e12(24h)、定标 1.000）；② cb05/radm2/crimech 的负 Ea 行方言归属未判定
-（最深 -2300 / -3180 / -6830.6 K）；③ ~~8 个机制尚无烟雾盒记录~~ 已于 Batch6 补齐。
+9.85e11→1.28e12(24h)、定标 1.000）；② ~~cb05/radm2/crimech 的负 Ea 行方言归属未判定~~ 已收官（Batch8 补遗：
+负 Ea 为真实文献值，见 §8 Batch8 末"负 Ea 旗标关闭"）；③ ~~8 个机制尚无烟雾盒记录~~ 已于 Batch6 补齐。
 
 ## 8. 批量转换日志（batch log）
 
@@ -555,3 +555,19 @@ PASS（对齐 strict 1.5pt / 字号 ≥5pt 零违例 / 碰撞 0 fail）。冻结
 （O3 75–81 ppb@24h、HO 8–9e6、HO2 8e8，回 Batch7 带）。双图（30 面板冻结图 + 3×3
 日变化物种图）随重跑数据重生成，QA 全 PASS（对齐 strict 1.5pt / 碰撞 0 fail 0 warn）。
 `julia/output/` 维持不跟踪（73eb0af 口径，图与轨迹仅在明确要求时提交）。
+
+**负 Ea 旗标关闭（Batch8 补遗，2026-10-27）**：§7 旗标② 完成普查与锚定。负 Ea 行
+**遍布全部 30 机制**（每机制 23–185 行，非三家特例；`scripts/census_negative_ea.py`
+输出对照表），源文件只有两种写法：`ARR2/ARR3(A, -B)`（WRF 方言 k = A·exp(−B/T)）与
+内联 `EXP(+B/T)`（写法本身无方言歧义）。五个锚点逐一核到官方文献：radm2 的
+HO2+HO2+H2O 两通道 = IUPAC 推荐式（exp(2800/T)、[M]·exp(3180/T)）；cb05 R81
+HCO3+HO2 = CB05 文档 5.6e-15·exp(2300/T)；cb05 R91 C2O3+HO2 = 4.3e-13·exp(1040/T)；
+radm2 HO2+ACO3 = RADM2 原文（Stockwell 1990）；crimech SO3+2H2O 的 −6830.6 源行
+自带 `{Jayne et al (1997) rate}` 引用。**反证**：若按 stock 方言读成 exp(−B/T)，
+全部与官方文档矛盾；按 WRF 方言读则逐字一致 → 文件确为 WRF 方言、负 B 刻意（与
+cbm4 的"正 Ea 大 A"整族翻转形态相反）。物理解释：自由基复合/缔合（HO2+HO2、
+RO2+HO2、SO3+水二聚体）经预平衡复合物，低温下更稳定 → 负表观活化能是 IUPAC/JPL
+标准形态。计数差异均有归因：cbm4 = Batch6 方言翻转的正当产物；racm 族 src>yaml =
+`#INLINE F90_RATES` Fortran 函数体计入；cbmz = INLINE 内嵌 k 函数；TROE/FALL 族
+负参数由 `test_wrf_rate_registry.py` 数值测试钉住。防回归：
+`tests/test_wrf_negative_ea_anchors.py` 钉 4 锚点（含 1 个正 Ea 兄弟行哨兵）。
