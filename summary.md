@@ -594,3 +594,10 @@ O3 因属积分量仅 0.007 dec。修复三件套：
 族）与黄昏坍缩（20/44/68/92 h 族）+ 首 0.5 h spinup 弛豫；nmhc9 夜间另有地板下
 数值闪烁，裁剪后渲染为连通平线。图重生成，QA 全 PASS（对齐 strict 1.5pt /
 碰撞 0 fail 0 warn）。`julia/output/` 维持不跟踪。
+
+**线性坐标伴随图（2026-10-27 晚）**：应"不能只有对数坐标"的要求，同一脚本加
+`--linear` 变体（`figure_wrf_box_diurnal_species_linear.*`）：y 轴普通线性、跳过
+地板裁剪与 log 平滑（两者皆 log 渲染专用装置）、负下冲裁 0。两图互补——log 展示
+动态范围（夜间坍缩可读），linear 展示绝对量级与族间振幅差。matplotlib 线性轴的
+ScalarFormatter 量级偏移（1e12）默认置于轴顶左——恰压面板字母，碰撞审计 8 fail；
+修复：偏移移轴顶右（x 为 axes fraction，逐帧重绘保留）+ useMathText。QA 全 PASS。

@@ -28,8 +28,16 @@ scripts/gen_species_crosswalk.py after re-converting the mechanisms.
 Input: julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
 Output: julia/output/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
+
+Companion: `--linear` re-renders the same grid with LINEAR y axes
+(figure_wrf_box_diurnal_species_linear.*). The two views are complementary —
+log shows the dynamic range (night collapse stays readable), linear shows the
+absolute daytime magnitudes and inter-family amplitude spread; in linear the
+night trace sits on the zero line, which is the honest picture. The floor
+clip and log-space smoothing are log-rendering devices only and are skipped.
 """
 
+import argparse
 import csv
 import math
 import os
@@ -152,7 +160,7 @@ def _smooth_log(vals, k=SMOOTH_K):
     return out
 
 
-def species_series(panel, mech):
+def species_series(panel, mech, linear=False):
     """(t, values) of `panel` for one mechanism, or None if it has no such species."""
     got = states_for(mech)
     if got is None:
@@ -161,11 +169,17 @@ def species_series(panel, mech):
     token = XWALK.get((mech, PANEL_CONCEPT.get(panel, panel)))
     if token is None or token not in data:
         return None
+    if linear:   # clip solver undershoot only; night trace renders as zero
+        return t, [v if v > 0.0 else 0.0 for v in data[token]]
     vals = [v if v >= AXIS_FLOOR else AXIS_FLOOR for v in data[token]]
     return t, _smooth_log(vals)
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--linear", action="store_true",
+                    help="companion variant with linear y axes")
+    args = ap.parse_args()
     mpl.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans", "sans-serif"],
@@ -189,7 +203,7 @@ def main():
         lo, hi = math.inf, -math.inf
         for fam_label, color, members in FAMILIES:
             for mech in members:
-                series = species_series(panel, mech)
+                series = species_series(panel, mech, linear=args.linear)
                 if series is None:
                     continue
                 t, vals = series
@@ -200,12 +214,25 @@ def main():
                 if finite:
                     lo = min(lo, min(finite))
                     hi = max(hi, max(finite))
-        if hi <= lo:                       # species absent everywhere: keep the panel
-            lo, hi = 1e-2, 1e0             # visibly empty rather than dropping it
-        ax.set_yscale("log")
-        ax.set_ylim(lo * 0.4, hi * 4.0)
-        if hi / lo < 30.0:                 # a sub-decade span packs the minor ticks
-            ax.minorticks_off()            # against the edges — drop them
+        if args.linear:
+            if hi < lo:                    # species absent everywhere: keep the panel
+                lo, hi = 0.0, 1.0          # visibly empty rather than dropping it
+            ax.set_ylim(max(0.0, lo - 0.07 * (hi - lo)), hi * 1.07)
+            # ScalarFormatter's magnitude offset (1e12) defaults to the axis
+            # top-LEFT — exactly under the panel letters. Move it top-right
+            # (its x is in axes fraction and survives the per-draw y
+            # refresh) and render it as mathtext.
+            ax.yaxis.get_major_formatter().set_useMathText(True)
+            ot = ax.yaxis.get_offset_text()
+            ot.set_position((1.0, 1.0))
+            ot.set_ha("right")
+        else:
+            if hi <= lo:                   # species absent everywhere: keep the panel
+                lo, hi = 1e-2, 1e0         # visibly empty rather than dropping it
+            ax.set_yscale("log")
+            ax.set_ylim(lo * 0.4, hi * 4.0)
+            if hi / lo < 30.0:             # a sub-decade span packs the minor ticks
+                ax.minorticks_off()        # against the edges — drop them
         ax.set_xlim(0, 96)
         ax.set_xticks([0, 24, 48, 72, 96])
         ax.set_title(panel, loc="left", x=0.075, fontsize=8, pad=8)
@@ -227,11 +254,12 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.115,
                         wspace=0.26, hspace=0.42)
+    stem = os.path.join(OUT, "figure_wrf_box_diurnal_species"
+                        + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
-        fig, json_out=os.path.join(OUT, "figure_wrf_box_diurnal_species.alignment.json"),
-        overlay_svg=os.path.join(OUT, "figure_wrf_box_diurnal_species.alignment.svg"),
+        fig, json_out=stem + ".alignment.json",
+        overlay_svg=stem + ".alignment.svg",
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
-    stem = os.path.join(OUT, "figure_wrf_box_diurnal_species")
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
