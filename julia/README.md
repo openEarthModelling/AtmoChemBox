@@ -56,6 +56,53 @@ off channels Pj_n2o (~3e-25 s⁻¹) and Pj_fmcl (pinned to zero, no TUV-x
 channel) ride the log floor of the envelope panel. `--linear` is the
 mandatory companion with linear J axes.
 
+## MCM isoprene hosted on the TUV-x table
+
+MCM v3.3.1 isoprene (615 species / 1981 reactions) as the 31st mechanism —
+the near-explicit reference the thirty lumped WRF families are judged against.
+Its 308 `zenith-angle-photolysis` rows (MCM's own law J = l·cos(Z)^m·exp(−n/cos(Z)))
+are rewritten as `wrf-photolysis` rows drawing from the same TUV-x diurnal
+table as every WRF mechanism — identical forcing, so differences in the
+figures are mechanism, not photolysis. The species, phases, and the other
+1673 reactions pass through byte-for-byte. The 308 rows collapse to 48
+distinct (l, m, n) classes resolved in tiers:
+
+| tier | classes | reactions | rule |
+|---|---|---|---|
+| 1 anchor | 20 | 170 | row's (reactant, products) has an exact TUV-x channel; scale 1.0 |
+| 2 (m,n)-ratio | 10 | 24 | shares (m, n) with an anchor class → its channel, scale = l/l_anchor (exact algebra; e.g. HPALD on Pj_macr at 256.41) |
+| 3 LSQ fit | 18 | 114 | curated proxy channel, daylight least-squares scale on the diurnal table |
+
+```
+python scripts/mcm_tuvx_photolysis.py        # byte-reproducible (fixed order, repr floats, no timestamps)
+srun -c 8 --mem=16G julia --threads 8 --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
+```
+
+Measured: lowering 31.2 s (peak 1.37 GiB), solve 167.3 s — Rodas5P, no fbdf
+fallback needed. States: 577-row
+`julia/output/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
+assignment — (l, m, n), reaction count, tier, channel, scale, method, noon
+ratio, max relative residual — is pinned in
+`julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv` (written with the
+mechanism; the 170/24/114 coverage above recomputes from it).
+
+Figures (each ships its `--linear` companion):
+
+- fig ①: `python scripts/plot_wrf_box_diurnal_species.py` — MCM as the 31st
+  reference trace (dashed black) over the 30 family-coloured mechanisms.
+- fig ②: `python scripts/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
+  against the MCM reference + `julia/output/figure_mcm_vs_wrf_bias.csv`
+  (30 mechanisms × 15 concepts = 450 rows; 24 blanks where the crosswalk has
+  no mapping).
+
+Honest caveats: tier 2 is exact only in the l-ratio — the TUV-x channel's
+cross-section shape is not MCM's cz^m zenith law, so the diurnal shape carries
+a residual (the audit's max_rel_resid column); GLYOX molecular channels are
+fitted on Pj_gly, the radical-channel proxy; the mixed ×22 nitrate/ROOH class
+is MCM's own (l,m,n) granularity — 22 distinct reactions share one l,m,n —
+not a converter artifact; the NO3 anchors follow the TUV-x channel labels,
+Pj_no3o = NO2 + O(3P) and Pj_no3o2 = NO + O2 (corrected during review).
+
 ## Batch8 semantics (AIR dereference, ids, kinetic mode)
 
 The committed YAMLs are regenerated with three changes over the 2026-10-24
