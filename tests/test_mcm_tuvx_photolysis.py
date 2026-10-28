@@ -112,6 +112,19 @@ def test_anchor_row_precedence(mapping):
     assert rooh.scale == 1.0
 
 
+def test_no3_anchor_channels(mapping):
+    """NO3 branch channels follow the TUV-x physics (tuv_photolysis.py):
+    Pj_no3o2 = NO3+hv->NO+O2, Pj_no3o = NO3+hv->NO2+O(3P) — each MCM branch
+    draws the matching channel's J (review finding I1: were swapped)."""
+    by_eq = {m.equation: m for m in mapping}
+    no = by_eq["NO3 => NO"]
+    assert (no.tier, no.scale) == ("anchor", 1.0)
+    assert no.channel == "Pj_no3o2"
+    no2o = by_eq["NO3 => NO2 + O"]
+    assert (no2o.tier, no2o.scale) == ("anchor", 1.0)
+    assert no2o.channel == "Pj_no3o"
+
+
 def test_hpald_exact_ratio(photo_rows, mapping):
     """HPALD class (3.8e-4, 0.396, 0.298): tier 2 on MACR, scale = 3.8e-4 /
     1.482e-6 by exact algebra."""

@@ -80,8 +80,10 @@ ANCHORS: dict[tuple[str, str], str] = {
     ("O3", "O1D"): "Pj_o31d",
     ("O3", "O"): "Pj_o33p",
     ("NO2", "NO + O"): "Pj_no2",
-    ("NO3", "NO"): "Pj_no3o",
-    ("NO3", "NO2 + O"): "Pj_no3o2",
+    # TUV-x labels (tuv_photolysis.py): Pj_no3o = NO3+hv->NO2+O(3P),
+    # Pj_no3o2 = NO3+hv->NO+O2 — each MCM branch draws its own channel's J.
+    ("NO3", "NO"): "Pj_no3o2",
+    ("NO3", "NO2 + O"): "Pj_no3o",
     ("HONO", "NO + OH"): "Pj_hno2",
     ("HNO3", "NO2 + OH"): "Pj_hno3",
     ("H2O2", "2 OH"): "Pj_h2o2",
