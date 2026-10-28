@@ -265,7 +265,8 @@ const X_INIT = Dict{String,Dict{String,Float64}}(
     # WRF conversion): MCM explicit names — C5H8 is the isoprene parent, and the
     # mechanism carries CH3OH/HCOOH/HCHO verbatim.
     "mcm_isoprene_tuvx" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
-        "C5H8" => 2.0 * PPB, "CH3OH" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+        "C5H8" => 2.0 * PPB, "CH3OH" => 1.0 * PPB, "HCOOH" => 0.2 * PPB,
+        "HCHO" => 1.0 * PPB)),
 )
 
 # —— driver ———————————————————————————————————————————————————————————————

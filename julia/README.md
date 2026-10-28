@@ -63,7 +63,9 @@ the near-explicit reference the thirty lumped WRF families are judged against.
 Its 308 `zenith-angle-photolysis` rows (MCM's own law J = l·cos(Z)^m·exp(−n/cos(Z)))
 are rewritten as `wrf-photolysis` rows drawing from the same TUV-x diurnal
 table as every WRF mechanism — identical forcing, so differences in the
-figures are mechanism, not photolysis. The species, phases, and the other
+figures are mechanism, not photolysis. Initial conditions match as well —
+the `X_INIT` entry seeds the WRF set including the 1.0-ppb HCHO every WRF
+mechanism carries. The species, phases, and the other
 1673 reactions pass through byte-for-byte. The 308 rows collapse to 48
 distinct (l, m, n) classes resolved in tiers:
 
@@ -78,7 +80,7 @@ python scripts/mcm_tuvx_photolysis.py        # byte-reproducible (fixed order, r
 srun -c 8 --mem=16G julia --threads 8 --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
 ```
 
-Measured: lowering 31.2 s (peak 1.37 GiB), solve 167.3 s — Rodas5P, no fbdf
+Measured: lowering 30.4 s (peak 1.35 GiB), solve 157.8 s — Rodas5P, no fbdf
 fallback needed. States: 577-row
 `julia/output/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
 assignment — (l, m, n), reaction count, tier, channel, scale, method, noon
