@@ -249,7 +249,7 @@ def main():
         if mcm is not None:
             t, vals = mcm
             y0, y1 = ax.get_ylim()
-            ax.plot(t, np.clip(vals, y0, y1), color="black", lw=1.2, zorder=5)
+            ax.plot(t, np.clip(vals, y0, y1), color="black", ls="--", lw=1.2, zorder=5)
         ax.set_xlim(0, 96)
         ax.set_xticks([0, 24, 48, 72, 96])
         ax.set_title(panel, loc="left", x=0.075, fontsize=8, pad=8)
@@ -266,9 +266,10 @@ def main():
     proxies = [plt.Line2D([], [], color=color, lw=1.2)
                for _, color, _ in FAMILIES]
     labels = [f"{fam} ({len(m)})" for fam, _, m in FAMILIES]
-    # ...plus the MCM reference overlay: same solid lw=1.2 black, distinct
-    # in-panel from the thin translucent member curves it rides above
-    proxies.append(plt.Line2D([], [], color="black", lw=1.2))
+    # ...plus the MCM reference overlay: dashed lw=1.2 black — the solid
+    # black family proxies (MOZART) keep their glyph, so the two stay
+    # distinct in the legend while the reference rides above the members
+    proxies.append(plt.Line2D([], [], color="black", ls="--", lw=1.2))
     labels.append(MCM_LABEL)
     fig.legend(proxies, labels, ncol=7, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.3, columnspacing=1.0, labelspacing=0.35)
