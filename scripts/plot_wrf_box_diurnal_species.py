@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Figure: four-day diurnal box runs — one panel per species, 30 mechanisms overlaid.
+"""Figure: four-day diurnal box runs — one panel per species, 30 mechanisms overlaid with the MCM v3.3.1 isoprene reference trace (TUV-x hosted) on top.
 
 Figure contract:
 1. Core conclusion: with realistic day/night photolysis (TUV-x driven by pvlib
@@ -45,6 +45,7 @@ import sys
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "figure_qa"))
 from audit_panel_alignment import require_matplotlib_panel_alignment
@@ -71,6 +72,12 @@ FAMILIES = [
      ["saprc99", "saprc99_mosaic_4bin_vbs2", "saprc99_mosaic_8bin_vbs2_aq"]),
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
+# The 31st trace: MCM v3.3.1 isoprene hosted on the same TUV-x photolysis
+# table as the WRF drivers — a solid black reference curve drawn above every
+# family band. Resolves through the crosswalk like any member
+# (mech=mcm_isoprene_tuvx; ISOP_PARENT -> C5H8).
+MCM_MECH = "mcm_isoprene_tuvx"
+MCM_LABEL = "MCM v3.3.1 isoprene (TUV-x hosted)"
 AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
                             # clipping (not masking) keeps every curve CONNECTED
                             # along the floor — night NO renders as a flat
@@ -233,6 +240,16 @@ def main():
             ax.set_ylim(lo * 0.4, hi * 4.0)
             if hi / lo < 30.0:             # a sub-decade span packs the minor ticks
                 ax.minorticks_off()        # against the edges — drop them
+        # MCM reference curve, drawn AFTER the family loop so it rides on top
+        # of every band. The axes belong to the 30 WRF conversions alone —
+        # the MCM curve adapts to them: np.clip to the ylim keeps every drawn
+        # vertex inside the axes (out-of-range vertices fail the collision
+        # auditor even where the renderer would hide them).
+        mcm = species_series(panel, MCM_MECH, linear=args.linear)
+        if mcm is not None:
+            t, vals = mcm
+            y0, y1 = ax.get_ylim()
+            ax.plot(t, np.clip(vals, y0, y1), color="black", lw=1.2, zorder=5)
         ax.set_xlim(0, 96)
         ax.set_xticks([0, 24, 48, 72, 96])
         ax.set_title(panel, loc="left", x=0.075, fontsize=8, pad=8)
@@ -249,7 +266,11 @@ def main():
     proxies = [plt.Line2D([], [], color=color, lw=1.2)
                for _, color, _ in FAMILIES]
     labels = [f"{fam} ({len(m)})" for fam, _, m in FAMILIES]
-    fig.legend(proxies, labels, ncol=6, loc="lower center", bbox_to_anchor=(0.5, -0.005),
+    # ...plus the MCM reference overlay: same solid lw=1.2 black, distinct
+    # in-panel from the thin translucent member curves it rides above
+    proxies.append(plt.Line2D([], [], color="black", lw=1.2))
+    labels.append(MCM_LABEL)
+    fig.legend(proxies, labels, ncol=7, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.3, columnspacing=1.0, labelspacing=0.35)
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.115,
