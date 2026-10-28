@@ -127,3 +127,27 @@ def test_run_frozen_writes_exactly_one_row(tmp_path, monkeypatch, column):
     lines = out.read_text().strip().splitlines()
     assert len(lines) == 2                            # header + one data row
     assert lines[1].startswith("0,")
+
+
+def test_write_solar_schema(tmp_path):
+    """Sidecar: the pvlib solar geometry that drove each J row, persisted at
+    generation time (never recomputed downstream)."""
+    out = tmp_path / "solar.csv"
+    tuv_photolysis.write_solar(
+        str(out), [(0.0, 30.0, 1.014), (3600.0, 95.123456, 1.016692)])
+    lines = out.read_text().strip().splitlines()
+    assert lines[0] == "t_s,apparent_zenith_deg,earth_sun_distance_au"
+    assert lines[1] == "0,30.000000,1.0140000000"
+    assert lines[2] == "3600,95.123456,1.0166920000"
+
+
+def test_run_frozen_writes_solar_sidecar(tmp_path, monkeypatch, column):
+    """Frozen sidecar lands next to the J table with the scenario SZA/ESD."""
+    calc = FakeCalculator()
+    monkeypatch.setattr(tuv_photolysis, "build_evaluator", lambda: (calc, column))
+    out = tmp_path / "photolysis_j.csv"
+    args = type("Args", (), {"out": str(out), "sza_deg": 30.0, "esd_au": 1.014})()
+    tuv_photolysis.run_frozen(args)
+    lines = (tmp_path / "photolysis_solar.csv").read_text().strip().splitlines()
+    assert len(lines) == 2
+    assert lines[1] == "0,30.000000,1.0140000000"

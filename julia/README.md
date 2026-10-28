@@ -30,6 +30,32 @@ python scripts/plot_wrf_box.py                   # six-panel figure + QA artifac
 `--project` must point at the ChemMechSim package itself (its bundled examples
 environment is incomplete).
 
+## Photolysis forcing: provenance and figure
+
+Every J table ships with a **solar sidecar** written at generation time —
+`julia/photolysis_solar.csv` (frozen) / `julia/photolysis_solar_diurnal.csv`
+(diurnal), schema `t_s,apparent_zenith_deg,earth_sun_distance_au` — persisting
+the pvlib solar geometry that actually drove TUV-x. Downstream figures read
+the sidecar instead of recomputing pvlib, so they show exactly the inputs that
+made the J values (immune to pvlib-version or algorithm drift), and table +
+sidecar regenerate byte-identically:
+
+```
+python scripts/tuv_photolysis.py --diurnal        # hourly 4-d table + sidecar (pvlib-driven)
+python scripts/plot_photolysis_diurnal.py [--linear]   # 3x5 forcing figure + QA (no pvlib)
+```
+
+The figure: row 1 = the two drivers (apparent zenith with the 90° day/night
+threshold, Earth-Sun distance ≈ 1.0166 AU near aphelion, varying 0.006% over
+the 4 days) plus the envelope of all 42 channels; rows 2–5 = twelve key
+channels drawn as the box driver actually integrates them (open circles =
+hourly TUV-x nodes, line = the 60 s linear interpolation of commit 0afe1c1).
+Facts encoded rather than hidden: 9 of the 42 channel names are duplicate WRF
+spellings of the same TUV-x reaction (identical columns), and the effectively
+off channels Pj_n2o (~3e-25 s⁻¹) and Pj_fmcl (pinned to zero, no TUV-x
+channel) ride the log floor of the envelope panel. `--linear` is the
+mandatory companion with linear J axes.
+
 ## Batch8 semantics (AIR dereference, ids, kinetic mode)
 
 The committed YAMLs are regenerated with three changes over the 2026-10-24

@@ -20,6 +20,15 @@ frozen table is simply a single-row diurnal table):
     t_s,<channel 1>,...,<channel N>     # channels sorted alphabetically
     0.0,<J>,...,<J>                     # values in %.6e
 
+Both modes also write a solar-geometry SIDECAR next to the J table
+(photolysis_solar.csv frozen / photolysis_solar_diurnal.csv diurnal):
+
+    t_s,apparent_zenith_deg,earth_sun_distance_au
+
+The sidecar persists the pvlib values that actually drove TUV-x, so figures
+can show the exact forcing inputs instead of a later recomputation (which
+could drift with the pvlib version or the spa-vs-default algorithm choice).
+
 Channel-mapping provenance (CHANNEL_MAP below):
   * KEYS (Pj_* names) come from the WRF mechanisms themselves: the .eqn files
     reference photolysis as j(Pj_xxx) (optionally scaled). The 42 entries are
@@ -166,6 +175,16 @@ def write_table(path: str, rows: list[tuple[float, dict[str, float]]]) -> None:
             writer.writerow([f"{t_s:.0f}", *(f"{row[ch]:.6e}" for ch in channels)])
 
 
+def write_solar(path: str, rows: list[tuple[float, float, float]]) -> None:
+    """Write the solar-geometry sidecar (see module docstring): one
+    (t_s, apparent zenith deg, Earth-Sun distance AU) row per J-table row."""
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["t_s", "apparent_zenith_deg", "earth_sun_distance_au"])
+        for t_s, zen, esd in rows:
+            writer.writerow([f"{t_s:.0f}", f"{zen:.6f}", f"{esd:.10f}"])
+
+
 def run_frozen(args) -> None:
     """Single TUV-x snapshot -> one-row CSV (t_s = 0)."""
     tuvx, column = build_evaluator()
@@ -178,8 +197,11 @@ def run_frozen(args) -> None:
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     write_table(out, [(0.0, row)])
+    sidecar = os.path.join(os.path.dirname(out), "photolysis_solar.csv")
+    write_solar(sidecar, [(0.0, args.sza_deg, args.esd_au)])
     print(f"wrote {out} (1 row x {len(row)} channels, SZA {args.sza_deg} deg, "
           f"ESD {args.esd_au} AU)")
+    print(f"wrote {sidecar} (solar sidecar, 1 row)")
 
 
 def run_diurnal(args) -> None:
@@ -195,10 +217,14 @@ def run_diurnal(args) -> None:
     zenith, esd = solar_geometry(times, args.lat, args.lon)
 
     rows = []
+    solar_rows = []
     for i, ts in enumerate(times):
         sza = float(zenith.iloc[i])
-        row = surface_j(tuvx, column, sza, float(esd.iloc[i]))
-        rows.append(((ts - start).total_seconds(), row))
+        esd_i = float(esd.iloc[i])
+        row = surface_j(tuvx, column, sza, esd_i)
+        t_s = (ts - start).total_seconds()
+        rows.append((t_s, row))
+        solar_rows.append((t_s, sza, esd_i))
         print(f"  {ts:%m-%d %H:%M}  sza={sza:6.2f}  J_no2={row['Pj_no2']:.3e}")
 
     out = os.path.abspath(os.path.join(HERE, "..", "julia", "photolysis_j_diurnal.csv"))
@@ -206,6 +232,9 @@ def run_diurnal(args) -> None:
     print(f"wrote {out} ({len(rows)} rows x {len(CHANNEL_MAP)} channels, "
           f"{args.days} days from {args.start} UTC, lat {args.lat} lon {args.lon}, "
           f"step {args.step_min:g} min)")
+    sidecar = os.path.join(os.path.dirname(out), "photolysis_solar_diurnal.csv")
+    write_solar(sidecar, solar_rows)
+    print(f"wrote {sidecar} (solar sidecar, {len(solar_rows)} rows)")
 
 
 def parse_args(argv=None):
