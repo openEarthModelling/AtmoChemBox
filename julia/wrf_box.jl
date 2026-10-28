@@ -260,6 +260,12 @@ const X_INIT = Dict{String,Dict{String,Float64}}(
         "ARO1" => 0.5 * PPB, "ARO2" => 0.3 * PPB, "TERP" => 0.2 * PPB,
         "SESQ" => 0.05 * PPB, "MEOH" => 1.0 * PPB,
         "HCHO" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
+
+    # MCM v3.3.1 isoprene, TUV-x-hosted (scripts/mcm_tuvx_photolysis.py — NOT a
+    # WRF conversion): MCM explicit names — C5H8 is the isoprene parent, and the
+    # mechanism carries CH3OH/HCOOH/HCHO verbatim.
+    "mcm_isoprene_tuvx" => merge(X_INIT_COMMON, X_INIT_URBAN, Dict{String,Float64}(
+        "C5H8" => 2.0 * PPB, "CH3OH" => 1.0 * PPB, "HCOOH" => 0.2 * PPB)),
 )
 
 # —— driver ———————————————————————————————————————————————————————————————

@@ -62,6 +62,19 @@ ISOP_FAMILIES = [
 ]
 ISOP_LADDER = ["ISOP", "ISOPRENE", "C5H8", "ISO"]
 
+# MCM v3.3.1 isoprene, TUV-x-hosted (scripts/mcm_tuvx_photolysis.py output; NOT a
+# WRF conversion): pinned 15-concept subset instead of the generic ladder, which
+# would also resolve NO3/SO2/C2H6 the analysis side does not compare on. Rows are
+# validated against the YAML species list below — a missing name aborts loudly.
+MCM_TUVX = "mcm_isoprene_tuvx"
+MCM_TUVX_ROWS = [
+    ("ISOP_PARENT", "C5H8"),
+    ("O3", "O3"), ("NO", "NO"), ("NO2", "NO2"), ("OH", "OH"), ("HO2", "HO2"),
+    ("H2O2", "H2O2"), ("HCHO", "HCHO"), ("PAN", "PAN"), ("CO", "CO"),
+    ("CH4", "CH4"), ("HNO3", "HNO3"), ("HONO", "HONO"),
+    ("HCOOH", "HCOOH"), ("CH3OH", "CH3OH"),
+]
+
 
 def isop_candidates(mech):
     for members, first in ISOP_FAMILIES:
@@ -79,6 +92,13 @@ def main():
     for mech in mechs:
         with open(os.path.join(MECH_DIR, f"{mech}.yaml")) as f:
             names = {n.upper(): n for n in yaml.load(f)["phases"][0]["species"]}
+        if mech == MCM_TUVX:
+            for concept, species in MCM_TUVX_ROWS:
+                if species.upper() not in names:
+                    sys.exit(f"{MCM_TUVX} lacks pinned crosswalk species '{species}' "
+                             f"({concept}) — mechanism drifted; update MCM_TUVX_ROWS")
+                rows.append((concept, mech, names[species.upper()]))
+            continue
         concepts = [("ISOP_PARENT", isop_candidates(mech))] + CONCEPTS
         for concept, candidates in concepts:
             hit = next((names[c.upper()] for c in candidates if c.upper() in names), None)

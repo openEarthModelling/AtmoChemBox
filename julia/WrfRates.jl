@@ -38,6 +38,8 @@
 #   WrfPhotolysis  — host-supplied J channel(s) with scales + min() cap; materializes
 #                    one s⁻¹ A-parameter the driver updates
 #   SigmoidBranching — MCM/WRF sigmoid branching pairs
+#   TunnelingArrhenius — MCM 1,5-H-shifts: k = A·T^b·exp(−Ea/T)·exp(C/T³) (the
+#                    exp(C/T³) quantum-tunneling correction; order-1 CGS s⁻¹)
 #
 # All Arrhenius bodies use the T_ref-normalized dimensionless form
 # A·(T/T_ref)^b·exp(−θ/T) with b a PLAIN Float64 (Symbolics has no Num^Symbol), the
@@ -54,7 +56,7 @@ using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor,
 
 export WrfArrLimit, WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2, WrfEP3, WrfPeroxy,
        WrfKeff, WrfKeff2, WrfVbsYield, WrfUsr9H2O, WrfHo2Ho2H2O, WrfK46,
-       WrfPhotolysis, SigmoidBranching, wrf_rate_handlers, wrf_k
+       WrfPhotolysis, SigmoidBranching, TunnelingArrhenius, wrf_rate_handlers, wrf_k
 
 # Pr/bcrit floor: solver overshoot can drive a trace species negative, and
 # log10(Pr<0) = NaN would kill the step. Pr is a positive ratio by construction;
@@ -229,6 +231,20 @@ struct SigmoidBranching <: AbstractKinetics
     is_complement::Bool
 end
 
+"""
+    TunnelingArrhenius(A, b, Ea, C)
+
+MCM 1,5-H-shift unimolecular rates (e.g. CISOPAO2 => C5HPALD1 + HO2):
+k = A·T^b·exp(−Ea/T)·exp(C/T³) — the trailing factor is the MCM quantum-tunneling
+correction `EXP(1.0E8/TEMP**3)`; Ea in K, C in K³, A in CGS s⁻¹ (order-1, X⁰ fold).
+"""
+struct TunnelingArrhenius <: AbstractKinetics
+    A::Float64
+    b::Float64
+    Ea::Float64
+    C::Float64
+end
+
 "Keff-family branch weight w = [nume]/([nume]+[den]+ε). ε = 1.0e-38 mol/m³ is a conditioning
 floor ~6e14× stronger than the file's 1e-35 molec/cm³ (= 1.66e-53 mol/m³) — numerically
 negligible for any real [nume]/[den]; the value is kept unchanged. ε is materialized as a
@@ -243,7 +259,8 @@ end
 
 ChemMechSim.needs_T(::Union{WrfKeff2,WrfVbsYield,WrfPhotolysis}) = false
 ChemMechSim.needs_T(::Union{WrfTroeFc,WrfChemAct,WrfDransfield,WrfEP2,WrfEP3,WrfPeroxy,WrfKeff,
-                            WrfUsr9H2O,WrfHo2Ho2H2O,WrfK46,SigmoidBranching}) = true
+                            WrfUsr9H2O,WrfHo2Ho2H2O,WrfK46,SigmoidBranching,
+                            TunnelingArrhenius}) = true
 
 # —— numeric evaluation (validation / RCONST grids; canonical m-mol-s units) ——————
 
@@ -339,6 +356,7 @@ wrf_k(k::SigmoidBranching, T::Real) = begin
     σ = 1 / (1 + k.C * exp(k.D / T))
     k.is_complement ? k.A * exp(k.B / T) * (1 - σ) : k.A * exp(k.B / T) * σ
 end
+wrf_k(k::TunnelingArrhenius, T::Real) = k.A * T^k.b * exp(-k.Ea / T) * exp(k.C / T^3)
 
 # —— symbolic lowering (extensions of ChemMechSim.symbolic_rate) ——————————————————
 
@@ -505,6 +523,14 @@ _sigmoid_body(A, B, C, D, comp, T) = begin
     σ = 1 / (1 + C * exp(D / T))
     comp ? A * exp(B / T) * (1 - σ) : A * exp(B / T) * σ
 end
+
+# TunnelingArrhenius rides the generic paramspec protocol: b/Ea/C stay PLAIN
+# (no K³ role exists for C, and the box driver lowers with checks=false like
+# every large atmospheric mechanism).
+ChemMechSim.paramspec(kin::TunnelingArrhenius) =
+    (afactor(:A, "", 0.0), plain(:b), plain(:Ea), plain(:C))
+ChemMechSim.body(kin::TunnelingArrhenius) = _tunneling_body
+_tunneling_body(A, b, Ea, C, T) = A * T^b * exp(-Ea / T) * exp(C / T^3)
 
 # —— one same-signature override: species-name regex gains `_` ———————————————————
 # WRF species like O1D_CB4. Julia replaces ChemMechSim's method with a warning; late
@@ -736,6 +762,12 @@ function wrf_rate_handlers()
         SigmoidBranching(convert_afactor(Float64(rxn["A"]), ctx, ord),
                          Float64(rxn["B"]), Float64(rxn["C"]), Float64(rxn["D"]),
                          Bool(get(rxn, "is_complement", false)))
+    end
+
+    D["tunneling-arrhenius"] = function (rxn, reactants, name_to_id, ctx)
+        ord = sum(values(reactants))
+        TunnelingArrhenius(convert_afactor(Float64(rxn["A"]), ctx, ord),
+                           Float64(rxn["b"]), Float64(rxn["Ea"]), Float64(rxn["C"]))
     end
 
     # Built-in parser overrides: default-efficiency support (catalytic three-body).
