@@ -73,7 +73,7 @@ FAMILIES = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 # The 31st trace: MCM v3.3.1 isoprene hosted on the same TUV-x photolysis
-# table as the WRF drivers — a solid black reference curve drawn above every
+# table as the WRF drivers — a dashed black reference curve drawn above every
 # family band. Resolves through the crosswalk like any member
 # (mech=mcm_isoprene_tuvx; ISOP_PARENT -> C5H8).
 MCM_MECH = "mcm_isoprene_tuvx"
@@ -246,7 +246,9 @@ def main():
         # vertex inside the axes (out-of-range vertices fail the collision
         # auditor even where the renderer would hide them).
         mcm = species_series(panel, MCM_MECH, linear=args.linear)
-        if mcm is not None:
+        if mcm is None:
+            print(f"[warn] {panel}: MCM reference trace missing (no {MCM_MECH} run or crosswalk row)")
+        else:
             t, vals = mcm
             y0, y1 = ax.get_ylim()
             ax.plot(t, np.clip(vals, y0, y1), color="black", ls="--", lw=1.2, zorder=5)

@@ -41,9 +41,10 @@
 #   TunnelingArrhenius — MCM 1,5-H-shifts: k = A·T^b·exp(−Ea/T)·exp(C/T³) (the
 #                    exp(C/T³) quantum-tunneling correction; order-1 CGS s⁻¹)
 #
-# All Arrhenius bodies use the T_ref-normalized dimensionless form
-# A·(T/T_ref)^b·exp(−θ/T) with b a PLAIN Float64 (Symbolics has no Num^Symbol), the
-# same rounding rationale as ChemMechSim's built-in falloff lowering. Numeric
+# All Arrhenius bodies except TunnelingArrhenius use the T_ref-normalized
+# dimensionless form A·(T/T_ref)^b·exp(−θ/T) with b a PLAIN Float64 (Symbolics
+# has no Num^Symbol), the same rounding rationale as ChemMechSim's built-in
+# falloff lowering; TunnelingArrhenius keeps MCM's raw T^b (no T_ref). Numeric
 # counterparts `wrf_k(...)` are the single-definition formulas for tests and
 # RCONST-grid validation against the original Fortran.
 

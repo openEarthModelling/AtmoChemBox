@@ -77,7 +77,7 @@ distinct (l, m, n) classes resolved in tiers:
 
 ```
 python scripts/mcm_tuvx_photolysis.py        # byte-reproducible (fixed order, repr floats, no timestamps)
-srun -c 8 --mem=16G julia --threads 8 --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
+srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
 ```
 
 Measured: lowering 30.4 s (peak 1.35 GiB), solve 157.8 s — Rodas5P, no fbdf
