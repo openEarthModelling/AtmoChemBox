@@ -1,0 +1,166 @@
+"""Tests for webapp.scenario + webapp.config — Scenario model, crosswalk
+concept expansion, and env-overridable app constants.
+
+All expansion tests run against the real ``julia/species_crosswalk.csv`` and
+``julia/xinit_defaults.json`` (Task 1 artifacts).  Values coming out of the
+defaults JSON are compared with ``pytest.approx`` — the artifact stores
+``.12e``-formatted floats that may sit 1 ulp from a recomputed product —
+while values the Scenario itself carries (3e-9 overrides) compare exactly.
+"""
+
+import importlib
+from pathlib import Path
+
+import pytest
+
+from webapp import config
+from webapp.scenario import (
+    SOLVERS,
+    Scenario,
+    expand_xinit,
+    load_crosswalk,
+    load_xinit_defaults,
+    mech_species,
+)
+
+CROSSWALK = load_crosswalk()
+DEFAULTS = load_xinit_defaults()
+
+
+# ---------------------------------------------------------------- Scenario
+
+
+def test_scenario_roundtrip():
+    scenario = Scenario(
+        xinit_concepts={"ISOP_PARENT": 3e-9, "NO": 0.6e-9},
+        xinit_overrides={"cbm4": {"ISOP": 3e-9}},
+    )
+    assert Scenario.from_dict(scenario.to_dict()) == scenario
+    assert Scenario.from_dict(Scenario().to_dict()) == Scenario()
+
+
+def test_from_dict_ignores_extra_keys_and_copies_nested():
+    source = Scenario(xinit_overrides={"cbm4": {"ISOP": 3e-9}})
+    d = source.to_dict()
+    d["mech"] = "cbm4"  # run configs persist scenario + mech together
+    rebuilt = Scenario.from_dict(d)
+    assert rebuilt == source
+    rebuilt.xinit_overrides["cbm4"]["ISOP"] = 1.0
+    assert source.xinit_overrides["cbm4"]["ISOP"] == 3e-9
+
+
+def test_validate_bounds():
+    invalid = [
+        dict(days=0.0),
+        dict(days=31.0),
+        dict(temperature_k=500.0),
+        dict(j_scale=-1.0),
+        dict(j_scale=4.0),
+        dict(solver="rk4"),
+        dict(photolysis_mode="wet"),
+        dict(xinit_concepts={"ISOP_PARENT": -1e-9}),
+        dict(xinit_overrides={"cbm4": {"O3": -5e-9}}),
+    ]
+    for kwargs in invalid:
+        assert Scenario(**kwargs).validate(), kwargs
+    assert Scenario().validate() == []
+    assert set(SOLVERS) == {"rodas5p", "fbdf", "qndf", "rosenbrock23", "tsit5"}
+
+
+# ------------------------------------------------------------- expand_xinit
+
+
+def test_expand_xinit_concept_over_default():
+    scenario = Scenario(xinit_concepts={"ISOP_PARENT": 3e-9})
+    species = mech_species(config.MECH_DIR / "racm.yaml")
+    xinit, warnings = expand_xinit(scenario, "racm", CROSSWALK, species, DEFAULTS)
+    assert xinit["ISO"] == 3e-9  # crosswalk maps racm ISOP_PARENT -> ISO
+    assert warnings == []
+    assert xinit["O3"] == pytest.approx(DEFAULTS["racm"]["O3"])
+    assert xinit["NO"] == pytest.approx(0.5e-9)
+
+
+def test_expand_xinit_warns_unmapped_concept_and_override():
+    crosswalk = {concept: dict(mechs) for concept, mechs in CROSSWALK.items()}
+    del crosswalk["ISOP_PARENT"]["mozcart"]  # simulate a mech with no mapping row
+
+    scenario = Scenario(xinit_concepts={"ISOP_PARENT": 3e-9})
+    species = mech_species(config.MECH_DIR / "mozcart.yaml")
+    xinit, warnings = expand_xinit(scenario, "mozcart", crosswalk, species, DEFAULTS)
+    assert any("mozcart" in w for w in warnings)
+    assert xinit == DEFAULTS["mozcart"]  # concept skipped, defaults intact
+
+    scenario = Scenario(xinit_overrides={"cbm4": {"NOSUCH": 1e-9, "O3": 5e-9}})
+    species = mech_species(config.MECH_DIR / "cbm4.yaml")
+    xinit, warnings = expand_xinit(scenario, "cbm4", CROSSWALK, species, DEFAULTS)
+    assert any("NOSUCH" in w for w in warnings)
+    assert "NOSUCH" not in xinit
+    assert xinit["O3"] == 5e-9  # sibling override for a real species applies
+
+
+def test_expand_xinit_override_for_other_mechs_is_ignored():
+    scenario = Scenario(xinit_overrides={"cbm4": {"O3": 5e-9}})
+    species = mech_species(config.MECH_DIR / "racm.yaml")
+    xinit, warnings = expand_xinit(scenario, "racm", CROSSWALK, species, DEFAULTS)
+    assert warnings == []
+    assert xinit == DEFAULTS["racm"]
+
+
+# ------------------------------------------------------------ mech_species
+
+
+def test_mech_species_no_is_a_string():
+    names = mech_species(config.MECH_DIR / "cbm4.yaml")
+    assert "NO" in names and "NO2" in names
+    assert all(isinstance(n, str) for n in names)
+    assert not any(isinstance(n, bool) for n in names)
+    cb05 = mech_species(config.MECH_DIR / "cb05_sorg_aq.yaml")
+    assert "no" in cb05 and "no2" in cb05
+    assert any(name.islower() for name in cb05)
+
+
+# ------------------------------------------------------------------ config
+
+
+def _reload_config():
+    return importlib.reload(config)
+
+
+def test_config_defaults():
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            for var in ("MECHBOX_POOL", "MECHBOX_LRU", "MECHBOX_WORKER_CMD", "CMS_PROJECT"):
+                mp.delenv(var, raising=False)
+            cfg = _reload_config()
+            assert cfg.REPO_ROOT == Path(__file__).resolve().parents[1]
+            assert cfg.MECH_DIR.is_dir()
+            assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 32
+            assert cfg.CROSSWALK_CSV.is_file()
+            assert cfg.XINIT_DEFAULTS_JSON.is_file()
+            assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"
+            assert cfg.RUNS_DIR == cfg.REPO_ROOT / "webapp" / "runs"
+            expected_project = Path("~/Project/20260529_ChemSim/ChemMechSim.jl").expanduser()
+            assert cfg.WORKER_CMD == ["julia", f"--project={expected_project}"]
+            assert cfg.POOL_SIZE == 2
+            assert cfg.LRU_CAP == 8
+            assert cfg.POLL_SECONDS == 2.0
+    finally:
+        _reload_config()
+
+
+def test_config_env_overrides():
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("MECHBOX_POOL", "5")
+            mp.setenv("MECHBOX_LRU", "11")
+            mp.setenv("MECHBOX_WORKER_CMD", "julia --project=/tmp/other-cms")
+            cfg = _reload_config()
+            assert cfg.POOL_SIZE == 5
+            assert cfg.LRU_CAP == 11
+            assert cfg.WORKER_CMD == ["julia", "--project=/tmp/other-cms"]
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("CMS_PROJECT", "/tmp/cms-from-env")
+            cfg = _reload_config()
+            assert cfg.WORKER_CMD == ["julia", "--project=/tmp/cms-from-env"]
+    finally:
+        _reload_config()
