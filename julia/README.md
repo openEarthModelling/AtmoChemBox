@@ -91,7 +91,9 @@ mechanism; the 170/24/114 coverage above recomputes from it).
 Figures (each ships its `--linear` companion):
 
 - fig ①: `python scripts/plot_wrf_box_diurnal_species.py` — MCM as the 31st
-  reference trace (dashed black) over the 30 family-coloured mechanisms.
+  reference trace (dashed black) over the 30 family-coloured mechanisms;
+  since the GEOS-Chem freeze the same figure also carries the 32nd
+  dash-dot reference (see the next section).
 - fig ②: `python scripts/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
   against the MCM reference + `julia/output/figure_mcm_vs_wrf_bias.csv`
   (30 mechanisms × 15 concepts = 450 rows; 24 blanks where the crosswalk has
@@ -104,6 +106,55 @@ fitted on Pj_gly, the radical-channel proxy; the mixed ×22 nitrate/ROOH class
 is MCM's own (l,m,n) granularity — 22 distinct reactions share one l,m,n —
 not a converter artifact; the NO3 anchors follow the TUV-x channel labels,
 Pj_no3o = NO2 + O(3P) and Pj_no3o2 = NO + O2 (corrected during review).
+
+## GEOS-Chem fullchem hosted on the TUV-x table
+
+GEOS-Chem v14.5.0 fullchem gas-phase (357 species / 965 reactions) as the
+32nd mechanism — the operational-scale reference next to MCM's near-explicit
+one. Source: `examples/geoschem_fullchem/fullchem_gas.kpp` (gas-only
+extract), converted through the standard pipeline in the **chemmechsim
+engine dialect** (`--engine chemmechsim`: species-on-both-sides rows stay
+verbatim — ChemMechSim's rate law runs over reactant coefficients and its
+ODE over net products-minus-reactants, so GEOS-Chem's fractional-recycle
+rows `ICNOO + NO => 0.67 ICNOO + ...` keep their net stoichiometry exactly).
+All 177 `PHOTOL(N)` rows are hosted as `wrf-photolysis` rows drawing from
+the 168-channel geoschem TUV-x table (mapping tiers over
+`geoschem_tuvx_mapping.GC_TUVX_MAP`, reference CLOUD_J v2025-01
+`FJX_j2j.dat`) — same driver, same urban scenario, same 40N/0E solar
+geometry as the thirty WRF runs.
+
+```
+python scripts/geoschem_tuvx_photolysis.py     # byte-reproducible freeze
+srun -c 4 --mem=8G julia --project=<ChemMechSim> julia/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
+python scripts/audit_geoschem_n_ledger.py      # nitrogen-conservation gate
+```
+
+Measured: 4-day diurnal box 93.5 s. The N ledger gates the closed box at
+±5 ppb-N absolute (GEOS-Chem's own L* diagnostic trackers double-count ~1
+ppb-N by design; the measured drift is +0.95 ppb-N, 96% of it LISOPNO3 —
+PASS). Species names resolve through the crosswalk with GEOS-Chem's naming
+pinned in `GC_TUVX_ROWS`: formaldehyde `CH2O`, HONO `HNO2`, methanol `MOH`;
+the gas-only extract carries no NH3.
+
+Figures (each ships its `--linear` companion):
+
+- fig ①: `python scripts/plot_wrf_box_diurnal_species.py` — GEOS-Chem as
+  the dash-dot black reference (MCM stays dashed) over the 30
+  family-coloured mechanisms.
+- fig ②: `python scripts/plot_gc_vs_wrf.py` — per-concept daylight ratio
+  grid against the GEOS-Chem reference +
+  `julia/output/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
+  crosswalk blanks). Headline daylight means: CO 0.99–1.11 (tightest),
+  O3 0.58–1.18, OH 0.40–0.98 (all at-or-below GC), ISOP 1.9–6.5 — the WRF
+  lumps keep isoprene much longer than GC's near-explicit oxidation.
+
+Honest caveats: the photolysis mapping is tiered (anchor / j2j-scaled /
+curated-proxy), so individual J values carry tier-dependent residuals — the
+mapping audit CSV pins each row's channel, scale and method; heterogeneous
+chemistry is out of scope for this freeze (the full mechanism has 113
+heterogeneous/aqueous rows that the gas-only extract drops); the box runs
+the identical WRF urban initial-condition set, which is not a
+GEOS-Chem-standard scenario.
 
 ## Batch8 semantics (AIR dereference, ids, kinetic mode)
 
@@ -123,6 +174,17 @@ generation:
   `--no-species-thermo` flag: the box runs fixed T/P kinetics (T is a
   parameter, no EOS, no entropies) — mechanism comparison never needed the
   thermo anyway.
+
+2026-10-29 re-freeze (fourth change): all thirty regenerated with
+`--engine chemmechsim` — the writer's catalyst→three-body workaround is
+bypassed entirely, so every species-on-both-sides row (218 asymmetric
+recycle + 252 true catalysts) stays verbatim. The Batch7/8 freeze's
+conversions of the 218 asymmetric rows corrupted net stoichiometry (rate
+kept its dependence via the efficiency carrier, the missing 0.33- fractional
+sink did not) — boxes moved by up to 98% (NO radm2), 45% (HO2 saprc99),
+15% (O3 saprc99); the equivalence audit vs cantera-dialect regens confirmed
+the dialect switch itself is a numerical no-op (18/25 bit-identical, rest
+≤0.0027%).
 
 `species_crosswalk.csv` (concept,mech,species) is the single analysis-side
 alias table: it maps cross-mechanism concepts (OH, HCHO, the isoprene PARENT
