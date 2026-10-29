@@ -62,6 +62,13 @@ def die_mid_run(worker, cmd):
     worker.alive = False
 
 
+def done_then_die(worker, cmd):
+    """Killed in the window after writing ``done``: the event is queued,
+    the process is gone — the queued terminal must still win."""
+    complete_run(worker, cmd)
+    worker.alive = False
+
+
 class FakeWorker:
     """The WorkerProc surface, scripted: one behavior consumed per send."""
 
@@ -359,6 +366,27 @@ def test_worker_death_mid_run_marks_failed_and_respawns(tmp_path):
     poll_until(mgr, lambda: mgr.runs[-1].status == "done")
     assert (tmp_path / ids2[0] / "box_states.csv").exists()
     assert len(factory.workers) == 2  # reuse, not another spawn
+
+
+def test_worker_death_after_done_honors_queued_terminal(tmp_path):
+    """Review round 1: a worker that dies after writing ``done`` has the
+    terminal event still queued on the pipe — the run must end ``done``,
+    not ``failed``, and the dead worker is respawned regardless."""
+    factory = Factory(lambda: FakeWorker(default_behavior=done_then_die))
+    mgr = RunManager(tmp_path, factory, pool_size=1)
+    ids = mgr.launch_batch(Scenario(), ["cbm4"])
+
+    mgr.poll()  # dispatch, then collect on a dead worker with a queued done
+
+    rec = mgr.runs[0]
+    assert rec.status == "done"
+    assert rec.error is None
+    assert (tmp_path / ids[0] / "box_states.csv").exists()
+    assert status_on_disk(tmp_path, ids[0])["status"] == "done"
+    assert mgr.progress[ids[0]] == pytest.approx(1.0)
+    assert len(factory.workers) == 2  # dead worker still replaced
+    assert factory.workers[0].alive is False
+    assert factory.workers[1].alive is True
 
 
 # --------------------------------------------------------- clone config

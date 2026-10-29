@@ -16,11 +16,13 @@ Owns the run registry, the worker pool, and everything on disk under
 ``poll()`` is the single drive loop (the Panel app schedules it every
 ``POLL_SECONDS``): it dispatches queued runs onto idle workers, then drains
 each busy worker's events.  Worker death is detected explicitly — a busy
-worker whose ``alive`` is False with no terminal event is a failed run
-("worker died") and the slot is respawned, because ``read_event`` has no
-death sentinel (Task 3 handoff).  Cancellation of a running run kills the
-worker and respawns a replacement; an ``error`` event keeps the worker (the
-Julia loop continues reading after a run-level error).
+worker whose ``alive`` is False is drained one last time (``read_event``
+has no death sentinel, but events written before death remain readable),
+and only a run with no terminal event is a failed run ("worker died"); the
+dead worker's slot is respawned either way (Task 3 handoff).  Cancellation
+of a running run kills the worker and respawns a replacement; an ``error``
+event keeps the worker (the Julia loop continues reading after a run-level
+error).
 """
 
 from __future__ import annotations
@@ -254,15 +256,9 @@ class RunManager(param.Parameterized):
                     slot.proc = None  # recreated lazily at the next dispatch
                 continue
             proc = slot.proc
-            if not proc.alive:
-                # died mid-run with no terminal event (ruling 2) — also the
-                # post-cancel() state, where the run is already terminal
-                rec = self._by_id.get(slot.run_id)
-                if rec is not None and rec.status == "running":
-                    self._transition(rec, "failed", "worker died")
-                slot.run_id = None
-                self._kill_slot_worker(slot)  # cleanup + immediate respawn
-                continue
+            # Drain queued events first — also for a dead worker: events it
+            # wrote before dying remain readable (read_event has no death
+            # sentinel), so a queued terminal event wins over "worker died".
             while True:
                 ev = proc.read_event(timeout=0.05)
                 if ev is None:
@@ -270,6 +266,17 @@ class RunManager(param.Parameterized):
                 self._handle_event(slot, ev)
                 if slot.run_id is None:  # terminal event ended the run
                     break
+            if proc.alive:
+                continue
+            # Dead worker (ruling 2): only a run with no terminal event —
+            # none was queued — fails.  This is also the post-cancel()
+            # state, where the run is already terminal.
+            if slot.run_id is not None:
+                rec = self._by_id.get(slot.run_id)
+                if rec is not None and rec.status == "running":
+                    self._transition(rec, "failed", "worker died")
+                slot.run_id = None
+            self._kill_slot_worker(slot)  # cleanup + immediate respawn
 
     def _handle_event(self, slot: _Slot, ev) -> None:
         rec = self._by_id.get(slot.run_id or "")
