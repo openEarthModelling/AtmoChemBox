@@ -98,13 +98,20 @@ class CanteraYamlWriter:
     - Structuring for readability (Flow style vs Block style).
     """
 
-    def __init__(self, mechanism_name="gas", emit_species_thermo=True):
+    def __init__(self, mechanism_name="gas", emit_species_thermo=True,
+                 convert_catalysts=True):
         self.mechanism_name = mechanism_name
         # Batch8: per-species constant-cp thermo blocks are dead weight for
         # kinetics-only consumers; `--no-species-thermo` omits them. The phase
         # `thermo: ideal-gas` line and per-species `composition` stay in both
         # modes — loaders (ChemMechSim) require both.
         self.emit_species_thermo = emit_species_thermo
+        # Engine dialect (`--engine`): cantera=True converts true catalysts to
+        # three-body M rows (Cantera 3.0 both-sides loading quirk); chemmechsim
+        # (False) keeps every equation verbatim — ChemMechSim's parser/rate law
+        # handle species on both sides natively. The symmetry guard inside the
+        # conversion (recycle rows never convert) applies in both modes.
+        self.convert_catalysts = convert_catalysts
         self.yaml = ruamel.yaml.YAML()
         # Set indentation: mapping (keys) 2 spaces, sequences (lists) 4 spaces
         self.yaml.indent(mapping=2, sequence=4, offset=2)
@@ -224,8 +231,9 @@ class CanteraYamlWriter:
             rate_info = r['rate-constant']
             r_type_check = rate_info.get('type', 'arrhenius')
             
-            # Detect catalytic pattern only for simple Arrhenius reactions
-            if r_type_check == 'arrhenius':
+            # Detect catalytic pattern only for simple Arrhenius reactions,
+            # and only in the cantera engine dialect
+            if self.convert_catalysts and r_type_check == 'arrhenius':
                 lhs, rhs = original_equation.split('=>')
 
                 reacs = parse_side(lhs)
@@ -235,8 +243,19 @@ class CanteraYamlWriter:
                 # sides. KPP net-consumption rows put species on the product
                 # side with negative coefficients (`A => B - 0.11 PAR`); those
                 # are net consumption and must never trigger this conversion.
+                # It must also appear with the SAME coefficient on both sides:
+                # the conversion below deletes the species wholesale, which
+                # preserves net stoichiometry only for a true catalyst.
+                # Recycle rows (`ICNOO + NO = 0.67 ICNOO + ... NO2 + ...`,
+                # `MP + OH = 0.3 OH + 0.7 MO2 + ...`) regenerate the species
+                # fractionally — deleting it would create/destroy atoms
+                # (0.33 N per ICNOO event) and radical budget. Those keep the
+                # species on both sides of the emitted equation, which both
+                # Cantera and ChemMechSim parse natively.
                 common = {nm for nm, c in reacs.items() if c > 0} & \
                     {nm for nm, c in prods.items() if c > 0}
+                common = {nm for nm in common
+                          if abs(reacs[nm] - prods[nm]) < 1e-12}
                 
                 if common:
                     # Two-catalyst VBS rows (mozart_mosaic `{S021} OH + TOLUENE

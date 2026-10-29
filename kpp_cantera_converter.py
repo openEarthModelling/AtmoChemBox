@@ -143,6 +143,12 @@ def main():
                            help="Skip species composition parsing (keeps empty compositions).")
     conv_group.add_argument("--no-species-thermo", action="store_false", dest="emit_species_thermo",
                            help="Omit per-species constant-cp thermo blocks from the output YAML (default: emit).")
+    conv_group.add_argument("--engine", choices=["cantera", "chemmechsim"], default=None,
+                           help=("Target-engine dialect for species-on-both-sides rows. "
+                                 "cantera (default): convert TRUE catalysts (equal coefficients "
+                                 "both sides) to three-body M rows; recycle rows keep the full "
+                                 "equation in every mode. chemmechsim: no conversion at all — "
+                                 "ChemMechSim parses species on both sides natively."))
 
     # Group: Debugging & Intermediate Outputs
     debug_group = parser.add_argument_group("Debugging & Outputs")
@@ -254,7 +260,8 @@ def main():
         # --- Step 4: Writing YAML ---
         with console.status("[bold green]Generating Cantera YAML...", spinner="dots"):
             yaml_writer = CanteraYamlWriter(
-                emit_species_thermo=config.get('emit_species_thermo', True)
+                emit_species_thermo=config.get('emit_species_thermo', True),
+                convert_catalysts=config.get('engine', 'cantera') != 'chemmechsim'
             )
             units_config = {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
             yaml_string = yaml_writer.to_yaml(cantera_dict, units=units_config)

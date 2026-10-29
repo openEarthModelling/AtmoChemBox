@@ -15,6 +15,16 @@ DEFAULT_CONFIG = {
     "convert_units": False,
     "parse_compositions": False,  # Parse species compositions from KPP (default: False for MCM compatibility)
     "emit_species_thermo": True,  # Emit per-species constant-cp thermo blocks (--no-species-thermo strips them)
+    # Target-engine dialect for species-on-both-sides rows:
+    #   "cantera"      — convert TRUE catalysts (equal coefficients both sides) to
+    #                    three-body M rows with a single-species efficiency (legacy
+    #                    Cantera 3.0 loading quirk protection). Recycle rows (unequal
+    #                    coefficients) always keep the full equation — deleting a
+    #                    partially-regenerated species breaks element conservation.
+    #   "chemmechsim"  — no conversion at all: ChemMechSim parses species on both
+    #                    sides natively (rate over reactant-side coefficients, ODE via
+    #                    net products-minus-reactants).
+    "engine": "cantera",
 
     # Debugging & Outputs
     "debug": False,      # Corresponds to --debug
@@ -50,6 +60,7 @@ def load_yaml_config(config_path):
     conv = data.get('conversion', {})
     if 'convert_units' in conv: flat_config['convert_units'] = bool(conv['convert_units'])
     if 'emit_species_thermo' in conv: flat_config['emit_species_thermo'] = bool(conv['emit_species_thermo'])
+    if 'engine' in conv: flat_config['engine'] = str(conv['engine'])
     
     # 3. Debugging & Outputs Group
     debug_cfg = data.get('debugging', {})
