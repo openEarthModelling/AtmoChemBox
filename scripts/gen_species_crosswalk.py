@@ -47,7 +47,7 @@ CONCEPTS = [
     ("SO2",   ["SO2"]),
     ("NH3",   ["NH3"]),
     ("HCOOH", ["HCOOH", "ORA1"]),          # RACM formic acid
-    ("CH3OH", ["CH3OH", "MEOH"]),
+    ("CH3OH", ["CH3OH", "MEOH", "MOH"]),   # GEOS-Chem fullchem methanol is MOH
     ("C2H6",  ["C2H6"]),
     ("DMS",   ["DMS"]),
 ]
