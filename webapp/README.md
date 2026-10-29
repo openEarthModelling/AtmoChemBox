@@ -50,6 +50,21 @@ panel serve webapp/app.py --show
 
 The JSONL worker protocol rides srun's stdio pipes unchanged.
 
+## Limitations
+
+- **Cold start looks like a stall.** A fresh worker takes 1–3 min to reach
+  `ready` and the first lowering of each mechanism adds tens of seconds;
+  during that window the drawer shows the run as "running 0%" — it is
+  working, not hung.
+- **The theme toggle reloads the session.** It is Panel's native header
+  switch, so sidebar selections, cards, and species picks reset to their
+  defaults.
+- **Two themed sessions share one palette.** The card palette is a
+  module-global swap, so a dark and a light session open at the same time
+  both render with the last-built palette.
+- **ppb conversion uses each run's own temperature** (ideal gas at 101325 Pa)
+  — runs at different temperatures convert with their own air concentration.
+
 ## Tests
 
 - Default loop (excludes the multi-minute real-Julia tests, per `pytest.ini`):

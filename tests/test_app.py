@@ -202,7 +202,9 @@ def test_health_chip_reads_pool_and_cache_info(app):
     assert "2.8" in chip and "GiB" in chip  # 1.45 + 1.31, summed across slots
     assert "cache" in chip
     # lowered pair is same-scope: busiest worker's slot vs the per-worker cap
-    assert "1/8 lowered" in chip
+    # (the cap follows the sizing chain env > sizing.json > literal — pin it
+    # dynamically, not to the {2, 8} fallback literal)
+    assert f"1/{config.LRU_CAP} lowered" in chip
 
 
 def test_health_chip_lowered_pair_is_same_scope(app):
@@ -310,6 +312,21 @@ def test_launch_blocked_on_invalid_scenario_or_empty_selection(tmp_path):
     assert "days" in ctl.flash_pane.object
 
 
+def test_launch_with_cleared_days_widget_flashes_not_crashes(tmp_path):
+    """A cleared FloatInput (value None) must reach Scenario.validate() —
+    flash message, no exception — not die on float(None) in the callback."""
+    from webapp.app import build_app
+
+    fake = FakeRunMgr(tmp_path / "runs")
+    ctl = build_app(fake).mechbox
+
+    ctl.set_selected_mechs(["cbm4"])
+    ctl.days.value = None  # cleared widget
+    ctl.launch_btn.clicks += 1
+    assert fake.launched == []
+    assert "days" in ctl.flash_pane.object  # the range check rejected it
+
+
 def test_mechanism_search_filters_family_groups(app):
     tmpl, ctl, fake = app
     ctl.set_selected_mechs(["cbm4", "racm"])
@@ -368,6 +385,56 @@ def test_card_pickers_list_done_runs_and_pickable_species(app):
     pick_values = list(cui.picks_pick.options)  # plain species/concept names
     assert "O3" in pick_values  # from the run's own CSV columns
     assert "ISOP_PARENT" in pick_values  # crosswalk concepts are pickable
+
+
+def test_card_ppb_converts_at_each_runs_temperature(tmp_path):
+    """The card-wired c_air_fn resolves each run's temperature_k from its
+    persisted config.json (ideal gas at 101325 Pa), falling back to 298.15 K
+    when the config is missing, unreadable, or temperature-less."""
+    from webapp.app import build_app
+
+    def _c_air(t):
+        return 101325.0 / (8.314462618 * t)
+
+    fake = FakeRunMgr(tmp_path / "runs")
+    # run 001: a persisted config carrying a distinctive 310 K
+    write_run_csv(fake.runs_dir, "r2026-10-30.001", "cbm4")
+    cfg = Path(fake.runs_dir) / "r2026-10-30.001" / "config.json"
+    payload = json.loads(cfg.read_text(encoding="utf-8"))
+    payload["scenario"]["temperature_k"] = 310.0
+    cfg.write_text(json.dumps(payload), encoding="utf-8")
+    # run 002: a config whose scenario lacks temperature_k entirely
+    run_dir = Path(fake.runs_dir) / "r2026-10-30.002"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "config.json").write_text(json.dumps({"mech": "racm", "scenario": {}}))
+    fake.runs = [
+        RunRecord(
+            "r2026-10-30.001", "cbm4", "done",
+            csv_relpath="r2026-10-30.001/box_states.csv",
+            config_relpath="r2026-10-30.001/config.json",
+        ),
+        RunRecord(
+            "r2026-10-30.002", "racm", "done",
+            csv_relpath="r2026-10-30.002/box_states.csv",
+            config_relpath="r2026-10-30.002/config.json",
+        ),
+    ]
+    ctl = build_app(fake).mechbox
+
+    assert ctl.c_air_fn("r2026-10-30.001") == pytest.approx(_c_air(310.0))
+    # temperature-less config, config-less run (003), unknown run -> 298.15 K
+    assert ctl.c_air_fn("r2026-10-30.002") == pytest.approx(_c_air(298.15))
+    fake.runs = fake.runs + [
+        RunRecord("r2026-10-30.003", "crimech", "done",
+                  config_relpath="r2026-10-30.003/config.json")
+    ]
+    assert ctl.c_air_fn("r2026-10-30.003") == pytest.approx(_c_air(298.15))
+    assert ctl.c_air_fn("r1999-01-01.999") == pytest.approx(_c_air(298.15))
+
+    # the wiring reaches the cards the app builds (bound methods compare
+    # by func + instance, not identity)
+    cui = ctl.add_card()
+    assert cui.card.c_air_fn == ctl.c_air_fn
 
 
 # ------------------------------------------------------------- runs drawer
@@ -451,11 +518,13 @@ def test_cache_info_mirrors_lowered_events_and_lru_eviction(tmp_path):
     from test_runmgr import Factory, FakeWorker, poll_until
     from webapp.runmgr import RunManager
 
-    mechs = [
+    # enough names for the sizing chain's largest cap (fallback literal 8)
+    all_mechs = [
         "cbm4", "racm", "crimech", "cbmz_bb", "saprc99", "mozart",
         "radm2", "racmsorg", "cb05_sorg_aq",
     ]
-    rss = {m: 1.0 + 0.1 * i for i, m in enumerate(mechs)}
+    rss = {m: 1.0 + 0.1 * i for i, m in enumerate(all_mechs)}
+    mechs = all_mechs[: config.LRU_CAP + 1]  # cap+1 lowered -> oldest evicted
     factory = Factory(lambda: FakeWorker(default_behavior=_lowering_worker(rss)))
     mgr = RunManager(tmp_path, factory, pool_size=1)
     mgr.launch_batch(Scenario(), mechs)
@@ -464,7 +533,7 @@ def test_cache_info_mirrors_lowered_events_and_lru_eviction(tmp_path):
     info = mgr.cache_info()
     assert len(info) == 1  # one pool slot
     slot = info[0]
-    assert slot == {m: rss[m] for m in mechs[1:]}  # 9 lowered, cap 8 -> oldest evicted
+    assert slot == {m: rss[m] for m in mechs[1:]}  # newest cap kept
     assert mechs[0] not in slot and mechs[-1] in slot
 
 
@@ -492,19 +561,18 @@ def test_cache_info_keeps_peak_and_refreshes_recency_on_hit(tmp_path):
 
     factory = Factory(lambda: FakeWorker(default_behavior=behavior))
     mgr = RunManager(tmp_path, factory, pool_size=1)
-    # touch order: cbm4, racm, cbm4(HIT — recency refreshed), then 7 fresh
-    # mechanisms -> 9 distinct touched, cap 8 -> racm (oldest-touched) evicted
-    seq = [
-        "cbm4", "racm", "cbm4", "crimech", "cbmz_bb", "saprc99",
-        "mozart", "radm2", "racmsorg", "cb05_sorg_aq",
-    ]
+    # touch order: cbm4, racm, cbm4(HIT — recency refreshed), then enough
+    # fresh mechanisms to exceed the cap -> racm (oldest-touched) evicted
+    fresh = ["crimech", "cbmz_bb", "saprc99", "mozart", "radm2", "racmsorg",
+             "cb05_sorg_aq"]
+    seq = ["cbm4", "racm", "cbm4"] + fresh[: config.LRU_CAP - 1]
     mgr.launch_batch(Scenario(), seq)
     poll_until(mgr, lambda: all(r.status == "done" for r in mgr.runs))
 
     slot = mgr.cache_info()[0]
     assert slot["cbm4"] == 1.4  # peak kept despite the smaller re-report
     assert "racm" not in slot  # the hit refreshed cbm4; racm stayed stale
-    assert len(slot) == 8  # cbm4 + the 7 mechs lowered after the hit
+    assert len(slot) == config.LRU_CAP  # cbm4 + the mechs lowered after the hit
 
 
 def test_cache_info_cleared_when_slot_worker_is_replaced(tmp_path):

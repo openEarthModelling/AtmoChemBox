@@ -59,6 +59,11 @@ UNIT_LABELS = {"ppb": "ppb", "molec_cm3": "molec/cm³", "mol_m3": "mol/m³"}
 #: 1 mol/m³ = 6.02214076e17 molecules/cm³ (Avogadro / 1e6).
 MOLEC_PER_CM3_PER_MOL_M3 = 6.02214076e17
 
+#: Ideal-gas constants behind the ppb conversion (matches the worker's
+#: ``C_AIR = P0/(R_GAS·T)``): standard pressure and the gas constant.
+P0_PA = 101325.0
+R_GAS = 8.314462618
+
 # Fixed reference categorical palette, validated with the dataviz skill's
 # checker in BOTH modes (adjacent-pair CVD and normal-vision floors pass;
 # light slots 3/4/5 are sub-3:1 by design — legend + hover + CSV export are
@@ -119,7 +124,7 @@ def convert(values, unit: str, c_air: float = 40.875) -> np.ndarray:
 
     Any other unit raises ``ValueError``.
 
-    ``c_air`` defaults to 40.875 mol/m³ (``P0/(R_GAS·T)`` at 298 K).
+    ``c_air`` defaults to 40.875 mol/m³ (``P0/(R_GAS·T)`` at 298.15 K).
     """
     arr = np.asarray(values, dtype=float)
     if unit == "ppb":
@@ -129,6 +134,15 @@ def convert(values, unit: str, c_air: float = 40.875) -> np.ndarray:
     if unit == "mol_m3":
         return arr
     raise ValueError(f"unknown unit {unit!r}; expected one of {UNITS}")
+
+
+def c_air_at(temperature_k: float) -> float:
+    """Air concentration (mol/m³) at :data:`P0_PA` — ideal gas.
+
+    The ``c_air`` a ppb conversion needs for a run at ``temperature_k``
+    (``convert``'s fixed default 40.875 is this at 298.15 K).
+    """
+    return P0_PA / (R_GAS * temperature_k)
 
 
 def picker_species(df: pd.DataFrame) -> list[str]:
@@ -272,6 +286,12 @@ class VisualizationCard(param.Parameterized):
     data_fn = param.Callable(
         doc="run_id -> run DataFrame (t_s,SPECIES in mol/m³)."
     )
+    c_air_fn = param.Callable(
+        default=None,
+        allow_None=True,
+        doc="run_id -> mol/m³ of air for the ppb conversion (the run's own"
+        " temperature); None keeps the fixed 298.15 K constant (40.875).",
+    )
 
     #: curve geometry per view — thin 2 px lines, wide overlay, small panes
     _GEOMETRY = {"overlay": (760, 360), "small": (340, 240)}
@@ -326,6 +346,13 @@ class VisualizationCard(param.Parameterized):
             except Exception:  # run not finished / CSV unreadable: skip it
                 continue
             columns = list(df.columns)
+            # ppb converts at THIS run's air concentration when a resolver
+            # is wired (per-run temperature, not one fixed 298.15 K)
+            c_air = (
+                self.c_air_fn(run_id)
+                if self.unit == "ppb" and self.c_air_fn is not None
+                else 40.875
+            )
             for pick in self.picks:
                 species = _resolve_pick(pick, columns, crosswalk)
                 if species is None or species == "t_s":
@@ -340,7 +367,7 @@ class VisualizationCard(param.Parameterized):
                         label=f"{run_id}: {species}",
                         t_s=df["t_s"].to_numpy(dtype=float),
                         values=convert(
-                            df[species].to_numpy(dtype=float), self.unit
+                            df[species].to_numpy(dtype=float), self.unit, c_air=c_air
                         ),
                     )
                 )

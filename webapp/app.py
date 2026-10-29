@@ -98,7 +98,6 @@ _FAMILY_PREFIXES: tuple[tuple[str, str], ...] = (
     ("cb05", "Carbon Bond"),
     ("cbm4", "Carbon Bond"),
     ("racm", "RACM / RADM2"),
-    ("racmpm", "RACM / RADM2"),
     ("radm2", "RACM / RADM2"),
     ("gocartracm", "RACM / RADM2"),
     ("cri", "CRI"),
@@ -170,19 +169,55 @@ def _fmt_elapsed(rec) -> str:
     return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
 
 
-def _fmt_summary(runmgr, rec) -> str:
-    """``4 d · 298 K · diurnal · J×1`` from the run's persisted config."""
+def _read_run_config(runmgr, rec) -> dict | None:
+    """A run's persisted ``config.json`` payload, ``None`` when unreadable."""
     try:
-        payload = json.loads(
+        return json.loads(
             (Path(runmgr.runs_dir) / rec.config_relpath).read_text(encoding="utf-8")
         )
+    except (OSError, ValueError):
+        return None
+
+
+def _run_temperature_k(runmgr, run_id) -> float | None:
+    """A run's persisted ``temperature_k``, ``None`` when unresolvable
+    (unknown run, missing/unreadable config, key absent)."""
+    rec = next((r for r in runmgr.runs if r.run_id == run_id), None)
+    if rec is None:
+        return None
+    payload = _read_run_config(runmgr, rec)
+    if payload is None:
+        return None
+    try:
+        return float(payload["scenario"]["temperature_k"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _fmt_summary(runmgr, rec) -> str:
+    """``4 d · 298 K · diurnal · J×1`` from the run's persisted config."""
+    payload = _read_run_config(runmgr, rec)
+    if payload is None:
+        return ""
+    try:
         scenario = payload["scenario"]
         return (
             f"{scenario['days']:g} d · {scenario['temperature_k']:g} K"
             f" · {scenario['photolysis_mode']} · J×{scenario['j_scale']:g}"
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except (KeyError, TypeError, ValueError):
         return ""
+
+
+def _widget_float(value, fallback: float) -> float:
+    """Widget value as float, ``fallback`` for a cleared (``None``) input.
+
+    The fallbacks callers pass are out-of-bounds on purpose, so
+    :meth:`Scenario.validate` reports them in the flash/preflight message
+    instead of ``float(None)`` killing the launch callback before any
+    message reaches the user.
+    """
+    return float(value) if value is not None else fallback
 
 
 # -------------------------------------------------------------- card frames
@@ -194,7 +229,7 @@ class _CardUI:
 
     def __init__(self, app: "_App", index: int):
         self.app = app
-        self.card = VisualizationCard(data_fn=app.data_fn)
+        self.card = VisualizationCard(data_fn=app.data_fn, c_air_fn=app.c_air_fn)
         self.title = pn.widgets.TextInput(name="Title", value=f"Card {index}", width=170)
         self.runs_pick = pn.widgets.MultiChoice(
             name="Runs",
@@ -573,10 +608,10 @@ class _App:
         for (mech, species), ppb in self._override_ppb.items():
             overrides.setdefault(mech, {})[species] = ppb * 1e-9
         return Scenario(
-            days=float(self.days.value),
-            temperature_k=float(self.temp_k.value),
+            days=_widget_float(self.days.value, 0.0),
+            temperature_k=_widget_float(self.temp_k.value, 0.0),
             photolysis_mode=self.mode_sel.value,
-            j_scale=float(self.j_scale.value),
+            j_scale=_widget_float(self.j_scale.value, -1.0),
             solver=self.solver_sel.value,
             xinit_concepts={
                 concept: ppb * 1e-9
@@ -685,6 +720,13 @@ class _App:
             if rec.run_id == run_id:
                 return read_run_csv(Path(self.runmgr.runs_dir) / rec.csv_relpath)
         raise FileNotFoundError(f"no run {run_id!r}")
+
+    def c_air_fn(self, run_id: str) -> float:
+        """run_id -> mol/m³ of air (ideal gas at P0) at the run's own
+        temperature, for the cards' ppb conversion; 298.15 K semantics when
+        the run's config.json is missing, unreadable, or lacks the key."""
+        temperature = _run_temperature_k(self.runmgr, run_id)
+        return vizcards.c_air_at(temperature if temperature is not None else 298.15)
 
     def run_options(self) -> list[tuple[str, str]]:
         """Picker options: finished runs (label shows mechanism)."""

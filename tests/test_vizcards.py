@@ -191,6 +191,12 @@ def test_card_smoke(csv_a, csv_b):
     linear_plot = hv.renderer("bokeh").get_plot(view_linear.object)
     assert type(linear_plot.state.yaxis[0]).__name__ != "LogAxis"
 
+    # ... and back to log: the rebuilt plot's y axis really is a Bokeh
+    # LogAxis (pins the log half of the toggle; the linear half is above)
+    card.log_y = True
+    log_plot = hv.renderer("bokeh").get_plot(card.panel().object)
+    assert type(log_plot.state.yaxis[0]).__name__ == "LogAxis"
+
     # toggling view switches to small multiples and rebuilds without error
     card.view = "small"
     view_small = card.panel()
@@ -199,7 +205,43 @@ def test_card_smoke(csv_a, csv_b):
     small_figs = list(small_plot.state.select({"type": bokeh_plotting.figure}))
     assert len(small_figs) == 4  # one mini panel per (run, pick) combination
 
-    # and back to overlay + log, still fine
+    # and back to overlay, still fine
     card.view = "overlay"
-    card.log_y = True
     assert isinstance(card.panel(), Viewable)
+
+
+def test_card_c_air_fn_converts_per_run_temperature(csv_a, csv_b):
+    """ppb display uses each run's own air concentration when ``c_air_fn``
+    is wired: the same mol/m³ input reads in the exact ``c_air`` ratio
+    (40.875 is 101325/(R·298.15); a 310 K run converts with its own)."""
+    dfs = {"runA": read_run_csv(csv_a), "runB": read_run_csv(csv_b)}
+    c_air_a = 101325.0 / (8.314462618 * 298.15)  # runA's temperature
+    c_air_b = 101325.0 / (8.314462618 * 310.0)  # runB's temperature
+    card = VisualizationCard(
+        run_ids=["runA", "runB"],
+        picks=["O3", "o3"],  # raw names both runs spell differently
+        unit="ppb",
+        data_fn=lambda run_id: dfs[run_id],
+        c_air_fn=lambda run_id: c_air_a if run_id == "runA" else c_air_b,
+    )
+    specs = {s.run_id: s for s in card._series()}
+    assert set(specs) == {"runA", "runB"}
+    mol_m3 = 40e-9 * 40.875  # both CSVs' t=0 value for O3/o3, mol/m³
+    assert specs["runA"].values[0] == pytest.approx(mol_m3 / c_air_a * 1e9)
+    assert specs["runB"].values[0] == pytest.approx(mol_m3 / c_air_b * 1e9)
+    # same input, ppb readings in the exact inverse c_air ratio
+    ratio = specs["runA"].values[0] / specs["runB"].values[0]
+    assert ratio == pytest.approx(c_air_b / c_air_a)
+
+
+def test_card_without_c_air_fn_keeps_298K_constant(csv_a):
+    """Default ``c_air_fn=None`` keeps the fixed 40.875 mol/m³ behavior."""
+    dfs = {"runA": read_run_csv(csv_a)}
+    card = VisualizationCard(
+        run_ids=["runA"],
+        picks=["O3"],
+        unit="ppb",
+        data_fn=lambda run_id: dfs[run_id],
+    )
+    (spec,) = card._series()
+    assert spec.values[0] == pytest.approx(40.0)  # 40e-9*40.875 at c_air 40.875

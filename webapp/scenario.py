@@ -12,6 +12,7 @@ converts them to concentrations with ``C_AIR = P0/(R_GAS·T)``.
 
 import csv
 import json
+import math
 from dataclasses import dataclass, field, fields
 
 from ruamel.yaml import YAML
@@ -89,11 +90,15 @@ class Scenario:
                 f"photolysis_mode={self.photolysis_mode!r} not one of {list(PHOTOLYSIS_MODES)}"
             )
         for concept, value in self.xinit_concepts.items():
-            if value < 0:
+            if not math.isfinite(value):
+                errors.append(f"xinit concept {concept} value {value} is not finite")
+            elif value < 0:
                 errors.append(f"xinit concept {concept} value {value} < 0")
         for mech, overrides in self.xinit_overrides.items():
             for species, value in overrides.items():
-                if value < 0:
+                if not math.isfinite(value):
+                    errors.append(f"xinit override {mech}/{species} value {value} is not finite")
+                elif value < 0:
                     errors.append(f"xinit override {mech}/{species} value {value} < 0")
         return errors
 

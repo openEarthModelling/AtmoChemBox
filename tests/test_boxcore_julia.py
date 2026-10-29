@@ -3,9 +3,13 @@
 Task 5 extracted the wrf_box.jl driver core into BoxCore (shared with Task 6's
 persistent worker).  The acceptance bar is fidelity against the frozen driver
 output: tests/julia/boxcore_fidelity.jl solves cbm4 diurnal days=0.5 through
-BoxCore alone (GeosRates superset handlers, xinit from the externalized
-julia/xinit_defaults.json — the worker path), and this test compares the CSV
-against the frozen reference.
+BoxCore alone (GeosRates superset handlers), and this test compares the CSV
+against the frozen reference.  The harness deliberately feeds the DRIVER's
+X_INIT literals, NOT julia/xinit_defaults.json — the JSON extractions sit
+<= 1 ulp off the literals and amplify far past the 1e-9 bar through the stiff
+diurnal solve (the inline note at the comparison says why); do not "fix" the
+harness to use the JSON.  The JSON path itself is covered by the
+artifact-roundtrip test in the default loop (tests/test_extract_xinit.py).
 
 The reference lives in the MAIN checkout only (julia/output/ is untracked,
 frozen committed figure data — read-only comparison is its one permitted use).

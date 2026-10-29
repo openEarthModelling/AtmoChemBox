@@ -60,11 +60,24 @@ def test_validate_bounds():
         dict(photolysis_mode="wet"),
         dict(xinit_concepts={"ISOP_PARENT": -1e-9}),
         dict(xinit_overrides={"cbm4": {"O3": -5e-9}}),
+        # non-finite xinit values (nan sneaks past ``value < 0``) must be
+        # caught here, before they reach the jsonflat wire
+        dict(xinit_concepts={"ISOP_PARENT": float("nan")}),
+        dict(xinit_concepts={"ISOP_PARENT": float("inf")}),
+        dict(xinit_overrides={"cbm4": {"O3": float("nan")}}),
+        dict(xinit_overrides={"cbm4": {"O3": float("inf")}}),
     ]
     for kwargs in invalid:
         assert Scenario(**kwargs).validate(), kwargs
     assert Scenario().validate() == []
     assert set(SOLVERS) == {"rodas5p", "fbdf", "qndf", "rosenbrock23", "tsit5"}
+
+
+def test_validate_names_the_non_finite_value():
+    errors = Scenario(xinit_concepts={"ISOP_PARENT": float("nan")}).validate()
+    assert any("ISOP_PARENT" in e and "nan" in e for e in errors)
+    errors = Scenario(xinit_overrides={"cbm4": {"O3": float("inf")}}).validate()
+    assert any("cbm4/O3" in e and "inf" in e for e in errors)
 
 
 # ------------------------------------------------------------- expand_xinit
