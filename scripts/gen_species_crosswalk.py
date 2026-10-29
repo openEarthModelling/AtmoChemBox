@@ -75,6 +75,23 @@ MCM_TUVX_ROWS = [
     ("HCOOH", "HCOOH"), ("CH3OH", "CH3OH"),
 ]
 
+# GEOS-Chem v14.5 fullchem gas-only extract, TUV-x-hosted
+# (scripts/geoschem_tuvx_photolysis.py output; NOT a WRF conversion): pinned
+# subset like MCM's. GEOS-Chem naming: formaldehyde CH2O, HONO HNO2, methanol
+# MOH. The gas-only extract has no NH3 (concept stays blank); its photolysis
+# runs on the 168-channel geoschem table, not the shared 42-channel one.
+GC_TUVX = "geoschem_fullchem_tuvx"
+# row order mirrors CONCEPTS so a regeneration is byte-identical to what the
+# generic ladder already emitted when the mechanism YAML landed
+GC_TUVX_ROWS = [
+    ("ISOP_PARENT", "ISOP"),
+    ("O3", "O3"), ("NO", "NO"), ("NO2", "NO2"), ("OH", "OH"), ("HO2", "HO2"),
+    ("H2O2", "H2O2"), ("HCHO", "CH2O"), ("PAN", "PAN"), ("CO", "CO"),
+    ("CH4", "CH4"), ("HNO3", "HNO3"), ("HONO", "HNO2"), ("NO3", "NO3"),
+    ("SO2", "SO2"), ("HCOOH", "HCOOH"), ("CH3OH", "MOH"),
+    ("C2H6", "C2H6"), ("DMS", "DMS"),
+]
+
 
 def isop_candidates(mech):
     for members, first in ISOP_FAMILIES:
@@ -92,11 +109,13 @@ def main():
     for mech in mechs:
         with open(os.path.join(MECH_DIR, f"{mech}.yaml")) as f:
             names = {n.upper(): n for n in yaml.load(f)["phases"][0]["species"]}
-        if mech == MCM_TUVX:
-            for concept, species in MCM_TUVX_ROWS:
+        pinned = {MCM_TUVX: "MCM_TUVX_ROWS", GC_TUVX: "GC_TUVX_ROWS"}.get(mech)
+        if pinned:
+            pinned_rows = MCM_TUVX_ROWS if mech == MCM_TUVX else GC_TUVX_ROWS
+            for concept, species in pinned_rows:
                 if species.upper() not in names:
-                    sys.exit(f"{MCM_TUVX} lacks pinned crosswalk species '{species}' "
-                             f"({concept}) — mechanism drifted; update MCM_TUVX_ROWS")
+                    sys.exit(f"{mech} lacks pinned crosswalk species '{species}' "
+                             f"({concept}) — mechanism drifted; update {pinned}")
                 rows.append((concept, mech, names[species.upper()]))
             continue
         concepts = [("ISOP_PARENT", isop_candidates(mech))] + CONCEPTS
