@@ -633,14 +633,12 @@ reactions:
 # 40:019: NO3 + NO2 = NO + NO2
 # Original Rate Expression: ARR2(2.5e-14, 1230.0, TEMP)
 # Expanded Rate Expression: ARR2(2.5e-14, 1230.0, T)
-  - equation: NO3 + M => NO + M
+  - equation: NO3 + NO2 => NO + NO2
     id: R040
-    note: '{40:019} [Converted to Three-Body to preserve catalyst NO2]'
+    note: '{40:019}'
     order: 2
-    type: three-body
-    efficiencies: {NO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5000e-14
       b: 0.0
       Ea: 1230.0
@@ -1000,28 +998,24 @@ reactions:
 # 68:047: OP1 + OH = 0.5 MO2 + 0.5 HCHO + 0.5 OH
 # Original Rate Expression: 1.0e-11
 # Expanded Rate Expression: 1.00000000000000e-11
-  - equation: OP1 + M => 0.5 MO2 + 0.5 HCHO + M
+  - equation: OP1 + OH => 0.5 MO2 + 0.5 HCHO + 0.5 OH
     id: R068
-    note: '{68:047} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{68:047}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # 69:048: OP2 + OH = 0.5 HC3P + 0.5 ALD + 0.5 OH
 # Original Rate Expression: 1.0e-11
 # Expanded Rate Expression: 1.00000000000000e-11
-  - equation: OP2 + M => 0.5 HC3P + 0.5 ALD + M
+  - equation: OP2 + OH => 0.5 HC3P + 0.5 ALD + 0.5 OH
     id: R069
-    note: '{69:048} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{69:048}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
@@ -1352,14 +1346,12 @@ reactions:
 # 97:079: CSL + NO3 = HNO3 + XNO2 + 0.5 CSL
 # Original Rate Expression: 2.2e-11
 # Expanded Rate Expression: 2.20000000000000e-11
-  - equation: NO3 + M => HNO3 + XNO2 + M
+  - equation: CSL + NO3 => HNO3 + XNO2 + 0.5 CSL
     id: R097
-    note: '{97:079} [Converted to Three-Body to preserve catalyst CSL]'
+    note: '{97:079}'
     order: 2
-    type: three-body
-    efficiencies: {CSL: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.2000e-11
       b: 0.0
       Ea: 0.0
@@ -1738,14 +1730,12 @@ reactions:
 # 129:111: MO2 + ACO3 = HCHO + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
 # Original Rate Expression: ARR2(9.6e-13, -220.0, TEMP)
 # Expanded Rate Expression: ARR2(9.6e-13, -220.0, T)
-  - equation: ACO3 + M => HCHO + 0.5 HO2 + 0.5 ORA2 + M
+  - equation: MO2 + ACO3 => HCHO + 0.5 HO2 + 0.5 MO2 + 0.5 ORA2
     id: R129
-    note: '{129:111} [Converted to Three-Body to preserve catalyst MO2]'
+    note: '{129:111}'
     order: 2
-    type: three-body
-    efficiencies: {MO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 9.6000e-13
       b: 0.0
       Ea: -220.0
@@ -1920,14 +1910,12 @@ reactions:
 # 144:126: ACO3 + TCO3 = MO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.05 ACO3 + 0.95 CO + 2 XO2
 # Original Rate Expression: ARR2(1.19e-12, -220.0, TEMP)
 # Expanded Rate Expression: ARR2(1.19e-12, -220.0, T)
-  - equation: TCO3 + M => MO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.95 CO + 2 XO2 + M
+  - equation: ACO3 + TCO3 => MO2 + 0.92 HO2 + 0.89 GLY + 0.11 MGLY + 0.05 ACO3 + 0.95 CO + 2 XO2
     id: R144
-    note: '{144:126} [Converted to Three-Body to preserve catalyst ACO3]'
+    note: '{144:126}'
     order: 2
-    type: three-body
-    efficiencies: {ACO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.1900e-12
       b: 0.0
       Ea: -220.0

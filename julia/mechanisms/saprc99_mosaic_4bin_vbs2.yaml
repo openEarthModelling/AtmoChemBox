@@ -395,14 +395,12 @@ reactions:
 # 14: NO2 + NO3 = NO + NO2
 # Original Rate Expression: ARR(4.50e-14,1260.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(4.5e-14, 1260.0, 0.0, T)
-  - equation: NO3 + M => NO + M
+  - equation: NO2 + NO3 => NO + NO2
     id: R014
-    note: '{14} [Converted to Three-Body to preserve catalyst NO2]'
+    note: '{14}'
     order: 2
-    type: three-body
-    efficiencies: {NO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.5000e-14
       b: 0.0
       Ea: 1260.0
@@ -939,18 +937,15 @@ reactions:
 # 57: R2O2 + HO2 = HO2 + DEN
 # Original Rate Expression: 1.0*ARR(1.90e-13,-1300.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(1.9e-13, -1300.0, 0.0, T)
-  - equation: R2O2 + M => DEN + M
+  - equation: R2O2 + HO2 => HO2 + DEN
     id: R057
-    note: '{57} [Converted to Three-Body to preserve catalyst HO2]'
+    note: '{57}'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.9000e-13
       b: 0.0
       Ea: -1300.0
-    duplicate: true
 # 58: R2O2 + NO3 = NO2 + NUME
 # Original Rate Expression: 1.0*2.30e-12
 # Expanded Rate Expression: 2.30000000000000e-12
@@ -966,44 +961,36 @@ reactions:
 # 59: R2O2 + C_O2 = C_O2 + DEN
 # Original Rate Expression: 1.0*2.00e-13
 # Expanded Rate Expression: 2.00000000000000e-13
-  - equation: R2O2 + M => DEN + M
+  - equation: R2O2 + C_O2 => C_O2 + DEN
     id: R059
-    note: '{59} [Converted to Three-Body to preserve catalyst C_O2]'
+    note: '{59}'
     order: 2
-    type: three-body
-    efficiencies: {C_O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.0000e-13
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 60: R2O2 + RO2_R = RO2_R + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
-  - equation: R2O2 + M => DEN + M
+  - equation: R2O2 + RO2_R => RO2_R + DEN
     id: R060
-    note: '{60} [Converted to Three-Body to preserve catalyst RO2_R]'
+    note: '{60}'
     order: 2
-    type: three-body
-    efficiencies: {RO2_R: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.5000e-14
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 61: 2 R2O2 = 2 R2O2 + DEN
 # Original Rate Expression: 0.0
 # Expanded Rate Expression: 0.0
-  - equation: M => DEN + M
+  - equation: 2 R2O2 => 2 R2O2 + DEN
     id: R061
-    note: '{61} [Converted to Three-Body to preserve catalyst R2O2]'
+    note: '{61}'
     order: 2
-    type: three-body
-    efficiencies: {R2O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
@@ -1070,18 +1057,15 @@ reactions:
 # 67: RO2_N + R2O2 = RO2_N + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
-  - equation: R2O2 + M => DEN + M
+  - equation: RO2_N + R2O2 => RO2_N + DEN
     id: R067
-    note: '{67} [Converted to Three-Body to preserve catalyst RO2_N]'
+    note: '{67}'
     order: 2
-    type: three-body
-    efficiencies: {RO2_N: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.5000e-14
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 68: 2 RO2_N = MEK + HO2 + PROD2 + DEN
 # Original Rate Expression: 1.0*3.50e-14
 # Expanded Rate Expression: 3.50000000000000e-14
@@ -1189,18 +1173,15 @@ reactions:
 # 76: CCO_O2 + R2O2 = CCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
-  - equation: R2O2 + M => M
+  - equation: CCO_O2 + R2O2 => CCO_O2
     id: R076
-    note: '{76} [Converted to Three-Body to preserve catalyst CCO_O2]'
+    note: '{76}'
     order: 2
-    type: three-body
-    efficiencies: {CCO_O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 77: CCO_O2 + RO2_N = CCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
@@ -1312,18 +1293,15 @@ reactions:
 # 86: RCO_O2 + R2O2 = RCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
-  - equation: R2O2 + M => M
+  - equation: RCO_O2 + R2O2 => RCO_O2
     id: R086
-    note: '{86} [Converted to Three-Body to preserve catalyst RCO_O2]'
+    note: '{86}'
     order: 2
-    type: three-body
-    efficiencies: {RCO_O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 87: RCO_O2 + RO2_N = RCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
@@ -1447,18 +1425,15 @@ reactions:
 # 97: BZCO_O2 + R2O2 = BZCO_O2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
-  - equation: R2O2 + M => M
+  - equation: BZCO_O2 + R2O2 => BZCO_O2
     id: R097
-    note: '{97} [Converted to Three-Body to preserve catalyst BZCO_O2]'
+    note: '{97}'
     order: 2
-    type: three-body
-    efficiencies: {BZCO_O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 98: BZCO_O2 + RO2_N = RCO_OH + PROD2
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
@@ -1594,18 +1569,15 @@ reactions:
 # 109: MA_RCO3 + R2O2 = MA_RCO3
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
-  - equation: R2O2 + M => M
+  - equation: MA_RCO3 + R2O2 => MA_RCO3
     id: R109
-    note: '{109} [Converted to Three-Body to preserve catalyst MA_RCO3]'
+    note: '{109}'
     order: 2
-    type: three-body
-    efficiencies: {MA_RCO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5000e-12
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 110: MA_RCO3 + RO2_N = 2 RCO_OH
 # Original Rate Expression: 1.0*7.50e-12
 # Expanded Rate Expression: 7.50000000000000e-12
@@ -1621,14 +1593,12 @@ reactions:
 # 111: MA_RCO3 + CCO_O2 = C_O2 + HCHO + CCO_O2
 # Original Rate Expression: 1.0*ARR(2.90e-12,-500.0,0.0,TEMP)
 # Expanded Rate Expression: 1.0*ARR(2.9e-12, -500.0, 0.0, T)
-  - equation: MA_RCO3 + M => C_O2 + HCHO + M
+  - equation: MA_RCO3 + CCO_O2 => C_O2 + HCHO + CCO_O2
     id: R111
-    note: '{111} [Converted to Three-Body to preserve catalyst CCO_O2]'
+    note: '{111}'
     order: 2
-    type: three-body
-    efficiencies: {CCO_O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -500.0
@@ -1989,14 +1959,12 @@ reactions:
 # 142: COOH + OH = 0.35 HCHO + 0.35 OH + 0.65 C_O2 + PSD1
 # Original Rate Expression: ARR(2.90e-12,-190.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(2.9e-12, -190.0, 0.0, T)
-  - equation: COOH + M => 0.35 HCHO + 0.65 C_O2 + PSD1 + M
+  - equation: COOH + OH => 0.35 HCHO + 0.35 OH + 0.65 C_O2 + PSD1
     id: R142
-    note: '{142} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{142}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.9000e-12
       b: 0.0
       Ea: -190.0
@@ -2014,14 +1982,12 @@ reactions:
 # 144: ROOH + OH = RCHO + 0.34 RO2_R + 0.66 OH + PSD1
 # Original Rate Expression: 1.10e-11
 # Expanded Rate Expression: 1.10000000000000e-11
-  - equation: ROOH + M => RCHO + 0.34 RO2_R + PSD1 + M
+  - equation: ROOH + OH => RCHO + 0.34 RO2_R + 0.66 OH + PSD1
     id: R144
-    note: '{144} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{144}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.1000e-11
       b: 0.0
       Ea: 0.0
@@ -2379,14 +2345,12 @@ reactions:
 # 175: PROD2 + OH = 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + 0.329 PROD2 + PSD1
 # Original Rate Expression: 1.50e-11
 # Expanded Rate Expression: 1.50000000000000e-11
-  - equation: OH + M => 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + PSD1 + M
+  - equation: PROD2 + OH => 0.379 HO2 + 0.473 RO2_R + 0.07 RO2_N + 0.029 CCO_O2 + 0.049 RCO_O2 + 0.213 HCHO + 0.084 CCHO + 0.558 RCHO + 0.115 MEK + 0.329 PROD2 + PSD1
     id: R175
-    note: '{175} [Converted to Three-Body to preserve catalyst PROD2]'
+    note: '{175}'
     order: 2
-    type: three-body
-    efficiencies: {PROD2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.5000e-11
       b: 0.0
       Ea: 0.0
@@ -2404,14 +2368,12 @@ reactions:
 # 177: RNO3 + OH = 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + 0.31 RNO3 + PSD1
 # Original Rate Expression: 7.80e-12
 # Expanded Rate Expression: 7.80000000000000e-12
-  - equation: OH + M => 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + PSD1 + M
+  - equation: RNO3 + OH => 0.338 NO2 + 0.113 HO2 + 0.376 RO2_R + 0.173 RO2_N + 0.596 R2O2 + 0.01 HCHO + 0.439 CCHO + 0.213 RCHO + 0.006 ACET + 0.177 MEK + 0.048 PROD2 + 0.31 RNO3 + PSD1
     id: R177
-    note: '{177} [Converted to Three-Body to preserve catalyst RNO3]'
+    note: '{177}'
     order: 2
-    type: three-body
-    efficiencies: {RNO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.8000e-12
       b: 0.0
       Ea: 0.0
@@ -2727,14 +2689,12 @@ reactions:
 # 204: C2H2 + OH = 0.603 OH + 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1
 # Original Rate Expression: ARR(9.87e-12,671.0,0.0,TEMP)
 # Expanded Rate Expression: ARR(9.87e-12, 671.0, 0.0, T)
-  - equation: C2H2 + M => 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1 + M
+  - equation: C2H2 + OH => 0.603 OH + 0.297 HO2 + 0.1 RO2_R + 0.393 CO + 0.096 HCHO + 0.607 GLY + 0.297 HCOOH + PSD1
     id: R204
-    note: '{204} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{204}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 9.8700e-12
       b: 0.0
       Ea: 671.0
@@ -3174,123 +3134,99 @@ reactions:
 # 239: PCG1_B_C + OH = PCG1_B_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => PSD2 + M
+  - equation: PCG1_B_C + OH => PCG1_B_C + PSD2
     id: R239
-    note: '{239} [Converted to Three-Body to preserve catalyst PCG1_B_C]'
+    note: '{239}'
     order: 2
-    type: three-body
-    efficiencies: {PCG1_B_C: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 240: PCG1_B_O + OH = PCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
+  - equation: PCG1_B_O + OH => PCG1_B_O + OH + PSD2
     id: R240
-    note: '{240} [Converted to Three-Body to preserve catalyst PCG1_B_O]'
+    note: '{240}'
     order: 2
-    type: three-body
-    efficiencies: {PCG1_B_O: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 241: OPCG1_B_C + OH = OPCG1_B_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => PSD2 + M
+  - equation: OPCG1_B_C + OH => OPCG1_B_C + PSD2
     id: R241
-    note: '{241} [Converted to Three-Body to preserve catalyst OPCG1_B_C]'
+    note: '{241}'
     order: 2
-    type: three-body
-    efficiencies: {OPCG1_B_C: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 242: OPCG1_B_O + OH = OPCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
+  - equation: OPCG1_B_O + OH => OPCG1_B_O + OH + PSD2
     id: R242
-    note: '{242} [Converted to Three-Body to preserve catalyst OPCG1_B_O]'
+    note: '{242}'
     order: 2
-    type: three-body
-    efficiencies: {OPCG1_B_O: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 243: PCG1_F_C + OH = PCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => PSD2 + M
+  - equation: PCG1_F_C + OH => PCG1_F_C + PSD2
     id: R243
-    note: '{243} [Converted to Three-Body to preserve catalyst PCG1_F_C]'
+    note: '{243}'
     order: 2
-    type: three-body
-    efficiencies: {PCG1_F_C: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 244: PCG1_F_O + OH = PCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
+  - equation: PCG1_F_O + OH => PCG1_F_O + OH + PSD2
     id: R244
-    note: '{244} [Converted to Three-Body to preserve catalyst PCG1_F_O]'
+    note: '{244}'
     order: 2
-    type: three-body
-    efficiencies: {PCG1_F_O: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 245: OPCG1_F_C + OH = OPCG1_F_C + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => PSD2 + M
+  - equation: OPCG1_F_C + OH => OPCG1_F_C + PSD2
     id: R245
-    note: '{245} [Converted to Three-Body to preserve catalyst OPCG1_F_C]'
+    note: '{245}'
     order: 2
-    type: three-body
-    efficiencies: {OPCG1_F_C: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 246: OPCG1_F_O + OH = OPCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.0e0
 # Expanded Rate Expression: 0.0
-  - equation: OH + M => OH + PSD2 + M
+  - equation: OPCG1_F_O + OH => OPCG1_F_O + OH + PSD2
     id: R246
-    note: '{246} [Converted to Three-Body to preserve catalyst OPCG1_F_O]'
+    note: '{246}'
     order: 2
-    type: three-body
-    efficiencies: {OPCG1_F_O: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 0.0000e+00
       b: 0.0
       Ea: 0.0
-    duplicate: true
 # 247: PCG2_B_C + OH = OPCG1_B_C + 0.5 OPCG1_B_O + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
@@ -3306,14 +3242,12 @@ reactions:
 # 248: PCG2_B_O + OH = OPCG1_B_O + OH + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
-  - equation: PCG2_B_O + M => OPCG1_B_O + PSD2 + M
+  - equation: PCG2_B_O + OH => OPCG1_B_O + OH + PSD2
     id: R248
-    note: '{248} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{248}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 5.7140e-12
       b: 0.0
       Ea: 0.0
@@ -3332,14 +3266,12 @@ reactions:
 # 250: PCG2_F_O + OH = OPCG1_F_O + OH + PSD2
 # Original Rate Expression: 0.5714e-11
 # Expanded Rate Expression: 5.71400000000000e-12
-  - equation: PCG2_F_O + M => OPCG1_F_O + PSD2 + M
+  - equation: PCG2_F_O + OH => OPCG1_F_O + OH + PSD2
     id: R250
-    note: '{250} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{250}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 5.7140e-12
       b: 0.0
       Ea: 0.0

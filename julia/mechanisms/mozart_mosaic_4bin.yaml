@@ -1231,14 +1231,11 @@ reactions:
 # R89: CH3OOH + OH = 0.7 CH3O2 + 0.3 OH + 0.3 CH2O + H2O
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: CH3OOH + M => 0.7 CH3O2 + 0.3 CH2O + H2O + M
+  - equation: CH3OOH + OH => 0.7 CH3O2 + 0.3 OH + 0.3 CH2O + H2O
     id: R089
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1410,14 +1407,11 @@ reactions:
 # R104: C2H5OOH + OH = 0.5 C2H5O2 + 0.5 CH3CHO + 0.5 OH
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: C2H5OOH + M => 0.5 C2H5O2 + 0.5 CH3CHO + M
+  - equation: C2H5OOH + OH => 0.5 C2H5O2 + 0.5 CH3CHO + 0.5 OH
     id: R104
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1483,14 +1477,11 @@ reactions:
 # R110: POOH + OH = 0.5 PO2 + 0.5 OH + 0.5 HYAC
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: POOH + M => 0.5 PO2 + 0.5 HYAC + M
+  - equation: POOH + OH => 0.5 PO2 + 0.5 OH + 0.5 HYAC
     id: R110
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1556,14 +1547,11 @@ reactions:
 # R116: CH3CO3 + CH3O2 = 0.9 CH3O2 + 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN
 # Original Rate Expression: ARR2(2.e-12, -500, TEMP)
 # Expanded Rate Expression: ARR2(2.0e-12, -500, T)
-  - equation: CH3CO3 + M => 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN + M
+  - equation: CH3CO3 + CH3O2 => 0.9 CH3O2 + 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN
     id: R116
-    note: ' [Converted to Three-Body to preserve catalyst CH3O2]'
     order: 2
-    type: three-body
-    efficiencies: {CH3O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.0000e-12
       b: 0.0
       Ea: -500.0
@@ -1884,14 +1872,11 @@ reactions:
 # R144: ISOP + O3 = 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.1 O3 + 0.2 MCO3 + 0.2 CH3COOH
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)
-  - equation: ISOP + M => 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.2 MCO3 + 0.2 CH3COOH + M
+  - equation: ISOP + O3 => 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.1 O3 + 0.2 MCO3 + 0.2 CH3COOH
     id: R144
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
@@ -1975,14 +1960,11 @@ reactions:
 # R152: MVK + O3 = 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.2 O3 + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO
 # Original Rate Expression: ARR2(7.52e-16, 1521, TEMP)
 # Expanded Rate Expression: ARR2(7.52e-16, 1521, T)
-  - equation: MVK + M => 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO + M
+  - equation: MVK + O3 => 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.2 O3 + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO
     id: R152
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5200e-16
       b: 0.0
       Ea: 1521.0
@@ -2000,14 +1982,11 @@ reactions:
 # R154: MACR + O3 = 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + 0.2 O3
 # Original Rate Expression: ARR2(4.4e-15, 2500, TEMP)
 # Expanded Rate Expression: ARR2(4.4e-15, 2500, T)
-  - equation: MACR + M => 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + M
+  - equation: MACR + O3 => 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + 0.2 O3
     id: R154
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.4000e-15
       b: 0.0
       Ea: 2500.0
@@ -2069,28 +2048,22 @@ reactions:
 # R160: MACRO2 + CH3CO3 = 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + 0.53 CH3CO3 + DEN
 # Original Rate Expression: 1.4e-11
 # Expanded Rate Expression: 1.40000000000000e-11
-  - equation: MACRO2 + M => 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + DEN + M
+  - equation: MACRO2 + CH3CO3 => 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + 0.53 CH3CO3 + DEN
     id: R160
-    note: ' [Converted to Three-Body to preserve catalyst CH3CO3]'
     order: 2
-    type: three-body
-    efficiencies: {CH3CO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.4000e-11
       b: 0.0
       Ea: 0.0
 # R161: MACROOH + OH = 0.5 MCO3 + 0.2 MACRO2 + 0.1 OH + 0.2 HO2
 # Original Rate Expression: ARR2(2.3e-11, -200, TEMP)
 # Expanded Rate Expression: ARR2(2.3e-11, -200, T)
-  - equation: MACROOH + M => 0.5 MCO3 + 0.2 MACRO2 + 0.2 HO2 + M
+  - equation: MACROOH + OH => 0.5 MCO3 + 0.2 MACRO2 + 0.1 OH + 0.2 HO2
     id: R161
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-11
       b: 0.0
       Ea: -200.0
@@ -2141,14 +2114,11 @@ reactions:
 # R166: MCO3 + CH3CO3 = CH3O2 + CH2O + CH3CO3 + DEN
 # Original Rate Expression: ARR2(4.6e-12, -530, TEMP)
 # Expanded Rate Expression: ARR2(4.6e-12, -530, T)
-  - equation: MCO3 + M => CH3O2 + CH2O + DEN + M
+  - equation: MCO3 + CH3CO3 => CH3O2 + CH2O + CH3CO3 + DEN
     id: R166
-    note: ' [Converted to Three-Body to preserve catalyst CH3CO3]'
     order: 2
-    type: three-body
-    efficiencies: {CH3CO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.6000e-12
       b: 0.0
       Ea: -530.0
@@ -2335,14 +2305,11 @@ reactions:
 # R185: MALO2 + HO2 = 0.16 GLYOXAL + 0.16 HO2 + 0.16 CO + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: MALO2 + M => 0.16 GLYOXAL + 0.16 CO + DEN + M
+  - equation: MALO2 + HO2 => 0.16 GLYOXAL + 0.16 HO2 + 0.16 CO + DEN
     id: R185
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -2478,14 +2445,11 @@ reactions:
 # R197: DICARBO2 + HO2 = 0.4 OH + 0.07 HO2 + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: DICARBO2 + M => 0.4 OH + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN + M
+  - equation: DICARBO2 + HO2 => 0.4 OH + 0.07 HO2 + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN
     id: R197
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -2503,14 +2467,11 @@ reactions:
 # R199: MDIALO2 + HO2 = 0.4 OH + 0.33 HO2 + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: MDIALO2 + M => 0.4 OH + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN + M
+  - equation: MDIALO2 + HO2 => 0.4 OH + 0.33 HO2 + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN
     id: R199
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -3130,14 +3091,11 @@ reactions:
 # R255: XOOH + OH = OH
 # Original Rate Expression: THERMAL_T2(7.69e-17, -253, TEMP)
 # Expanded Rate Expression: THERMAL_T2(7.69e-17, -253, T)
-  - equation: XOOH + M => M
+  - equation: XOOH + OH => OH
     id: R255
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.6900e-17
       b: 2.0
       Ea: -253.0
@@ -3339,14 +3297,11 @@ reactions:
 # R273: HMPROPO2 + HO2 = 0.4 OH + 0.4 HO2 + 0.4 CH3COCH3 + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: HMPROPO2 + M => 0.4 OH + 0.4 CH3COCH3 + DEN + M
+  - equation: HMPROPO2 + HO2 => 0.4 OH + 0.4 HO2 + 0.4 CH3COCH3 + DEN
     id: R273
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -3364,14 +3319,11 @@ reactions:
 # R275: MBOOOH + OH = 0.5 MBOO2 + 0.5 OH
 # Original Rate Expression: ARR2(3.8e-12 ,-200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: MBOOOH + M => 0.5 MBOO2 + M
+  - equation: MBOOOH + OH => 0.5 MBOO2 + 0.5 OH
     id: R275
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -3503,28 +3455,22 @@ reactions:
 # R287: VOCA + OH = SMPA + OH
 # Original Rate Expression: 1.25e-11
 # Expanded Rate Expression: 1.25000000000000e-11
-  - equation: VOCA + M => SMPA + M
+  - equation: VOCA + OH => SMPA + OH
     id: R287
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2500e-11
       b: 0.0
       Ea: 0.0
 # R288: VOCBB + OH = SMPBB + OH
 # Original Rate Expression: 1.25e-11
 # Expanded Rate Expression: 1.25000000000000e-11
-  - equation: VOCBB + M => SMPBB + M
+  - equation: VOCBB + OH => SMPBB + OH
     id: R288
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2500e-11
       b: 0.0
       Ea: 0.0

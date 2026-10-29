@@ -1600,14 +1600,12 @@ reactions:
 # 107:012: NO2 + NO3 = NO + NO2
 # Original Rate Expression: ARR2( 4.50e-14, 1260.0, TEMP)
 # Expanded Rate Expression: ARR2(4.5e-14, 1260.0, T)
-  - equation: NO3 + M => NO + M
+  - equation: NO2 + NO3 => NO + NO2
     id: R107
-    note: '{107:012} [Converted to Three-Body to preserve catalyst NO2]'
+    note: '{107:012}'
     order: 2
-    type: three-body
-    efficiencies: {NO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.5000e-14
       b: 0.0
       Ea: 1260.0
@@ -6482,98 +6480,84 @@ reactions:
 # 504:409: OH + CH3OOH = HCHO + OH
 # Original Rate Expression: ARR2( 1.00e-12, -190.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-12, -190.0, T)
-  - equation: CH3OOH + M => HCHO + M
+  - equation: OH + CH3OOH => HCHO + OH
     id: R504
-    note: '{504:409} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{504:409}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-12
       b: 0.0
       Ea: -190.0
 # 505:410: OH + C2H5OOH = CH3CHO + OH
 # Original Rate Expression: 1.36e-11
 # Expanded Rate Expression: 1.36000000000000e-11
-  - equation: C2H5OOH + M => CH3CHO + M
+  - equation: OH + C2H5OOH => CH3CHO + OH
     id: R505
-    note: '{505:410} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{505:410}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.3600e-11
       b: 0.0
       Ea: 0.0
 # 506:411: OH + RN10OOH = C2H5CHO + OH
 # Original Rate Expression: 1.89e-11
 # Expanded Rate Expression: 1.89000000000000e-11
-  - equation: RN10OOH + M => C2H5CHO + M
+  - equation: OH + RN10OOH => C2H5CHO + OH
     id: R506
-    note: '{506:411} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{506:411}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.8900e-11
       b: 0.0
       Ea: 0.0
 # 507:412: OH + IC3H7OOH = CH3COCH3 + OH
 # Original Rate Expression: 2.78e-11
 # Expanded Rate Expression: 2.78000000000000e-11
-  - equation: IC3H7OOH + M => CH3COCH3 + M
+  - equation: OH + IC3H7OOH => CH3COCH3 + OH
     id: R507
-    note: '{507:412} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{507:412}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.7800e-11
       b: 0.0
       Ea: 0.0
 # 508:413: OH + RN13OOH = CARB11A + OH
 # Original Rate Expression: 3.57e-11
 # Expanded Rate Expression: 3.57000000000000e-11
-  - equation: RN13OOH + M => CARB11A + M
+  - equation: OH + RN13OOH => CARB11A + OH
     id: R508
-    note: '{508:413} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{508:413}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.5700e-11
       b: 0.0
       Ea: 0.0
 # 509:414: OH + RN16OOH = CARB14 + OH
 # Original Rate Expression: 4.21e-11
 # Expanded Rate Expression: 4.21000000000000e-11
-  - equation: RN16OOH + M => CARB14 + M
+  - equation: OH + RN16OOH => CARB14 + OH
     id: R509
-    note: '{509:414} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{509:414}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.2100e-11
       b: 0.0
       Ea: 0.0
 # 510:415: OH + RN19OOH = CARB17 + OH
 # Original Rate Expression: 4.71e-11
 # Expanded Rate Expression: 4.71000000000000e-11
-  - equation: RN19OOH + M => CARB17 + M
+  - equation: OH + RN19OOH => CARB17 + OH
     id: R510
-    note: '{510:415} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{510:415}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.7100e-11
       b: 0.0
       Ea: 0.0
@@ -6616,70 +6600,60 @@ reactions:
 # 514:419: OH + RN8OOH = CARB6 + OH
 # Original Rate Expression: 4.42e-12
 # Expanded Rate Expression: 4.42000000000000e-12
-  - equation: RN8OOH + M => CARB6 + M
+  - equation: OH + RN8OOH => CARB6 + OH
     id: R514
-    note: '{514:419} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{514:419}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.4200e-12
       b: 0.0
       Ea: 0.0
 # 515:420: OH + RN11OOH = CARB9 + OH
 # Original Rate Expression: 2.50e-11
 # Expanded Rate Expression: 2.50000000000000e-11
-  - equation: RN11OOH + M => CARB9 + M
+  - equation: OH + RN11OOH => CARB9 + OH
     id: R515
-    note: '{515:420} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{515:420}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5000e-11
       b: 0.0
       Ea: 0.0
 # 516:421: OH + RN14OOH = CARB12 + OH
 # Original Rate Expression: 3.20e-11
 # Expanded Rate Expression: 3.20000000000000e-11
-  - equation: RN14OOH + M => CARB12 + M
+  - equation: OH + RN14OOH => CARB12 + OH
     id: R516
-    note: '{516:421} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{516:421}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.2000e-11
       b: 0.0
       Ea: 0.0
 # 517:422: OH + RN17OOH = CARB15 + OH
 # Original Rate Expression: 3.35e-11
 # Expanded Rate Expression: 3.35000000000000e-11
-  - equation: RN17OOH + M => CARB15 + M
+  - equation: OH + RN17OOH => CARB15 + OH
     id: R517
-    note: '{517:422} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{517:422}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.3500e-11
       b: 0.0
       Ea: 0.0
 # 518:423: OH + RU14OOH = UCARB12 + OH
 # Original Rate Expression: 7.51e-11
 # Expanded Rate Expression: 7.51000000000000e-11
-  - equation: RU14OOH + M => UCARB12 + M
+  - equation: OH + RU14OOH => UCARB12 + OH
     id: R518
-    note: '{518:423} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{518:423}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5100e-11
       b: 0.0
       Ea: 0.0
@@ -6710,196 +6684,168 @@ reactions:
 # 521:426: OH + NRU14OOH = NUCARB12 + OH
 # Original Rate Expression: 1.03e-10
 # Expanded Rate Expression: 1.03000000000000e-10
-  - equation: NRU14OOH + M => NUCARB12 + M
+  - equation: OH + NRU14OOH => NUCARB12 + OH
     id: R521
-    note: '{521:426} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{521:426}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0300e-10
       b: 0.0
       Ea: 0.0
 # 522:427: OH + NRU12OOH = NOA + CO + OH
 # Original Rate Expression: 2.65e-11
 # Expanded Rate Expression: 2.65000000000000e-11
-  - equation: NRU12OOH + M => NOA + CO + M
+  - equation: OH + NRU12OOH => NOA + CO + OH
     id: R522
-    note: '{522:427} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{522:427}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.6500e-11
       b: 0.0
       Ea: 0.0
 # 523:428: OH + HOC2H4OOH = HOCH2CHO + OH
 # Original Rate Expression: 2.13e-11
 # Expanded Rate Expression: 2.13000000000000e-11
-  - equation: HOC2H4OOH + M => HOCH2CHO + M
+  - equation: OH + HOC2H4OOH => HOCH2CHO + OH
     id: R523
-    note: '{523:428} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{523:428}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.1300e-11
       b: 0.0
       Ea: 0.0
 # 524:429: OH + RN9OOH = CARB7 + OH
 # Original Rate Expression: 2.50e-11
 # Expanded Rate Expression: 2.50000000000000e-11
-  - equation: RN9OOH + M => CARB7 + M
+  - equation: OH + RN9OOH => CARB7 + OH
     id: R524
-    note: '{524:429} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{524:429}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5000e-11
       b: 0.0
       Ea: 0.0
 # 525:430: OH + RN12OOH = CARB10 + OH
 # Original Rate Expression: 3.25e-11
 # Expanded Rate Expression: 3.25000000000000e-11
-  - equation: RN12OOH + M => CARB10 + M
+  - equation: OH + RN12OOH => CARB10 + OH
     id: R525
-    note: '{525:430} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{525:430}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.2500e-11
       b: 0.0
       Ea: 0.0
 # 526:431: OH + RN15OOH = CARB13 + OH
 # Original Rate Expression: 3.74e-11
 # Expanded Rate Expression: 3.74000000000000e-11
-  - equation: RN15OOH + M => CARB13 + M
+  - equation: OH + RN15OOH => CARB13 + OH
     id: R526
-    note: '{526:431} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{526:431}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.7400e-11
       b: 0.0
       Ea: 0.0
 # 527:432: OH + RN18OOH = CARB16 + OH
 # Original Rate Expression: 3.83e-11
 # Expanded Rate Expression: 3.83000000000000e-11
-  - equation: RN18OOH + M => CARB16 + M
+  - equation: OH + RN18OOH => CARB16 + OH
     id: R527
-    note: '{527:432} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{527:432}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8300e-11
       b: 0.0
       Ea: 0.0
 # 528:433: OH + NRN6OOH = 2 HCHO + NO2 + OH
 # Original Rate Expression: 5.22e-12
 # Expanded Rate Expression: 5.22000000000000e-12
-  - equation: NRN6OOH + M => 2 HCHO + NO2 + M
+  - equation: OH + NRN6OOH => 2 HCHO + NO2 + OH
     id: R528
-    note: '{528:433} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{528:433}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 5.2200e-12
       b: 0.0
       Ea: 0.0
 # 529:434: OH + NRN9OOH = CH3CHO + HCHO + NO2 + OH
 # Original Rate Expression: 6.50e-12
 # Expanded Rate Expression: 6.50000000000000e-12
-  - equation: NRN9OOH + M => CH3CHO + HCHO + NO2 + M
+  - equation: OH + NRN9OOH => CH3CHO + HCHO + NO2 + OH
     id: R529
-    note: '{529:434} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{529:434}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 6.5000e-12
       b: 0.0
       Ea: 0.0
 # 530:435: OH + NRN12OOH = 2 CH3CHO + NO2 + OH
 # Original Rate Expression: 7.15e-12
 # Expanded Rate Expression: 7.15000000000000e-12
-  - equation: NRN12OOH + M => 2 CH3CHO + NO2 + M
+  - equation: OH + NRN12OOH => 2 CH3CHO + NO2 + OH
     id: R530
-    note: '{530:435} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{530:435}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.1500e-12
       b: 0.0
       Ea: 0.0
 # 531:436: OH + RA13OOH = CARB3 + UDCARB8 + OH
 # Original Rate Expression: 9.77e-11
 # Expanded Rate Expression: 9.77000000000000e-11
-  - equation: RA13OOH + M => CARB3 + UDCARB8 + M
+  - equation: OH + RA13OOH => CARB3 + UDCARB8 + OH
     id: R531
-    note: '{531:436} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{531:436}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 9.7700e-11
       b: 0.0
       Ea: 0.0
 # 532:437: OH + RA16OOH = CARB3 + UDCARB11 + OH
 # Original Rate Expression: 9.64e-11
 # Expanded Rate Expression: 9.64000000000000e-11
-  - equation: RA16OOH + M => CARB3 + UDCARB11 + M
+  - equation: OH + RA16OOH => CARB3 + UDCARB11 + OH
     id: R532
-    note: '{532:437} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{532:437}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 9.6400e-11
       b: 0.0
       Ea: 0.0
 # 533:438: OH + RA19OOH = CARB6 + UDCARB11 + OH
 # Original Rate Expression: 1.12e-10
 # Expanded Rate Expression: 1.12000000000000e-10
-  - equation: RA19OOH + M => CARB6 + UDCARB11 + M
+  - equation: OH + RA19OOH => CARB6 + UDCARB11 + OH
     id: R533
-    note: '{533:438} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{533:438}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.1200e-10
       b: 0.0
       Ea: 0.0
 # 534:439: OH + RTN28OOH = TNCARB26 + OH
 # Original Rate Expression: 2.38e-11
 # Expanded Rate Expression: 2.38000000000000e-11
-  - equation: RTN28OOH + M => TNCARB26 + M
+  - equation: OH + RTN28OOH => TNCARB26 + OH
     id: R534
-    note: '{534:439} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{534:439}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3800e-11
       b: 0.0
       Ea: 0.0
@@ -6918,14 +6864,12 @@ reactions:
 # 536:441: OH + NRTN28OOH = TNCARB26 + NO2 + OH
 # Original Rate Expression: 9.50e-12
 # Expanded Rate Expression: 9.50000000000000e-12
-  - equation: NRTN28OOH + M => TNCARB26 + NO2 + M
+  - equation: OH + NRTN28OOH => TNCARB26 + NO2 + OH
     id: R536
-    note: '{536:441} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{536:441}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 9.5000e-12
       b: 0.0
       Ea: 0.0
@@ -7004,28 +6948,24 @@ reactions:
 # 543:448: OH + RTX24OOH = TXCARB22 + OH
 # Original Rate Expression: 8.59e-11
 # Expanded Rate Expression: 8.59000000000000e-11
-  - equation: RTX24OOH + M => TXCARB22 + M
+  - equation: OH + RTX24OOH => TXCARB22 + OH
     id: R543
-    note: '{543:448} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{543:448}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 8.5900e-11
       b: 0.0
       Ea: 0.0
 # 544:449: OH + RTX22OOH = CH3COCH3 + CCARB12 + OH
 # Original Rate Expression: 7.50e-11
 # Expanded Rate Expression: 7.50000000000000e-11
-  - equation: RTX22OOH + M => CH3COCH3 + CCARB12 + M
+  - equation: OH + RTX22OOH => CH3COCH3 + CCARB12 + OH
     id: R544
-    note: '{544:449} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{544:449}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5000e-11
       b: 0.0
       Ea: 0.0
@@ -7832,14 +7772,12 @@ reactions:
 # 609:514: OH + RA22OOH = CARB6 + UDCARB14 + OH
 # Original Rate Expression: 1.28e-10
 # Expanded Rate Expression: 1.28000000000000e-10
-  - equation: RA22OOH + M => CARB6 + UDCARB14 + M
+  - equation: OH + RA22OOH => CARB6 + UDCARB14 + OH
     id: R609
-    note: '{609:514} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{609:514}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2800e-10
       b: 0.0
       Ea: 0.0
@@ -7931,14 +7869,12 @@ reactions:
 # 617:522: OH + RA25OOH = CARB6 + UDCARB17 + OH
 # Original Rate Expression: 1.28e-10
 # Expanded Rate Expression: 1.28000000000000e-10
-  - equation: RA25OOH + M => CARB6 + UDCARB17 + M
+  - equation: OH + RA25OOH => CARB6 + UDCARB17 + OH
     id: R617
-    note: '{617:522} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{617:522}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2800e-10
       b: 0.0
       Ea: 0.0

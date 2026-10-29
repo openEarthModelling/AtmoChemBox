@@ -411,14 +411,12 @@ reactions:
 # 21: MeOOH + OH = 0.7 MeO2 + 0.3 HCHO + 0.3 OH
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: MeOOH + M => 0.7 MeO2 + 0.3 HCHO + M
+  - equation: MeOOH + OH => 0.7 MeO2 + 0.3 HCHO + 0.3 OH
     id: R021
-    note: '{21} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{21}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0
@@ -864,14 +862,12 @@ reactions:
 # 57: ISOOH + OH = MVK + OH
 # Original Rate Expression: 1.e-10
 # Expanded Rate Expression: 1.00000000000000e-10
-  - equation: ISOOH + M => MVK + M
+  - equation: ISOOH + OH => MVK + OH
     id: R057
-    note: '{57} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{57}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-10
       b: 0.0
       Ea: 0.0
@@ -1496,14 +1492,12 @@ reactions:
 # 106: EtOOH + OH = 0.3 EtO2 + 0.7 ALD + 0.7 OH
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: EtOOH + M => 0.3 EtO2 + 0.7 ALD + M
+  - equation: EtOOH + OH => 0.3 EtO2 + 0.7 ALD + 0.7 OH
     id: R106
-    note: '{106} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{106}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0
@@ -1566,14 +1560,12 @@ reactions:
 # 112: PrOOH + OH = 0.3 PrO2 + 0.7 ACET + 0.7 OH
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: PrOOH + M => 0.3 PrO2 + 0.7 ACET + M
+  - equation: PrOOH + OH => 0.3 PrO2 + 0.7 ACET + 0.7 OH
     id: R112
-    note: '{112} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{112}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0
@@ -1674,14 +1666,12 @@ reactions:
 # 120: ACETP + OH = 0.3 ACETO2 + 0.7 MGLO + 0.7 OH
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: ACETP + M => 0.3 ACETO2 + 0.7 MGLO + M
+  - equation: ACETP + OH => 0.3 ACETO2 + 0.7 MGLO + 0.7 OH
     id: R120
-    note: '{120} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{120}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0
@@ -1760,14 +1750,12 @@ reactions:
 # 127: C3H6OOH + OH = 0.5 C3H6O2 + 0.5 ACETOL + 0.5 OH + H2O
 # Original Rate Expression: 3.8e-12*exp(200/TEMP)
 # Expanded Rate Expression: 3.8e-12*exp(200/T)
-  - equation: C3H6OOH + M => 0.5 C3H6O2 + 0.5 ACETOL + H2O + M
+  - equation: C3H6OOH + OH => 0.5 C3H6O2 + 0.5 ACETOL + 0.5 OH + H2O
     id: R127
-    note: '{127} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{127}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1857,14 +1845,12 @@ reactions:
 # 135: C4H9OOH + OH = 0.15 C4H9O2 + 0.85 MEK + 0.85 OH + 0.85 H2O
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: C4H9OOH + M => 0.15 C4H9O2 + 0.85 MEK + 0.85 H2O + M
+  - equation: C4H9OOH + OH => 0.15 C4H9O2 + 0.85 MEK + 0.85 OH + 0.85 H2O
     id: R135
-    note: '{135} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{135}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0
@@ -1927,14 +1913,12 @@ reactions:
 # 141: MEKOOH + OH = 0.8 MeCOCO + 0.8 OH + 0.2 MEKO2
 # Original Rate Expression: RCH3OOHOH(TEMP)
 # Expanded Rate Expression: RCH3OOHOH_T
-  - equation: MEKOOH + M => 0.8 MeCOCO + 0.2 MEKO2 + M
+  - equation: MEKOOH + OH => 0.8 MeCOCO + 0.8 OH + 0.2 MEKO2
     id: R141
-    note: '{141} [Converted to Three-Body to preserve catalyst OH]'
+    note: '{141}'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: 200.0

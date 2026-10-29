@@ -1239,14 +1239,11 @@ reactions:
 # R89: CH3OOH + OH = 0.7 CH3O2 + 0.3 OH + 0.3 CH2O + H2O
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: CH3OOH + M => 0.7 CH3O2 + 0.3 CH2O + H2O + M
+  - equation: CH3OOH + OH => 0.7 CH3O2 + 0.3 OH + 0.3 CH2O + H2O
     id: R089
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1418,14 +1415,11 @@ reactions:
 # R104: C2H5OOH + OH = 0.5 C2H5O2 + 0.5 CH3CHO + 0.5 OH
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: C2H5OOH + M => 0.5 C2H5O2 + 0.5 CH3CHO + M
+  - equation: C2H5OOH + OH => 0.5 C2H5O2 + 0.5 CH3CHO + 0.5 OH
     id: R104
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1491,14 +1485,11 @@ reactions:
 # R110: POOH + OH = 0.5 PO2 + 0.5 OH + 0.5 HYAC
 # Original Rate Expression: ARR2(3.8e-12, -200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: POOH + M => 0.5 PO2 + 0.5 HYAC + M
+  - equation: POOH + OH => 0.5 PO2 + 0.5 OH + 0.5 HYAC
     id: R110
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -1564,14 +1555,11 @@ reactions:
 # R116: CH3CO3 + CH3O2 = 0.9 CH3O2 + 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN
 # Original Rate Expression: ARR2(2.e-12, -500, TEMP)
 # Expanded Rate Expression: ARR2(2.0e-12, -500, T)
-  - equation: CH3CO3 + M => 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN + M
+  - equation: CH3CO3 + CH3O2 => 0.9 CH3O2 + 0.9 HO2 + 0.1 CH3COOH + CH2O + DEN
     id: R116
-    note: ' [Converted to Three-Body to preserve catalyst CH3O2]'
     order: 2
-    type: three-body
-    efficiencies: {CH3O2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.0000e-12
       b: 0.0
       Ea: -500.0
@@ -1996,15 +1984,12 @@ reactions:
 # R152 (Channel 1): ISOP + OH = ISOP + OH + CVBSOA4
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1000)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1000)
-  - equation: OH + M => OH + CVBSOA4 + M
+  - equation: ISOP + OH => ISOP + OH + CVBSOA4
     id: R152-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5400e-11
       b: 0.0
       Ea: -410.0
@@ -2025,15 +2010,12 @@ reactions:
 # R153 (Channel 1): ISOP + OH = ISOP + OH + CVBSOA3
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c100)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C100)
-  - equation: OH + M => OH + CVBSOA3 + M
+  - equation: ISOP + OH => ISOP + OH + CVBSOA3
     id: R153-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5400e-11
       b: 0.0
       Ea: -410.0
@@ -2054,15 +2036,12 @@ reactions:
 # R154 (Channel 1): ISOP + OH = ISOP + OH + CVBSOA2
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c10)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C10)
-  - equation: OH + M => OH + CVBSOA2 + M
+  - equation: ISOP + OH => ISOP + OH + CVBSOA2
     id: R154-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5400e-11
       b: 0.0
       Ea: -410.0
@@ -2083,15 +2062,12 @@ reactions:
 # R155 (Channel 1): ISOP + OH = ISOP + OH + CVBSOA1
 # Original Rate Expression: ARR2(2.54e-11, -410, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1)
 # Expanded Rate Expression: ARR2(2.54e-11, -410, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1)
-  - equation: OH + M => OH + CVBSOA1 + M
+  - equation: ISOP + OH => ISOP + OH + CVBSOA1
     id: R155-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.5400e-11
       b: 0.0
       Ea: -410.0
@@ -2112,29 +2088,23 @@ reactions:
 # R156: ISOP + O3 = 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.1 O3 + 0.2 MCO3 + 0.2 CH3COOH
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)
-  - equation: ISOP + M => 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.2 MCO3 + 0.2 CH3COOH + M
+  - equation: ISOP + O3 => 0.4 MACR + 0.2 MVK + 0.07 C3H6 + 0.27 OH + 0.06 HO2 + 0.6 CH2O + 0.3 CO + 0.1 O3 + 0.2 MCO3 + 0.2 CH3COOH
     id: R156
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
 # R157 (Channel 1): ISOP + O3 = ISOP + O3 + CVBSOA4
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1000)
-  - equation: O3 + M => O3 + CVBSOA4 + M
+  - equation: ISOP + O3 => ISOP + O3 + CVBSOA4
     id: R157-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
@@ -2155,15 +2125,12 @@ reactions:
 # R158 (Channel 1): ISOP + O3 = ISOP + O3 + CVBSOA3
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c100)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C100)
-  - equation: O3 + M => O3 + CVBSOA3 + M
+  - equation: ISOP + O3 => ISOP + O3 + CVBSOA3
     id: R158-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
@@ -2184,15 +2151,12 @@ reactions:
 # R159 (Channel 1): ISOP + O3 = ISOP + O3 + CVBSOA2
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c10)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C10)
-  - equation: O3 + M => O3 + CVBSOA2 + M
+  - equation: ISOP + O3 => ISOP + O3 + CVBSOA2
     id: R159-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
@@ -2213,15 +2177,12 @@ reactions:
 # R160 (Channel 1): ISOP + O3 = ISOP + O3 + CVBSOA1
 # Original Rate Expression: ARR2(1.05e-14, 2000, TEMP) * vbs_yield(nume, den, vbs_isop, vbs_c1)
 # Expanded Rate Expression: ARR2(1.05e-14, 2000, T)*VBS_YIELD(NUME, DEN, VBS_ISOP, VBS_C1)
-  - equation: O3 + M => O3 + CVBSOA1 + M
+  - equation: ISOP + O3 => ISOP + O3 + CVBSOA1
     id: R160-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst ISOP]'
     order: 2
-    type: three-body
-    efficiencies: {ISOP: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0500e-14
       b: 0.0
       Ea: 2000.0
@@ -2319,14 +2280,11 @@ reactions:
 # R168: MVK + O3 = 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.2 O3 + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO
 # Original Rate Expression: ARR2(7.52e-16, 1521, TEMP)
 # Expanded Rate Expression: ARR2(7.52e-16, 1521, T)
-  - equation: MVK + M => 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO + M
+  - equation: MVK + O3 => 0.8 CH2O + 0.95 CH3COCHO + 0.08 OH + 0.2 O3 + 0.06 HO2 + 0.05 CO + 0.04 CH3CHO
     id: R168
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.5200e-16
       b: 0.0
       Ea: 1521.0
@@ -2344,14 +2302,11 @@ reactions:
 # R170: MACR + O3 = 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + 0.2 O3
 # Original Rate Expression: ARR2(4.4e-15, 2500, TEMP)
 # Expanded Rate Expression: ARR2(4.4e-15, 2500, T)
-  - equation: MACR + M => 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + M
+  - equation: MACR + O3 => 0.8 CH3COCHO + 0.275 HO2 + 0.2 CO + 0.7 CH2O + 0.215 OH + 0.2 O3
     id: R170
-    note: ' [Converted to Three-Body to preserve catalyst O3]'
     order: 2
-    type: three-body
-    efficiencies: {O3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.4000e-15
       b: 0.0
       Ea: 2500.0
@@ -2413,28 +2368,22 @@ reactions:
 # R176: MACRO2 + CH3CO3 = 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + 0.53 CH3CO3 + DEN
 # Original Rate Expression: 1.4e-11
 # Expanded Rate Expression: 1.40000000000000e-11
-  - equation: MACRO2 + M => 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + DEN + M
+  - equation: MACRO2 + CH3CO3 => 0.25 CH3COCHO + CH3O2 + 0.22 CO + 0.47 HO2 + 0.53 GLYALD + 0.22 HYAC + 0.25 CH2O + 0.53 CH3CO3 + DEN
     id: R176
-    note: ' [Converted to Three-Body to preserve catalyst CH3CO3]'
     order: 2
-    type: three-body
-    efficiencies: {CH3CO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.4000e-11
       b: 0.0
       Ea: 0.0
 # R177: MACROOH + OH = 0.5 MCO3 + 0.2 MACRO2 + 0.1 OH + 0.2 HO2
 # Original Rate Expression: ARR2(2.3e-11, -200, TEMP)
 # Expanded Rate Expression: ARR2(2.3e-11, -200, T)
-  - equation: MACROOH + M => 0.5 MCO3 + 0.2 MACRO2 + 0.2 HO2 + M
+  - equation: MACROOH + OH => 0.5 MCO3 + 0.2 MACRO2 + 0.1 OH + 0.2 HO2
     id: R177
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-11
       b: 0.0
       Ea: -200.0
@@ -2485,14 +2434,11 @@ reactions:
 # R182: MCO3 + CH3CO3 = CH3O2 + CH2O + CH3CO3 + DEN
 # Original Rate Expression: ARR2(4.6e-12, -530, TEMP)
 # Expanded Rate Expression: ARR2(4.6e-12, -530, T)
-  - equation: MCO3 + M => CH3O2 + CH2O + DEN + M
+  - equation: MCO3 + CH3CO3 => CH3O2 + CH2O + CH3CO3 + DEN
     id: R182
-    note: ' [Converted to Three-Body to preserve catalyst CH3CO3]'
     order: 2
-    type: three-body
-    efficiencies: {CH3CO3: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.6000e-12
       b: 0.0
       Ea: -530.0
@@ -2521,15 +2467,12 @@ reactions:
 # R187 (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA4
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c1000)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C1000)
-  - equation: BENZENE + M => BENZENE + CVASOA4 + M
+  - equation: OH + BENZENE => OH + BENZENE + CVASOA4
     id: R187-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 193.0
@@ -2550,15 +2493,12 @@ reactions:
 # R188 (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA3
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c100)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C100)
-  - equation: BENZENE + M => BENZENE + CVASOA3 + M
+  - equation: OH + BENZENE => OH + BENZENE + CVASOA3
     id: R188-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 193.0
@@ -2579,15 +2519,12 @@ reactions:
 # R189 (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA2
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c10)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C10)
-  - equation: BENZENE + M => BENZENE + CVASOA2 + M
+  - equation: OH + BENZENE => OH + BENZENE + CVASOA2
     id: R189-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 193.0
@@ -2608,15 +2545,12 @@ reactions:
 # R190 (Channel 1): OH + BENZENE = OH + BENZENE + CVASOA1
 # Original Rate Expression: ARR2(2.3e-12, 193, TEMP) * vbs_yield(nume, den, vbs_aro2, vbs_c1)
 # Expanded Rate Expression: ARR2(2.3e-12, 193, T)*VBS_YIELD(NUME, DEN, VBS_ARO2, VBS_C1)
-  - equation: BENZENE + M => BENZENE + CVASOA1 + M
+  - equation: OH + BENZENE => OH + BENZENE + CVASOA1
     id: R190-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 2.3000e-12
       b: 0.0
       Ea: 193.0
@@ -2795,14 +2729,11 @@ reactions:
 # R205: MALO2 + HO2 = 0.16 GLYOXAL + 0.16 HO2 + 0.16 CO + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: MALO2 + M => 0.16 GLYOXAL + 0.16 CO + DEN + M
+  - equation: MALO2 + HO2 => 0.16 GLYOXAL + 0.16 HO2 + 0.16 CO + DEN
     id: R205
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -2820,15 +2751,12 @@ reactions:
 # R207 (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA4
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C1000)
-  - equation: TOLUENE + M => TOLUENE + CVASOA4 + M
+  - equation: OH + TOLUENE => OH + TOLUENE + CVASOA4
     id: R207-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-12
       b: 0.0
       Ea: -352.0
@@ -2849,15 +2777,12 @@ reactions:
 # R208 (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA3
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c100)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C100)
-  - equation: TOLUENE + M => TOLUENE + CVASOA3 + M
+  - equation: OH + TOLUENE => OH + TOLUENE + CVASOA3
     id: R208-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-12
       b: 0.0
       Ea: -352.0
@@ -2878,15 +2803,12 @@ reactions:
 # R209 (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA2
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c10)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C10)
-  - equation: TOLUENE + M => TOLUENE + CVASOA2 + M
+  - equation: OH + TOLUENE => OH + TOLUENE + CVASOA2
     id: R209-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-12
       b: 0.0
       Ea: -352.0
@@ -2907,15 +2829,12 @@ reactions:
 # R210 (Channel 1): OH + TOLUENE = OH + TOLUENE + CVASOA1
 # Original Rate Expression: ARR2(1.7e-12, -352, TEMP) * vbs_yield(nume, den, vbs_aro1, vbs_c1)
 # Expanded Rate Expression: ARR2(1.7e-12, -352, T)*VBS_YIELD(NUME, DEN, VBS_ARO1, VBS_C1)
-  - equation: TOLUENE + M => TOLUENE + CVASOA1 + M
+  - equation: OH + TOLUENE => OH + TOLUENE + CVASOA1
     id: R210-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-12
       b: 0.0
       Ea: -352.0
@@ -3054,14 +2973,11 @@ reactions:
 # R221: DICARBO2 + HO2 = 0.4 OH + 0.07 HO2 + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: DICARBO2 + M => 0.4 OH + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN + M
+  - equation: DICARBO2 + HO2 => 0.4 OH + 0.07 HO2 + 0.07 CH3COCHO + 0.07 CO + 0.33 CH3O2 + DEN
     id: R221
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -3079,14 +2995,11 @@ reactions:
 # R223: MDIALO2 + HO2 = 0.4 OH + 0.33 HO2 + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: MDIALO2 + M => 0.4 OH + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN + M
+  - equation: MDIALO2 + HO2 => 0.4 OH + 0.33 HO2 + 0.07 CH3COCHO + 0.14 CO + 0.07 CH3O2 + 0.07 GLYOXAL + DEN
     id: R223
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -3285,15 +3198,12 @@ reactions:
 # R240 (Channel 1): APIN + OH = APIN + OH + CVBSOA4
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: OH + M => OH + CVBSOA4 + M
+  - equation: APIN + OH => APIN + OH + CVBSOA4
     id: R240-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2000e-11
       b: 0.0
       Ea: -440.0
@@ -3314,15 +3224,12 @@ reactions:
 # R241 (Channel 1): APIN + OH = APIN + OH + CVBSOA3
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: OH + M => OH + CVBSOA3 + M
+  - equation: APIN + OH => APIN + OH + CVBSOA3
     id: R241-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2000e-11
       b: 0.0
       Ea: -440.0
@@ -3343,15 +3250,12 @@ reactions:
 # R242 (Channel 1): APIN + OH = APIN + OH + CVBSOA2
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: OH + M => OH + CVBSOA2 + M
+  - equation: APIN + OH => APIN + OH + CVBSOA2
     id: R242-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2000e-11
       b: 0.0
       Ea: -440.0
@@ -3372,15 +3276,12 @@ reactions:
 # R243 (Channel 1): APIN + OH = APIN + OH + CVBSOA1
 # Original Rate Expression: ARR2(1.2e-11, -440, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(1.2e-11, -440, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: OH + M => OH + CVBSOA1 + M
+  - equation: APIN + OH => APIN + OH + CVBSOA1
     id: R243-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.2000e-11
       b: 0.0
       Ea: -440.0
@@ -3412,15 +3313,12 @@ reactions:
 # R245 (Channel 1): BPIN + OH = BPIN + OH + CVBSOA4
 # Original Rate Expression: ARR2(1.6e-11, -470, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.6e-11, -470, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: OH + M => OH + CVBSOA4 + M
+  - equation: BPIN + OH => BPIN + OH + CVBSOA4
     id: R245-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.6000e-11
       b: 0.0
       Ea: -470.0
@@ -3441,15 +3339,12 @@ reactions:
 # R246 (Channel 1): BPIN + OH = BPIN + OH + CVBSOA3
 # Original Rate Expression: ARR2(1.6e-11, -470, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(1.6e-11, -470, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: OH + M => OH + CVBSOA3 + M
+  - equation: BPIN + OH => BPIN + OH + CVBSOA3
     id: R246-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.6000e-11
       b: 0.0
       Ea: -470.0
@@ -3470,15 +3365,12 @@ reactions:
 # R247 (Channel 1): BPIN + OH = BPIN + OH + CVBSOA2
 # Original Rate Expression: ARR2(1.6e-11, -470, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(1.6e-11, -470, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: OH + M => OH + CVBSOA2 + M
+  - equation: BPIN + OH => BPIN + OH + CVBSOA2
     id: R247-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.6000e-11
       b: 0.0
       Ea: -470.0
@@ -3499,15 +3391,12 @@ reactions:
 # R248 (Channel 1): BPIN + OH = BPIN + OH + CVBSOA1
 # Original Rate Expression: ARR2(1.6e-11, -470, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(1.6e-11, -470, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: OH + M => OH + CVBSOA1 + M
+  - equation: BPIN + OH => BPIN + OH + CVBSOA1
     id: R248-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.6000e-11
       b: 0.0
       Ea: -470.0
@@ -3539,15 +3428,12 @@ reactions:
 # R250 (Channel 1): LIMON + OH = LIMON + OH + CVBSOA4
 # Original Rate Expression: ARR2(4.2e-11, -400, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(4.2e-11, -400, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: OH + M => OH + CVBSOA4 + M
+  - equation: LIMON + OH => LIMON + OH + CVBSOA4
     id: R250-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.2000e-11
       b: 0.0
       Ea: -400.0
@@ -3568,15 +3454,12 @@ reactions:
 # R251 (Channel 1): LIMON + OH = LIMON + OH + CVBSOA3
 # Original Rate Expression: ARR2(4.2e-11, -400, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(4.2e-11, -400, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: OH + M => OH + CVBSOA3 + M
+  - equation: LIMON + OH => LIMON + OH + CVBSOA3
     id: R251-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.2000e-11
       b: 0.0
       Ea: -400.0
@@ -3597,15 +3480,12 @@ reactions:
 # R252 (Channel 1): LIMON + OH = LIMON + OH + CVBSOA2
 # Original Rate Expression: ARR2(4.2e-11, -400, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(4.2e-11, -400, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: OH + M => OH + CVBSOA2 + M
+  - equation: LIMON + OH => LIMON + OH + CVBSOA2
     id: R252-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.2000e-11
       b: 0.0
       Ea: -400.0
@@ -3626,15 +3506,12 @@ reactions:
 # R253 (Channel 1): LIMON + OH = LIMON + OH + CVBSOA1
 # Original Rate Expression: ARR2(4.2e-11, -400, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(4.2e-11, -400, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: OH + M => OH + CVBSOA1 + M
+  - equation: LIMON + OH => LIMON + OH + CVBSOA1
     id: R253-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.2000e-11
       b: 0.0
       Ea: -400.0
@@ -3688,15 +3565,12 @@ reactions:
 # R257 (Channel 1): APIN + O3 = APIN + O3 + CVBSOA4
 # Original Rate Expression: ARR2(6.3e-16, 580, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(6.3e-16, 580, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: O3 + M => O3 + CVBSOA4 + M
+  - equation: APIN + O3 => APIN + O3 + CVBSOA4
     id: R257-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 6.3000e-16
       b: 0.0
       Ea: 580.0
@@ -3717,15 +3591,12 @@ reactions:
 # R258 (Channel 1): APIN + O3 = APIN + O3 + CVBSOA3
 # Original Rate Expression: ARR2(6.3e-16, 580, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(6.3e-16, 580, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: O3 + M => O3 + CVBSOA3 + M
+  - equation: APIN + O3 => APIN + O3 + CVBSOA3
     id: R258-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 6.3000e-16
       b: 0.0
       Ea: 580.0
@@ -3746,15 +3617,12 @@ reactions:
 # R259 (Channel 1): APIN + O3 = APIN + O3 + CVBSOA2
 # Original Rate Expression: ARR2(6.3e-16, 580, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(6.3e-16, 580, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: O3 + M => O3 + CVBSOA2 + M
+  - equation: APIN + O3 => APIN + O3 + CVBSOA2
     id: R259-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 6.3000e-16
       b: 0.0
       Ea: 580.0
@@ -3775,15 +3643,12 @@ reactions:
 # R260 (Channel 1): APIN + O3 = APIN + O3 + CVBSOA1
 # Original Rate Expression: ARR2(6.3e-16, 580, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(6.3e-16, 580, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: O3 + M => O3 + CVBSOA1 + M
+  - equation: APIN + O3 => APIN + O3 + CVBSOA1
     id: R260-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst APIN]'
     order: 2
-    type: three-body
-    efficiencies: {APIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 6.3000e-16
       b: 0.0
       Ea: 580.0
@@ -3815,15 +3680,12 @@ reactions:
 # R262 (Channel 1): BPIN + O3 = BPIN + O3 + CVBSOA4
 # Original Rate Expression: ARR2(1.7e-15, 1300, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(1.7e-15, 1300, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: O3 + M => O3 + CVBSOA4 + M
+  - equation: BPIN + O3 => BPIN + O3 + CVBSOA4
     id: R262-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-15
       b: 0.0
       Ea: 1300.0
@@ -3844,15 +3706,12 @@ reactions:
 # R263 (Channel 1): BPIN + O3 = BPIN + O3 + CVBSOA3
 # Original Rate Expression: ARR2(1.7e-15, 1300, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(1.7e-15, 1300, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: O3 + M => O3 + CVBSOA3 + M
+  - equation: BPIN + O3 => BPIN + O3 + CVBSOA3
     id: R263-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-15
       b: 0.0
       Ea: 1300.0
@@ -3873,15 +3732,12 @@ reactions:
 # R264 (Channel 1): BPIN + O3 = BPIN + O3 + CVBSOA2
 # Original Rate Expression: ARR2(1.7e-15, 1300, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(1.7e-15, 1300, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: O3 + M => O3 + CVBSOA2 + M
+  - equation: BPIN + O3 => BPIN + O3 + CVBSOA2
     id: R264-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-15
       b: 0.0
       Ea: 1300.0
@@ -3902,15 +3758,12 @@ reactions:
 # R265 (Channel 1): BPIN + O3 = BPIN + O3 + CVBSOA1
 # Original Rate Expression: ARR2(1.7e-15, 1300, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(1.7e-15, 1300, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: O3 + M => O3 + CVBSOA1 + M
+  - equation: BPIN + O3 => BPIN + O3 + CVBSOA1
     id: R265-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst BPIN]'
     order: 2
-    type: three-body
-    efficiencies: {BPIN: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.7000e-15
       b: 0.0
       Ea: 1300.0
@@ -3942,15 +3795,12 @@ reactions:
 # R267 (Channel 1): LIMON + O3 = LIMON + O3 + CVBSOA4
 # Original Rate Expression: ARR2(3.0e-15, 780, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1000)
 # Expanded Rate Expression: ARR2(3.0e-15, 780, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1000)
-  - equation: O3 + M => O3 + CVBSOA4 + M
+  - equation: LIMON + O3 => LIMON + O3 + CVBSOA4
     id: R267-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.0000e-15
       b: 0.0
       Ea: 780.0
@@ -3971,15 +3821,12 @@ reactions:
 # R268 (Channel 1): LIMON + O3 = LIMON + O3 + CVBSOA3
 # Original Rate Expression: ARR2(3.0e-15, 780, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c100)
 # Expanded Rate Expression: ARR2(3.0e-15, 780, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C100)
-  - equation: O3 + M => O3 + CVBSOA3 + M
+  - equation: LIMON + O3 => LIMON + O3 + CVBSOA3
     id: R268-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.0000e-15
       b: 0.0
       Ea: 780.0
@@ -4000,15 +3847,12 @@ reactions:
 # R269 (Channel 1): LIMON + O3 = LIMON + O3 + CVBSOA2
 # Original Rate Expression: ARR2(3.0e-15, 780, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c10)
 # Expanded Rate Expression: ARR2(3.0e-15, 780, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C10)
-  - equation: O3 + M => O3 + CVBSOA2 + M
+  - equation: LIMON + O3 => LIMON + O3 + CVBSOA2
     id: R269-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.0000e-15
       b: 0.0
       Ea: 780.0
@@ -4029,15 +3873,12 @@ reactions:
 # R270 (Channel 1): LIMON + O3 = LIMON + O3 + CVBSOA1
 # Original Rate Expression: ARR2(3.0e-15, 780, TEMP) * vbs_yield(nume, den, vbs_terp, vbs_c1)
 # Expanded Rate Expression: ARR2(3.0e-15, 780, T)*VBS_YIELD(NUME, DEN, VBS_TERP, VBS_C1)
-  - equation: O3 + M => O3 + CVBSOA1 + M
+  - equation: LIMON + O3 => LIMON + O3 + CVBSOA1
     id: R270-a
     duplicate: true
-    note: ' [Converted to Three-Body to preserve catalyst LIMON]'
     order: 2
-    type: three-body
-    efficiencies: {LIMON: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.0000e-15
       b: 0.0
       Ea: 780.0
@@ -4454,14 +4295,11 @@ reactions:
 # R307: XOOH + OH = OH
 # Original Rate Expression: THERMAL_T2(7.69e-17, -253, TEMP)
 # Expanded Rate Expression: THERMAL_T2(7.69e-17, -253, T)
-  - equation: XOOH + M => M
+  - equation: XOOH + OH => OH
     id: R307
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 7.6900e-17
       b: 2.0
       Ea: -253.0
@@ -4663,14 +4501,11 @@ reactions:
 # R325: HMPROPO2 + HO2 = 0.4 OH + 0.4 HO2 + 0.4 CH3COCH3 + DEN
 # Original Rate Expression: ARR2(4.3e-13, -1040, TEMP)
 # Expanded Rate Expression: ARR2(4.3e-13, -1040, T)
-  - equation: HMPROPO2 + M => 0.4 OH + 0.4 CH3COCH3 + DEN + M
+  - equation: HMPROPO2 + HO2 => 0.4 OH + 0.4 HO2 + 0.4 CH3COCH3 + DEN
     id: R325
-    note: ' [Converted to Three-Body to preserve catalyst HO2]'
     order: 2
-    type: three-body
-    efficiencies: {HO2: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 4.3000e-13
       b: 0.0
       Ea: -1040.0
@@ -4688,14 +4523,11 @@ reactions:
 # R327: MBOOOH + OH = 0.5 MBOO2 + 0.5 OH
 # Original Rate Expression: ARR2(3.8e-12 ,-200, TEMP)
 # Expanded Rate Expression: ARR2(3.8e-12, -200, T)
-  - equation: MBOOOH + M => 0.5 MBOO2 + M
+  - equation: MBOOOH + OH => 0.5 MBOO2 + 0.5 OH
     id: R327
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 3.8000e-12
       b: 0.0
       Ea: -200.0
@@ -4827,112 +4659,88 @@ reactions:
 # R339: CVASOA4 + OH = 1.075 CVASOA3 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVASOA4 + M => 1.075 CVASOA3 + M
+  - equation: CVASOA4 + OH => 1.075 CVASOA3 + OH
     id: R339
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R340: CVASOA3 + OH = 1.075 CVASOA2 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVASOA3 + M => 1.075 CVASOA2 + M
+  - equation: CVASOA3 + OH => 1.075 CVASOA2 + OH
     id: R340
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R341: CVASOA2 + OH = 1.075 CVASOA1 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVASOA2 + M => 1.075 CVASOA1 + M
+  - equation: CVASOA2 + OH => 1.075 CVASOA1 + OH
     id: R341
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R342: CVASOA1 + OH = 1.075 CVASOAX + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVASOA1 + M => 1.075 CVASOAX + M
+  - equation: CVASOA1 + OH => 1.075 CVASOAX + OH
     id: R342
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R343: CVBSOA4 + OH = 1.075 CVBSOA3 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVBSOA4 + M => 1.075 CVBSOA3 + M
+  - equation: CVBSOA4 + OH => 1.075 CVBSOA3 + OH
     id: R343
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R344: CVBSOA3 + OH = 1.075 CVBSOA2 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVBSOA3 + M => 1.075 CVBSOA2 + M
+  - equation: CVBSOA3 + OH => 1.075 CVBSOA2 + OH
     id: R344
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R345: CVBSOA2 + OH = 1.075 CVBSOA1 + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVBSOA2 + M => 1.075 CVBSOA1 + M
+  - equation: CVBSOA2 + OH => 1.075 CVBSOA1 + OH
     id: R345
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
 # R346: CVBSOA1 + OH = 1.075 CVBSOAX + OH
 # Original Rate Expression: ARR2(1.0e-11, 0.0, TEMP)
 # Expanded Rate Expression: ARR2(1.0e-11, 0.0, T)
-  - equation: CVBSOA1 + M => 1.075 CVBSOAX + M
+  - equation: CVBSOA1 + OH => 1.075 CVBSOAX + OH
     id: R346
-    note: ' [Converted to Three-Body to preserve catalyst OH]'
     order: 2
-    type: three-body
-    efficiencies: {OH: 1.0}
-    default-efficiency: 0.0
     rate-constant:
+      type: arrhenius
       A: 1.0000e-11
       b: 0.0
       Ea: 0.0
