@@ -154,7 +154,13 @@ mapping audit CSV pins each row's channel, scale and method; heterogeneous
 chemistry is out of scope for this freeze (the full mechanism has 113
 heterogeneous/aqueous rows that the gas-only extract drops); the box runs
 the identical WRF urban initial-condition set, which is not a
-GEOS-Chem-standard scenario.
+GEOS-Chem-standard scenario. In fig ② the PAN panel's RADM2-family daylight
+means reach ~177× — a small-denominator effect, not a spike artifact: GC's
+PAN reservoir tops at ~0.2 ppb in this scenario, 7x below even cb05's (the
+next-tightest family, on 4-day means), so ratio panels against it amplify
+real but modest reservoir differences; the panel axes range on the
+2nd/98th percentiles so transition-edge outliers clip at the axis instead
+of stretching it.
 
 ## Batch8 semantics (AIR dereference, ids, kinetic mode)
 

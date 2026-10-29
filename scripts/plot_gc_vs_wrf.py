@@ -45,10 +45,11 @@ Output: julia/output/figure_gc_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
         concept, day_mean_ratio, bias_pct — mean of the UN-clipped masked
         ratio over its unmasked daylight save-points).
 
-Companion: `--linear` re-renders the same grid with LINEAR y axes auto-ranged
-around ratio 1 (the log view shows the dynamic range of the family spread,
-the linear view the daytime distance from agreement). The house rule: every
-log figure ships its --linear companion.
+Companion: `--linear` re-renders the same grid with LINEAR y axes (the log view
+shows the dynamic range of the family spread, the linear view the daytime
+distance from agreement). Axis ranges come from the 2nd/98th percentiles of
+each panel's unmasked ratios — see the comment at the ylim block. The house
+rule: every log figure ships its --linear companion.
 """
 
 import argparse
@@ -249,10 +250,18 @@ def main():
 
         finite = np.concatenate([r[np.isfinite(r)] for _, r in curves]) \
             if curves else np.array([])
+        # Axis range from the 2nd/98th percentiles, NOT the extremes: at dawn
+        # edges GEOS-Chem collapses before the WRF lumps do, so isolated
+        # save-points carry ratios of 1e6+ — spanning to them would compress
+        # every family band onto the ratio-1 line (the MCM reference tracks
+        # the lumps closely enough that its extremes were safe; GC's are
+        # not). The drawn curves still clip to the axis, so the spikes pin
+        # at the edge instead of stretching it; the bias CSV means are
+        # untouched.
         if args.linear:
-            if finite.size:                 # auto around 1: agreement stays
-                lo = min(float(finite.min()), 1.0)   # visible in every panel
-                hi = max(float(finite.max()), 1.0)
+            if finite.size:
+                lo = min(float(np.percentile(finite, 2.0)), 1.0)
+                hi = max(float(np.percentile(finite, 98.0)), 1.0)
             else:
                 lo, hi = 0.0, 1.0           # concept absent everywhere
             pad = 0.07 * (hi - lo) if hi > lo else 0.07
@@ -266,8 +275,8 @@ def main():
         else:
             pos = finite[finite > 0.0]     # zero ratios are log-invalid; the
             if pos.size:                   # clip below parks them on the floor
-                lo = min(float(pos.min()) * 0.4, 0.8)   # the ratio=1
-                hi = max(float(finite.max()) * 4.0, 1.25)  # line stays inside
+                lo = min(float(np.percentile(pos, 2.0)) * 0.4, 0.8)
+                hi = max(float(np.percentile(finite, 98.0)) * 4.0, 1.25)
             else:
                 lo, hi = 1e-2, 1e2
             ax.set_yscale("log")
