@@ -1,4 +1,4 @@
-"""Anchor pins for negative-activation-energy rows (closes summary.md §7 flag ②).
+"""Anchor pins for negative-activation-energy rows (closes docs/summary.md §7 flag ②).
 
 Negative Ea is NOT a typo or a dialect misread: these are literature values
 with genuinely negative apparent activation energies (radical recombination
