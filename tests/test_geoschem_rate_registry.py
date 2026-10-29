@@ -13,8 +13,8 @@ Expected values are recomputed independently from the Fortran bodies in
 ``examples/geoschem_fullchem/fullchem_RateLawFuncs.F90`` at sampled (T, M)
 states (the ``test_wrf_rate_registry.py`` style).  The evaluators below
 implement the schema documented in ``parsers/rate_registry/CLAUDE.md``
-("Consolidated custom-rate schema"); they deliberately do NOT import the
-frozen legacy classes in ``custom_rates/``.  Units: CGS (cm, molec, s),
+("Consolidated custom-rate schema") — the same contract ``julia/GeosRates.jl``
+implements at runtime.  Units: CGS (cm, molec, s),
 Ea in Kelvin (KPP R = 1).
 """
 
