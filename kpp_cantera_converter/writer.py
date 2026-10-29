@@ -3,6 +3,8 @@ from io import StringIO
 import ruamel.yaml
 from ruamel.yaml.comments import CommentedSeq, CommentedMap
 
+from .parsers.rate_registry.base import ExactFloat
+
 # 1. Custom float subclass to enforce scientific notation in YAML
 class ScientificFloat(float):
     """
@@ -18,6 +20,31 @@ def sci_float_representer(dumper, data):
     formatted_val = "{:.4e}".format(data)
     # Explicitly tag as float so YAML parsers read it as a number, not a string
     return dumper.represent_scalar('tag:yaml.org,2002:float', formatted_val)
+
+
+def _exact_float_str(data) -> str:
+    """Shortest round-trip representation of a float, kept YAML-float-safe.
+
+    ``repr`` gives the shortest string that parses back to the same double,
+    but bare exponent forms like ``1e+15`` do not resolve as floats under
+    strict YAML 1.1 resolvers (no decimal point) — re-insert ``.0`` there.
+    """
+    s = repr(float(data))
+    if 'e' in s or 'E' in s:
+        mant, sep, exp = s.partition('e')
+        if '.' not in mant:
+            mant += '.0'
+        s = f"{mant}e{exp}"
+    elif '.' not in s and s.lstrip('+-').isdigit():
+        s += '.0'
+    return s
+
+
+# Representer for ExactFloat: full-precision emission for the consolidated
+# gc-* custom-rate params (see parsers/rate_registry/base.py). Native
+# Arrhenius rows, the het registry, and the WRF path stay on ScientificFloat.
+def exact_float_representer(dumper, data):
+    return dumper.represent_scalar('tag:yaml.org,2002:float', _exact_float_str(data))
 
 
 def parse_side(side_str):
@@ -84,9 +111,10 @@ class CanteraYamlWriter:
         self.yaml.width = 4096 # Prevent line wrapping for long equations
         self.yaml.preserve_quotes = True
         
-        # 3. Register the custom float representer
+        # 3. Register the custom float representers
         self.yaml.register_class(ScientificFloat)
         self.yaml.representer.add_representer(ScientificFloat, sci_float_representer)
+        self.yaml.representer.add_representer(ExactFloat, exact_float_representer)
 
     def to_yaml(self, cantera_dict: dict, units: dict = None) -> str:
         """
@@ -356,6 +384,9 @@ class CanteraYamlWriter:
                         if k in ('type', 'rate_class', 'cantera_type'):
                             continue
                         if k == 'order':
+                            rxn[k] = v
+                        elif isinstance(v, ExactFloat):
+                            # Full-precision param (gc-* builders): repr round-trip
                             rxn[k] = v
                         else:
                             try:

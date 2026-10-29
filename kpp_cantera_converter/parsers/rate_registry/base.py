@@ -2,18 +2,40 @@
 
 This module contains:
 - The ``GCRateFunction`` dataclass.
-- Generic Arrhenius / Falloff / custom-rate extractors that are
-  mechanism-agnostic.
+- Generic Arrhenius / multi-channel extractors that are mechanism-agnostic.
+- The ``_custom_rate`` dict factory used by the plugin modules.
 - The shared ``REGISTRY`` dict and ``lookup_function`` public API.
 
-Mechanism-specific plugins (e.g. GEOS-Chem) register their entries into
-``REGISTRY`` on import so that ``lookup_function`` sees them all.
+Mechanism-specific plugins (GEOS-Chem gas-phase, WRF, heterogeneous) register
+their entries into ``REGISTRY`` on import so that ``lookup_function`` sees
+them all.  GEOS-Chem gas-phase functions (including the former simplified-Troe
+``GCJPLPR_*`` / ``GC_PAN_*`` falloff entries, now the plain mode of the
+``gc-troe-branch`` custom class) live in ``geoschem.py``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Callable
+
+
+# ---------------------------------------------------------------------------
+# Full-precision emission marker
+# ---------------------------------------------------------------------------
+
+class ExactFloat(float):
+    """Mark a numeric rate parameter for full-precision YAML emission.
+
+    The writer's default ``ScientificFloat`` representer rounds to 4 decimals
+    (5 significant figures); recomputing k from the emitted YAML then deviates
+    from the Fortran ground truth by up to ~1e-4 relative for derived scalars
+    (e.g. ``N = 0.75 - 1.27*log10(0.3)``, ``X-gamma = -1/73``).  Wrapping a
+    parameter in ``ExactFloat`` makes the writer emit ``repr(x)`` — the
+    shortest string that round-trips to the same double — so the emitted YAML
+    is bit-exact against the extractor output.  Only the consolidated
+    ``gc-*`` custom-rate builders wrap their scalars; native Arrhenius rows,
+    the heterogeneous registry, and the WRF path stay on ``ScientificFloat``.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -71,84 +93,6 @@ def _extract_gcarr_abc(args: list[float]) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Falloff extractors  (simplified Troe)
-# ---------------------------------------------------------------------------
-# Troe form: F_cent = A * exp(-T/T3) * exp(-T1/T) * (1 + exp(T2/T))^(-1)
-# For simplified: T3=1e-30, T1=1e30, T2=1e30 => F_cent approx A (constant)
-
-_TROE_SIMPLIFIED_T3 = 1e-30
-_TROE_SIMPLIFIED_T1 = 1e30
-_TROE_SIMPLIFIED_T2 = 1e30
-
-
-def _falloff_dict(low: dict, high: dict, fv: float) -> dict:
-    """Build a standard falloff result dict."""
-    return {
-        "cantera_type": "falloff",
-        "low": low,
-        "high": high,
-        "Troe": {
-            "A": fv,
-            "T3": _TROE_SIMPLIFIED_T3,
-            "T1": _TROE_SIMPLIFIED_T1,
-            "T2": _TROE_SIMPLIFIED_T2,
-        },
-    }
-
-
-def _extract_gcjplpr_aa(args: list[float]) -> dict:
-    """GCJPLPR_aa(a1, a2, fv): k0=a1*M, k_inf=a2."""
-    a1, a2, fv = args[0], args[1], args[2]
-    low = {"A": a1, "b": 0.0, "Ea": 0.0}
-    high = {"A": a2, "b": 0.0, "Ea": 0.0}
-    return _falloff_dict(low, high, fv)
-
-
-def _extract_gcjplpr_aba(args: list[float]) -> dict:
-    """GCJPLPR_aba(a1, b1, a2, fv): k0=a1*(300/T)^b1*M, k_inf=a2."""
-    a1, b1, a2, fv = args[0], args[1], args[2], args[3]
-    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": 0.0}
-    high = {"A": a2, "b": 0.0, "Ea": 0.0}
-    return _falloff_dict(low, high, fv)
-
-
-def _extract_gcjplpr_abab(args: list[float]) -> dict:
-    """GCJPLPR_abab(a1,b1,a2,b2,fv): k0=a1*(300/T)^b1*M, k_inf=a2*(300/T)^b2."""
-    a1, b1, a2, b2, fv = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": 0.0}
-    high = {"A": a2 * (300.0 ** b2), "b": -b2, "Ea": 0.0}
-    return _falloff_dict(low, high, fv)
-
-
-def _extract_gcjplpr_abcabc(args: list[float]) -> dict:
-    """GCJPLPR_abcabc(a1,b1,c1,a2,b2,c2,fv):
-    k0=a1*(300/T)^b1*exp(c1/T)*M, k_inf=a2*(300/T)^b2*exp(c2/T)."""
-    a1, b1, c1, a2, b2, c2, fv = (
-        args[0], args[1], args[2], args[3], args[4], args[5], args[6],
-    )
-    low = {"A": a1 * (300.0 ** b1), "b": -b1, "Ea": -c1}
-    high = {"A": a2 * (300.0 ** b2), "b": -b2, "Ea": -c2}
-    return _falloff_dict(low, high, fv)
-
-
-def _extract_gc_pan_abab(args: list[float]) -> dict:
-    """GC_PAN_abab(a0,b0,a1,b1,cf): k0=a0*exp(b0/T)*M, k_inf=a1*exp(b1/T)."""
-    a0, b0, a1, b1, cf = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a0, "b": 0.0, "Ea": -b0}
-    high = {"A": a1, "b": 0.0, "Ea": -b1}
-    return _falloff_dict(low, high, cf)
-
-
-def _extract_gc_pan_acac(args: list[float]) -> dict:
-    """GC_PAN_acac(a0,c0,a1,c1,cf):
-    k0=a0*(T/300)^c0*M, k_inf=a1*(T/300)^c1."""
-    a0, c0, a1, c1, cf = args[0], args[1], args[2], args[3], args[4]
-    low = {"A": a0 * (300.0 ** (-c0)), "b": c0, "Ea": 0.0}
-    high = {"A": a1 * (300.0 ** (-c1)), "b": c1, "Ea": 0.0}
-    return _falloff_dict(low, high, cf)
-
-
-# ---------------------------------------------------------------------------
 # Custom-rate factory
 # ---------------------------------------------------------------------------
 
@@ -167,18 +111,27 @@ def _custom_rate(class_name: str, arg_names: list[str], args: list[float],
     return d
 
 
-# ---------------------------------------------------------------------------
-# Generic custom-rate extractors (mechanism-agnostic patterns)
-# ---------------------------------------------------------------------------
+def _apply_coef(result: dict | list, coef: float) -> dict | list:
+    """Apply an absorbed scalar multiplier ``coef * NAME(...)`` to extractor output.
 
-def _extract_gcjplac(args: list[float]) -> dict:
-    """JPL activation-competing falloff."""
-    return _custom_rate("gc-jplac", ["a1", "b1", "a2", "b2", "a3", "c3", "fv"], args)
-
-
-def _extract_gcjpleq(args: list[float]) -> dict:
-    """JPL equilibrium falloff."""
-    return _custom_rate("gc-jpleq", ["a0", "c0", "a1", "b1", "a2", "b2", "fv"], args)
+    ``custom-rate`` dicts get an exact ``scale`` key (``k_final = scale * k```,
+    exact for any functional form — the Julia-port contract in
+    ``parsers/rate_registry/CLAUDE.md``); ``arrhenius`` dicts fold it into ``A``
+    (also exact, ``k = A*(T/Tref)^b*exp(-Ea/T)``); multi-channel lists apply
+    per channel.  Anything else has no exact scalar fold and raises.
+    """
+    if isinstance(result, list):
+        return [_apply_coef(ch, coef) for ch in result]
+    ct = result.get("cantera_type")
+    if ct == "custom-rate":
+        result["scale"] = ExactFloat(coef * result.get("scale", 1.0))
+        return result
+    if ct == "arrhenius" and "A" in result:
+        result["A"] = result["A"] * coef
+        return result
+    raise ValueError(
+        f"cannot apply scalar rate coefficient {coef} to cantera_type {ct!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -190,14 +143,6 @@ REGISTRY: dict[str, GCRateFunction] = {}
 REGISTRY["GCARR_ac"] = GCRateFunction("GCARR_ac", ["a", "c"], "arrhenius", extract_params=_extract_gcarr_ac)
 REGISTRY["GCARR_ab"] = GCRateFunction("GCARR_ab", ["a", "b"], "arrhenius", extract_params=_extract_gcarr_ab)
 REGISTRY["GCARR_abc"] = GCRateFunction("GCARR_abc", ["a", "b", "c"], "arrhenius", extract_params=_extract_gcarr_abc)
-REGISTRY["GCJPLPR_aa"] = GCRateFunction("GCJPLPR_aa", ["a1", "a2", "fv"], "falloff", extract_params=_extract_gcjplpr_aa)
-REGISTRY["GCJPLPR_aba"] = GCRateFunction("GCJPLPR_aba", ["a1", "b1", "a2", "fv"], "falloff", extract_params=_extract_gcjplpr_aba)
-REGISTRY["GCJPLPR_abab"] = GCRateFunction("GCJPLPR_abab", ["a1", "b1", "a2", "b2", "fv"], "falloff", extract_params=_extract_gcjplpr_abab)
-REGISTRY["GCJPLPR_abcabc"] = GCRateFunction("GCJPLPR_abcabc", ["a1", "b1", "c1", "a2", "b2", "c2", "fv"], "falloff", extract_params=_extract_gcjplpr_abcabc)
-REGISTRY["GC_PAN_abab"] = GCRateFunction("GC_PAN_abab", ["a0", "b0", "a1", "b1", "cf"], "falloff", extract_params=_extract_gc_pan_abab)
-REGISTRY["GC_PAN_acac"] = GCRateFunction("GC_PAN_acac", ["a0", "c0", "a1", "c1", "cf"], "falloff", extract_params=_extract_gc_pan_acac)
-REGISTRY["GCJPLAC_ababac"] = GCRateFunction("GCJPLAC_ababac", ["a1", "b1", "a2", "b2", "a3", "c3", "fv"], "custom-rate", extract_params=_extract_gcjplac)
-REGISTRY["GCJPLEQ_acabab"] = GCRateFunction("GCJPLEQ_acabab", ["a0", "c0", "a1", "b1", "a2", "b2", "fv"], "custom-rate", extract_params=_extract_gcjpleq)
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +163,11 @@ def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1
     raw_args :
         Original argument strings, for WRF extractors that read species names.
     coef :
-        Scalar multiplier absorbed from ``coef * NAME(...)`` rate forms.
+        Scalar multiplier absorbed from ``coef * NAME(...)`` rate forms
+        (also ``NAME(...) * coef`` after the transformer hoists a trailing
+        factor).  ``wants_raw`` extractors receive it directly; for the rest,
+        ``lookup_function`` applies it to the extractor output itself
+        (``scale`` key on custom rates, ``A`` fold on Arrhenius).
 
     Returns
     -------
@@ -261,7 +210,10 @@ def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1
     if func.extract_params is not None:
         if func.wants_raw:
             return func.extract_params(args, raw_args, coef)
-        return func.extract_params(args)
+        result = func.extract_params(args)
+        if coef != 1.0:
+            result = _apply_coef(result, coef)
+        return result
 
     # Fallback (should not be reached with current registry)
     import warnings

@@ -15,6 +15,47 @@ from .parsers.rate_solver import RateEquationSolver
 
 logger = logging.getLogger(__name__)
 
+# KPP rows like `AROMPN = AROMCO3 + NO2 : GC_PAN_abab(...)*0.67d0` put the
+# scalar multiplier AFTER the function call.  The function-call parser only
+# absorbs the leading `coef * NAME(...)` form into FunctionCall.coef, so a
+# trailing factor silently vanished (the row emitted unscaled).  Hoist it to
+# the front where the existing coef plumbing (FunctionCall.coef ->
+# lookup_function(coef=...) -> registry `scale`) picks it up.
+_TRAILING_RATE_COEF_RE = re.compile(
+    r"^(?P<call>[A-Za-z_]\w*\s*\(.*\))\s*\*\s*(?P<coef>[0-9][0-9.eEdD+-]*)\s*$")
+
+
+def _hoist_trailing_rate_coef(rate_str: str) -> str:
+    """Rewrite ``NAME(args)*coef`` into ``coef * NAME(args)`` (no-op otherwise)."""
+    m = _TRAILING_RATE_COEF_RE.match(rate_str.strip().rstrip(';').strip())
+    if not m:
+        return rate_str
+    return f"{m.group('coef')} * {m.group('call').strip()}"
+
+
+# GEOS-Chem writes air-number-density-dependent termolecular rates as
+# `GCARR_ab(6.00d-34, 2.4d0)*NUMDEN` (O + O2 = O3): k = A*(300/T)^b * NUMDEN.
+# The function-call parser drops the trailing NUMDEN symbol, which used to
+# emit a plain M-less Arrhenius ~2e19x too small.  NUMDEN is air density, i.e.
+# the all-species-sum third body (the YAML carries N2/O2/H2O carriers), so the
+# exact encoding is a native three-body with the same A/b.
+_TRAILING_NUMDEN_RE = re.compile(r"\*\s*NUMDEN\s*$", re.IGNORECASE)
+
+
+def _promote_numden_rate(rate_str: str, rate_configs: list) -> list:
+    """Promote ``NAME(args)*NUMDEN`` rows to native three-body (no-op otherwise)."""
+    if not _TRAILING_NUMDEN_RE.search(rate_str.strip().rstrip(';').strip()):
+        return rate_configs
+    if len(rate_configs) != 1 or rate_configs[0].get('type') != 'arrhenius':
+        logger.warning(
+            f"NUMDEN row not in promotable single-Arrhenius form, left unchanged: "
+            f"{rate_str}"
+        )
+        return rate_configs
+    rate_configs[0]['type'] = 'three-body'
+    return rate_configs
+
+
 class KPPtoCanteraDictTransformer:
     """
     Parses a Lark Tree and generates a Python dictionary for YAML output.
@@ -372,11 +413,21 @@ class KPPtoCanteraDictTransformer:
             except Exception:
                 expanded_rate_str = "Could not expand expression"
 
-            # Analyze the rate expression to determine reaction type and parameters
-            raw_rate_configs = self.solver.analyze_rate(rate_var_for_processing, rate_str=rate_str_original)
+            # Analyze the rate expression to determine reaction type and parameters.
+            # Trailing `NAME(...)*coef` multipliers (e.g. GC_PAN_abab(...)*0.67d0)
+            # are hoisted to the leading form so the coef reaches the registry.
+            rate_str_for_analysis = _hoist_trailing_rate_coef(rate_str_original)
+            if rate_str_for_analysis != rate_str_original:
+                logger.info(
+                    f"{label}: hoisted trailing rate multiplier for registry coef: "
+                    f"{rate_str_for_analysis}"
+                )
+            raw_rate_configs = self.solver.analyze_rate(rate_var_for_processing, rate_str=rate_str_for_analysis)
             
             # Transform raw solver configs into Cantera-compatible dictionaries
             rate_configs = self._transform_rate_configs(raw_rate_configs, order=order_int)
+            # `NAME(args)*NUMDEN` rows become native three-body (see helper note)
+            rate_configs = _promote_numden_rate(rate_str_original, rate_configs)
 
             reactant_str_cantera = format_species(initial_reactants)
             product_str_cantera = format_species(products)

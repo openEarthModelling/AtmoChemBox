@@ -283,7 +283,8 @@ class TestGasPhaseRegression:
         args = [4.0e-16, -1400.0, 1.0e-12, 1.8, 0.5, 0.3]
         result = lookup_function("GC_NIT", args)
         assert result["cantera_type"] == "custom-rate"
-        assert result["class"] == "gc-nit-alk"
+        # Re-typed into the consolidated gc-troe-branch class (branch mode).
+        assert result["class"] == "gc-troe-branch"
 
 
 # ── Writer: het-params output and HetState schema ────────────────────
