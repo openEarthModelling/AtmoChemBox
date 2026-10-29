@@ -21,7 +21,11 @@ would silently perturb ~200 physics values; the converter's photo rows are
 rigid two-shape blocks (with/without a trailing ``duplicate: true``), so a
 verified string replacement freezes the converter's own emission
 byte-for-byte — everything outside the 177 photo blocks and the description
-header is byte-identical to a plain converter run.
+header is byte-identical to a plain converter run in the SAME engine dialect
+(``--engine chemmechsim``: ``convert_gas`` below constructs the writer with
+``convert_catalysts=False``, so species-on-both-sides rows stay verbatim;
+a default ``--engine cantera`` run converts 30 true-catalyst rows to
+three-body that the frozen file does not have).
 
 Outputs (byte-reproducible: no timestamps, fixed ordering, repr-precision
 floats; run twice and md5compare):
@@ -86,7 +90,8 @@ EMITTED_TYPE = "wrf-photolysis"
 # 2026-10-29 re-freeze (engine dialect chemmechsim, convert_catalysts=False):
 # the 110 catalyst->three-body conversions are gone (111->1 three-body, only
 # the native M row remains; arrhenius 542->652). Two duplicate flags dropped
-# (54->52): M-conversion had made two row pairs textually identical.
+# (54->52): M-conversion had made the O1D N2/O2 quench row PAIR textually
+# identical to siblings (one pair accounts for both flags).
 EXPECTED = {
     "reactions": 965,
     "arrhenius": 652,
@@ -137,8 +142,10 @@ PROVENANCE = (
 
 def convert_gas() -> str:
     """Gas-only conversion, in-process (mirrors kpp_cantera_converter.py's
-    main() with default config: utf-8, no fortran file, no unit conversion,
-    no composition parsing, species thermo emitted, cm/s/molec/K units)."""
+    main() with default config EXCEPT the engine dialect: utf-8, no fortran
+    file, no unit conversion, no composition parsing, species thermo
+    emitted, cm/s/molec/K units — and convert_catalysts=False, i.e. the
+    ``--engine chemmechsim`` dialect; see the comment at the writer call)."""
     from lark import Lark
 
     from kpp_cantera_converter.kpp_aggregator import aggregate_kpp_files

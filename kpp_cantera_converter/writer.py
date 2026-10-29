@@ -217,10 +217,19 @@ class CanteraYamlWriter:
         final_reactions = CommentedSeq()
         
         # --- Reaction Processing & Catalytic Fix ---
-        # Problem: Cantera 3.0+ simplifies "A + OH => B + C + OH" to "A => B + C".
-        # This removes OH from reactants, breaking rate calculations if order depends on OH.
-        # Fix: Convert such reactions to "Three-Body" type: "A + M => B + C + M"
-        #      with efficiency {OH: 1.0, default: 0.0}. This forces OH dependence.
+        # Why this exists (cantera engine dialect only): species-on-both-sides
+        # rows that are element-UNBALANCED (mozart_mosaic VBS SOA production
+        # `OH + TOLUENE => OH + TOLUENE + CVASOA4` creates CVASOA4 ex nihilo)
+        # fail Cantera's Reaction::checkBalance on load, and rows whose
+        # `orders` name the both-sides species fail Reaction::validate.
+        # Rewriting the catalyst to a three-body collider `A + M => B + C + M`
+        # with `efficiencies {OH: 1.0}, default-efficiency: 0.0` makes the row
+        # loadable and keeps the rate's catalyst dependence. (Empirically
+        # verified on cantera 3.2.0: for element-BALANCED rows the verbatim
+        # form also loads and gives bit-identical rates — Cantera >= 3.0 does
+        # NOT cancel both-sides species; they stay ordinary reactants.)
+        # ChemMechSim never needs this (rate over reactant coefficients, ODE
+        # via net products-minus-reactants), hence convert_catalysts=False.
 
         for r in cantera_dict['reactions']:
             rxn = CommentedMap()
@@ -271,6 +280,16 @@ class CanteraYamlWriter:
                         is_catalytic_fix = True
 
             if is_catalytic_fix and catalyst_species:
+                # Work on a copy (both levels): to_yaml may be called on the
+                # same cantera_dict twice (the --engine dialects invite it),
+                # and the mutations below must not leak back — a second,
+                # convert_catalysts=False pass would otherwise emit the
+                # verbatim equation still typed three-body with stale
+                # efficiencies. (The rate_const.pop('order') below is the
+                # same hazard.)
+                r = dict(r)
+                r['rate-constant'] = dict(r['rate-constant'])
+
                 # 1. Rewrite Equation: Remove catalyst, add M
                 def remove_species_from_side(side_str, sp):
                     p_dict = parse_side(side_str)
@@ -280,20 +299,18 @@ class CanteraYamlWriter:
 
                 new_lhs = remove_species_from_side(lhs, catalyst_species)
                 new_rhs = remove_species_from_side(rhs, catalyst_species)
-                
+
                 if new_lhs: new_lhs += " + M"
                 else: new_lhs = "M"
-                
+
                 if new_rhs: new_rhs += " + M"
                 else: new_rhs = "M"
-                
+
                 rxn['equation'] = f"{new_lhs} => {new_rhs}"
-                
+
                 # 2. Change Type to Three-Body
-                # We need to act on a copy to not mutate original dict if reused
-                # (Though r is unique per loop usually)
                 r['rate-constant']['type'] = 'three-body'
-                
+
                 # 3. Set Efficiencies: Catalyst=1.0, Others=0.0
                 effs = {catalyst_species: 1.0}
                 r['rate-constant']['efficiencies'] = effs

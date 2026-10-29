@@ -87,6 +87,9 @@ def print_config(config):
     parse_compositions = config.get('parse_compositions')
     comp_style = "green" if parse_compositions else "dim"
     table.add_row("", "Parse Compositions", f"[{comp_style}]{parse_compositions}[/{comp_style}]")
+    engine = config.get('engine', 'cantera')
+    engine_style = "green" if engine == 'cantera' else "yellow"
+    table.add_row("", "Engine", f"[{engine_style}]{engine}[/{engine_style}]")
     table.add_section()
 
     # Debug / Intermediate Files

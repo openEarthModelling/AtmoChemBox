@@ -33,6 +33,11 @@ DEFAULT_CONFIG = {
     "save_ir": False     # Corresponds to --save-ir
 }
 
+# Allowed engine dialects (load_yaml_config validates YAML values; the CLI's
+# argparse choices does the same for --engine).
+VALID_ENGINES = frozenset({"cantera", "chemmechsim"})
+
+
 def load_yaml_config(config_path):
     """
     Loads YAML config and maps it to flat keys.
@@ -75,7 +80,18 @@ def load_yaml_config(config_path):
             # If it's a known key and wasn't already set by groups
             if k not in flat_config:
                 flat_config[k] = data[k]
-            
+
+    # Engine dialect is an enum: a typo'd or mis-cased YAML value would
+    # otherwise silently fall back to the cantera behavior (the wiring tests
+    # `!= 'chemmechsim'`), so validate BOTH config paths here (the CLI's
+    # argparse choices already rejects bad --engine values).
+    engine = flat_config.get('engine')
+    if not isinstance(engine, str) or engine not in VALID_ENGINES:
+        raise ValueError(
+            f"config: engine must be one of {sorted(VALID_ENGINES)}, "
+            f"got {engine!r}"
+        )
+
     return flat_config
 
 def get_final_config(cli_args):

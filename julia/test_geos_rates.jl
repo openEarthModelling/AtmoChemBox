@@ -552,7 +552,7 @@ end
 
 @testset "negative-A rows load with A < 0 and evaluate negative" begin
     negrows = [(i, r) for (i, r) in enumerate(YROWS) if get(r, "negative-A", false)]
-    @test length(negrows) == 16            # 8 three-body catalyst rows + 8 arrhenius
+    @test length(negrows) == 16            # 16 arrhenius (re-freeze: no catalyst rows converted)
     for (i, r) in negrows
         kin = MECH.reactions[i].kinetics
         A   = kin isa ThirdBodyArrhenius ? kin.base.A : kin.A

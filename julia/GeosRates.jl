@@ -9,8 +9,11 @@
 #
 # == Module dependency choice ==============================================
 # geoschem_fullchem_tuvx.yaml mixes the six gc-* custom-rate rows with 177
-# wrf-photolysis rows and 111 default-efficiency three-body rows, whose handlers
-# (WrfPhotolysis + the three-body/falloff parser overrides) live in WrfRates.jl.
+# wrf-photolysis rows and 1 native three-body row (O + O2 + M => O3 + M; the
+# 2026-10-29 chemmechsim-dialect re-freeze keeps catalyst rows verbatim, so
+# the 110 converted three-body rows of the old freeze are plain arrhenius
+# now), whose handlers (WrfPhotolysis + the three-body/falloff parser
+# overrides) live in WrfRates.jl.
 # Rather than making every caller include two modules in the right order, this
 # module HOSTS WrfRates internally (include + using, exactly what wrf_box.jl
 # does) and geos_rate_handlers() returns merge(wrf_rate_handlers(), gc_dict):
@@ -30,7 +33,7 @@
 #   gc-arr-mobius     10   (4 GC_ISO1/2 + 2 GC_TBRANCH_1 + 2 GC_GLYCOH + 2 GC_HACOH)
 #   gc-ho2ho2          1   (GC_HO2HO2_acac)
 #   gc-tunneling-plus  2   (TUNPLUS_abcde)
-#   plus 177 wrf-photolysis (hosted), 542 native arrhenius, 111 three-body.
+#   plus 177 wrf-photolysis (hosted), 652 native arrhenius, 1 three-body.
 #
 # == Units / conventions (kpp_cantera_converter/parsers/rate_registry/CLAUDE.md,
 #    the binding schema contract) ===========================================
