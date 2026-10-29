@@ -140,7 +140,7 @@ def test_config_defaults():
             assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"
             assert cfg.RUNS_DIR == cfg.REPO_ROOT / "webapp" / "runs"
             expected_project = Path("~/Project/20260529_ChemSim/ChemMechSim.jl").expanduser()
-            assert cfg.WORKER_CMD == ["julia", f"--project={expected_project}"]
+            assert cfg.WORKER_CMD == ["julia", f"--project={expected_project}", "--startup-file=no"]
             assert cfg.POOL_SIZE == 2
             assert cfg.LRU_CAP == 8
             assert cfg.POLL_SECONDS == 2.0
@@ -161,6 +161,6 @@ def test_config_env_overrides():
         with pytest.MonkeyPatch.context() as mp:
             mp.setenv("CMS_PROJECT", "/tmp/cms-from-env")
             cfg = _reload_config()
-            assert cfg.WORKER_CMD == ["julia", "--project=/tmp/cms-from-env"]
+            assert cfg.WORKER_CMD == ["julia", "--project=/tmp/cms-from-env", "--startup-file=no"]
     finally:
         _reload_config()

@@ -26,7 +26,7 @@ CMS_PROJECT = Path(
 if "MECHBOX_WORKER_CMD" in os.environ:
     WORKER_CMD = shlex.split(os.environ["MECHBOX_WORKER_CMD"])
 else:
-    WORKER_CMD = ["julia", f"--project={CMS_PROJECT}"]
+    WORKER_CMD = ["julia", f"--project={CMS_PROJECT}", "--startup-file=no"]
 
 POOL_SIZE = int(os.environ.get("MECHBOX_POOL", "2"))
 LRU_CAP = int(os.environ.get("MECHBOX_LRU", "8"))
