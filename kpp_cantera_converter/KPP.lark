@@ -79,7 +79,11 @@ CNAME: /[a-zA-Z_][a-zA-Z_0-9]*/
 %import common (SIGNED_NUMBER, NUMBER, NEWLINE)
 
 // --- IGNORES ---
-COMMENT: /\{(?![+-]\s*M\s*\})[^{][\s\S]*?\}(?:\s*,\s*\{[^{][\s\S]*?\})*/ | /\/\/.*/
+// Comment body is [^{}]* : may be EMPTY (so `{}` lexes as one comment instead of
+// running to the next `}` in the file and swallowing rows) and may never contain
+// a brace, so the token always closes at the FIRST `}`.  The lookahead keeps the
+// `{-M}` / `{+M}` collider braces of the term rule out of the comment match.
+COMMENT: /\{(?![+-]\s*M\s*\})[^{}]*\}(?:\s*,\s*\{[^{}]*\})*/ | /\/\/.*/
 %ignore COMMENT
 %ignore /[ \t\r]+/
 %ignore NEWLINE

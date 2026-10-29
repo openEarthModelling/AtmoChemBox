@@ -53,7 +53,16 @@ import os
 import re
 
 # --- gate: only touch text that carries WRF markers -------------------------------
-_WRF_MARK = re.compile(r"_dp\b|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS")
+# ``_dp`` alone is NOT a WRF marker when a ``State_Het`` argument follows in the
+# same statement: GEOS-Chem heterogeneous rows pass Fortran kind suffixes inside
+# State_Het(...) calls (e.g. ``IuptkBySulf1stOrd( SR_MW(ind_HI), 0.10_dp,
+# State_Het )``), and those must not trip the gate (fullchem.eqn has 48 of them
+# and no other marker).  No WRF mechanism references State_Het, so the lookahead
+# can never un-gate a real WRF mechanism.
+_WRF_MARK = re.compile(
+    r"_dp\b(?![^;]*State_Het)"
+    r"|Pj_|#WRFCONFORM|RJPL|TROE2|RHO2HO2|usr[0-9]|peroxy\(|Keff\(|ARR3MS"
+)
 
 # Set to True whenever the pass actually rewrites (the WRF dialect is active).
 # The transformer reads this to gate WRF-only behaviors (Batch8 reaction ids);

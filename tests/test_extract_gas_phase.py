@@ -1,4 +1,17 @@
-"""Tests for gas-phase reaction extraction from GEOS-Chem fullchem.eqn."""
+"""Tests for gas-phase reaction extraction from GEOS-Chem fullchem.eqn.
+
+The 945 gas / 113 heterogeneous counts asserted here are counts of equation
+ROWS in the ``#EQUATIONS`` block of ``fullchem.eqn`` (1058 rows total), NOT of
+the reactions the conversion pipeline emits.  The pipeline emits 1080 reactions
+from the same file and its summary box reports 977 gas / 103 heterogeneous,
+because (a) 22 rows split into two emission channels each (20 gas + 2 het) and
+(b) 12 het rows (6 K_MT + 6 K_CLD) are emitted without a Fortran function
+name, so the summary criterion (``function_name`` in the rate-constant, written
+as ``het-params: {function: ...}``) counts them as gas.  (Every row is emitted:
+the ``{}``-comment parser bug that used to silently drop two gas rows was fixed
+in ``KPP.lark`` -- see ``test_fullchem_pipeline_reconciliation.py``.)  The full
+row-level mapping is pinned in ``test_fullchem_pipeline_reconciliation.py``.
+"""
 
 import re
 import pytest
@@ -72,6 +85,11 @@ def test_identify_heterogeneous_reactions():
 
     Scans the #EQUATIONS section of fullchem.eqn and groups multi-line reactions
     before classifying them as heterogeneous or gas-phase based on rate-law patterns.
+
+    These are ROW counts of the source file (113 het + 945 gas = 1058 rows), not
+    pipeline emission counts -- converting the same file yields 1080 emitted
+    reactions (summary box: 977 gas / 103 het).  See
+    test_fullchem_pipeline_reconciliation.py for the row <-> emission mapping.
     """
     het_count, gas_count = _classify_reactions(FULLCHEM_EQN)
 
