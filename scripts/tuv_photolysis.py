@@ -14,6 +14,16 @@ Two modes, ONE output schema (CSV):
            One row per time step, driven by pvlib solar positions; night rows
            (apparent zenith >= 90 deg) are all zero.
 
+  geoschem  python scripts/tuv_photolysis.py --geoschem [--lat 40] [--lon 0]
+            [--start 2026-07-01] [--days 4] [--step-min 60]
+            Same scenario/CSV schema as --diurnal, but the 168 columns are the
+            GEOS-Chem fullchem v14.5.0 PHOTOL(N) channels mapped onto tuv_5_4
+            reactions by scripts/geoschem_tuvx_mapping.py (3 tiers, GC j2j
+            referenced; per-channel scale x J).  Writes
+            julia/photolysis_j_diurnal_geoschem.csv (+ _solar_ sidecar) and
+            the audit CSV under julia/output/geoschem_fullchem_tuvx/.  The
+            frozen suite outputs above are untouched by this mode.
+
 CSV schema (shared with julia/wrf_box.jl — one parser serves both modes, a
 frozen table is simply a single-row diurnal table):
 
@@ -237,6 +247,107 @@ def run_diurnal(args) -> None:
     print(f"wrote {sidecar} (solar sidecar, {len(solar_rows)} rows)")
 
 
+def _load_geoschem_mapping():
+    """Import the GEOS-Chem mapping companion module (same directory)."""
+    try:
+        import geoschem_tuvx_mapping
+    except ImportError:
+        sys.path.insert(0, HERE)
+        import geoschem_tuvx_mapping
+    return geoschem_tuvx_mapping
+
+
+def write_table_channels(path: str, rows: list[tuple[float, dict[str, float]]],
+                         channels: list[str]) -> None:
+    """write_table for an explicit channel list (geoschem mode): the shared
+    CSV schema, channels sorted alphabetically, values in %.6e."""
+    channels = sorted(channels)
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["t_s", *channels])
+        for t_s, row in rows:
+            writer.writerow([f"{t_s:.0f}", *(f"{row[ch]:.6e}" for ch in channels)])
+
+
+def run_geoschem(args) -> None:
+    """Diurnal J table for the GEOS-Chem fullchem PHOTOL channels.
+
+    Same scenario, code paths and CSV schema as run_diurnal, but each of the
+    168 columns is a PHOTOL(N) channel: value = scale x J(tuv reaction) per
+    scripts/geoschem_tuvx_mapping.py (J = 0.0 for the zero channels and at
+    night).  Also writes the mapping audit CSV.  Staging outputs only — the
+    frozen suite tables are never touched by this mode.
+    """
+    import datetime as dt
+
+    import pandas as pd
+
+    gmap = _load_geoschem_mapping()
+    tuvx = get_tuvx_calculator()
+    column = {label: i for i, label in enumerate(tuvx.photolysis_rate_names)}
+    eqn_channels = gmap.parse_eqn_channels()
+    report = gmap.validate(tuv_labels=set(column), eqn_channels=eqn_channels)
+    print("geoschem mapping validated:", report)
+
+    entries = sorted(gmap.GC_TUVX_MAP.items())
+    start = dt.datetime.fromisoformat(args.start + "T00:00:00+00:00")
+    n_steps = int(round(args.days * 24 * 60 / args.step_min))
+    times = pd.date_range(start, periods=n_steps, freq=f"{args.step_min:g}min")
+    zenith, esd = solar_geometry(times, args.lat, args.lon)
+
+    rows = []
+    solar_rows = []
+    for i, ts in enumerate(times):
+        sza = float(zenith.iloc[i])
+        esd_i = float(esd.iloc[i])
+        vec = None
+        if sza < NIGHT_ZENITH_DEG:
+            ds = tuvx.run(sza=math.radians(sza), earth_sun_distance=esd_i)
+            v = ds["photolysis_rate_constants"]
+            vert = "vertical_midpoint" if "vertical_midpoint" in v.dims else "vertical_edge"
+            vec = v.isel({vert: 0}).values          # bottom-up: index 0 = surface
+        row = {}
+        for _, m in entries:
+            if vec is None or m["tuv_reaction"] is None:
+                row[m["channel_name"]] = 0.0
+            else:
+                row[m["channel_name"]] = m["scale"] * float(vec[column[m["tuv_reaction"]]])
+        bad = sorted(n for n, j in row.items() if not math.isfinite(j) or j < 0)
+        if bad:
+            sys.exit(f"tuv_photolysis --geoschem: non-physical J for {bad} at {ts}")
+        t_s = (ts - start).total_seconds()
+        rows.append((t_s, row))
+        solar_rows.append((t_s, sza, esd_i))
+        print(f"  {ts:%m-%d %H:%M}  sza={sza:6.2f}  J_no2={row['Pj_no2']:.3e}")
+
+    outdir = os.path.abspath(os.path.join(HERE, "..", "julia"))
+    out = os.path.join(outdir, "photolysis_j_diurnal_geoschem.csv")
+    write_table_channels(out, rows, gmap.channel_names())
+    print(f"wrote {out} ({len(rows)} rows x {len(gmap.GC_TUVX_MAP)} channels, "
+          f"{args.days} days from {args.start} UTC, lat {args.lat} lon {args.lon}, "
+          f"step {args.step_min:g} min)")
+    sidecar = os.path.join(outdir, "photolysis_solar_diurnal_geoschem.csv")
+    write_solar(sidecar, solar_rows)
+    print(f"wrote {sidecar} (solar sidecar, {len(solar_rows)} rows)")
+
+    j2j = gmap.parse_j2j()
+    audit_dir = os.path.join(outdir, "output", "geoschem_fullchem_tuvx")
+    os.makedirs(audit_dir, exist_ok=True)
+    audit = os.path.join(audit_dir, "photolysis_mapping_audit.csv")
+    with open(audit, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["channel", "equation", "j2j_reaction", "j2j_factor",
+                    "j2j_band", "tier", "tuv_reaction", "channel_name",
+                    "scale", "scale_method", "rationale"])
+        for c, m in entries:
+            j = j2j.get(c, ("", "", ""))
+            w.writerow([c, " | ".join(eqn_channels.get(c, [])), j[0], j[1],
+                        j[2], m["tier"], m["tuv_reaction"] or "",
+                        m["channel_name"], m["scale"], m["scale_method"],
+                        m["rationale"]])
+    print(f"wrote {audit} (mapping audit, {len(entries)} rows)")
+
+
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         description="Generate TUV-x photolysis J tables for the WRF box driver "
@@ -251,6 +362,11 @@ def parse_args(argv=None):
     ap.add_argument("--diurnal", action="store_true",
                     help="generate an hourly J table over multiple days using pvlib "
                          "solar positions (writes julia/photolysis_j_diurnal.csv)")
+    ap.add_argument("--geoschem", action="store_true",
+                    help="diurnal J table for the GEOS-Chem fullchem PHOTOL(N) "
+                         "channels mapped onto tuv_5_4 (writes "
+                         "julia/photolysis_j_diurnal_geoschem.csv + audit; "
+                         "see scripts/geoschem_tuvx_mapping.py)")
     ap.add_argument("--lat", type=float, default=40.0,
                     help="site latitude in degrees (diurnal mode)")
     ap.add_argument("--lon", type=float, default=0.0,
@@ -266,7 +382,9 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    if args.diurnal:
+    if args.geoschem:
+        run_geoschem(args)
+    elif args.diurnal:
         run_diurnal(args)
     else:
         run_frozen(args)
