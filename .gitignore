@@ -55,3 +55,6 @@ graphify-out/
 
 # tgrep trigram search index (local only)
 .tgrep/
+
+# MechBox Explorer webapp run artifacts (configs, statuses, CSVs, worker logs)
+webapp/runs/

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -115,6 +115,9 @@ class _Slot:
     proc: WorkerProc | None = None
     run_id: str | None = None
     log_dir: Path | None = None  # where this slot's worker logs
+    #: mirror of THIS slot's worker-side LRU of lowered systems:
+    #: mech -> peak RSS (GiB); insertion order is recency (Task 8)
+    cache: dict[str, float] = field(default_factory=dict)
 
 
 class RunManager(param.Parameterized):
@@ -231,6 +234,7 @@ class RunManager(param.Parameterized):
                 slot.proc = self._new_worker(run_dir)
                 slot.log_dir = run_dir
                 slot.proc.start()
+                slot.cache.clear()  # the replacement worker starts cold
             cmd = self._build_command(rec, run_dir)
             if cmd is None:
                 self._transition(rec, "failed", f"unknown mechanism {rec.mech}")
@@ -254,6 +258,7 @@ class RunManager(param.Parameterized):
                 if slot.proc is not None and not slot.proc.alive:
                     slot.proc.kill()
                     slot.proc = None  # recreated lazily at the next dispatch
+                    slot.cache.clear()  # its replacement starts cold
                 continue
             proc = slot.proc
             # Drain queued events first — also for a dead worker: events it
@@ -297,7 +302,41 @@ class RunManager(param.Parameterized):
             if fields.get("run_id") == rid and rec is not None and rec.status == "running":
                 self._transition(rec, "failed", str(fields.get("message", "worker error")))
                 slot.run_id = None
-        # lowered / ready / stale-run events are informational — ignored
+        elif etype == "lowered":
+            self._note_lowered(slot, fields)
+        # ready / stale-run events are informational — ignored
+
+    def _note_lowered(self, slot: _Slot, fields: dict) -> None:
+        """Mirror a worker ``lowered`` event into the slot's LRU snapshot.
+
+        The worker keeps its own Dict+age-vector LRU (hit refreshes recency,
+        oldest evicted beyond ``MECHBOX_LRU``); this Python-side mirror lets
+        the UI health chip report real cache numbers without touching worker
+        internals.  Peak RSS is kept across re-lowers of the same mech (the
+        worker reports the per-lower ``Sys.maxrss``, which can dip).
+        """
+        mech = fields.get("mech")
+        if not isinstance(mech, str) or not mech:
+            return
+        try:
+            rss = float(fields.get("rss_gib") or 0.0)
+        except (TypeError, ValueError):
+            return
+        cache = slot.cache
+        rss = max(rss, cache.get(mech, 0.0))
+        cache.pop(mech, None)  # refresh recency, exactly like a worker hit
+        cache[mech] = rss
+        while len(cache) > config.LRU_CAP:
+            cache.pop(next(iter(cache)))  # evict the least-recently-used
+
+    def cache_info(self) -> list[dict[str, float]]:
+        """Per-slot snapshot of each worker's lowered-system LRU.
+
+        One ``{mech: peak_rss_gib}`` dict per pool slot (insertion order is
+        recency); a slot whose worker was replaced reports an empty dict —
+        a fresh worker starts with a cold cache.
+        """
+        return [dict(slot.cache) for slot in self._pool]
 
     # ---------------------------------------------------------- recovery
 
@@ -384,6 +423,7 @@ class RunManager(param.Parameterized):
         if slot.proc is not None:
             slot.proc.kill()
         slot.run_id = None
+        slot.cache.clear()  # the respawned worker starts with a cold cache
         slot.proc = self._new_worker(slot.log_dir or self.runs_dir)
         slot.proc.start()
 
