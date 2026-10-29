@@ -121,3 +121,20 @@
 3. `.gitignore` 增 `.tgrep/`
 4. §4C 中用户点名的项
 5. 每步后 `pytest tests/`（基线 469 全绿）+ GEOS-Chem 与一份 WRF 机制重生成字节 diff（科学中性抽查）；裸 `pytest` 恢复可跑作为 §4B 的验证信号
+
+---
+
+## 7. 执行记录（2026-10-29，全部完成）
+
+用户裁决：§4A/§4B 全部执行；§4C —— cantera_sim 保留并声明以伴生仓库为准；summary.md 迁 docs/ 改引用；audit_batch8_shift.py 与 census_negative_ea.py 删除；figure_qa / mcm 变体 / 异相设计 spec 保留。
+
+| 提交 | 内容 |
+|---|---|
+| `fb1cb1b` | §4B 零引用删除（cpp/ 47 文件、test_three_body.py、full_config_template.yaml、两个坏 sim 配置；未跟踪的 output/*.yaml 顺手清盘）——裸 pytest 恢复 472 收集 |
+| `b7046d1` | §4A 旧 14 类删除 + `__init__.py` 一行 import + 4 处文档同步 |
+| `d0b8888` | .gitignore 补 `.tgrep/` |
+| `1915cde` | §4C：summary.md→docs/、两个已完成审计脚本删除、cantera_sim 权威声明（CLAUDE.md + 包 docstring） |
+
+验证：每步 `pytest tests/` 469 全绿；GEOS-Chem fullchem 与 WRF cbm4 删除前后重生成**字节一致**（生成器行为零变化，无需重冻结）。`custom-geoschem` 占位保留（32 份冻结 YAML 零依赖，作为未来未注册函数的可见安全网）。
+
+P2–P5 重构（FalloffDetector 哨兵回退、Equation 数据类、dialect 显式传参、入口统一/空气常数/精度默认）**未执行**——按共识仅列方案，留待后续单独立项。
