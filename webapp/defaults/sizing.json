@@ -1,0 +1,22 @@
+{
+  "mechs": {
+    "cbm4": {
+      "seconds": 23.427755219,
+      "rss_gib": 1.559009552002
+    },
+    "racm": {
+      "seconds": 2.13927484,
+      "rss_gib": 1.559871673584
+    },
+    "crimech": {
+      "seconds": 2.850982518,
+      "rss_gib": 1.560092926025
+    }
+  },
+  "max_rss_gib": 1.560092926025,
+  "suggest": {
+    "pool_size": 2,
+    "lru_cap": 5
+  },
+  "generated": "2026-10-30T02:59:44"
+}

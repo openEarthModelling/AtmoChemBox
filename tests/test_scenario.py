@@ -141,8 +141,11 @@ def test_config_defaults():
             assert cfg.RUNS_DIR == cfg.REPO_ROOT / "webapp" / "runs"
             expected_project = Path("~/Project/20260529_ChemSim/ChemMechSim.jl").expanduser()
             assert cfg.WORKER_CMD == ["julia", f"--project={expected_project}", "--startup-file=no"]
-            assert cfg.POOL_SIZE == 2
-            assert cfg.LRU_CAP == 8
+            # Task 9: import-time defaults follow the override chain
+            # (env > sizing.json suggest > literal {2,8}) — pin the chain,
+            # not frozen numbers. sizing_suggest() reads the committed
+            # webapp/defaults/sizing.json and falls back to (2, 8) itself.
+            assert (cfg.POOL_SIZE, cfg.LRU_CAP) == config.sizing_suggest()
             assert cfg.POLL_SECONDS == 2.0
     finally:
         _reload_config()

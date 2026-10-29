@@ -26,14 +26,16 @@ visualization card with `→ card`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MECHBOX_POOL` | `2` | Worker pool size (parallel runs) |
-| `MECHBOX_LRU` | `8` | Lowered-system LRU cap per worker (also injected into the worker) |
+| `MECHBOX_POOL` | sizing.json `suggest` (fallback `2`) | Worker pool size (parallel runs) |
+| `MECHBOX_LRU` | sizing.json `suggest` (fallback `8`) | Lowered-system LRU cap per worker (also injected into the worker) |
 | `MECHBOX_WORKER_CMD` | `julia --project=<CMS_PROJECT> --startup-file=no` | Replaces the *whole* worker launch command (worker script path is appended) |
 | `CMS_PROJECT` | `~/Project/20260529_ChemSim/ChemMechSim.jl` | ChemMechSim.jl project used by the default worker command |
 
 Memory guidance: each lowered mechanism costs ~1.4 GiB peak RSS, so pool x LRU
 roughly bounds worker memory; the measurement gate (Task 9) calibrates both —
-see `scripts/measure_lowering.py` and the runbook below.
+see `scripts/measure_lowering.py` and the runbook below. Env vars beat the
+`sizing.json` suggestion; the literals `{2, 8}` apply only when that file is
+absent or unparseable.
 
 ### srun wrapper example (shared host)
 
