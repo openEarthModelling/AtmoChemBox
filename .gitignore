@@ -52,3 +52,6 @@ examples/fixcit/results/
 
 # graphify knowledge-graph outputs (local analysis artifacts)
 graphify-out/
+
+# tgrep trigram search index (local only)
+.tgrep/
