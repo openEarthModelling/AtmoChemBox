@@ -348,7 +348,10 @@ end
         f = String(get(r, "family", "(")) * "|" * String(get(r, "mode", ""))
         fams[f] = get(fams, f, 0) + 1
     end
-    want = Dict("ElementaryArrhenius" => 542, "ThirdBodyArrhenius" => 111,
+    # 2026-10-29 re-freeze (engine dialect chemmechsim): the 110 catalyst->
+    # three-body conversions are gone — those rows are plain ElementaryArrhenius
+    # with the catalyst kept on both sides; only the native O+O2+M row remains.
+    want = Dict("ElementaryArrhenius" => 652, "ThirdBodyArrhenius" => 1,
                 "WrfPhotolysis" => 177, "GcTroeBranch" => 95, "GcJpl" => 13,
                 "GcRationalM" => 14, "GcArrMobius" => 10, "GcHo2ho2" => 1,
                 "GcTunnelingPlus" => 2)
@@ -643,25 +646,37 @@ end
     end
 end
 
-@testset "bath: eliminated N2 rides a one-to-one M_eff carrier unknown" begin
-    # geoschem's N2 has no reactions, so mtkcompile eliminates it into a
-    # carrier unknown observed as N2(t) ~ M_eff_j(t) (du = 0).  wrf_box.jl
-    # re-assigns X_INIT N2 onto that carrier — without it the bath [M]eff
-    # would lose 78% of air (9.04 vs C_AIR = 40.90 mol/m3).  Pin the
-    # structural fact the driver fix relies on.
+@testset "bath: N2 is an explicit state — no M_eff carrier" begin
+    # Re-freeze 2026-10-29 (engine dialect chemmechsim, convert_catalysts=
+    # false): R215  O1D + N2 = O + N2  stays verbatim, so N2 keeps a reactant
+    # slot and survives mtk_compile as a real state (du = 0.39*rate(R218) —
+    # slow N2O-destruction growth), initialized by the normal u0 path
+    # (X_INIT N2 = 0.779*C_AIR).  The old freeze catalyst-converted R215 to
+    # O1D + M => O + M (efficiencies {N2:1}), which left N2 with no reactant
+    # slot: mtk_compile eliminated it onto a one-to-one M_eff carrier that
+    # wrf_box.jl's skipped>0 block had to re-assign.  Pin the new structure.
     r = BatchReactor(MECH; mode = :kinetic, checks = false)
     sys = extract_system(r)
     sysnames = Set(String.(getname.(unknowns(sys))))
-    carrier = ""
-    for eq in ModelingToolkit.observed(sys)
-        string(getname(eq.lhs)) == "N2" || continue
-        vars = string.(getname.(Symbolics.get_variables(eq.rhs)))
-        @test length(vars) == 1
-        carrier = vars[1]
-    end
-    @test carrier in sysnames && startswith(carrier, "M_eff_")
-    @test !("N2" in sysnames)
-    println("N2 carrier unknown: ", carrier)
+    skipped = count(sp -> String(sp.name) ∉ sysnames, MECH.species)
+    @test skipped == 0                       # nothing eliminated — no carriers
+    @test "N2" in sysnames
+    @test !any(eq -> string(getname(eq.lhs)) == "N2", ModelingToolkit.observed(sys))
+    # R215 verbatim: N2 on BOTH sides with coefficient 1
+    n2 = only(sp for sp in MECH.species if String(sp.name) == "N2")
+    r215 = [rx for rx in MECH.reactions if haskey(rx.reactants, n2.id)]
+    @test !isempty(r215)                     # reactant slot → survives compile
+    o1d = only(sp for sp in MECH.species if String(sp.name) == "O1D")
+    @test any(rx -> rx.reactants == Dict(n2.id => 1.0, o1d.id => 1.0) &&
+                    get(rx.products, n2.id, 0.0) == 1.0, r215)
+    # The lone ThirdBodyArrhenius (O + O2 + M => O3 + M, R216) carries no
+    # efficiency overrides: _meff defaults unlisted species to α=1.0, so the
+    # bath [M]eff = Σ ALL species ≈ C_AIR with N2's 0.779 share via u0.
+    tb = [rx for rx in MECH.reactions if rx.kinetics isa ThirdBodyArrhenius]
+    @test length(tb) == 1
+    @test isempty(tb[1].kinetics.efficiencies)
+    println("N2: explicit state, ", length(r215), " reactant rows; bath via ",
+            "default α=1.0 M_eff (no carrier)")
 end
 
 @testset "species_crosswalk.csv rows for geoschem_fullchem_tuvx resolve" begin

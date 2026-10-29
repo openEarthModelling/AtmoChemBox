@@ -83,10 +83,14 @@ DIURNAL_ARGS = dict(start="2026-07-01", days=4.0, step_min=60.0, lat=40.0, lon=0
 EMITTED_TYPE = "wrf-photolysis"
 
 # Pinned freeze census (stage-1 gate; mismatch = hard error).
+# 2026-10-29 re-freeze (engine dialect chemmechsim, convert_catalysts=False):
+# the 110 catalyst->three-body conversions are gone (111->1 three-body, only
+# the native M row remains; arrhenius 542->652). Two duplicate flags dropped
+# (54->52): M-conversion had made two row pairs textually identical.
 EXPECTED = {
     "reactions": 965,
-    "arrhenius": 542,
-    "three-body": 111,
+    "arrhenius": 652,
+    "three-body": 1,
     "falloff": 0,
     "wrf-photolysis": 177,
     "custom": 135,
@@ -96,7 +100,7 @@ EXPECTED = {
     },
     "species": 357,
     "negative-A": 16,
-    "duplicate": 54,
+    "duplicate": 52,
 }
 
 # The converter's photo rows come in exactly two rigid shapes (writer.py
@@ -163,7 +167,12 @@ def convert_gas() -> str:
             f"geoschem_tuvx_photolysis: {len(transformer.unrecognized_reactions)} "
             "unrecognized reactions — refusing to freeze"
         )
-    writer = CanteraYamlWriter(emit_species_thermo=True)
+    # Engine dialect chemmechsim: no catalyst->three-body conversion at all.
+    # ChemMechSim parses species-on-both-sides natively (rate over reactant
+    # coefficients, ODE via net products-minus-reactants), and converting
+    # GEOS-Chem's recycle rows (ICNOO + NO => 0.67 ICNOO + ...) silently
+    # changed net stoichiometry — the runaway-N source found 2026-10-29.
+    writer = CanteraYamlWriter(emit_species_thermo=True, convert_catalysts=False)
     units = {"length": "cm", "time": "s", "quantity": "molec",
              "activation-energy": "K"}
     return writer.to_yaml(cantera_dict, units=units)

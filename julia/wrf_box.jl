@@ -391,12 +391,15 @@ if abspath(PROGRAM_FILE) == @__FILE__
         startswith(nm, "M_eff_") && (u0[nm] = 0.0)
     end
     # ...EXCEPT carriers that ARE eliminated mechanism species: a pure-bath
-    # inert (geoschem's N2 — no reactions at all, but it IS the bath via the
-    # M_eff sums) is structurally eliminated into a one-to-one carrier unknown
-    # observed as  N2(t) ~ M_eff_j(t)  with du = 0.  Zeroing it silently
-    # removed 78% of the bath ([M]eff = 9.04 vs C_AIR = 40.90 mol/m3).  Put
-    # each eliminated species' initial abundance back onto its carrier; only a
-    # single-unknown RHS is accepted (anything else warns loudly).
+    # inert (historically geoschem's N2 — no reactions at all, but it IS the
+    # bath via the M_eff sums) is structurally eliminated into a one-to-one
+    # carrier unknown observed as  N2(t) ~ M_eff_j(t)  with du = 0.  Zeroing
+    # it silently removed 78% of the bath ([M]eff = 9.04 vs C_AIR = 40.90
+    # mol/m3).  Put each eliminated species' initial abundance back onto its
+    # carrier; only a single-unknown RHS is accepted (anything else warns
+    # loudly).  (geoschem_fullchem_tuvx re-freeze 2026-10-29 keeps R215
+    # O1D + N2 = O + N2 verbatim, so its N2 is now an explicit state and no
+    # longer reaches this block — the logic stays for future mechanisms.)
     carried = Set{String}()
     if skipped > 0
         for eq in ModelingToolkit.observed(sys)
