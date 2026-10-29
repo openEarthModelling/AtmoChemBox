@@ -17,8 +17,14 @@ HCHO/CH2O/FORM (MOZART uses CH2O, cb05 lowercase form), ISOP/ISOPRENE/ISO/C5H8
 Input: julia/output/<mech>/box_states.csv (2-day frozen-noon trajectories,
 concentrations in mol/m3, time in s).
 Output: julia/output/figure_wrf_box_all.{pdf,svg,png} + QA artifacts.
+Companion: `--linear` re-renders the same grid with LINEAR y axes
+(figure_wrf_box_all_linear.*) — log shows the dynamic range across nine
+species (radical troughs stay readable), linear shows the absolute O3/HCHO
+magnitudes and the inter-family amplitude spread. In linear the NaN
+axis-floor mask is replaced by a solver-undershoot clip at zero.
 """
 
+import argparse
 import csv
 import math
 import os
@@ -94,7 +100,9 @@ def read_states(path):
     return t, data
 
 
-def _clean(series):
+def _clean(series, linear=False):
+    if linear:   # clip solver undershoot only; night trace renders as zero
+        return [max(v, 0.0) for v in series]
     return [v if v >= AXIS_FLOOR else math.nan for v in series]
 
 
@@ -103,6 +111,10 @@ def _panel_letter(i):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--linear", action="store_true",
+                    help="companion variant with linear y axes")
+    args = ap.parse_args()
     mpl.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans", "sans-serif"],
@@ -124,12 +136,15 @@ def main():
             token = XWALK.get((mech, concept))
             if token is not None and token in data:
                 series = data[token]
-                h, = ax.plot(t, _clean(series), color=color,
+                h, = ax.plot(t, _clean(series, linear=args.linear), color=color,
                              lw=1.2 if label == "ISOP" else 1.0,
                              ls="--" if label == "ISOP" else "-", label=label)
                 handles.setdefault(label, h)
-        ax.set_yscale("log")
-        ax.set_ylim(1e-2, 3e14)
+        if args.linear:
+            ax.set_ylim(0.0, 2.2e12)   # plotted-species max: O3 2.02e12
+        else:
+            ax.set_yscale("log")
+            ax.set_ylim(1e-2, 3e14)
         ax.set_title(title, fontsize=7, loc="left", pad=12)
         # bold letter stacked above the axes top-left: inside-panel letters would
         # reach down into the O3/ISOP band (8 pt letter over a 44 pt panel)
@@ -144,8 +159,11 @@ def main():
     # into neighbouring rows, so left columns carry the compact unit only
     for ax in axes[:, 0]:
         ax.set_ylabel("molec cm$^{-3}$")
-    axes[0, 0].set_yticks([1e0, 1e4, 1e8, 1e12])
-    axes[0, 0].set_yticklabels(["10$^0$", "10$^4$", "10$^8$", "10$^{12}$"])
+    axes[0, 0].set_yticks(
+        [0.0, 1e12, 2e12] if args.linear else [1e0, 1e4, 1e8, 1e12])
+    axes[0, 0].set_yticklabels(
+        ["0", "10$^{12}$", "2$\\times$10$^{12}$"] if args.linear
+        else ["10$^0$", "10$^4$", "10$^8$", "10$^{12}$"])
 
     order = [label for label, _, _ in SPECIES]
     fig.legend([handles[k] for k in order], order,
@@ -154,11 +172,11 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.925, bottom=0.085,
                         wspace=0.22, hspace=0.95)
+    stem = os.path.join(OUT, "figure_wrf_box_all" + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
-        fig, json_out=os.path.join(OUT, "figure_wrf_box_all.alignment.json"),
-        overlay_svg=os.path.join(OUT, "figure_wrf_box_all.alignment.svg"),
+        fig, json_out=stem + ".alignment.json",
+        overlay_svg=stem + ".alignment.svg",
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
-    stem = os.path.join(OUT, "figure_wrf_box_all")
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")

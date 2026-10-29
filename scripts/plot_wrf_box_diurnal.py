@@ -18,6 +18,7 @@ Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
 Output: julia/output/figure_wrf_box_diurnal.{pdf,svg,png} + QA artifacts.
 """
 
+import argparse
 import csv
 import math
 import os
@@ -109,6 +110,14 @@ def read_states(path):
 
 
 def main():
+    # --linear companion: same grid, LINEAR y axes auto-ranged per panel (the
+    # house rule pairs every log figure with a linear view; in linear the NaN
+    # axis-floor mask becomes a solver-undershoot clip at zero)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--linear", action="store_true",
+                    help="companion variant with linear y axes")
+    args = ap.parse_args()
+
     mpl.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans", "sans-serif"],
@@ -129,7 +138,9 @@ def main():
     for ax, (mech, title) in zip(axes.flat, MECHS):
         t, data = read_states(os.path.join(OUT, mech, "box_states_diurnal.csv"))
 
-        def _clean(series):
+        def _clean(series, linear=args.linear):
+            if linear:
+                return [max(v, 0.0) for v in series]
             return [v if v >= 1e-2 else math.nan for v in series]
 
         for h0, h1 in bands:
@@ -144,8 +155,11 @@ def main():
             h, = ax.plot(t, _clean(data[token]), color=ISOP_COLOR, lw=1.1, ls="--",
                          label=ISOP_LABEL)
             handles[ISOP_LABEL] = h
-        ax.set_yscale("log")
-        ax.set_ylim(1e-2, 3e14)
+        if args.linear:
+            ax.set_ylim(0, None)   # auto top per panel (sharey is x-only)
+        else:
+            ax.set_yscale("log")
+            ax.set_ylim(1e-2, 3e14)
         ax.set_xlim(0, 96)
         ax.set_xticks([0, 12, 24, 36, 48, 60, 72, 84, 96])
         ax.set_title(title, fontsize=7, loc="left", pad=9)
@@ -166,11 +180,12 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.945, bottom=0.175,
                         wspace=0.24, hspace=0.30)
+    stem = os.path.join(
+        OUT, "figure_wrf_box_diurnal" + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
-        fig, json_out=os.path.join(OUT, "figure_wrf_box_diurnal.alignment.json"),
-        overlay_svg=os.path.join(OUT, "figure_wrf_box_diurnal.alignment.svg"),
+        fig, json_out=stem + ".alignment.json",
+        overlay_svg=stem + ".alignment.svg",
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
-    stem = os.path.join(OUT, "figure_wrf_box_diurnal")
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
