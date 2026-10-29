@@ -17,6 +17,7 @@ the fake-worker harness from ``test_runmgr``.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import panel as pn
@@ -200,6 +201,28 @@ def test_health_chip_reads_pool_and_cache_info(app):
     assert "1/2" in chip and "busy" in chip  # one running run of pool 2
     assert "2.8" in chip and "GiB" in chip  # 1.45 + 1.31, summed across slots
     assert "cache" in chip
+    # lowered pair is same-scope: busiest worker's slot vs the per-worker cap
+    assert "1/8 lowered" in chip
+
+
+def test_health_chip_lowered_pair_is_same_scope(app):
+    """Two fully cached workers must not render as an invariant violation.
+
+    The pool-wide sum (2 x 8 = 16) must never be displayed against the
+    per-worker cap: the rendered pair is per-slot (busiest worker) vs
+    ``config.LRU_CAP``, so numerator <= denominator always holds.
+    """
+    tmpl, ctl, fake = app
+    mechs = [f"m{i}" for i in range(config.LRU_CAP)]
+    fake._cache = [dict.fromkeys(mechs, 1.0), dict.fromkeys(mechs, 1.0)]
+    ctl.refresh_health()
+    chip = ctl.health_chip.object
+    match = re.search(r"(\d+)/(\d+) lowered", chip)
+    assert match, chip
+    numerator, denominator = int(match.group(1)), int(match.group(2))
+    assert numerator <= denominator, chip  # can never read as N > cap
+    assert numerator == config.LRU_CAP, chip  # busiest slot, not the pool sum (16)
+    assert denominator == config.LRU_CAP, chip
 
 
 def test_theme_dark_default_and_light_via_session_arg(app, monkeypatch):

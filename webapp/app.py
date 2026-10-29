@@ -350,10 +350,13 @@ class _App:
         except AttributeError:
             slots = []
         gib = sum(rss for slot in slots for rss in slot.values())
-        count = sum(len(slot) for slot in slots)
+        # busiest worker's slot vs the per-worker cap — same scope.  (The
+        # pool-wide sum would need pool*LRU_CAP as its denominator; pairing
+        # it with LRU_CAP alone would read as an invariant violation.)
+        busiest = max((len(slot) for slot in slots), default=0)
         self.health_chip.object = (
             f'<span style="color:#0ca30c">●</span> workers {busy}/{pool} busy'
-            f" · cache {gib:.1f} GiB · {count} lowered / {config.LRU_CAP}"
+            f" · cache {gib:.1f} GiB · busiest worker {busiest}/{config.LRU_CAP} lowered"
         )
 
     # =============================================================== sidebar
