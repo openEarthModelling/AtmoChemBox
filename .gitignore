@@ -49,3 +49,6 @@ julia/output/
 # local agent state and fixcit run outputs
 .superpowers/
 examples/fixcit/results/
+
+# graphify knowledge-graph outputs (local analysis artifacts)
+graphify-out/
