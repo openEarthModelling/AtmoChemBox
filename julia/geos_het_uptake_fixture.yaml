@@ -1,0 +1,1673 @@
+# gc-het-uptake fixture for julia/test_geos_het_rates.jl — the 62 uptake
+# rows of the REAL fullchem conversion, verbatim (species filtered to those
+# referenced). Regenerate: python3 kpp_cantera_converter.py
+# examples/geoschem_fullchem/fullchem.eqn -o <tmp>.yaml
+# -f examples/geoschem_fullchem/fullchem_RateLawFuncs.F90
+# (input is fullchem.eqn, NOT the .kpp root: the root's `#MINVERSION 3.2.0`
+# carries two dots and does not lex), then filter reactions to
+# type == gc-het-uptake.
+description: gc-het-uptake test fixture (fullchem rows, verbatim)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - AERI
+  - AONITA
+  - BrSALA
+  - BrSALC
+  - Cl2
+  - ClNO2
+  - GLYX
+  - H2O
+  - HBr
+  - HCl
+  - HI
+  - HMML
+  - HNO2
+  - HNO3
+  - HO2
+  - HOBr
+  - HOI
+  - HONIT
+  - I2O2
+  - I2O3
+  - I2O4
+  - ICHE
+  - IDN
+  - IEPOXA
+  - IEPOXB
+  - IEPOXD
+  - IHN1
+  - IHN2
+  - IHN3
+  - IHN4
+  - INPB
+  - INPD
+  - IONITA
+  - IONO
+  - IONO2
+  - ISALA
+  - ISALC
+  - ITCN
+  - ITHN
+  - LVOC
+  - LVOCOA
+  - MCRHN
+  - MCRHNB
+  - MGLY
+  - MONITA
+  - MONITS
+  - MONITU
+  - MVKN
+  - N2O5
+  - NIT
+  - NITs
+  - NO2
+  - NO3
+  - NPHEN
+  - O3
+  - OH
+  - PYAC
+  - R4N2
+  - SALACL
+  - SALCCL
+  - SOAGX
+  - SOAIE
+species:
+- name: AERI    # I; Dissolved iodine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: AONITA    # Aerosol-phase organic nitrate from aromatic precursors
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: BrSALA    # Br; Fine sea salt bromine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: BrSALC    # Br; Course sea salt bromine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: Cl2    # Cl2; Molecular chlorine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ClNO2    # ClNO2; Nitryl chloride
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: GLYX    # CHOCHO; Glyoxal
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: H2O    # H2O; Water vapor
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HBr    # HBr; Hypobromic acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HCl    # HCl; Hydrochloric acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HI    # HI; Hydrogen iodide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HMML    # C4H6O3; Hydroxymethyl-methyl-a-lactone
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HNO2    # HONO; Nitrous acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HNO3    # HNO3; Nitric acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HO2    # HO2; Hydroperoxyl radical
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HOBr    # HOBr; Hypobromous acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HOI    # HOI; Hypoiodous acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HONIT    # 2nd gen monoterpene organic nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: I2O2    # I2O2; Diiodine dioxide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: I2O3    # I2O3; Diiodine trioxide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: I2O4    # I2O4; Diiodine tetraoxide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ICHE    # C5H8O3; Isoprene hydroxy-carbonyl-epoxides
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IDN    # C5H8N2O6; Lumped isoprene dinitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IEPOXA    # C5H10O3; trans-Beta isoprene epoxydiol
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IEPOXB    # C5H10O3; cis-Beta isoprene epoxydiol
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IEPOXD    # C5H10O3; Delta isoprene epoxydiol
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IHN1    # C5H9NO4; Isoprene-d-4-hydroxy-1-nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IHN2    # C5H9NO4; Isoprene-b-1-hydroxy-2-nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IHN3    # C5H9NO4; Isoprene-b-4-hydroxy-3-nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IHN4    # C5H9NO4; Isoprene-d-1-hydroxy-4-nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: INPB    # C5H9NO5; Lumped isoprene beta-hydroperoxy nitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: INPD    # C5H9NO5; Lumped isoprene delta-hydroperoxy nitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IONITA    # Aerosol-phase organic nitrate from isoprene precursors
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IONO    # IONO; Nitryl iodide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: IONO2    # IONO2; Iodine nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ISALA    # I; Fine sea salt iodine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ISALC    # I; Coarse sea salt iodine
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ITCN    # C5H9NO7; Lumped tetrafunctional isoprene carbonyl-nitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ITHN    # C5H11NO7; Lumped tetrafunctional isoprene hydroxynitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: LVOC    # C5H14O5; Gas-phase low-volatility non-IEPOX product of ISOPOOH (RIP) oxidation
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: LVOCOA    # C5H14O5; Aerosol-phase low-volatility non-IEPOX product of ISOPOOH (RIP) oxidation
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MCRHN    # HOCH2C(ONO2)(CH3)CHO; Hydroxynitrate from MACR
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MCRHNB    # O2NOCH2C(OH)(CH3)CHO; Hydroxynitrate from MACR
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MGLY    # CH3COCHO; Methylglyoxal
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MONITA    # Aerosol-phase organic nitrate from monoterpene precursors
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MONITS    # Saturated 1st gen monoterpene organic nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MONITU    # Unsaturated 1st gen monoterpene organic nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MVKN    # HOCH2CH(ONO2)C(=O)CH3; Hydroxynitrate from MVK
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: N2O5    # N2O5; Dinitrogen pentoxide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NIT    # NIT; Fine mode inorganic nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NITs    # NITs; Coarse mode inorganic nitrate
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NO2    # NO2; Nitrogen dioxide
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NO3    # NO3; Nitrate radical
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NPHEN    # nitrophenols
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: O3    # O3; Ozone
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: OH    # OH; Hydroxyl radical
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: PYAC    # CH3COCOOH; Pyruvic acid
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: R4N2    # RO2NO; >= C4 alkylnitrates
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALACL    # Cl; Fine chloride
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALCCL    # Cl; Coarse chloride
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SOAGX    # CHOCHO; Aerosol-phase glyoxal
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SOAIE    # C5H10O3; Aerosol-phase IEPOX
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+- equation: HO2 => H2O
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: HO2uptk1stOrd
+    mw: 33.01
+    mw-species: HO2
+    terms:
+    - surfaces:
+      - DU1
+      - DU2
+      - DU3
+      - DU4
+      - DU5
+      - DU6
+      - DU7
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      gamma:
+        ref: gamma_HO2
+# R782: NO2 = 0.5 HNO3 + 0.5 HNO2
+# Original Rate Expression: NO2uptk1stOrdAndCloud( State_Het )
+# Expanded Rate Expression: NO2UPTK1STORDANDCLOUD_STATE_HET
+- equation: NO2 => 0.5 HNO3 + 0.5 HNO2
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: NO2uptk1stOrdAndCloud
+    mw: 46.01
+    mw-species: NO2
+    terms:
+    - surfaces:
+      - DU1
+      - DU2
+      - DU3
+      - DU4
+      - DU5
+      - DU6
+      - DU7
+      gamma:
+        const: 1e-08
+    - surfaces:
+      - SUL
+      gamma:
+        const: 5e-06
+    - surfaces:
+      - BKC
+      gamma:
+        const: 0.0001
+    - surfaces:
+      - ORC
+      gamma:
+        const: 1e-06
+    - surfaces:
+      - SSA
+      - SSC
+      gamma:
+        rh:
+        - - 40.0
+          - 1e-08
+        - - 70.0
+          - 0.0001
+    - surfaces:
+      - SLA
+      - IIC
+      gamma:
+        const: 0.0001
+    - cloud:
+        gamLiq:
+          const: 1e-08
+        gamIce:
+          const: 0.0
+        brLiq: 1.0
+        brIce: 0.0
+# R783: NO3 = HNO3
+# Original Rate Expression: NO3uptk1stOrdAndCloud( State_Het )
+# Expanded Rate Expression: NO3UPTK1STORDANDCLOUD_STATE_HET
+- equation: NO3 => HNO3
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: NO3uptk1stOrdAndCloud
+    mw: 62.01
+    mw-species: NO3
+    terms:
+    - surfaces:
+      - DU1
+      - DU2
+      - DU3
+      - DU4
+      - DU5
+      - DU6
+      - DU7
+      gamma:
+        const: 0.01
+    - surfaces:
+      - BKC
+      gamma:
+        rh-step:
+        - 50.0
+        - 0.0002
+        - 0.001
+    - surfaces:
+      - ORC
+      gamma:
+        const: 0.005
+    - surfaces:
+      - SLA
+      - IIC
+      gamma:
+        const: 0.1
+    - cloud:
+        gamLiq:
+          const: 0.002
+        gamIce:
+          const: 0.001
+        brLiq: 1.0
+        brIce: 1.0
+# R784: NO3 = NIT
+# Original Rate Expression: NO3hypsisClonSALA( State_Het )
+# Expanded Rate Expression: NO3HYPSISCLONSALA_STATE_HET
+# Reference: 2018/03/16; XW
+- equation: NO3 => NIT
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: NO3hypsisClonSALA
+    mw: 62.01
+    mw-species: NO3
+    terms:
+    - surfaces:
+      - ACL
+      clear: true
+      gamma:
+        from: gam-no3
+        scale: 0.01
+        water: AWATER_FINE
+        conc: Cl_conc_SSA
+# R785: NO3 = NITs
+# Original Rate Expression: NO3hypsisClonSALC( State_Het )
+# Expanded Rate Expression: NO3HYPSISCLONSALC_STATE_HET
+# Reference: 2018/03/16; XW
+- equation: NO3 => NITs
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: NO3hypsisClonSALC
+    mw: 62.01
+    mw-species: NO3
+    terms:
+    - surfaces:
+      - SSC
+      clear: true
+      gamma:
+        from: gam-no3
+        scale: 0.01
+        water: AWATER_COARSE
+        conc: Cl_conc_SSC
+# R786: N2O5 + H2O = 2 HNO3
+# Original Rate Expression: N2O5uptkByH2O( State_Het )
+# Expanded Rate Expression: N2O5UPTKBYH2O_STATE_HET
+- equation: N2O5 + H2O => 2 HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkByH2O
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - surfaces:
+      - DU1
+      - DU2
+      - DU3
+      - DU4
+      - DU5
+      - DU6
+      - DU7
+      gamma:
+        const: 0.02
+      clear: true
+    - n2o5-inorgorg:
+        geometry: SNA_ORG
+        mode: hno3
+        y-scale: 0.25
+      clear: true
+    - surfaces:
+      - BKC
+      gamma:
+        const: 0.005
+      clear: true
+    - n2o5-inorgorg:
+        geometry: SSC
+        mode: hno3
+        y-scale: 1.0
+      clear: true
+    - surfaces:
+      - SLA
+      kheti: 1
+    - surfaces:
+      - IIC
+      gamma:
+        ice-nat:
+        - 0.02
+        - 0.0004
+      clear: true
+    second-order: H2O
+# R787: N2O5 + HCl = ClNO2 + HNO3
+# Original Rate Expression: N2O5uptkByStratHCl( State_Het )
+# Expanded Rate Expression: N2O5UPTKBYSTRATHCL_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: N2O5 + HCl => ClNO2 + HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkByStratHCl
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - surfaces:
+      - SLA
+      kheti: 2
+    - surfaces:
+      - IIC
+      gamma:
+        ice-nat:
+        - 0.03
+        - 0.003
+    gates:
+    - stratosphere
+    second-order: HCl
+# R788: N2O5 = 2 HNO3
+# Original Rate Expression: N2O5uptkByCloud( State_Het )
+# Expanded Rate Expression: N2O5UPTKBYCLOUD_STATE_HET
+- equation: N2O5 => 2 HNO3
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkByCloud
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - cloud:
+        gamLiq:
+          T2:
+          - 1.5789473684210527
+          - -25.5265
+          - 9283.76
+          - -851801.0
+        gamIce:
+          const: 0.02
+        brLiq: 1.0
+        brIce: 1.0
+# R789: N2O5 + SALACL = ClNO2 + HNO3
+# Original Rate Expression: N2O5uptkBySALACl( State_Het )
+# Expanded Rate Expression: N2O5UPTKBYSALACL_STATE_HET
+# Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
+- equation: N2O5 + SALACL => ClNO2 + HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkBySALACl
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - n2o5-inorgorg:
+        geometry: SNA_ORG
+        mode: clno2
+        y-scale: 0.25
+      clear: true
+    gates:
+    - troposphere
+    second-order: SALACL
+# R790: N2O5 + SALCCL = ClNO2 + HNO3
+# Original Rate Expression: N2O5uptkBySALCCl( State_Het )
+# Expanded Rate Expression: N2O5UPTKBYSALCCL_STATE_HET
+# Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
+- equation: N2O5 + SALCCL => ClNO2 + HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkBySALCCl
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - n2o5-inorgorg:
+        geometry: SSC
+        mode: clno2
+        y-scale: 1.0
+      clear: true
+    gates:
+    - troposphere
+    second-order: SALCCL
+# R791: OH + SALACL = 0.5 Cl2
+# Original Rate Expression: OHuptkBySALACl( State_Het )
+# Expanded Rate Expression: OHUPTKBYSALACL_STATE_HET
+- equation: OH + SALACL => 0.5 Cl2
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: OHuptkBySALACl
+    mw: 17.01
+    mw-species: OH
+    terms:
+    - surfaces:
+      - ACL
+      gamma:
+        lin:
+        - 0.04
+        - Cl_conc_SSA
+    gates:
+    - troposphere
+    second-order: SALACL
+# R792: OH + SALCCL = 0.5 Cl2
+# Original Rate Expression: OHuptkBySALCCl( State_Het )
+# Expanded Rate Expression: OHUPTKBYSALCCL_STATE_HET
+- equation: OH + SALCCL => 0.5 Cl2
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: OHuptkBySALCCl
+    mw: 17.01
+    mw-species: OH
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        lin:
+        - 0.04
+        - Cl_conc_SSC
+    gates:
+    - troposphere
+    second-order: SALCCL
+# R793: BrNO3 + H2O = HOBr + HNO3
+# Original Rate Expression: BrNO3uptkByH2O( State_Het )
+# Expanded Rate Expression: BRNO3UPTKBYH2O_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+- equation: O3 + HBr => HOBr
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: O3uptkByHBr
+    mw: 48.0
+    mw-species: O3
+    terms:
+    - cloud:
+        gamLiq:
+          from: gam-o3-br
+          radius: rLiq
+          conc: Br_conc_Cld
+        gamIce:
+          const: 0.0
+        brLiq: frac_Br_CldG
+        brIce: 0.0
+    gates:
+    - troposphere
+    second-order: HBr
+# R821: O3 + BrSALA = HOBr
+# Original Rate Expression: O3uptkByBrSALA( State_Het )
+# Expanded Rate Expression: O3UPTKBYBRSALA_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: O3 + BrSALA => HOBr
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: O3uptkByBrSALA
+    mw: 48.0
+    mw-species: O3
+    terms:
+    - cloud:
+        gamLiq:
+          from: gam-o3-br
+          radius: rLiq
+          conc: Br_conc_Cld
+        gamIce:
+          const: 0.0
+        brLiq: frac_Br_CldA
+        brIce: 0.0
+    - surfaces:
+      - ACL
+      clear: true
+      scale: f_Acid_SSA
+      gate: SSA_is_Acid
+      gamma:
+        from: gam-o3-br
+        conc: Br_conc_SSA
+    gates:
+    - troposphere
+    second-order: BrSALA
+# R822: O3 + BrSALC = HOBr
+# Original Rate Expression: O3uptkByBrSALC( State_Het )
+# Expanded Rate Expression: O3UPTKBYBRSALC_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: O3 + BrSALC => HOBr
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: O3uptkByBrSALC
+    mw: 48.0
+    mw-species: O3
+    terms:
+    - cloud:
+        gamLiq:
+          from: gam-o3-br
+          radius: rLiq
+          conc: Br_conc_Cld
+        gamIce:
+          const: 0.0
+        brLiq: frac_Br_CldC
+        brIce: 0.0
+    - surfaces:
+      - SSC
+      clear: true
+      scale: f_Acid_SSC
+      gate: SSC_is_Acid
+      gamma:
+        from: gam-o3-br
+        conc: Br_conc_SSC
+    gates:
+    - troposphere
+    second-order: BrSALC
+# R823: HBr = BrSALA
+# Original Rate Expression: HBrUptkBySALA( State_Het )
+# Expanded Rate Expression: HBRUPTKBYSALA_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: HBr => BrSALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: HBrUptkBySALA
+    mw: 80.91
+    mw-species: HBr
+    terms:
+    - surfaces:
+      - ACL
+      clear: true
+      gamma:
+        T:
+        - 1.3e-08
+        - 4290.0
+    gates:
+    - troposphere
+# R824: HBr = BrSALC
+# Original Rate Expression: HBrUptkBySALC( State_Het )
+# Expanded Rate Expression: HBRUPTKBYSALC_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: HBr => BrSALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: HBrUptkBySALC
+    mw: 80.91
+    mw-species: HBr
+    terms:
+    - surfaces:
+      - SSC
+      clear: true
+      gamma:
+        T:
+        - 1.3e-08
+        - 4290.0
+    gates:
+    - troposphere
+# R825: HI = AERI
+# Original Rate Expression: IuptkBySulf1stOrd( SR_MW(ind_HI), 0.10_dp, State_Het )
+# Expanded Rate Expression: SYN_17664E43
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: HI => AERI
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySulf1stOrd
+    mw: 127.91
+    mw-species: HI
+    terms:
+    - surfaces:
+      - SUL
+      - SLA
+      gamma:
+        const: 0.1
+# R826: HI = ISALA
+# Original Rate Expression: IuptkBySALA1stOrd( SR_MW(ind_HI), 0.10_dp, State_Het )
+# Expanded Rate Expression: SYN_205EB3FF
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: HI => ISALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALA1stOrd
+    mw: 127.91
+    mw-species: HI
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.1
+    gates:
+    - troposphere
+# R827: HI = ISALC
+# Original Rate Expression: IuptkBySALC1stOrd( SR_MW(ind_HI), 0.10_dp, State_Het )
+# Expanded Rate Expression: SYN_C4FF40F3
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+- equation: HI => ISALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALC1stOrd
+    mw: 127.91
+    mw-species: HI
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.1
+    gates:
+    - troposphere
+# R828: HOI = ISALA
+# Original Rate Expression: IuptkByAlkSALA1stOrd( SR_MW(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_EB4E0755
+# Reference: 2023/01/24; Restored deleted rxn:BA
+- equation: HOI => ISALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALA1stOrd
+    mw: 143.89
+    mw-species: HOI
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.01
+      scale: f_Alk_SSA
+      gate: SSA_is_Alk
+    gates:
+    - troposphere
+# R829: HOI = ISALC
+# Original Rate Expression: IuptkByAlkSALC1stOrd( SR_MW(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_3277BA41
+# Reference: 2022/12/02; Restored deleted rxn:BA
+- equation: HOI => ISALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALC1stOrd
+    mw: 143.89
+    mw-species: HOI
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.01
+      scale: f_Alk_SSC
+      gate: SSC_is_Alk
+    gates:
+    - troposphere
+# R830: I2O2 = 2 AERI
+# Original Rate Expression: IuptkBySulf1stOrd( SR_MW(ind_I2O2), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_78820468
+- equation: I2O2 => 2 AERI
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySulf1stOrd
+    mw: 285.8
+    mw-species: I2O2
+    terms:
+    - surfaces:
+      - SUL
+      - SLA
+      gamma:
+        const: 0.02
+# R831: I2O2 = 2 ISALA
+# Original Rate Expression: IuptkBySALA1stOrd( SR_MW(ind_I2O2), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_F07A7E0A
+- equation: I2O2 => 2 ISALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALA1stOrd
+    mw: 285.8
+    mw-species: I2O2
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R832: I2O2 = 2 ISALC
+# Original Rate Expression: IuptkBySALC1stOrd( SR_MW(ind_I2O2), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_A4024E16
+- equation: I2O2 => 2 ISALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALC1stOrd
+    mw: 285.8
+    mw-species: I2O2
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R833: I2O3 = 2 AERI
+# Original Rate Expression: IuptkBySulf1stOrd( SR_MW(ind_I2O3), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_1662A878
+- equation: I2O3 => 2 AERI
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySulf1stOrd
+    mw: 301.8
+    mw-species: I2O3
+    terms:
+    - surfaces:
+      - SUL
+      - SLA
+      gamma:
+        const: 0.02
+# R834: I2O3 = 2 ISALA
+# Original Rate Expression: IuptkBySALA1stOrd( SR_MW(ind_I2O3), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_C135BDAA
+- equation: I2O3 => 2 ISALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALA1stOrd
+    mw: 301.8
+    mw-species: I2O3
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R835: I2O3 = 2 ISALC
+# Original Rate Expression: IuptkBySALC1stOrd( SR_MW(ind_I2O3), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_BB37DF5D
+- equation: I2O3 => 2 ISALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALC1stOrd
+    mw: 301.8
+    mw-species: I2O3
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R836: I2O4 = 2 AERI
+# Original Rate Expression: IuptkBySulf1stOrd( SR_MW(ind_I2O4), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_1FDD9E32
+- equation: I2O4 => 2 AERI
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySulf1stOrd
+    mw: 317.8
+    mw-species: I2O4
+    terms:
+    - surfaces:
+      - SUL
+      - SLA
+      gamma:
+        const: 0.02
+# R837: I2O4 = 2 ISALA
+# Original Rate Expression: IuptkBySALA1stOrd( SR_MW(ind_I2O4), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_D6EB242C
+- equation: I2O4 => 2 ISALA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALA1stOrd
+    mw: 317.8
+    mw-species: I2O4
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R838: I2O4 = 2 ISALC
+# Original Rate Expression: IuptkBySALC1stOrd( SR_MW(ind_I2O4), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_74216D77
+- equation: I2O4 => 2 ISALC
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkBySALC1stOrd
+    mw: 317.8
+    mw-species: I2O4
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.02
+    gates:
+    - troposphere
+# R839: IONO = ISALA + HNO2
+# Original Rate Expression: IuptkByAlkSALA1stOrd( SR_MW(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_238DB75F
+# Reference: 2022/12/02; Restored deleted rxn:BA
+- equation: IONO => ISALA + HNO2
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALA1stOrd
+    mw: 172.91
+    mw-species: IONO
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.02
+      scale: f_Alk_SSA
+      gate: SSA_is_Alk
+    gates:
+    - troposphere
+# R840: IONO = ISALC + HNO2
+# Original Rate Expression: IuptkByAlkSALC1stOrd( SR_MW(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_C17898C0
+# Reference: 2022/12/02; Restored deleted rxn:BA
+- equation: IONO => ISALC + HNO2
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALC1stOrd
+    mw: 172.91
+    mw-species: IONO
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.02
+      scale: f_Alk_SSC
+      gate: SSC_is_Alk
+    gates:
+    - troposphere
+# R841: IONO2 = ISALA + HNO3
+# Original Rate Expression: IuptkByAlkSALA1stOrd( SR_MW(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_7CCA1DF6
+# Reference: 2022/12/02; Restored deleted rxn:BA
+- equation: IONO2 => ISALA + HNO3
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALA1stOrd
+    mw: 188.91
+    mw-species: IONO2
+    terms:
+    - surfaces:
+      - SSA
+      gamma:
+        const: 0.01
+      scale: f_Alk_SSA
+      gate: SSA_is_Alk
+    gates:
+    - troposphere
+# R842: IONO2 = ISALC + HNO3
+# Original Rate Expression: IuptkByAlkSALC1stOrd( SR_MW(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_361E3343
+# Reference: 2022/12/02; Restored deleted rxn:BA
+- equation: IONO2 => ISALC + HNO3
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IuptkByAlkSALC1stOrd
+    mw: 188.91
+    mw-species: IONO2
+    terms:
+    - surfaces:
+      - SSC
+      gamma:
+        const: 0.01
+      scale: f_Alk_SSC
+      gate: SSC_is_Alk
+    gates:
+    - troposphere
+# R843: IONO2 + H2O = HOI + HNO3
+# Original Rate Expression: IONO2uptkByH2O( State_Het )
+# Expanded Rate Expression: IONO2UPTKBYH2O_STATE_HET
+# Reference: 2021/09/16 XW, TSherwen
+- equation: IONO2 + H2O => HOI + HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: IONO2uptkByH2O
+    mw: 188.91
+    mw-species: IONO2
+    terms:
+    - surfaces:
+      - SUL
+      clear: true
+      gamma:
+        Tlin:
+        - 0.0021
+        - -0.561
+    - surfaces:
+      - SLA
+      kheti: 6
+    - surfaces:
+      - IIC
+      clear: true
+      gamma:
+        ice-nat:
+        - 0.3
+        - 0.001
+    - cloud:
+        gamLiq:
+          const: 0.01
+        gamIce:
+          const: 0.01
+        brLiq: 1.0
+        brIce: 1.0
+    second-order: H2O
+# R844: IONO + BrSALA = IBr + HNO2
+# Original Rate Expression: IbrkdnByAcidBrSALA( SR_MW(ind_IONO), C(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_81849E98
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+- equation: GLYX => SOAGX
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: GLYXuptk1stOrd
+    mw: 58.04
+    mw-species: GLYX
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        day-night:
+        - 0.0044
+        - 8e-06
+    gates:
+    - rh>=35
+# R857: MGLY = 1.5 SOAGX
+# Original Rate Expression: MGLYuptk1stOrd( SR_MW(ind_MGLY), State_Het)
+# Expanded Rate Expression: MGLYUPTK1STORD(SR_MW_IND_MGLY, STATE_HET)
+- equation: MGLY => 1.5 SOAGX
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: MGLYuptk1stOrd
+    mw: 72.07
+    mw-species: MGLY
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        const: 3.6e-07
+    gates:
+    - rh>=35
+# R858: IEPOXA = SOAIE
+# Original Rate Expression: IEPOXuptk1stOrd( SR_MW(ind_IEPOXA), .FALSE., State_Het )
+# Expanded Rate Expression: SYN_5A12B020
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: IEPOXA => SOAIE
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IEPOXuptk1stOrd
+    mw: 106.14
+    mw-species: IEPOXA
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        from: epox
+        do-scale: false
+    gates:
+    - rh>=35
+# R859: IEPOXB = SOAIE
+# Original Rate Expression: IEPOXuptk1stOrd( SR_MW(ind_IEPOXB), .FALSE., State_Het )
+# Expanded Rate Expression: SYN_9BACCB7D
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: IEPOXB => SOAIE
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IEPOXuptk1stOrd
+    mw: 106.14
+    mw-species: IEPOXB
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        from: epox
+        do-scale: false
+    gates:
+    - rh>=35
+# R860: IEPOXD = SOAIE
+# Original Rate Expression: IEPOXuptk1stOrd( SR_MW(ind_IEPOXD), .FALSE., State_Het )
+# Expanded Rate Expression: SYN_DB6FD352
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: IEPOXD => SOAIE
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IEPOXuptk1stOrd
+    mw: 106.14
+    mw-species: IEPOXD
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        from: epox
+        do-scale: false
+    gates:
+    - rh>=35
+# R861: LVOC = LVOCOA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_LVOC), 1.0_dp, State_Het )
+# Expanded Rate Expression: SYN_4EEB036F
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: LVOC => LVOCOA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 154.19
+    mw-species: LVOC
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 1.0
+    gates:
+    - rh>=35
+# R862: MVKN = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_MVKN), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_149DE1A0
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: MVKN => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 149.12
+    mw-species: MVKN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R863: R4N2 = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_R4N2), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_05C23FF8
+# Reference: 2017/06/15; Marais2016, EAM
+- equation: R4N2 => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 119.1
+    mw-species: R4N2
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R864: MONITS = MONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_MONITS), 1.0E-2_dp, State_Het )
+# Expanded Rate Expression: SYN_674AC7CF
+# Reference: 2017/07/14; Fisher2016; KRT,JAF,CCM,EAM,KHB,RHS
+- equation: MONITS => MONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 215.28
+    mw-species: MONITS
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.01
+    gates:
+    - rh>=35
+# R865: MONITU = MONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_MONITU), 1.0E-2_dp, State_Het )
+# Expanded Rate Expression: SYN_945D6C4D
+# Reference: 2017/07/14; Fisher2016; KRT,JAF,CCM,EAM,KHB,RHS
+- equation: MONITU => MONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 215.28
+    mw-species: MONITU
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.01
+    gates:
+    - rh>=35
+# R866: HONIT = MONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_HONIT), 1.0E-2_dp, State_Het )
+# Expanded Rate Expression: SYN_56BCAE51
+# Reference: 2017/07/14; Fisher2016; KRT,JAF,CCM,EAM,KHB,RHS
+- equation: HONIT => MONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 215.0
+    mw-species: HONIT
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.01
+    gates:
+    - rh>=35
+# R867: PYAC = 1.5 SOAGX
+# Original Rate Expression: MGLYuptk1stOrd( SR_MW(ind_PYAC), State_Het )
+# Expanded Rate Expression: MGLYUPTK1STORD(SR_MW_IND_PYAC, STATE_HET)
+- equation: PYAC => 1.5 SOAGX
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: MGLYuptk1stOrd
+    mw: 88.07
+    mw-species: PYAC
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        const: 3.6e-07
+    gates:
+    - rh>=35
+# R868: HMML = 0.8 SOAIE
+# Original Rate Expression: IEPOXuptk1stOrd( SR_MW(ind_HMML), .TRUE., State_Het)
+# Expanded Rate Expression: SYN_58C34165
+- equation: HMML => 0.8 SOAIE
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IEPOXuptk1stOrd
+    mw: 102.1
+    mw-species: HMML
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        from: epox
+        do-scale: true
+    gates:
+    - rh>=35
+# R869: IHN1 = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_IHN1), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_C8A3DC03
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: IHN1 => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 147.15
+    mw-species: IHN1
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R870: IHN2 = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_IHN2), 5.0E-2_dp, State_Het )
+# Expanded Rate Expression: SYN_53CA244F
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: IHN2 => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 147.15
+    mw-species: IHN2
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.05
+    gates:
+    - rh>=35
+# R871: IHN3 = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_IHN3), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_1E37FA7D
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: IHN3 => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 147.15
+    mw-species: IHN3
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R872: IHN4 = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_IHN4), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_539BD6E8
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: IHN4 => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 147.15
+    mw-species: IHN4
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R873: ICHE = SOAIE
+# Original Rate Expression: IEPOXuptk1stOrd( SR_MW(ind_ICHE), .FALSE., State_Het )
+# Expanded Rate Expression: SYN_4EB011A0
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: ICHE => SOAIE
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: IEPOXuptk1stOrd
+    mw: 116.13
+    mw-species: ICHE
+    terms:
+    - surfaces:
+      - SUL
+      gamma:
+        from: epox
+        do-scale: false
+    gates:
+    - rh>=35
+# R874: INPD = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_INPD), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_F5FC2223
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: INPD => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 163.15
+    mw-species: INPD
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R875: INPB = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_INPB), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_5B63FBC3
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: INPB => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 163.15
+    mw-species: INPB
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R876: IDN = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_IDN), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_FAE2A7BC
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: IDN => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 192.15
+    mw-species: IDN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R877: ITCN = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_ITCN), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_6F1798BA
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: ITCN => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 195.15
+    mw-species: ITCN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R878: ITHN = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_ITHN), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_F2B147CD
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: ITHN => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 197.17
+    mw-species: ITHN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R879: MCRHNB = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_MCRHNB), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_F60AE04C
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: MCRHNB => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 149.11
+    mw-species: MCRHNB
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R880: MCRHN = IONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_MCRHN), 5.0E-3_dp, State_Het )
+# Expanded Rate Expression: SYN_B0BFF050
+# Reference: 2019/11/06; Bates2019; KHB
+- equation: MCRHN => IONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 149.11
+    mw-species: MCRHN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.005
+    gates:
+    - rh>=35
+# R881: NPHEN = AONITA
+# Original Rate Expression: VOCuptk1stOrd( SR_MW(ind_NPHEN), 1.0E-2_dp, State_Het )
+# Expanded Rate Expression: SYN_7A45E9BA
+# Reference: 2021/09/29; Bates2021b; KHB,MSL
+- equation: NPHEN => AONITA
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: VOCuptk1stOrd
+    mw: 139.11
+    mw-species: NPHEN
+    terms:
+    - surfaces:
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      - SLA
+      - IIC
+      gamma:
+        const: 0.01
+    gates:
+    - rh>=35
+# R882: O3 = O + O2
+# Original Rate Expression: PHOTOL(2)
+# Expanded Rate Expression: PHOTOL_2

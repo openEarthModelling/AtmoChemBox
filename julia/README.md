@@ -162,7 +162,45 @@ real but modest reservoir differences; the panel axes range on the
 2nd/98th percentiles so transition-edge outliers clip at the axis instead
 of stretching it.
 
-## Batch8 semantics (AIR dereference, ids, kinetic mode)
+## GEOS-Chem heterogeneous uptake (`gc-het-uptake`)
+
+`GeosHetRates.jl` extends the same standalone-module pattern to the first
+heterogeneous family: the 62 `gc-het-uptake` rows of fullchem (HO2/O3/NO3/N2O5/
+halogen uptake on dust–sulfate–BC–OC–seasalt–cloud). The mechanism physics
+lives in the YAML, not the runtime — commit 7926112's hand-authored lookup
+table (`parsers/rate_registry/het_uptake.py`) emits per-row `het-params`
+(surfaces, gammas, gates, kernel terms), mirroring the decision that these
+parameters are too few to warrant a Fortran-body extractor. The Julia side
+reduces to **4 kernels** plus reference-γ helpers:
+
+| kernel | Fortran | covers |
+|---|---|---|
+| `ars_l1k` | `Ars_L1k` (rateLawUtilFuncs.F90:77) | resistor-model uptake on area/radius/γ |
+| `cloud_het` | `CloudHet` (:142) | in-cloud branching (aLiq/CldFr, coth resistance split) |
+| `gam_no3` / `gam_o3_br` / `gam_epox` | `Gam_NO3`/`Gamma_O3_Br`/`EpoxUptkGamma` | reactive uptake γ recomputed from aerosol water/ions |
+| `n2o5_inorgorg` | `N2O5_InorgOrg` (:2699) | coated-core N2O5 hydrolysis + ClNO2 yield |
+
+`kIIR1Ltd` second-order saturation is a `second-order:` schema flag on
+`ars_l1k`, not a fifth kernel. Environmental state arrives via the `HetScenario`
+kwdef struct (T, NUMDEN, RELHUM, SUNCOS, CldFr/ClearFr, per-bin area/radius/
+water/volume, halide concentrations, pH proxies …) — gates
+(`troposphere`, `stratosphere`, `rh>=35`) zero rows outside their regime, and
+lowering materializes exactly one `k_{j}_A` parameter per row (default 0,
+WrfPhotolysis protocol); a driver updating those parameters per step is the
+open Gap-2 work. Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
+verbatim from a full-conversion run plus the loader-required top-level
+species section.
+
+```
+srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_het_rates.jl
+```
+
+The test recomputes all 30 uptake functions against independent re-transcriptions
+of the Fortran bodies (the kernel-γ and N2O5 paths the Python suite defers)
+across 4 scenario states, sweeps all 62 rows for finiteness, and lowers the
+fixture through the real `load_mechanism` handler path.
+
+
 
 The committed YAMLs are regenerated with three changes over the 2026-10-24
 generation:
@@ -242,3 +280,8 @@ lowering + simulation. Run:
 ```
 julia --project=<ChemMechSim> julia/test_wrf_rate_types.jl
 ```
+
+`test_geos_rates.jl` — the GEOS-Chem gas-phase 6-class taxonomy recomputed
+against `fullchem_RateLawFuncs.F90` (1328 golden comparisons), photolysis
+tables, crosswalk. `test_geos_het_rates.jl` — the heterogeneous suite above.
+Both run under the same `srun` pattern as the box driver.

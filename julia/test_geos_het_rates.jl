@@ -1,0 +1,651 @@
+# julia/test_geos_het_rates.jl — golden tests for the GEOS-Chem
+# gc-het-uptake family hosted by julia/GeosHetRates.jl, against the REAL
+# fullchem conversion rows (julia/geos_het_uptake_fixture.yaml: the 62
+# gc-het-uptake rows verbatim).
+#
+# Run (Slurm):
+#   srun -c 8 --mem=16G julia --threads 8 \
+#        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
+#        julia/test_geos_het_rates.jl
+#
+# Independence contract (mirrors julia/test_geos_rates.jl): every reference
+# formula below is a transcription of the ORIGINAL FORTRAN —
+# examples/geoschem_fullchem/fullchem_RateLawFuncs.F90 (function bodies) and
+# rateLawUtilFuncs.F90 (Ars_L1k :77 / kIIR1Ltd :98 / CloudHet :142 /
+# SafeDiv :459 / ReactoDiff_Corr :434) — written from the Fortran source,
+# never by calling GeosHetRates.  The 20 schema-level cases mirror
+# tests/test_het_uptake_params.py (same states); the 10 kernel cases
+# (NO3hypsisClonSALA/SALC, N2O5uptkByH2O/SALACl/SALCCl, O3uptkByHBr/
+# BrSALA/BrSALC, IEPOXuptk1stOrd ×2) are the ones the Python suite defers
+# here — they exercise gam_no3 / gam_o3_br / gam_epox / n2o5_inorgorg.
+#
+# Tolerance rtol 1e-9 (same as the Python suite): the fixture YAML round-trips
+# the table's exact doubles, so the only slack is transcription-level.
+
+include(joinpath(@__DIR__, "GeosHetRates.jl"))
+using .GeosHetRates
+using ChemMechSim
+using Test
+
+# getname rides ModelingToolkit (a ChemMechSim dep; transitive `using` is
+# not allowed in Julia 1.13, so reach it through the module path)
+const MTK = ChemMechSim.ModelingToolkit
+const getname = MTK.getname
+
+const SRC = joinpath(@__DIR__, "geos_het_uptake_fixture.yaml")
+
+println("loading ", basename(SRC), " ...")
+const MECH = load_mechanism(SRC; rate_type_handlers = geos_het_handlers())
+
+# —— (function, mw-species) → the loaded law ——————————————————————————————————
+const KINS = Dict{Tuple{String,String},GeosHetUptake}()
+for rx in MECH.reactions
+    kin = rx.kinetics
+    kin isa GeosHetUptake || continue
+    key = (kin.function_name, kin.mw_species)
+    haskey(KINS, key) && error("duplicate fixture row: ", key)
+    KINS[key] = kin
+end
+@test length(KINS) == 62
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Fortran reference kernels — INDEPENDENT of GeosHetRates (verbatim :transcripts)
+# ═════════════════════════════════════════════════════════════════════════════
+
+fexp_f(x) = x == 0.0 ? 0 : exponent(x)     # Fortran EXPONENT(0.0) == 0
+safe_div_f(num, denom, alt) = denom == 0.0 ? alt : num / denom
+is_safe_div_f(num, denom) = (e = fexp_f(num) - fexp_f(denom);
+                             !(e < -1020 || e > 1023 || denom == 0.0))
+
+ars_l1k_f(area, radius, gamma, srMw, st) = begin   # rateLawUtilFuncs.F90:77
+    (gamma < 1.0e-30 || radius < 1.0e-30) && return 0.0
+    dfkg = (9.45e17 / st["NUMDEN"]) * sqrt(st["T"]) *
+           sqrt(3.472e-2 + 1.0 / (srMw * srMw))
+    area / (radius / dfkg + 2.749064e-4 * srMw / (gamma * sqrt(st["T"])))
+end
+
+kiir1_ltd_f(concGas, concEduct, kI) = begin          # rateLawUtilFuncs.F90:98
+    concEduct < 1.0 && return 0.0
+    is_safe_div_f(concGas * kI, concEduct) || return 0.0
+    kIGas = kI
+    kIEduct = kIGas * concGas / concEduct
+    kII = kIGas / concEduct
+    if kIGas > 0.0
+        lifeA = safe_div_f(1.0, kIGas, 0.0)
+        lifeB = safe_div_f(1.0, kIEduct, 0.0)
+        if lifeA < lifeB && lifeA < 1.0e-3
+            kII = safe_div_f(1.0e3, concEduct, 0.0)
+        elseif lifeB < 1.0e-3
+            kII = safe_div_f(1.0e3, concGas, 0.0)
+        end
+    end
+    kII
+end
+
+cloud_het_f(st, srMw, gamLiq, gamIce, brLiq, brIce) = begin  # :142, tauc=3600 s
+    (st["CldFr"] < 1.0e-4 || st["aLiq"] + st["aIce"] <= 0.0) && return 0.0
+    kI = 0.0; kIb = 0.0
+    if brLiq > 0.0
+        area = safe_div_f(st["aLiq"], st["CldFr"], 0.0)
+        if area > 0.0
+            ktmp = ars_l1k_f(area, st["rLiq"], gamLiq, srMw, st)
+            kI += ktmp; kIb += ktmp * brLiq
+        end
+    end
+    if brIce > 0.0
+        area = safe_div_f(st["aIce"], st["CldFr"], 0.0)
+        if area > 0.0
+            ktmp = ars_l1k_f(area, st["rIce"], gamIce, srMw, st)
+            kI += ktmp; kIb += ktmp * brIce
+        end
+    end
+    branch = safe_div_f(kIb, kI, 0.0)
+    (!(branch > 0.0)) && return 0.0
+    kk = kI * 3600.0
+    ff = min(safe_div_f(st["CldFr"], st["ClearFr"], 1.0e30), 1.0e30)
+    xx = (ff - kk - 1.0) / 2.0 +
+         sqrt(1.0 + ff * ff + kk * kk + 2.0ff + 2.0kk - 2.0ff * kk) / 2.0
+    xx = max(xx, 0.0)
+    (kI / (1.0 + safe_div_f(1.0, xx, 1.0e30))) * branch
+end
+
+coth_f(x) = (y = exp(-2.0x); (1.0 + y) / (1.0 - y))
+reactodiff_f(radius, l) = begin                     # rateLawUtilFuncs.F90:434
+    x = radius / l
+    x > 1000.0 && return 1.0
+    x < 0.1 && return x / 3.0
+    coth_f(x) - 1.0 / x
+end
+
+gam_no3_f(st, aArea, aRadi, aWater, c_x) = begin     # fullchem_RateLawFuncs:2982
+    vol = aArea * aRadi * 1.0e-3 / 3.0
+    waterc = aWater / 18.0e12 / vol
+    cavg = sqrt(8.0 * 8.31446 * st["T"] / (pi * 0.06201)) * 1.0e2  # MW(NO3)
+    k_tot = 2.76e6 * c_x + 23.0 * waterc
+    gamma = 0.0
+    if k_tot > 0.0
+        h_x = 0.6 / 1.01325
+        l_r = sqrt(1.0e-5 / k_tot)
+        gb = 4.0 * 0.0831446 * st["T"] * h_x * l_r * k_tot / cavg
+        gb *= reactodiff_f(aRadi, l_r)
+        gamma = 1.0 / (1.0 / 1.3e-2 + 1.0 / gb)
+    end
+    gamma
+end
+
+gam_o3_br_f(st, radius, c_br, c_o3) = begin          # fullchem_RateLawFuncs:3198
+    (!(c_br > 0.0)) && return 0.0
+    h_x = 1.1e-2 / 1.01325 * exp(2300.0 * (1.0 / st["T"] - 1.0 / 298.15))
+    cavg = sqrt(8.0 * 8.31446 * st["T"] / (pi * 0.048)) * 100.0    # MW(O3)
+    nmax, klangc, k_s = 3.0e14, 1.0e-13, 1.0e-16
+    c_br_surf = min(3.41e14 * c_br, nmax)
+    gs = 4.0 * k_s * c_br_surf * klangc * nmax / (cavg * (1.0 + klangc * c_o3))
+    k_b = 6.3e8 * exp(-4.45e3 / st["T"])
+    l_r = sqrt(8.9e-6 / (k_b * c_br))
+    gb = 4.0 * 0.0831446 * st["T"] * h_x * l_r * k_b * c_br / cavg
+    gb *= reactodiff_f(radius, l_r)
+    gb + gs
+end
+
+epox_gamma_f(st, srMw) = begin                       # fullchem_RateLawFuncs:3311
+    sul_area, sul_radi = st["xArea"]["SUL"], st["xRadi"]["SUL"]
+    aervol = sul_area * sul_radi / 3.0
+    xmms = sqrt(2.117e8 * st["T"] / (srMw * srMw))
+    kpart = 3.6e-2 * st["H_PLUS"] +
+            2.0e-4 * st["H_PLUS"] * (st["NO3_molal"] + st["SO4_molal"]) +
+            7.3e-4 * st["HSO4_molal"]
+    val1 = sul_radi * xmms / (4.0 * 1.0e-1)
+    val2 = 1.0 / 1.0e-1
+    valtmp = 0.0
+    if sul_area > 0.0 && xmms > 0.0
+        valtmp = 4.0 * 8.206e-2 * st["T"] * aervol * 1.7e7 * kpart /
+                 (sul_area * xmms)
+    end
+    val3 = valtmp > 0.0 ? 1.0 / valtmp : 0.0
+    gamma = 0.0
+    kpart >= 1.0e-8 && (gamma = 1.0 / (val1 + val2 + val3))
+    gamma < 0.0 && (gamma = 0.0)
+    gamma
+end
+
+clno2_bt_f(cl, h2o) = begin                          # fullchem_RateLawFuncs:2860
+    if h2o < 0.1
+        return cl > 1.0e-3 ? 1.0 : 0.0
+    end
+    1.0 / (1.0 + (1.0 / 4.5e2) * safe_div_f(h2o, cl, 1.0e30))
+end
+
+# N2O5_InorgOrg (fullchem_RateLawFuncs:2699) → (gamma, Y_ClNO2, Rp, SA)
+n2o5_inorgorg_f(st, volInorg, volOrg, h2oin, h2oorg, rcore, nit, cl) = begin
+    volTotal = volInorg + volOrg
+    h2oTotal = h2oin + h2oorg
+    volRatioDry = safe_div_f(max(volInorg - h2oin, 0.0),
+                             max(volTotal - h2oTotal, 0.0), 0.0)
+    rp = safe_div_f(rcore, volRatioDry^(1.0 / 3.0), rcore)
+    l = rp - rcore
+    speed = sqrt(8.0 * 8.31446 * st["T"] / (pi * 0.10802))         # MW(N2O5)
+    m_h2o = h2oTotal / 18.0 / volTotal * 1000.0
+    m_nit = nit / volTotal / 6.022140857e23 * 1000.0
+    m_cl = cl / volTotal / 6.022140857e23 * 1000.0
+    ocratio = ((st["OMOC_POA"] + st["OMOC_OPOA"]) / 2.0 - 1.17) / 1.29
+    eps = 1.5e-1 * ocratio + 1.6e-3 * st["RELHUM"]
+    gamma_coat = 0.0
+    if l > 0.0
+        gamma_coat = (4.0 * 8.206e-2 * st["T"] * 1.0e-3 * eps * 5.0e3 * 1.0e-9 *
+                      rcore / 100.0) / (speed * l / 100.0 * rp / 100.0)
+    end
+    sa = 3.0 * volTotal / rp
+    if m_h2o < 0.1
+        gamma_core = 0.005
+    else
+        speed *= 1.0e2
+        a_fac = min(4.0 * volTotal / (speed * sa) * 5.1e1, 3.2e-8)
+        k2f = 1.3e-1 * m_h2o < 1.0e-2 ? 1.15e6 * (1.3e-1 * m_h2o) :
+                                            1.15e6 * (1.0 - exp(-1.3e-1 * m_h2o))
+        gamma_core = a_fac * k2f *
+            (1.0 - 1.0 / (1.0 + safe_div_f(4.0e-2 * m_h2o, m_nit, 1.0e30)))
+    end
+    gamma = gamma_coat <= 0.0 ? gamma_core :
+            gamma_core <= 0.0 ? 0.0 : 1.0 / (1.0 / gamma_core + 1.0 / gamma_coat)
+    (gamma, clno2_bt_f(m_cl, m_h2o), rp, sa)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Fortran reference function bodies — the 27 uptake functions used below
+# ═════════════════════════════════════════════════════════════════════════════
+
+# MW [g/mol] — transcription of HET_MW for the species the cases reference
+const R_MW = Dict("HO2" => 33.01, "NO2" => 46.01, "NO3" => 62.01,
+                  "N2O5" => 108.02, "OH" => 17.01, "HBr" => 80.91,
+                  "O3" => 48.0, "GLYX" => 58.04, "PYAC" => 88.07,
+                  "LVOC" => 154.19, "IHN2" => 147.15, "NPHEN" => 139.11,
+                  "HI" => 127.91, "I2O3" => 301.8, "I2O4" => 317.8,
+                  "HOI" => 143.89, "IONO2" => 188.91, "IEPOXA" => 106.14,
+                  "HMML" => 102.1, "MGLY" => 72.07)
+const DUST = ("DU1", "DU2", "DU3", "DU4", "DU5", "DU6", "DU7")
+SR(sp) = sqrt(R_MW[sp])
+
+ref_ho2uptk(st) =                                          # :1461
+    sum(ars_l1k_f(st["xArea"][s], st["xRadi"][s], st["gamma_HO2"], SR("HO2"), st)
+        for s in (DUST..., "SUL", "BKC", "ORC", "SSA", "SSC"))
+
+ref_no2uptk(st) = begin                                    # :2928
+    k = sum(ars_l1k_f(st["xArea"][s], st["xRadi"][s], 1.0e-8, SR("NO2"), st)
+            for s in DUST)
+    k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 5.0e-6, SR("NO2"), st)
+    k += ars_l1k_f(st["xArea"]["BKC"], st["xRadi"]["BKC"], 1.0e-4, SR("NO2"), st)
+    k += ars_l1k_f(st["xArea"]["ORC"], st["xRadi"]["ORC"], 1.0e-6, SR("NO2"), st)
+    rh = st["RELHUM"]
+    g = rh < 40.0 ? 1.0e-8 : rh > 70.0 ? 1.0e-4 :
+        1.0e-8 + (1.0e-4 - 1.0e-8) * (rh - 40.0) / 30.0
+    k += ars_l1k_f(st["xArea"]["SSA"], st["xRadi"]["SSA"], g, SR("NO2"), st)
+    k += ars_l1k_f(st["xArea"]["SSC"], st["xRadi"]["SSC"], g, SR("NO2"), st)
+    k += ars_l1k_f(st["xArea"]["SLA"], st["xRadi"]["SLA"], 1.0e-4, SR("NO2"), st)
+    k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], 1.0e-4, SR("NO2"), st)
+    k + cloud_het_f(st, SR("NO2"), 1.0e-8, 0.0, 1.0, 0.0)
+end
+
+ref_no3uptk(st) = begin                                    # :3017
+    k = sum(ars_l1k_f(st["xArea"][s], st["xRadi"][s], 0.01, SR("NO3"), st)
+            for s in DUST)
+    g = st["RELHUM"] < 50.0 ? 2.0e-4 : 1.0e-3
+    k += ars_l1k_f(st["xArea"]["BKC"], st["xRadi"]["BKC"], g, SR("NO3"), st)
+    k += ars_l1k_f(st["xArea"]["ORC"], st["xRadi"]["ORC"], 5.0e-3, SR("NO3"), st)
+    k += ars_l1k_f(st["xArea"]["SLA"], st["xRadi"]["SLA"], 0.1, SR("NO3"), st)
+    k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], 0.1, SR("NO3"), st)
+    k + cloud_het_f(st, SR("NO3"), 2.0e-3, 1.0e-3, 1.0, 1.0)
+end
+
+ref_n2o5_strat_hcl(st) = begin                             # :2899
+    k = 0.0
+    if st["stratBox"]
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][2]
+        g = st["natSurface"] ? 0.003 : 0.03
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], g, SR("N2O5"), st)
+    end
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["HCl"], k)
+end
+
+ref_n2o5_cloud(st) = begin                                 # :2881
+    gam = (0.03 / 0.019) * exp(-25.5265 + 9283.76 / st["T"]
+                               - 851801.0 / st["T"]^2)
+    cloud_het_f(st, SR("N2O5"), gam, 0.02, 1.0, 1.0)
+end
+
+ref_oh_uptk_salacl(st) = begin                             # :3244
+    st["stratBox"] && return 0.0
+    k = ars_l1k_f(st["aClArea"], st["aClRadi"], 0.04 * st["Cl_conc_SSA"],
+                  SR("OH"), st)
+    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALACL"], k)
+end
+
+ref_oh_uptk_salccl(st) = begin                             # :3263
+    st["stratBox"] && return 0.0
+    k = ars_l1k_f(st["xArea"]["SSC"], st["xRadi"]["SSC"],
+                  0.04 * st["Cl_conc_SSC"], SR("OH"), st)
+    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALCCL"], k)
+end
+
+ref_hbr_uptk_sala(st) = begin                              # :1423
+    st["stratBox"] && return 0.0
+    ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"],
+              1.3e-8 * exp(4290.0 / st["T"]), SR("HBr"), st)
+end
+
+ref_hbr_uptk_salc(st) = begin                              # :1440
+    st["stratBox"] && return 0.0
+    ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+              1.3e-8 * exp(4290.0 / st["T"]), SR("HBr"), st)
+end
+
+ref_i_uptk_sulf(sp, gam, st) =                            # :2371
+    ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], gam, SR(sp), st) +
+    ars_l1k_f(st["xArea"]["SLA"], st["xRadi"]["SLA"], gam, SR(sp), st)
+
+ref_i_uptk_sala(sp, gam, st) = begin                      # :2388
+    st["stratBox"] && return 0.0
+    ars_l1k_f(st["xArea"]["SSA"], st["xRadi"]["SSA"], gam, SR(sp), st)
+end
+
+ref_i_uptk_salc(sp, gam, st) = begin                      # :2424
+    st["stratBox"] && return 0.0
+    ars_l1k_f(st["xArea"]["SSC"], st["xRadi"]["SSC"], gam, SR(sp), st)
+end
+
+ref_i_uptk_alksala(sp, gam, st) = begin                   # :2404
+    (st["stratBox"] || !st["SSA_is_Alk"]) && return 0.0
+    ars_l1k_f(st["f_Alk_SSA"] * st["xArea"]["SSA"], st["xRadi"]["SSA"],
+              gam, SR(sp), st)
+end
+
+ref_i_uptk_alksalc(sp, gam, st) = begin                   # :2440
+    (st["stratBox"] || !st["SSC_is_Alk"]) && return 0.0
+    ars_l1k_f(st["f_Alk_SSC"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+              gam, SR(sp), st)
+end
+
+ref_iono2_uptk(st) = begin                                 # :2544
+    g = max(0.0021 * st["T"] - 0.561, 0.0)
+    k = ars_l1k_f(st["ClearFr"] * st["xArea"]["SUL"], st["xRadi"]["SUL"],
+                  g, SR("IONO2"), st)
+    k += st["xArea"]["SLA"] * st["KHETI_SLA"][6]
+    g2 = st["natSurface"] ? 0.001 : 0.3
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                   g2, SR("IONO2"), st)
+    k += cloud_het_f(st, SR("IONO2"), 0.01, 0.01, 1.0, 1.0)
+    kiir1_ltd_f(st["C"]["IONO2"], st["C"]["H2O"], k)
+end
+
+ref_glyx_uptk(st) = begin                                  # :3286
+    st["RELHUM"] < 35.0 && return 0.0
+    g = st["SUNCOS"] > 0.0 ? 4.4e-3 : 8.0e-6
+    ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], g, SR("GLYX"), st)
+end
+
+ref_mgly_uptk(sp, st) = begin                              # :3412
+    st["RELHUM"] < 35.0 && return 0.0
+    ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 3.6e-7, SR(sp), st)
+end
+
+ref_voc_uptk(sp, gam, st) = begin                          # :3436
+    st["RELHUM"] < 35.0 && return 0.0
+    sum(ars_l1k_f(st["xArea"][s], st["xRadi"][s], gam, SR(sp), st)
+        for s in ("SUL", "BKC", "ORC", "SSA", "SSC", "SLA", "IIC"))
+end
+
+# —— the 10 kernel cases the Python suite defers here ————————————————————————
+
+ref_no3_hypsis_sala(st) = begin                            # :3060
+    area, radi = st["aClArea"], st["aClRadi"]
+    gamma = gam_no3_f(st, area, radi, st["AWATER_FINE"], st["Cl_conc_SSA"]) * 0.01
+    ars_l1k_f(st["ClearFr"] * area, radi, gamma, SR("NO3"), st)
+end
+
+ref_no3_hypsis_salc(st) = begin                            # :3081
+    area, radi = st["xArea"]["SSC"], st["xRadi"]["SSC"]
+    gamma = gam_no3_f(st, area, radi, st["AWATER_COARSE"], st["Cl_conc_SSC"]) * 0.01
+    ars_l1k_f(st["ClearFr"] * area, radi, gamma, SR("NO3"), st)
+end
+
+ref_n2o5_h2o(st) = begin                                   # :2579
+    k = sum(ars_l1k_f(st["ClearFr"] * st["xArea"][s], st["xRadi"][s], 0.02,
+                      SR("N2O5"), st) for s in DUST)
+    g, y, rp, sa = n2o5_inorgorg_f(st, st["aClVol"], st["xVol"]["ORC"],
+                                   st["xH2O"]["SUL"], st["xH2O"]["ORC"],
+                                   st["aClRadi"], st["C"]["NIT"], st["C"]["SALACL"])
+    ktmp = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st)
+    k += ktmp - ktmp * y * 0.25
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["BKC"], st["xRadi"]["BKC"],
+                   0.005, SR("N2O5"), st)
+    g, y, rp, sa = n2o5_inorgorg_f(st, st["xVol"]["SSC"], 0.0,
+                                   st["xH2O"]["SSC"], 0.0,
+                                   st["xRadi"]["SSC"], st["C"]["NITs"],
+                                   st["C"]["SALCCL"])
+    ktmp = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st)
+    k += ktmp - ktmp * y
+    k += st["xArea"]["SLA"] * st["KHETI_SLA"][1]
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                   st["natSurface"] ? 4.0e-4 : 0.02, SR("N2O5"), st)
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["H2O"], k)
+end
+
+ref_n2o5_salacl(st) = begin                                # :2643
+    k = 0.0
+    if !st["stratBox"]
+        g, y, rp, sa = n2o5_inorgorg_f(st, st["aClVol"], st["xVol"]["ORC"],
+                                       st["xH2O"]["SUL"], st["xH2O"]["ORC"],
+                                       st["aClRadi"], st["C"]["NIT"],
+                                       st["C"]["SALACL"])
+        k = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st) * y * 0.25
+    end
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALACL"], k)
+end
+
+ref_n2o5_salccl(st) = begin                                # :2670
+    k = 0.0
+    if !st["stratBox"]
+        g, y, rp, sa = n2o5_inorgorg_f(st, st["xVol"]["SSC"], 0.0,
+                                       st["xH2O"]["SSC"], 0.0,
+                                       st["xRadi"]["SSC"], st["C"]["NITs"],
+                                       st["C"]["SALCCL"])
+        k = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st) * y
+    end
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALCCL"], k)
+end
+
+# O3uptkByBrInTropCloud helper (:3106): stratBox → 0
+o3_cloud_f(st, br_branch) =
+    cloud_het_f(st, SR("O3"), gam_o3_br_f(st, st["rLiq"], st["Br_conc_Cld"],
+                                          st["C"]["O3"]), 0.0, br_branch, 0.0)
+
+ref_o3_hbr(st) =                                           # :3126
+    kiir1_ltd_f(st["C"]["O3"], st["C"]["HBr"],
+                st["stratBox"] ? 0.0 : o3_cloud_f(st, st["frac_Br_CldG"]))
+
+ref_o3_brsala(st) = begin                                  # :3140
+    k = 0.0
+    if !st["stratBox"]
+        k = o3_cloud_f(st, st["frac_Br_CldA"])
+        if st["SSA_is_Acid"]
+            gamma = gam_o3_br_f(st, st["aClRadi"], st["Br_conc_SSA"], st["C"]["O3"])
+            k += ars_l1k_f(st["ClearFr"] * st["aClArea"] * st["f_Acid_SSA"],
+                           st["aClRadi"], gamma, SR("O3"), st)
+        end
+    end
+    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALA"], k)
+end
+
+ref_o3_brsalc(st) = begin                                  # :3167
+    k = 0.0
+    if !st["stratBox"]
+        k = o3_cloud_f(st, st["frac_Br_CldC"])
+        if st["SSC_is_Acid"]
+            gamma = gam_o3_br_f(st, st["xRadi"]["SSC"], st["Br_conc_SSC"],
+                                st["C"]["O3"])
+            k += ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"] * st["f_Acid_SSC"],
+                           st["xRadi"]["SSC"], gamma, SR("O3"), st)
+        end
+    end
+    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALC"], k)
+end
+
+ref_iepox_uptk(sp, do_scale, st) = begin                   # :3382
+    st["RELHUM"] < 35.0 && return 0.0
+    gamma = epox_gamma_f(st, SR(sp))
+    (do_scale && st["H_PLUS"] > 8.0e-5) && (gamma = gamma / 30.0)
+    ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], gamma, SR(sp), st)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Sampled environmental states (mirrors tests/test_het_uptake_params.py, plus
+# the kernel inputs: AWATER, xH2O/xVol, aClVol, OMOC, molalities, C[O3/NIT/NITs])
+# ═════════════════════════════════════════════════════════════════════════════
+
+function _base_state()
+    areas = Dict("DU1" => 3.1e-10, "DU2" => 2.2e-10, "DU3" => 1.3e-9,
+                 "DU4" => 4.4e-10, "DU5" => 5.5e-10, "DU6" => 6.6e-10,
+                 "DU7" => 7.7e-10, "SUL" => 1.6e-7, "BKC" => 8.8e-10,
+                 "ORC" => 9.9e-8, "SSA" => 2.1e-7, "SSC" => 4.3e-7,
+                 "SLA" => 5.4e-8, "IIC" => 6.5e-9)
+    allsurfaces = (DUST..., "SUL", "BKC", "ORC", "SSA", "SSC", "SLA", "IIC")
+    radii = Dict(s => 0.8e-5 + 0.3e-5 * (i - 1) for (i, s) in enumerate(allsurfaces))
+    h2o = Dict(s => 1.0e-12 for s in allsurfaces)
+    vol = Dict(s => 1.0e-12 for s in allsurfaces)
+    h2o["SUL"] = 1.5e-11; vol["ORC"] = 1.0e-11; h2o["ORC"] = 0.5e-11
+    h2o["SSC"] = 5.0e-13
+    kheti = zeros(6); kheti[1] = 1.0e-4; kheti[2] = 5.0e-5; kheti[6] = 3.0e-5
+    Dict{String,Any}(
+        "T" => 288.0, "NUMDEN" => 2.5e19, "SUNCOS" => 0.5, "RELHUM" => 55.0,
+        "stratBox" => false, "natSurface" => false,
+        "CldFr" => 0.2, "ClearFr" => 0.8,
+        "aLiq" => 1.0e-6, "aIce" => 1.0e-7, "rLiq" => 1.0e-3, "rIce" => 5.0e-3,
+        "xArea" => areas, "xRadi" => radii, "xH2O" => h2o, "xVol" => vol,
+        "aClArea" => 3.0e-8, "aClRadi" => 1.2e-5, "aClVol" => 2.0e-11,
+        "AWATER_FINE" => 2.0e-4, "AWATER_COARSE" => 2.0e-4,
+        "gamma_HO2" => 0.2, "KHETI_SLA" => kheti,
+        "Cl_conc_SSA" => 5.5, "Cl_conc_SSC" => 5.5,
+        "Br_conc_SSA" => 0.1, "Br_conc_SSC" => 0.1, "Br_conc_Cld" => 1.0e-3,
+        "frac_Br_CldA" => 0.2, "frac_Br_CldC" => 0.2, "frac_Br_CldG" => 0.6,
+        "f_Acid_SSA" => 0.3, "f_Acid_SSC" => 0.4,
+        "SSA_is_Acid" => true, "SSC_is_Acid" => false,
+        "f_Alk_SSA" => 0.25, "f_Alk_SSC" => 0.35,
+        "SSA_is_Alk" => true, "SSC_is_Alk" => false,
+        "OMOC_POA" => 1.4, "OMOC_OPOA" => 2.2,
+        "H_PLUS" => 1.0e-3, "NO3_molal" => 1.0, "SO4_molal" => 1.0,
+        "HSO4_molal" => 1.0,
+        "C" => Dict{String,Float64}(
+            "H2O" => 5.0e16, "HCl" => 2.0e9, "HBr" => 2.0e9,
+            "SALACL" => 4.0e8,
+            "SALCCL" => 3.0e8, "BrSALA" => 1.0e6, "BrSALC" => 2.0e6,
+            "OH" => 1.0e6, "N2O5" => 1.0e9, "IONO2" => 1.0e7,
+            "O3" => 1.0e12, "NIT" => 1.0e10, "NITs" => 5.0e9),
+    )
+end
+
+const STATES = Dict(
+    "trop_day" => _base_state(),
+    "trop_night_dry" => merge(_base_state(),
+        Dict("SUNCOS" => -0.1, "RELHUM" => 30.0, "T" => 273.15,
+             "NUMDEN" => 2.7e19)),
+    "trop_humid" => merge(_base_state(),
+        Dict("RELHUM" => 80.0, "CldFr" => 0.05, "ClearFr" => 0.95)),
+    "strat_nat" => merge(_base_state(),
+        Dict("stratBox" => true, "natSurface" => true, "T" => 215.0,
+             "NUMDEN" => 5.0e18, "RELHUM" => 10.0, "SUNCOS" => 0.3)),
+)
+
+"`HetScenario` carrying the same numbers the reference functions read."
+function to_scenario(st)
+    HetScenario(;
+        T=st["T"], NUMDEN=st["NUMDEN"], RELHUM=st["RELHUM"], SUNCOS=st["SUNCOS"],
+        stratBox=st["stratBox"], natSurface=st["natSurface"],
+        CldFr=st["CldFr"], ClearFr=st["ClearFr"],
+        aLiq=st["aLiq"], aIce=st["aIce"], rLiq=st["rLiq"], rIce=st["rIce"],
+        xArea=[st["xArea"][s] for s in HET_SURFACES],
+        xRadi=[st["xRadi"][s] for s in HET_SURFACES],
+        xH2O=[st["xH2O"][s] for s in HET_SURFACES],
+        xVol=[st["xVol"][s] for s in HET_SURFACES],
+        aClArea=st["aClArea"], aClRadi=st["aClRadi"], aClVol=st["aClVol"],
+        AWATER_FINE=st["AWATER_FINE"], AWATER_COARSE=st["AWATER_COARSE"],
+        KHETI_SLA=st["KHETI_SLA"], gamma_HO2=st["gamma_HO2"],
+        Cl_conc_SSA=st["Cl_conc_SSA"], Cl_conc_SSC=st["Cl_conc_SSC"],
+        Br_conc_SSA=st["Br_conc_SSA"], Br_conc_SSC=st["Br_conc_SSC"],
+        Br_conc_Cld=st["Br_conc_Cld"],
+        frac_Br_CldA=st["frac_Br_CldA"], frac_Br_CldC=st["frac_Br_CldC"],
+        frac_Br_CldG=st["frac_Br_CldG"],
+        f_Acid_SSA=st["f_Acid_SSA"], f_Acid_SSC=st["f_Acid_SSC"],
+        SSA_is_Acid=st["SSA_is_Acid"], SSC_is_Acid=st["SSC_is_Acid"],
+        f_Alk_SSA=st["f_Alk_SSA"], f_Alk_SSC=st["f_Alk_SSC"],
+        SSA_is_Alk=st["SSA_is_Alk"], SSC_is_Alk=st["SSC_is_Alk"],
+        OMOC_POA=st["OMOC_POA"], OMOC_OPOA=st["OMOC_OPOA"],
+        H_PLUS=st["H_PLUS"], NO3_molal=st["NO3_molal"],
+        SO4_molal=st["SO4_molal"], HSO4_molal=st["HSO4_molal"])
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# (function, mw-species, reference) — recomputation at every sampled state
+# ═════════════════════════════════════════════════════════════════════════════
+
+const CASES = [
+    ("HO2uptk1stOrd",       "HO2",    st -> ref_ho2uptk(st)),
+    ("NO2uptk1stOrdAndCloud", "NO2",  st -> ref_no2uptk(st)),
+    ("NO3uptk1stOrdAndCloud", "NO3",  st -> ref_no3uptk(st)),
+    ("N2O5uptkByStratHCl",  "N2O5",   st -> ref_n2o5_strat_hcl(st)),
+    ("N2O5uptkByCloud",     "N2O5",   st -> ref_n2o5_cloud(st)),
+    ("OHuptkBySALACl",      "OH",     st -> ref_oh_uptk_salacl(st)),
+    ("OHuptkBySALCCl",      "OH",     st -> ref_oh_uptk_salccl(st)),
+    ("HBrUptkBySALA",       "HBr",    st -> ref_hbr_uptk_sala(st)),
+    ("HBrUptkBySALC",       "HBr",    st -> ref_hbr_uptk_salc(st)),
+    ("IONO2uptkByH2O",      "IONO2",  st -> ref_iono2_uptk(st)),
+    ("GLYXuptk1stOrd",      "GLYX",   st -> ref_glyx_uptk(st)),
+    ("MGLYuptk1stOrd",      "PYAC",   st -> ref_mgly_uptk("PYAC", st)),
+    ("VOCuptk1stOrd",       "LVOC",   st -> ref_voc_uptk("LVOC", 1.0, st)),
+    ("VOCuptk1stOrd",       "IHN2",   st -> ref_voc_uptk("IHN2", 5.0e-2, st)),
+    ("VOCuptk1stOrd",       "NPHEN",  st -> ref_voc_uptk("NPHEN", 1.0e-2, st)),
+    ("IuptkBySulf1stOrd",   "HI",     st -> ref_i_uptk_sulf("HI", 0.10, st)),
+    ("IuptkBySALA1stOrd",   "I2O3",   st -> ref_i_uptk_sala("I2O3", 0.02, st)),
+    ("IuptkBySALC1stOrd",   "I2O4",   st -> ref_i_uptk_salc("I2O4", 0.02, st)),
+    ("IuptkByAlkSALA1stOrd", "HOI",   st -> ref_i_uptk_alksala("HOI", 0.01, st)),
+    ("IuptkByAlkSALC1stOrd", "IONO2", st -> ref_i_uptk_alksalc("IONO2", 0.01, st)),
+    # —— kernel cases (gam-no3 / gam-o3-br / epox / n2o5-inorgorg) ————————————
+    ("NO3hypsisClonSALA",   "NO3",    st -> ref_no3_hypsis_sala(st)),
+    ("NO3hypsisClonSALC",   "NO3",    st -> ref_no3_hypsis_salc(st)),
+    ("N2O5uptkByH2O",       "N2O5",   st -> ref_n2o5_h2o(st)),
+    ("N2O5uptkBySALACl",    "N2O5",   st -> ref_n2o5_salacl(st)),
+    ("N2O5uptkBySALCCl",    "N2O5",   st -> ref_n2o5_salccl(st)),
+    ("O3uptkByHBr",         "O3",     st -> ref_o3_hbr(st)),
+    ("O3uptkByBrSALA",      "O3",     st -> ref_o3_brsala(st)),
+    ("O3uptkByBrSALC",      "O3",     st -> ref_o3_brsalc(st)),
+    ("IEPOXuptk1stOrd",     "IEPOXA", st -> ref_iepox_uptk("IEPOXA", false, st)),
+    ("IEPOXuptk1stOrd",     "HMML",   st -> ref_iepox_uptk("HMML", true, st)),
+]
+
+const NCHECK = Ref(0)
+const NZERO  = Ref(0)
+const MAXREL = Ref(0.0)
+
+function kcheck(label, got, ref; rtol=1.0e-9)
+    NCHECK[] += 1
+    if ref == 0.0
+        NZERO[] += 1
+        ok = (got == 0.0)
+        ok || println("  NONZERO-vs-zero ", label, ": got=", got)
+        @test ok
+    else
+        rel = abs(got - ref) / abs(ref)
+        MAXREL[] = max(MAXREL[], rel)
+        ok = rel <= rtol
+        ok || println("  FAIL ", label, ": got=", got, " ref=", ref,
+                      " rel=", rel)
+        @test ok
+    end
+end
+
+@testset "recompute vs Fortran ($(length(CASES)) cases × $(length(STATES)) states)" begin
+    for (fname, sp, ref) in CASES
+        kin = get(KINS, (fname, sp), nothing)
+        @test kin !== nothing
+        kin === nothing && continue
+        # the fixture row's mw must equal the Fortran MW transcription
+        @test kin.mw == R_MW[sp]
+        for (sname, st) in STATES
+            got = geos_het_k(kin, to_scenario(st), st["C"])
+            kcheck("$fname/$sp/$sname", got, ref(st))
+        end
+    end
+end
+
+@testset "sweep: all 62 rows finite at every state" begin
+    for (sname, st) in STATES
+        sc = to_scenario(st)
+        for ((fname, sp), kin) in KINS
+            k = geos_het_k(kin, sc, st["C"])
+            @test isfinite(k)
+        end
+    end
+end
+
+@testset "lowering smoke: one k_{j}_A parameter per row, default 0" begin
+    r = BatchReactor(MECH; mode = :kinetic, checks = false)
+    sys = extract_system(r)
+    params = MTK.parameters(sys)
+    asyms = [p for p in params
+             if startswith(String(getname(p)), "k_") &&
+                endswith(String(getname(p)), "_A")]
+    @test length(asyms) == 62
+    @test length(params) == 62          # the fixture has no other parameters
+    # The zero default is the paramspec contract (no aerosol state lives in
+    # the YAML — scenario inputs, like WrfPhotolysis J values): every law
+    # declares ONE afactor with A = 0 and carries A = 0.
+    for ((fname, sp), kin) in KINS
+        @test kin.A == 0.0
+        @test ChemMechSim.paramspec(kin) == (ChemMechSim.afactor(:A, "", 0.0),)
+        @test ChemMechSim.needs_T(kin) == false
+    end
+    println("lowering: ", length(asyms), " k_*_A parameters (62 rows, ",
+            "no other parameters)")
+end
+
+println()
+println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
+        " zero-reference columns (gates), max strict rel err ", MAXREL[])
