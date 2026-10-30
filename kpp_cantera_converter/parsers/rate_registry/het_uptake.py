@@ -244,9 +244,12 @@ UPTAKE_TABLE: dict[str, dict] = {
         "second-order": "SALCCL",
     },
 
-    # O3uptkByHBr/BrSALA/BrSALC (:3126/:3140/:3167) — Gamma_O3_Br kernel
+    # O3uptkByHBr/BrSALA/BrSALC (:3126/:3140/:3167) — Gamma_O3_Br kernel.
+    # All three route through O3uptkByBrInTropCloud (:3106), which exits on
+    # stratBox — every row carries the troposphere gate.
     "O3uptkByHBr": {
         "mw": "O3",
+        "gates": ["troposphere"],
         "terms": [
             {"cloud": {"gamLiq": {"from": "gam-o3-br", "radius": "rLiq",
                                   "conc": "Br_conc_Cld"},
