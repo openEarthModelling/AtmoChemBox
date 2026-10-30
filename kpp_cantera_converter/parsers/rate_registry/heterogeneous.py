@@ -24,6 +24,7 @@ Families
 from __future__ import annotations
 
 from .base import GCRateFunction, REGISTRY
+from .het_uptake import _make_uptake_extractor
 
 
 # ---------------------------------------------------------------------------
@@ -154,8 +155,11 @@ def _make_vararg_extractor(class_name: str, function_name: str) -> GCRateFunctio
 # ---------------------------------------------------------------------------
 
 # Family 1: general heterogeneous uptake -> gc-het-uptake
+# Table-driven extractors: physics parameters come from the hand-authored
+# UPTAKE_TABLE (see het_uptake.py) merged with call-site literals; the
+# output carries mw/terms/gates/second-order in the YAML het-params.
 for _name in _HET_UPTAKE_FUNCTIONS:
-    REGISTRY[_name] = _make_vararg_extractor("gc-het-uptake", _name)
+    REGISTRY[_name] = _make_uptake_extractor(_name)
 
 # Family 2: halide heterogeneous uptake -> gc-het-halide-uptake
 for _name in _HET_HALIDE_FUNCTIONS:

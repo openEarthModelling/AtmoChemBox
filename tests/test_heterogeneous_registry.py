@@ -143,13 +143,17 @@ class TestHetUptakeFamily:
         assert result["function_name"] == "N2O5uptkByH2O"
 
     def test_glyxuptk1st_ord_returns_custom_rate(self):
-        result = lookup_function("GLYXuptk1stOrd", [])
+        result = lookup_function(
+            "GLYXuptk1stOrd", [],
+            raw_args=("SR_MW(ind_GLYX)", "State_Het"))
         assert result["cantera_type"] == "custom-rate"
         assert result["class"] == "gc-het-uptake"
         assert result["function_name"] == "GLYXuptk1stOrd"
 
     def test_iepoxuptk1st_ord_returns_custom_rate(self):
-        result = lookup_function("IEPOXuptk1stOrd", [])
+        result = lookup_function(
+            "IEPOXuptk1stOrd", [],
+            raw_args=("SR_MW(ind_IEPOXA)", ".FALSE.", "State_Het"))
         assert result["cantera_type"] == "custom-rate"
         assert result["class"] == "gc-het-uptake"
         assert result["function_name"] == "IEPOXuptk1stOrd"

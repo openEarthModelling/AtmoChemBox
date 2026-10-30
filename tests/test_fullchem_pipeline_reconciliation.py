@@ -208,9 +208,18 @@ def parse_yaml_reactions(path):
                 mm = re.match(pat, line)
                 if mm:
                     current[key] = mm.group(1)
+            # het-params function: flow style (scalar-only rows, halide/K_MT)
+            # or block style (table-driven uptake rows with nested terms)
             mm = re.match(r"\s+het-params:\s*\{[^}]*function:\s*([^}]+?)\s*\}", line)
             if mm:
                 current["het_function"] = mm.group(1)
+            elif "het-params" in line:
+                current["_in_het_params"] = True
+            elif current.get("_in_het_params"):
+                mm = re.match(r"\s+function:\s*(\S+)\s*$", line)
+                if mm:
+                    current["het_function"] = mm.group(1)
+                    current["_in_het_params"] = False
             continue
         if line and not line[0].isspace():
             break

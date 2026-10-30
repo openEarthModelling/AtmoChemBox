@@ -237,7 +237,11 @@ class RateEquationSolver:
             for call in parsed["calls"]:
                 numeric_args = [a for a in call.args if a is not None]
                 try:
-                    result = lookup_function(call.name, numeric_args)
+                    # raw_args carries SR_MW(ind_X) species names and
+                    # .TRUE./.FALSE. flags the uptake extractors merge
+                    result = lookup_function(
+                        call.name, numeric_args,
+                        raw_args=getattr(call, "raw_args", None))
                 except ValueError:
                     logger.warning("Unknown heterogeneous rate function: %s", call.name)
                     return None

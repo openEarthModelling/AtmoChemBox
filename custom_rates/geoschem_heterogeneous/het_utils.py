@@ -8,7 +8,7 @@ def dfk_gas(NUMDEN: float, T: float, srMw: float) -> float:
 
     Fortran: Dfkg = (9.45e17 / NUMDEN) * sqrt(T) * sqrt(3.472e-2 + 1/srMw^2)
 
-    Parameters: NUMDEN [molec/cm3], T [K], srMw (dimensionless, species MW relative to air)
+    Parameters: NUMDEN [molec/cm3], T [K], srMw = sqrt(MW [g/mol])
     Returns: Dfkg [cm2/s]
     """
     return (9.45e17 / NUMDEN) * sqrt(T) * sqrt(3.472e-2 + 1.0 / (srMw * srMw))
@@ -18,18 +18,19 @@ def ars_l1k(Area: float, radius: float, gamma: float, srMw: float,
             NUMDEN: float, T: float) -> float:
     """Foundation aerosol uptake rate (Jacob 2000, used by most uptake functions).
 
-    Formula: k = Area / (r/Dfkg + 2.75e-4 * srMw / (gamma * sqrt(T)))
+    Formula: k = Area / (r/Dfkg + 2.749064e-4 * srMw / (gamma * sqrt(T)))
+    (rateLawUtilFuncs.F90:77; srMw = sqrt(mol wt [g/mole]), F90:161)
 
     Parameters:
         Area [cm2/cm3], radius [cm], gamma (uptake coefficient),
-        srMw (dimensionless), NUMDEN [molec/cm3], T [K]
+        srMw = sqrt(MW [g/mol]), NUMDEN [molec/cm3], T [K]
     Returns: k [s-1] (first-order rate)
     """
     if gamma <= 0.0:
         return 0.0
     Dfkg = dfk_gas(NUMDEN, T, srMw)
     gas_phase_resistance = radius / Dfkg
-    surface_resistance = 2.75e-4 * srMw / (gamma * sqrt(T))
+    surface_resistance = 2.749064e-4 * srMw / (gamma * sqrt(T))
     return Area / (gas_phase_resistance + surface_resistance)
 
 
