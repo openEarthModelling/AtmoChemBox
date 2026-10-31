@@ -5,11 +5,14 @@
 #
 # <mech-name> selects julia/mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
-# gc-het-sulfate-seasalt rows, scripts/geoschem_het_freeze.py).  Photolysis
-# identical to wrf_box.jl (TUV-x hosted); the difference is the het layer:
-# the mechanism's 68 het rows lower through the law's symbolic_rate
+# gc-het-sulfate-seasalt + 41 gc-het-halide-uptake rows,
+# scripts/geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl
+# (TUV-x hosted); the difference is the het layer: the mechanism's 109 het
+# rows lower through the law's symbolic_rate
 # extension (ars_l1k resistor in the RHS over named default-0 scenario
-# parameters, option-B second-order folds included; the K_MT rows resolve
+# parameters, option-B second-order folds included — prescribed educts on
+# the 36 aerosol rows, STATE educts kept in the equations on the 15 halide
+# gas rows; the K_MT rows resolve
 # an effective γ per tick with the kIIR1Ltd lifetime floors as the γ cap,
 # div-o3 rows folding 1/[O3]) refreshed on a 60 s grid by the law module's
 # own layer (GeosHetRates.geos_het_layer) — this driver only builds the
@@ -61,8 +64,12 @@ het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
 Every field is a documented literal (defaults left at the HetScenario
 doc-values where reasonable): mid-latitude polluted urban aerosol load,
 daytime, mostly cloud-free.  RELHUM/SUNCOS here are the t=0 anchors of the
-time-interpolated closure below.  Gap 3 will source the composition proxies
-(aerosol water, pH, halides) from the box state."""
+time-interpolated closure below.  P2 (2026-10-31) adds the halide
+composition proxies the 41 gc-het-halide-uptake rows read (deliquesced
+sea-salt halide molalities, aqueous H⁺ concentrations — NOT pH values, the
+`ph*` fields are [H⁺] in mol/L — Br/Cl ratios, cloud/film fractions, ice
+thetas); Gap 3 will source these and the remaining composition proxies
+from the box state."""
 function prescribed_scenario()
     return HetScenario(;
         T = T0,
@@ -79,14 +86,33 @@ function prescribed_scenario()
         xRadi = fill(0.8e-5, 14),
         aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11,
         AWATER_FINE = 10.0, AWATER_COARSE = 2.0,   # µg/m³
-        KHETI_SLA = [1.0e-4, 5.0e-5, 0.0, 0.0, 0.0, 3.0e-5],
+        # 11-entry SLA lookup (P2 widened 6 → 11; halide rows read 3-5, 7-11)
+        KHETI_SLA = [1.0e-4, 5.0e-5, 4.0e-4, 2.0e-4, 6.0e-4, 3.0e-5,
+                     7.0e-5, 8.0e-5, 9.0e-5, 1.05e-4, 1.1e-4],
         f_Acid_SSA = 0.5, f_Acid_SSC = 0.5,
         H_PLUS = 1.0e-4,                            # mol/L, pH≈4
         SO4_molal = 1.0e-3, NO3_molal = 1.0e-3, HSO4_molal = 1.0e-4,
+        # —— P2 halide composition (deliquesced sea salt / cloud droplet) ————
+        Cl_conc_SSA = 5.5, Cl_conc_SSC = 5.5,       # mol/L (seawater Cl⁻)
+        Cl_conc_Cld = 2.0e-3,
+        Br_conc_SSA = 0.02, Br_conc_SSC = 0.01,     # mol/L (enriched Br⁻)
+        Br_conc_Cld = 8.0e-4,
+        phCloud = 1.0e-4, phSSA1 = 2.0e-4, phSSA2 = 3.0e-4,   # [H⁺] mol/L
+        H_conc_lCl = 5.0e-5, H_conc_SSA = 2.0e-4, H_conc_SSC = 1.0e-3,
+        HSO3_aq = 3.0e-6, SO3_aq = 5.0e-8, TSO3_aq = 1.0e-5,  # mol/L S(IV)
+        HSO3m = 0.7, SO3mm = 0.2,                   # aerosol S(IV) fractions
+        Br_over_Cl_Cld = 2.0e-3, Br_over_Cl_SSA = 4.0e-4,
+        Br_over_Cl_SSC = 2.0e-3,
+        frac_Cl_CldA = 0.35, frac_Cl_CldC = 0.25, frac_Cl_CldG = 0.40,
+        frac_Br_CldA = 0.45, frac_Br_CldC = 0.30, frac_Br_CldG = 0.25,
+        frac_SALACL = 0.6, frac_HSO3_aq = 0.8, frac_SO3_aq = 0.3,
+        HCl_theta = 0.9, HBr_theta = 0.05, HNO3_theta = 0.4,
         # prescribed option-B educts (molec/cm³): halide/alkalinity reservoirs
         # external to the gas ODE.  Sea-salt alkalinity (SALAAL/SALCAL, the
         # K_MT educts) at marine-boundary-layer levels turns the 6 K_MT rows
-        # on; the uptake defaults carry the halide keys.
+        # on; the uptake defaults carry the halide keys.  The 15 halide
+        # GAS-educt rows (H2O/HCl/HBr/SO2) do NOT read educt_conc — their
+        # educt is a state reactant.
         educt_conc = Dict(
             "H2O"    => 2.95e17,   # ≈ 1.2 % mixing ratio (the H2O X_INIT)
             "SALACL" => 4.0e8, "SALCCL" => 4.0e8,

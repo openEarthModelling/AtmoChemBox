@@ -1,27 +1,37 @@
 #!/usr/bin/env python
-"""Figure: GEOS-Chem fullchem 4-day diurnal box — the SAME run with and
-without the 68 het rows (62 gc-het-uptake + 6 K_MT gc-het-sulfate-seasalt;
-Gap 2 driver wiring + direction A step 2
+"""Figures: GEOS-Chem fullchem 4-day diurnal box — the SAME run with and
+without the 109 het rows (62 gc-het-uptake + 6 K_MT gc-het-sulfate-seasalt
++ 41 gc-het-halide-uptake; Gap 2 driver wiring + direction A step 2
 with option B: the rows lower through symbolic_rate with named default-0
-scenario parameters, the 16 second-order educts prescribed via
-HetScenario.educt_conc): gas-only freeze vs the het freeze driven by the
-prescribed time-interpolated scenario (polluted-urban aerosol, SUNCOS from
-the TUV-x solar sidecar, RELHUM 30-90 % diurnal crossing CRITRH=35).
+scenario parameters, the 42 second-order educts prescribed via
+HetScenario.educt_conc, the 15 halide rows keeping their GAS educt
+in-equation as state-second-order): gas-only freeze vs the het freeze
+driven by the prescribed time-interpolated scenario (polluted-urban
+aerosol, SUNCOS from the TUV-x solar sidecar, RELHUM 30-90 % diurnal
+crossing CRITRH=35; P2 adds the deliquesced sea-salt halide composition).
 
-Figure contract (re-measured 2026-10-31 after P1 added the 6 K_MT rows):
-1. Core conclusion: heterogeneous uptake is a radical-budget story in this
-   scenario — HO2 (end 33x) and OH (75x) suppressed, the isoprene-product
-   cascade throttled with them (HNO2 0.18, MPAN ~0), N2O5 down ~2000x
-   (hydrolysis plus the NO collapse), GLYX carrying the day-night gamma
-   row's clean signature (flat nights, daytime decline) — while O3 drops
-   ~26 %.  The K_MT rows change the HNO3 panel's story: seasalt uptake
-   (gamma=0.5, the family's largest) now depletes HNO3 by ~5 orders
-   (end 4e-12 vs 1.2e-7 gas-only), its NIT/NITs products accumulating
-   from zero — the coarse-nitrate sink GEOS-Chem expects.
+Figure contract (re-measured 2026-10-31 after P2 added the 41 halide rows):
+1. Core conclusion (main figure, radical budget): heterogeneous uptake is
+   a radical-budget story in this scenario — HO2 (end 43x) and OH (100x)
+   suppressed, the isoprene-product cascade throttled with them (HNO2
+   0.07, MPAN ~0), N2O5 down ~1e6x (hydrolysis plus the NO collapse),
+   GLYX carrying the day-night gamma row's clean signature (flat nights,
+   daytime decline) — while O3 drops ~29 %.  The K_MT rows keep the HNO3
+   panel's P1 story: seasalt uptake (gamma=0.5, the family's largest)
+   depletes HNO3 by ~5 orders of magnitude, its NIT/NITs products
+   accumulating from zero — the coarse-nitrate sink GEOS-Chem expects.
+   Halide conclusion (second figure): the 41 halide rows switch the Br/Cl
+   cycle ON from zero seeding — BrNO3 peaks ~15 ppt, HOBr ~25, Br2 ~11,
+   HBr ~35 (the Br branch, fed by the prescribed BrSALA/BrSALC
+   reservoirs), the Cl branch smaller (ClNO3 ~1 ppt, HCl ~2) with the
+   interhalogen BrCl in between — every panel identically zero in the
+   gas-only run.  The HOCl+SO2 tail rows stay dormant in this scenario
+   (no SO2 source in X_INIT).
 2. Evidence chain: each panel = one species, two traces (gas-only vs het)
    from the identical 4-day TUV-x diurnal box; night bands mark the
    photolysis off-state the two runs share.
-3. Archetype: quantitative grid (4 x 3), log y, night shading.
+3. Archetype: quantitative grids (4 x 3 core, 4 x 2 halide), log y,
+   night shading.
 4. Backend: Python / matplotlib (saved preference). QA is vendored in-repo
    (scripts/figure_qa/) — no dependency outside this checkout.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
@@ -33,16 +43,18 @@ scripts/plot_photolysis_diurnal.py (its load_solar/night_bands take the
 sidecar path / horizon as parameters), the box-state CSV loader and the
 mol/m3 -> molec/cm3 conversion from scripts/plot_wrf_box_diurnal_species.py
 (its states_for takes the CSV file name as a parameter).  Only the
-two-trace comparison layout is specific to this figure.
+two-trace comparison layout is specific to these figures.
 
 Input:  julia/output/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
         julia/output/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
         julia/photolysis_solar_diurnal_geoschem.csv (night bands)
-Output: julia/output/figure_geoschem_het_vs_gas.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figure_geoschem_het_vs_gas.{pdf,svg,png}
+        julia/output/figure_geoschem_halide_cycle.{pdf,svg,png}
+        (+ QA artifacts for both).
 
-Companion: `--linear` re-renders with LINEAR y axes
-(figure_geoschem_het_vs_gas_linear.*) — log shows the dynamic range (night
-radical collapse readable), linear the absolute magnitudes honestly.
+Companion: `--linear` re-renders BOTH figures with LINEAR y axes
+(figure_*_linear.*) — log shows the dynamic range (night radical collapse
+readable), linear the absolute magnitudes honestly.
 """
 
 import argparse
@@ -77,6 +89,14 @@ PANELS = ["OH", "HO2", "H2O2", "CH2O",
           "NO", "NO2", "N2O5", "HNO3",
           "O3", "HNO2", "MPAN", "GLYX"]
 
+# 8 halide species (P2 figure): the Br branch (row 1, fed by the prescribed
+# BrSALA/BrSALC reservoirs), the Cl branch + the interhalogen link (row 2).
+# All are identically zero in the gas-only run — the panels' whole point.
+# Cl2/Br/ClNO2/BrNO2 peak 1-2 orders below these (kept for the record, not
+# paneled); SO2/ICl/IBr stay exactly 0 in both runs (no source in X_INIT).
+HALIDE_PANELS = ["BrNO3", "HOBr", "Br2", "HBr",
+                 "ClNO3", "HOCl", "HCl", "BrCl"]
+
 # gas-only vs het: Okabe-Ito blue / vermillion (CVD-safe pair, validated)
 GAS_COLOR = "#0072B2"
 HET_COLOR = "#D55E00"
@@ -85,35 +105,9 @@ TOP_TICK_FRAC = 0.88           # a decade label above this panel height
                                # merges into the title strip (see below)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--linear", action="store_true",
-                    help="companion variant with linear y axes")
-    args = ap.parse_args()
-    mpl.rcParams.update({
-        "font.family": "sans-serif",
-        "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans", "sans-serif"],
-        "svg.fonttype": "none",
-        "pdf.fonttype": 42,
-        "font.size": 7.5,
-        "axes.spines.right": False,
-        "axes.spines.top": False,
-        "axes.linewidth": 0.8,
-        "legend.frameon": False,
-        "xtick.labelsize": 7.5,
-        "ytick.labelsize": 7.5,
-    })
-
-    t, gas = states_for(GAS_MECH)              # t already in hours
-    t2, het = states_for(HET_MECH, HET_FNAME)
-    assert t2 is not None and het is not None, f"missing {HET_MECH}/{HET_FNAME}"
-    assert np.array_equal(np.asarray(t), np.asarray(t2)), \
-        "the two runs must share a time grid"
-    ts, zen, _ = load_solar(SOLAR)
-    bands = night_bands(ts, zen, days=DAYS)
-
-    fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
-    for letter, (ax, name) in enumerate(zip(axes.flat, PANELS)):
+def draw_grid(axes, panels, t, gas, het, bands, linear):
+    """One two-trace comparison grid (the layout both figures share)."""
+    for letter, (ax, name) in enumerate(zip(axes.flat, panels)):
         key = name.lower()
         assert key in gas and key in het, f"species {name} missing from a run"
         g = np.asarray(gas[key])
@@ -122,7 +116,7 @@ def main():
             ax.axvspan(h0, h1, color="0.92", zorder=0, lw=0, edgecolor="none")
         pos = np.concatenate([g[g > 0.0], h[h > 0.0]])
         lo, hi = float(pos.min()), float(pos.max())
-        if args.linear:
+        if linear:
             ax.set_ylim(0.0, hi * 1.07)
             ax.plot(t, np.clip(np.maximum(g, 0.0), 0.0, hi * 1.07),
                     color=GAS_COLOR, lw=1.2)
@@ -163,6 +157,9 @@ def main():
         ax.text(-0.02, 1.03, chr(ord("a") + letter), transform=ax.transAxes,
                 fontsize=8, fontweight="bold", va="bottom", ha="left")
 
+
+def finish_figure(fig, axes, stem, labels, bottom, hspace):
+    """Shared finishing: axis labels, foot legend, provenance, QA, export."""
     for ax in axes[-1]:
         ax.set_xlabel("Time (h)")
     for ax in axes[:, 0]:
@@ -171,8 +168,7 @@ def main():
     # figure-foot legend (in-panel the two traces cross at every dawn arc)
     fig.legend([plt.Line2D([], [], color=GAS_COLOR, lw=1.2),
                 plt.Line2D([], [], color=HET_COLOR, lw=1.2)],
-               ["gas-only freeze (965 reactions)",
-                "het (68 rows: 62 uptake + 6 K_MT, prescribed scenario)"],
+               labels,
                ncol=2, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.3, columnspacing=1.5,
                labelspacing=0.35)
@@ -184,10 +180,8 @@ def main():
              "diurnal (night shading = zenith > 90 deg)",
              ha="center", va="bottom", fontsize=6, color="0.25")
 
-    fig.subplots_adjust(left=0.085, right=0.99, top=0.94, bottom=0.135,
-                        wspace=0.28, hspace=0.42)
-    stem = os.path.join(OUT, "figure_geoschem_het_vs_gas"
-                        + ("_linear" if args.linear else ""))
+    fig.subplots_adjust(left=0.085, right=0.99, top=0.94, bottom=bottom,
+                        wspace=0.28, hspace=hspace)
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
         overlay_svg=stem + ".alignment.svg",
@@ -196,6 +190,58 @@ def main():
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
     print("wrote", stem + ".{pdf,svg,png}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--linear", action="store_true",
+                    help="companion variant with linear y axes")
+    args = ap.parse_args()
+    mpl.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans", "sans-serif"],
+        "svg.fonttype": "none",
+        "pdf.fonttype": 42,
+        "font.size": 7.5,
+        "axes.spines.right": False,
+        "axes.spines.top": False,
+        "axes.linewidth": 0.8,
+        "legend.frameon": False,
+        "xtick.labelsize": 7.5,
+        "ytick.labelsize": 7.5,
+    })
+
+    t, gas = states_for(GAS_MECH)              # t already in hours
+    t2, het = states_for(HET_MECH, HET_FNAME)
+    assert t2 is not None and het is not None, f"missing {HET_MECH}/{HET_FNAME}"
+    assert np.array_equal(np.asarray(t), np.asarray(t2)), \
+        "the two runs must share a time grid"
+    ts, zen, _ = load_solar(SOLAR)
+    bands = night_bands(ts, zen, days=DAYS)
+
+    suffix = "_linear" if args.linear else ""
+    core_labels = ["gas-only freeze (965 reactions)",
+                   "het (109 rows: 62 uptake + 6 K_MT + 41 halide, "
+                   "prescribed scenario)"]
+    fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
+    draw_grid(axes, PANELS, t, gas, het, bands, args.linear)
+    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_het_vs_gas"
+                                          + suffix),
+                  core_labels, bottom=0.135, hspace=0.42)
+    plt.close(fig)
+
+    # P2 companion: the halide cycle the 41 rows switch on from zero seeding
+    # (every species identically zero in the gas-only run — say so in the
+    # legend instead of leaving a flat floor trace unexplained).
+    halide_labels = ["gas-only freeze (halide species identically zero)",
+                     "het (109 rows: 62 uptake + 6 K_MT + 41 halide, "
+                     "prescribed scenario)"]
+    fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
+    draw_grid(axes, HALIDE_PANELS, t, gas, het, bands, args.linear)
+    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_halide_cycle"
+                                          + suffix),
+                  halide_labels, bottom=0.19, hspace=0.48)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
