@@ -509,6 +509,64 @@ X_{\mathrm{O_3,g}}$ 等）为命名参数（Symbolics 名字同一性：一次 m
   SLA/IIC 面积缺省 0 → 结构性零；行保留，后续需要时打开
 - HSO3/SO3 环境字段由 §3.3 前置链派生（与 P3 共享，可先给常数场景值）
 
+**实施记录（2026-10-31 完成，与计划的偏差两处，见 ★）**：
+
+- Python 表 `parsers/rate_registry/het_halide.py`（HALIDE_TABLE：33 函数 →
+  41 行；8 个 Schwartz-γ 模板 + branch/gate 文法 + Ibrkdn 调用点 γ 经
+  `wants_raw` 合并；15 行 `state-second-order` 气相 educt 留在方程、
+  26 行 `second-order` 气溶胶 educt strip）；`tests/test_het_halide_params.py`
+  248 例（γ 模板内核独立转写 + 求值器对拍 + 边界态）
+- freeze：1074 = 965 gas + 62 uptake + 6 K_MT + 41 halide；42 处 strip
+  （P1 的 16 + P2 的 26）；HOCl/HOBr+SO₂ 双通道行 duplicate 标记
+- Julia：`GeosHetUptake` 复用（struct 加 `state_second_order`/`tail` 两
+  字段 + 8 个 γ 模板 + branch 文法 + term 级 gate）；handler
+  `gc-het-halide-uptake`；driver `het_type` 不变。**行分类三条路**：
+  prescribed → `k_{j}_K1·mass_action`，state → `k_{j}_K2[·k_{j}_tail]·
+  mass_action`，order-1 uptake → 项和 + 电阻子（唯一读 `ctx.T` 的路径）。
+  **纯 halide fixture 的降低系统不含 T 参数**（二阶路径把整个电阻子折进
+  tick 参数，RHS 零 T 引用；`symbolic_rate` 的 T 守卫因此只在 order-1
+  分支）——被 fixture 分解不变式钉住
+- handler 修一处真 bug：`reactants` 键是 `SpeciesID`（Int），
+  `state-second-order` 的 String 名必须经 `name_to_id` 翻译再查
+- driver `julia/het_box.jl`：KHETI_SLA 6→11（halide 读 3-5、7-11；旧
+  6 元数组会在首个刷新 tick BoundsError）+ P2 卤化物组成场景字面量
+  （`ph*` 字段是 [H⁺] mol/L **不是 pH**）；零扰动脚本 109 行 + Br/Cl 探针
+- ★**两处审计修正**（Julia 严格 rel 对拍暴露，Python 端漏检）：
+  1. `ClNO3uptkByH2O` 的 cloud term 漏 `gate: trop`（Fortran 的
+     CloudHet 包在 `IF (.not. stratBox)` 里；对照 `BrNO3uptkByH2O` 的
+     CloudHet **不**包裹——无 gate 才是对的，两行恰好相反）。
+     Python 端漏检根因：`pytest.approx` 默认 abs=1e-12，把 state 行
+     折算后的 ~1e-21 kII 全部变成恒真比较；halide + uptake 的
+     recompute 均改 `abs=0.0`
+  2. `ClNO3uptkBySALCCL` 的 Julia ref 转录漏了 ClearFr（Fortran :1408
+     `area = ClearFr·xArea(SSC)`；Python ref 本来就对——"coarse bin 无
+     frac 因子"指的是 branch，不是 ClearFr）
+- ★**第三处（Julia 端，fixture 分解不变式抓住）**：tail 行的 θ 双重
+  折叠——`_row_plan` 原用 `geos_het_k` 刷新 `k_{j}_K2`，而 state 行的
+  `geos_het_k` 返回**已乘 tail** 的全 k（Fortran ref 语义），RHS 又乘
+  `k_{j}_tail`，θ² 进 RHS。指纹干净利落：rel = 1−θ（θ=0.7→0.3，
+  θ=0.2→0.8），恰 2 个 tail 行 × 7 态 − 4 个 gate 零态 = 10 败。此前
+  T 守卫错误先行中断该 testset，故 run5 之前从未跑到比较。修复：拆出
+  `_state_kii`（gate+项和+kIIR1Ltd，不乘 tail）供 plan 刷新裸 kII，
+  `geos_het_k` 在其上乘回 tail（语义不变，recompute 328 不动）
+- ★计划偏差：**平流层分支实现了**（SUL/SLA/IIC 项的 strat gate +
+  ice-nat γ 双值，`strat_nat` 态全行对拍），而非计划的"gate 关掉不实现"
+- 测试：`julia/test_geos_het_rates.jl` halide 块——recompute 328
+  （41 行 × 7 态）、行分类 (15,26)+educt census、branch 边界 52、
+  fixture 分解不变式（5 行 × 7 态，无 T 系统）、全 freeze census 1074；
+  fixture `julia/het_halide_fixture.yaml`
+- 验证（4 天 diurnal box）：零扰动 OVERALL 2.178e-04（≤1e-3 门槛，与
+  P1 的 2.2e-4 持平；20 个关键物种、577 个共享保存点，卤素物种全为
+  结构性 0——γ 模板默认组成下 γ=0）；het 模式**卤素循环从零起振**：
+  Br 支 BrNO3 峰 ~15 ppt、HOBr ~25、Br2 ~11、HBr ~34（prescribed
+  BrSALA/BrSALC 库持续注入），Cl 支较小（ClNO3 ~1 ppt、HCl ~2）+
+  域间卤 BrCl，gas-only 运行中全部恒为 0；HOCl+SO₂ tail 行休眠
+  （X_INIT 无 SO₂ 源，两运行 SO₂ 均 0）。主图故事较 P1 加深：OH
+  100×、HO2 43× 压制，N2O5 ~1e6× 下降，O3 −29 %，HNO3 仍 ~5 个量级
+  耗竭（K_MT 主导）。图：`figure_geoschem_het_vs_gas`（12 物种）重测
+  契约 + 新图 `figure_geoschem_halide_cycle`（8 物种），各带 `--linear`
+  伴图（`scripts/plot_geoschem_het_vs_gas.py`）
+
 ### 6.3 P3：K_CLD（6 行）
 
 **公式摆位（2026-10-31 与用户确认的设计决策）：RHS 零公式，整条链在
