@@ -221,20 +221,42 @@ class TestHetIEPOXFamily:
 # ── K_MT (gc-het-sulfate-seasalt) ─────────────────────────────────
 
 class TestKMT:
-    """K_MT(index) maps to gc-het-sulfate-seasalt class."""
+    """K_MT(index) — table-driven (het_k_mt.py, the UPTAKE_TABLE pattern):
+    physics constants from fullchem_SulfurAqChem; recompute-vs-Fortran
+    tests live in test_het_k_mt_params.py."""
 
-    def test_k_mt(self):
+    def test_k_mt_schema(self):
         result = lookup_function("K_MT", [1.0])
+        assert isinstance(result, dict)   # narrow the dict | list[dict] union
         assert result["cantera_type"] == "custom-rate"
         assert result["class"] == "gc-het-sulfate-seasalt"
-        assert result["index"] == 1.0
+        assert result["function_name"] == "K_MT"   # writer routes via het-params
+        assert result["index"] == 1
+        assert result["mw"] == pytest.approx(64.04)
+        assert result["mw-species"] == "SO2"
+        assert result["surface"] == "SSA"
+        assert result["gamma"] == pytest.approx(0.11)
+        assert result["second-order"] == "SALAAL"
+        assert result["div-o3"] is True
 
     def test_k_mt_varargs(self):
-        """K_MT(1) through K_MT(6) all resolve."""
-        for i in range(1, 7):
+        """K_MT(1) through K_MT(6) all resolve with their educt/bin pairing."""
+        for i, (gas, surf, educt) in enumerate(
+            [("SO2", "SSA", "SALAAL"), ("HCl", "SSA", "SALAAL"),
+             ("HNO3", "SSA", "SALAAL"), ("SO2", "SSC", "SALCAL"),
+             ("HCl", "SSC", "SALCAL"), ("HNO3", "SSC", "SALCAL")], start=1):
             result = lookup_function("K_MT", [float(i)])
+            assert isinstance(result, dict)
             assert result["class"] == "gc-het-sulfate-seasalt"
-            assert result["index"] == float(i)
+            assert result["mw-species"] == gas
+            assert result["surface"] == surf
+            assert result["second-order"] == educt
+            # only the SO2+O3 rows carry the div-o3 fold
+            assert result.get("div-o3", False) is (i in (1, 4))
+
+    def test_k_mt_bad_index_raises(self):
+        with pytest.raises(ValueError, match="1..6"):
+            lookup_function("K_MT", [7.0])
 
     def test_k_mt_wrong_arg_count_raises(self):
         """K_MT requires exactly 1 arg (index)."""

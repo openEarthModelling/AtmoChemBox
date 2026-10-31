@@ -24,6 +24,7 @@ Families
 from __future__ import annotations
 
 from .base import GCRateFunction, REGISTRY
+from .het_k_mt import make_k_mt_registry_entry
 from .het_uptake import _make_uptake_extractor
 
 
@@ -117,12 +118,6 @@ ALL_HET_FUNCTION_NAMES: frozenset[str] = (
 )
 
 
-def _extract_k_mt(args: list[float]) -> dict:
-    """K_MT(index): sulfate & sea-salt heterogeneous rate."""
-    index = args[0]
-    return {"cantera_type": "custom-rate", "class": "gc-het-sulfate-seasalt", "index": index}
-
-
 def _extract_k_cld(args: list[float]) -> dict:
     """K_CLD(index): aqueous-phase cloud chemistry rate."""
     index = args[0]
@@ -171,13 +166,10 @@ REGISTRY["N2O5_InorgOrg"] = _make_vararg_extractor("gc-het-n2o5", "N2O5_InorgOrg
 # Family 4: IEPOX/glyoxal uptake -> gc-het-iepox
 REGISTRY["EpoxUptkGamma"] = _make_vararg_extractor("gc-het-iepox", "EpoxUptkGamma")
 
-# Family 5: sulfate & sea-salt -> gc-het-sulfate-seasalt (takes index arg)
-REGISTRY["K_MT"] = GCRateFunction(
-    name="K_MT",
-    arg_names=["index"],
-    cantera_type="custom-rate",
-    extract_params=_extract_k_mt,
-)
+# Family 5: sulfate & sea-salt -> gc-het-sulfate-seasalt (takes index arg).
+# Table-driven (het_k_mt.py, the UPTAKE_TABLE pattern): physics constants
+# (gamma, bin, educt, div-o3 flag) transcribed from fullchem_SulfurAqChem.
+REGISTRY["K_MT"] = make_k_mt_registry_entry()
 
 # Family 6: aqueous-phase cloud chemistry -> gc-het-aqueous (takes index arg)
 REGISTRY["K_CLD"] = GCRateFunction(

@@ -411,12 +411,11 @@ class CanteraYamlWriter:
                         if k in ('type', 'rate_class', 'cantera_type', 'function_name', 'order'):
                             continue
                         het_params[k] = v
-                    # Scalar-only params (halide/K_MT/K_CLD rows) stay flow
-                    # style; rich table-driven uptake rows (nested terms) go
-                    # block style for readability.
-                    if not any(isinstance(v, (list, dict))
-                               for v in het_params.values()):
-                        het_params.fa.set_flow_style()
+                    # Always block style — one key per line.  The freeze's
+                    # option-B strip (scripts/geoschem_het_freeze.py) matches
+                    # the `second-order:` key by line; flow style would hide
+                    # it, and rich table-driven uptake rows (nested terms)
+                    # are block style anyway.
                     rxn['het-params'] = het_params
                 else:
                     # Standard gas-phase custom-rate: flatten params as top-level keys

@@ -208,8 +208,8 @@ def parse_yaml_reactions(path):
                 mm = re.match(pat, line)
                 if mm:
                     current[key] = mm.group(1)
-            # het-params function: flow style (scalar-only rows, halide/K_MT)
-            # or block style (table-driven uptake rows with nested terms)
+            # het-params function: the writer emits block style (one key per
+            # line); the flow-style branch is kept for older artifacts
             mm = re.match(r"\s+het-params:\s*\{[^}]*function:\s*([^}]+?)\s*\}", line)
             if mm:
                 current["het_function"] = mm.group(1)
@@ -288,15 +288,15 @@ def gas_run(tmp_path_factory):
 
 def test_pipeline_emission_counts(full_run):
     """The converter emits 1080 reactions / 357 species from fullchem.eqn and its
-    summary box reports 977 gas / 103 het (criterion: rate-constant function_name,
+    summary box reports 971 gas / 109 het (criterion: rate-constant function_name,
     written as het-params: {function: ...})."""
     reactions, species = full_run
     assert len(species) == 357
     assert "M" in species  # the WRF gate stays inactive for fullchem.eqn
     assert len(reactions) == 1080
     n_het = sum(1 for r in reactions if "het_function" in r)
-    assert n_het == 103
-    assert len(reactions) - n_het == 977
+    assert n_het == 109
+    assert len(reactions) - n_het == 971
 
 
 def test_row_level_reconciliation(full_run):
@@ -331,18 +331,19 @@ def test_row_level_reconciliation(full_run):
     # All 113 het rows are emitted (no extractor under-matching).
     assert all(i in emissions_of for i in het_rows)
 
-    # 12 het rows are emitted WITHOUT a function name (6 K_MT + 6 K_CLD); these
-    # are what the summary box counts as "gas".
+    # 6 het rows are emitted WITHOUT a function name (6 K_CLD, the P3
+    # placeholder); these are what the summary box counts as "gas".  The 6
+    # K_MT rows moved into the het-params bucket with the hand-authored
+    # K_MT_TABLE (P1, 2026-10-31).
     no_fn = [rows[i] for i in het_rows
              if emissions_of[i] and all("het_function" not in e for e in emissions_of[i])]
-    assert len(no_fn) == 12
-    assert sum(1 for r in no_fn if r["rate"].startswith("K_MT(")) == 6
+    assert len(no_fn) == 6
     assert sum(1 for r in no_fn if r["rate"].startswith("K_CLD(")) == 6
 
     # Summary-box arithmetic reproduces exactly.
     n_summary_het = sum(1 for r in reactions if "het_function" in r)
-    assert n_summary_het == 101 + len(het_split) == 103
-    assert 945 + sum(len(emissions_of[i]) - 1 for i in gas_split) + len(no_fn) == 977
+    assert n_summary_het == 107 + len(het_split) == 109
+    assert 945 + sum(len(emissions_of[i]) - 1 for i in gas_split) + len(no_fn) == 971
 
     # The 20 gas split rows: 4 two-term summed rates + 16 isoprene RO2 (IHOO).
     assert {rows[i]["equation"].split(":")[0].strip() for i in gas_split} >= {

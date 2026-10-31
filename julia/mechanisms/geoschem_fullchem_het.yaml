@@ -5,21 +5,26 @@ description: |
   Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
   Photolysis rates should be adjusted in the simulation code.
   geoschem_fullchem_het (box-suite mechanism): geoschem_fullchem_tuvx
-  plus the 62 gc-het-uptake rows.  Source KPP: fullchem.eqn (FULL
-  mechanism, not the gas-only extract) + fullchem_RateLawFuncs.F90;
-  photolysis hosted on the same 168-channel TUV-x table (same 177
-  rows as the gas freeze).  The other 53 heterogeneous rows (41
-  gc-het-halide-uptake, 6 gc-het-sulfate-seasalt, 6 gc-het-aqueous)
-  are DROPPED at freeze time — no Julia runtime for them yet.
-  The 62 kept rows carry per-row het-params (hand-authored
-  UPTAKE_TABLE, parsers/rate_registry/het_uptake.py) and lower through
-  the law's symbolic_rate extension (ars_l1k resistor in the RHS over
-  named default-0 scenario parameters, refreshed per step by the law's
-  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 10
+  plus the 62 gc-het-uptake rows and the 6 gc-het-sulfate-seasalt
+  K_MT rows.  Source KPP: fullchem.eqn (FULL mechanism, not the
+  gas-only extract) + fullchem_RateLawFuncs.F90; photolysis hosted on
+  the same 168-channel TUV-x table (same 177 rows as the gas freeze).
+  The other 47 heterogeneous rows (41 gc-het-halide-uptake, 6
+  gc-het-aqueous) are DROPPED at freeze time — no Julia runtime for
+  them yet.  The 68 kept rows carry per-row het-params (hand-authored
+  tables: UPTAKE_TABLE in parsers/rate_registry/het_uptake.py,
+  K_MT_TABLE in het_k_mt.py) and lower through the law's
+  symbolic_rate extension (ars_l1k resistor in the RHS over named
+  default-0 scenario parameters, refreshed per step by the law's
+  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 16
   second-order rows are rewritten — the educt species left the
   equation and is a prescribed HetScenario.educt_conc background
-  concentration instead.  Generation: python scripts/geoschem_het_freeze.py
-  (byte-reproducible; same conversion code path as the gas freeze).
+  concentration instead (the K_MT rows strip BOTH sides: the
+  reactant token and the '- SALAAL/- SALCAL' alkalinity-return
+  product token; the SO2+O3 rows keep O3 in the equation and fold
+  1/[O3] at the refresh tick).  Generation: python
+  scripts/geoschem_het_freeze.py (byte-reproducible; same conversion
+  code path as the gas freeze).
   geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0
   gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.
   Source KPP: examples/geoschem_fullchem/fullchem_gas.kpp (gas-only extract).
@@ -1130,6 +1135,92 @@ reactions:
 # R1: SO2 + SALAAL + O3 = SO4 - SALAAL
 # Original Rate Expression: K_MT(1)
 # Expanded Rate Expression: K_MT_1
+  - equation: SO2 + O3 => SO4
+    order: 2
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 1
+      mw: 64.04
+      mw-species: SO2
+      surface: SSA
+      gamma: 0.11
+      second-order: SALAAL
+      div-o3: true
+# R2: HCl + SALAAL = SALACL
+# Original Rate Expression: K_MT(2)
+# Expanded Rate Expression: K_MT_2
+  - equation: HCl => SALACL
+    order: 1
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 2
+      mw: 36.45
+      mw-species: HCl
+      surface: SSA
+      gamma: 0.07
+      second-order: SALAAL
+# R3: HNO3 + SALAAL = NIT
+# Original Rate Expression: K_MT(3)
+# Expanded Rate Expression: K_MT_3
+  - equation: HNO3 => NIT
+    order: 1
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 3
+      mw: 63.01
+      mw-species: HNO3
+      surface: SSA
+      gamma: 0.5
+      second-order: SALAAL
+# R4: SO2 + SALCAL + O3 = SO4s - SALCAL
+# Original Rate Expression: K_MT(4)
+# Expanded Rate Expression: K_MT_4
+  - equation: SO2 + O3 => SO4s
+    order: 2
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 4
+      mw: 64.04
+      mw-species: SO2
+      surface: SSC
+      gamma: 0.11
+      second-order: SALCAL
+      div-o3: true
+# R5: HCl + SALCAL = SALCCL
+# Original Rate Expression: K_MT(5)
+# Expanded Rate Expression: K_MT_5
+  - equation: HCl => SALCCL
+    order: 1
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 5
+      mw: 36.45
+      mw-species: HCl
+      surface: SSC
+      gamma: 0.07
+      second-order: SALCAL
+# R6: HNO3 + SALCAL = NITs
+# Original Rate Expression: K_MT(6)
+# Expanded Rate Expression: K_MT_6
+  - equation: HNO3 => NITs
+    order: 1
+    type: gc-het-sulfate-seasalt
+    het-params:
+      function: K_MT
+      index: 6
+      mw: 63.01
+      mw-species: HNO3
+      surface: SSC
+      gamma: 0.5
+      second-order: SALCAL
+# R7: SO2 + H2O2 = SO4
+# Original Rate Expression: K_CLD(1)
+# Expanded Rate Expression: K_CLD_1
   - equation: O3 + NO => NO2 + O2
     order: 2
     rate-constant:
