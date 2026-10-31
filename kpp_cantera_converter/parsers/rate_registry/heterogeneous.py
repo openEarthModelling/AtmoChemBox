@@ -14,7 +14,7 @@ pipeline can pass any arguments through without error.
 Families
 --------
 1. **gc-het-uptake** -- general heterogeneous uptake (27 functions)
-2. **gc-het-halide-uptake** -- halide-specific heterogeneous uptake (32 functions)
+2. **gc-het-halide-uptake** -- halide-specific heterogeneous uptake (33 functions)
 3. **gc-het-n2o5** -- N2O5 inorganic/organic aerosol uptake (1 function)
 4. **gc-het-iepox** -- IEPOX/glyoxal uptake on acidified aerosol (1 function)
 5. **gc-het-sulfate-seasalt** -- sulfate & sea-salt heterogeneous (K_MT, index param)
@@ -24,6 +24,7 @@ Families
 from __future__ import annotations
 
 from .base import GCRateFunction, REGISTRY
+from .het_halide import _make_halide_extractor
 from .het_k_mt import make_k_mt_registry_entry
 from .het_uptake import _make_uptake_extractor
 
@@ -157,8 +158,11 @@ for _name in _HET_UPTAKE_FUNCTIONS:
     REGISTRY[_name] = _make_uptake_extractor(_name)
 
 # Family 2: halide heterogeneous uptake -> gc-het-halide-uptake
+# Table-driven extractors (the UPTAKE_TABLE pattern): physics from the
+# hand-authored HALIDE_TABLE (het_halide.py) merged with call-site literals
+# (SR_MW/C(ind_X)/gamma for the Ibrkdn family).
 for _name in _HET_HALIDE_FUNCTIONS:
-    REGISTRY[_name] = _make_vararg_extractor("gc-het-halide-uptake", _name)
+    REGISTRY[_name] = _make_halide_extractor(_name)
 
 # Family 3: N2O5 inorganic/organic aerosol -> gc-het-n2o5
 REGISTRY["N2O5_InorgOrg"] = _make_vararg_extractor("gc-het-n2o5", "N2O5_InorgOrg")

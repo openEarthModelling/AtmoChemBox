@@ -544,7 +544,10 @@ class TestRecomputeVsFortran:
         if expected == 0.0:
             assert got == 0.0
         else:
-            assert got == pytest.approx(expected, rel=1e-9)
+            # abs=0.0: approx's default 1e-12 abs tol would make sub-1e-12
+            # comparisons vacuous (the hole that masked ClNO3uptkByH2O's
+            # cloud gate in the halide suite, 2026-10-31)
+            assert got == pytest.approx(expected, rel=1e-9, abs=0.0)
 
 
 class TestEndToEndYaml:

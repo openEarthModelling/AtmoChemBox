@@ -96,6 +96,9 @@ HET_MW: dict[str, float] = {
     "IEPOXA": 106.14, "IEPOXB": 106.14, "IEPOXD": 106.14,
     "HMML": 102.10, "ICHE": 116.13,
     "LVOC": 154.19, "MVKN": 149.12, "R4N2": 119.10,
+    # gc-het-halide-uptake species (het_halide.py; species_database.yml)
+    "BrNO3": 141.91, "ClNO2": 81.45, "ClNO3": 97.45,
+    "HOCl": 52.45, "HOBr": 96.91,
     "MONITS": 215.28, "MONITU": 215.28, "HONIT": 215.00,
     "IHN1": 147.15, "IHN2": 147.15, "IHN3": 147.15, "IHN4": 147.15,
     "INPD": 163.15, "INPB": 163.15, "IDN": 192.15, "ITCN": 195.15,
