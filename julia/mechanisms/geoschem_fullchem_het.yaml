@@ -12,10 +12,13 @@ description: |
   gc-het-halide-uptake, 6 gc-het-sulfate-seasalt, 6 gc-het-aqueous)
   are DROPPED at freeze time — no Julia runtime for them yet.
   The 62 kept rows carry per-row het-params (hand-authored
-  UPTAKE_TABLE, parsers/rate_registry/het_uptake.py) and materialize
-  as default-0 k_{j}_A parameters: the box driver (julia/het_box.jl
-  via the BoxCore het layer) computes them per step from a HetScenario
-  (julia/GeosHetRates.jl).  Generation: python scripts/geoschem_het_freeze.py
+  UPTAKE_TABLE, parsers/rate_registry/het_uptake.py) and lower through
+  the law's symbolic_rate extension (ars_l1k resistor in the RHS over
+  named default-0 scenario parameters, refreshed per step by the law's
+  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 10
+  second-order rows are rewritten — the educt species left the
+  equation and is a prescribed HetScenario.educt_conc background
+  concentration instead.  Generation: python scripts/geoschem_het_freeze.py
   (byte-reproducible; same conversion code path as the gas freeze).
   geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0
   gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.
@@ -10811,8 +10814,8 @@ reactions:
 # R786: N2O5 + H2O = 2 HNO3
 # Original Rate Expression: N2O5uptkByH2O( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYH2O_STATE_HET
-  - equation: N2O5 + H2O => 2 HNO3
-    order: 2
+  - equation: N2O5 => 2 HNO3
+    order: 1
     type: gc-het-uptake
     het-params:
       function: N2O5uptkByH2O
@@ -10860,8 +10863,8 @@ reactions:
 # Original Rate Expression: N2O5uptkByStratHCl( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYSTRATHCL_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
-  - equation: N2O5 + HCl => ClNO2 + HNO3
-    order: 2
+  - equation: N2O5 => ClNO2 + HNO3
+    order: 1
     type: gc-het-uptake
     het-params:
       function: N2O5uptkByStratHCl
@@ -10906,8 +10909,8 @@ reactions:
 # Original Rate Expression: N2O5uptkBySALACl( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYSALACL_STATE_HET
 # Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
-  - equation: N2O5 + SALACL => ClNO2 + HNO3
-    order: 2
+  - equation: N2O5 => ClNO2 + HNO3
+    order: 1
     type: gc-het-uptake
     het-params:
       function: N2O5uptkBySALACl
@@ -10926,8 +10929,8 @@ reactions:
 # Original Rate Expression: N2O5uptkBySALCCl( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYSALCCL_STATE_HET
 # Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
-  - equation: N2O5 + SALCCL => ClNO2 + HNO3
-    order: 2
+  - equation: N2O5 => ClNO2 + HNO3
+    order: 1
     type: gc-het-uptake
     het-params:
       function: N2O5uptkBySALCCl
@@ -10945,8 +10948,8 @@ reactions:
 # R791: OH + SALACL = 0.5 Cl2
 # Original Rate Expression: OHuptkBySALACl( State_Het )
 # Expanded Rate Expression: OHUPTKBYSALACL_STATE_HET
-  - equation: OH + SALACL => 0.5 Cl2
-    order: 2
+  - equation: OH => 0.5 Cl2
+    order: 1
     type: gc-het-uptake
     het-params:
       function: OHuptkBySALACl
@@ -10965,8 +10968,8 @@ reactions:
 # R792: OH + SALCCL = 0.5 Cl2
 # Original Rate Expression: OHuptkBySALCCl( State_Het )
 # Expanded Rate Expression: OHUPTKBYSALCCL_STATE_HET
-  - equation: OH + SALCCL => 0.5 Cl2
-    order: 2
+  - equation: OH => 0.5 Cl2
+    order: 1
     type: gc-het-uptake
     het-params:
       function: OHuptkBySALCCl
@@ -10986,8 +10989,8 @@ reactions:
 # Original Rate Expression: BrNO3uptkByH2O( State_Het )
 # Expanded Rate Expression: BRNO3UPTKBYH2O_STATE_HET
 # Reference: 2014/02/03; Eastham2014; SDE
-  - equation: O3 + HBr => HOBr
-    order: 2
+  - equation: O3 => HOBr
+    order: 1
     type: gc-het-uptake
     het-params:
       function: O3uptkByHBr
@@ -11010,8 +11013,8 @@ reactions:
 # Original Rate Expression: O3uptkByBrSALA( State_Het )
 # Expanded Rate Expression: O3UPTKBYBRSALA_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
-  - equation: O3 + BrSALA => HOBr
-    order: 2
+  - equation: O3 => HOBr
+    order: 1
     type: gc-het-uptake
     het-params:
       function: O3uptkByBrSALA
@@ -11042,8 +11045,8 @@ reactions:
 # Original Rate Expression: O3uptkByBrSALC( State_Het )
 # Expanded Rate Expression: O3UPTKBYBRSALC_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
-  - equation: O3 + BrSALC => HOBr
-    order: 2
+  - equation: O3 => HOBr
+    order: 1
     type: gc-het-uptake
     het-params:
       function: O3uptkByBrSALC
@@ -11439,8 +11442,8 @@ reactions:
 # Original Rate Expression: IONO2uptkByH2O( State_Het )
 # Expanded Rate Expression: IONO2UPTKBYH2O_STATE_HET
 # Reference: 2021/09/16 XW, TSherwen
-  - equation: IONO2 + H2O => HOI + HNO3
-    order: 2
+  - equation: IONO2 => HOI + HNO3
+    order: 1
     type: gc-het-uptake
     het-params:
       function: IONO2uptkByH2O

@@ -19,10 +19,16 @@ FILTERED to the heterogeneous families the Julia runtime covers:
           fullchem.eqn rows — their physics lives inside gc-het-uptake
           terms via the hand-authored UPTAKE_TABLE.)
 
-The 62 kept rows materialize as default-0 ``k_{j}_A`` parameters — the box
-driver (BoxCore het layer + julia/het_box.jl) writes their values per step
-from a HetScenario (Gap 2).  Byte-reproducible like the gas freeze (no
-timestamps, fixed ordering, repr-precision floats; run twice and md5).
+The 62 kept rows lower through the law's own symbolic_rate extension
+(direction A step 2): the ars_l1k resistor lives in the RHS over named
+default-0 scenario parameters, refreshed on a 60 s grid by the law's layer
+(GeosHetRates.geos_het_layer).  The 10 second-order rows are REWRITTEN at
+freeze time (option B, 2026-10-31): the educt species (SALACL, HCl, H2O, …)
+leaves the equation and becomes a prescribed scenario concentration
+(HetScenario.educt_conc) — GEOS-Chem's own box semantics, where the
+aerosol/halide reservoir is external to the gas-phase ODE, never a debited
+reactant.  Byte-reproducible like the gas freeze (no timestamps, fixed
+ordering, repr-precision floats; run twice and md5).
 
 Outputs:
   julia/mechanisms/geoschem_fullchem_het.yaml     hosted+filtered mechanism
@@ -76,6 +82,7 @@ EXPECTED = {
                                 # rows reference only gas-set species
     "negative-A": 16,
     "duplicate": 52,
+    "second_order_stripped": 10,   # option-B rewrite: educt left the equation
 }
 
 PROVENANCE = (
@@ -87,10 +94,13 @@ PROVENANCE = (
     "  gc-het-halide-uptake, 6 gc-het-sulfate-seasalt, 6 gc-het-aqueous)\n"
     "  are DROPPED at freeze time — no Julia runtime for them yet.\n"
     "  The 62 kept rows carry per-row het-params (hand-authored\n"
-    "  UPTAKE_TABLE, parsers/rate_registry/het_uptake.py) and materialize\n"
-    "  as default-0 k_{j}_A parameters: the box driver (julia/het_box.jl\n"
-    "  via the BoxCore het layer) computes them per step from a HetScenario\n"
-    "  (julia/GeosHetRates.jl).  Generation: python scripts/geoschem_het_freeze.py\n"
+    "  UPTAKE_TABLE, parsers/rate_registry/het_uptake.py) and lower through\n"
+    "  the law's symbolic_rate extension (ars_l1k resistor in the RHS over\n"
+    "  named default-0 scenario parameters, refreshed per step by the law's\n"
+    "  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 10\n"
+    "  second-order rows are rewritten — the educt species left the\n"
+    "  equation and is a prescribed HetScenario.educt_conc background\n"
+    "  concentration instead.  Generation: python scripts/geoschem_het_freeze.py\n"
     "  (byte-reproducible; same conversion code path as the gas freeze).\n"
 )
 
@@ -125,11 +135,67 @@ def drop_unsupported_het(yaml_text: str) -> tuple[str, Counter]:
     return "".join(out), dropped
 
 
-def _check(c: dict, dropped: Counter) -> None:
+def strip_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int]:
+    """Option B (2026-10-31): the second-order educt (SALACL, HCl, H2O, …)
+    leaves the EQUATION and becomes a prescribed scenario concentration
+    (HetScenario.educt_conc in julia/GeosHetRates.jl) — GEOS-Chem's own box
+    semantics, where the aerosol/halide reservoir is external to the
+    gas-phase ODE, never a debited reactant (a kept-but-prescribed educt
+    would drain the tracer below zero from its zero X_INIT).  Rewrites every
+    ``second-order`` row: the educt token drops from the reactant side and
+    ``order: 2`` becomes ``order: 1``; the ``second-order:`` het-param stays
+    as the scenario link.  Gas rows are untouched.  `ind` is the indent of
+    the reaction-list ``-`` (2 under a ``reactions:`` key, 0 at top level —
+    the julia/geos_het_uptake_fixture.yaml case)."""
+    pad, fld = " " * ind, " " * (ind + 2)
+    lines = yaml_text.splitlines(keepends=True)
+    out: list[str] = []
+    block: list[str] = []
+    n = 0
+
+    def flush() -> None:
+        nonlocal n
+        if not block:
+            return
+        m = re.search(rf"^{fld}  second-order: (\S+)", "".join(block), re.M)
+        if m:
+            educt = m.group(1)
+            new: list[str] = []
+            for ln in block:
+                em = re.match(rf"^({pad}- equation: )(.*?)( => .*)$",
+                              ln.rstrip("\n"))
+                if em is not None:
+                    lhs, tail = em.group(2), em.group(3)
+                    toks = [t.strip() for t in lhs.split("+")]
+                    keep = [t for t in toks if t != educt]
+                    if len(keep) != len(toks) - 1:
+                        sys.exit(f"geoschem_het_freeze: educt '{educt}' is "
+                                 f"not a bare reactant token of '{lhs}'")
+                    ln = f"{em.group(1)}{' + '.join(keep)}{tail}\n"
+                elif re.match(rf"^{fld}order: 2\s*$", ln):
+                    ln = f"{fld}order: 1\n"
+                elif ln.startswith(f"{pad}- equation:"):
+                    sys.exit(f"geoschem_het_freeze: second-order row with "
+                             f"non-irreversible equation: {ln!r}")
+                new.append(ln)
+            block[:] = new
+            n += 1
+        out.extend(block)
+        block.clear()
+
+    for ln in lines:
+        if ln.startswith(f"{pad}- equation:"):
+            flush()
+        block.append(ln)
+    flush()
+    return "".join(out), n
+
+
+def _check(c: dict, dropped: Counter, n_stripped: int) -> None:
     problems = []
     for key, want in EXPECTED.items():
-        if want is None:
-            continue
+        if want is None or key == "second_order_stripped":
+            continue          # checked separately below / not a census key
         if key == "custom_breakdown":
             if c["custom_breakdown"] != want:
                 problems.append(f"custom breakdown: got {c['custom_breakdown']}")
@@ -143,6 +209,9 @@ def _check(c: dict, dropped: Counter) -> None:
                            "gc-het-sulfate-seasalt": 6,
                            "gc-het-aqueous": 6}):
         problems.append(f"dropped families: {dict(dropped)}")
+    if n_stripped != EXPECTED["second_order_stripped"]:
+        problems.append(f"second-order strips: got {n_stripped}, pinned "
+                        f"{EXPECTED['second_order_stripped']}")
     if problems:
         sys.exit("geoschem_het_freeze: census mismatch — " + "; ".join(problems))
 
@@ -156,16 +225,18 @@ def generate() -> None:
     yaml_text = gtp.convert_mech(SOURCE_EQN, SOURCE_F90)
     hosted, tiers = gtp.host_photolysis(yaml_text)
     filtered, dropped = drop_unsupported_het(hosted)
-    if gtp.DESC_ANCHOR not in filtered:
+    stripped, n_stripped = strip_second_order_educts(filtered)
+    if gtp.DESC_ANCHOR not in stripped:
         sys.exit("geoschem_het_freeze: description anchor lost after filter")
-    out = filtered.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
+    out = stripped.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
     with open(OUT_YAML, "w", encoding="utf-8") as f:
         f.write(out)
 
     c = gtp.census(OUT_YAML)      # same text-scan census as the gas freeze
-    _check(c, dropped)
+    _check(c, dropped, n_stripped)
     print(f"wrote {OUT_YAML}")
-    print(f"  reactions {c['reactions']} = gas 965 + uptake 62; "
+    print(f"  reactions {c['reactions']} = gas 965 + uptake 62 "
+          f"(10 second-order educts stripped to scenario); "
           f"species {c['species']}; duplicate {c['duplicate']}; "
           f"negative-A {c['negative-A']}")
     print(f"  photo tiers {dict(tiers)}; dropped {dict(dropped)}")
@@ -178,7 +249,8 @@ def main() -> None:
     yaml_text = gtp.convert_mech(SOURCE_EQN, SOURCE_F90)
     hosted, _ = gtp.host_photolysis(yaml_text)
     filtered, _ = drop_unsupported_het(hosted)
-    out = filtered.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
+    stripped, _ = strip_second_order_educts(filtered)
+    out = stripped.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
     again = hashlib.md5(out.encode("utf-8")).hexdigest()
     if again != _md5(OUT_YAML):
         sys.exit("geoschem_het_freeze: regeneration not byte-reproducible")

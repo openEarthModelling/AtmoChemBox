@@ -1,13 +1,16 @@
 # Single-row analytic-decay fixture for julia/test_geos_het_rates.jl (Gap-2
-# driver-wiring testset): two gc-het-uptake rows VERBATIM from
+# driver-wiring testset): two gc-het-uptake rows from
 # julia/mechanisms/geoschem_fullchem_het.yaml —
 #   R781  HO2 => H2O                (order 1, gamma ref gamma_HO2, 12 surfaces)
-#   R789  N2O5 + SALACL => ClNO2 + HNO3  (order 2, n2o5-inorgorg, second-order
-#          SALACL, troposphere gate)
-# — on a 6-species stage.  The BoxCore het callback updates their k_{j}_A
-# from (HetScenario, concentrations); the test checks the integrated decay
+#   R789  N2O5 => ClNO2 + HNO3      (n2o5-inorgorg, second-order SALACL,
+#          troposphere gate) — option B: the educt left the equation at
+#          freeze time and is a prescribed HetScenario.educt_conc value;
+#          SALACL stays declared but reaction-less (eliminated from the ODE
+#          state, exactly as in the fullchem freeze)
+# — on a 6-species stage.  The law's refresh layer writes the minted
+# scenario parameters per 60 s tick; the test checks the integrated decay
 # against the same zero-order-hold reference the 60 s grid implies.
-description: gc-het-uptake analytic-decay fixture (2 fullchem rows, verbatim)
+description: gc-het-uptake analytic-decay fixture (2 fullchem rows)
 units: {length: cm, time: s, quantity: molec, activation-energy: K}
 phases:
 - name: gas
@@ -44,8 +47,8 @@ reactions:
       - SSC
       gamma:
         ref: gamma_HO2
-- equation: N2O5 + SALACL => ClNO2 + HNO3
-  order: 2
+- equation: N2O5 => ClNO2 + HNO3
+  order: 1
   type: gc-het-uptake
   het-params:
     function: N2O5uptkBySALACl
