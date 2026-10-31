@@ -77,18 +77,21 @@ def load_j():
     return t, {ch: data[:, i] for i, ch in enumerate(channels)}
 
 
-def load_solar():
-    """(t_s, zenith_deg, esd_au) ndarrays from the persisted sidecar."""
-    with open(STABLE) as f:
+def load_solar(path=STABLE):
+    """(t_s, zenith_deg, esd_au) ndarrays from the persisted sidecar.
+
+    path is parameterized so sibling figures can read another scenario's
+    sidecar (e.g. the _geoschem one) without duplicating the reader."""
+    with open(path) as f:
         rows = list(csv.reader(f))
     data = np.array([[float(x) for x in r] for r in rows[1:]])
     return data[:, 0], data[:, 1], data[:, 2]
 
 
-def night_bands(t, zen):
+def night_bands(t, zen, days=DAYS):
     """[(h0, h1)] night intervals: sidecar zenith interpolated onto a
     BAND_STEP grid, cut at 90 deg (same threshold as the driver)."""
-    fine = np.arange(0.0, DAYS * 86400.0 + BAND_STEP, BAND_STEP)
+    fine = np.arange(0.0, days * 86400.0 + BAND_STEP, BAND_STEP)
     z = np.interp(fine, t, zen)
     bands, in_night, h0 = [], False, 0.0
     for tf, zv in zip(fine, z):
@@ -99,7 +102,7 @@ def night_bands(t, zen):
             bands.append((h0, tf / 3600.0))
             in_night = False
     if in_night:
-        bands.append((h0, DAYS * 24.0))
+        bands.append((h0, days * 24.0))
     return bands
 
 

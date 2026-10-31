@@ -138,20 +138,22 @@ def night_bands(lat=40.0, lon=0.0, days=4.0, start="2026-07-01"):
     return bands
 
 
-def states_for(mech):
-    """Cached (t, lowercase-name -> values) read, or None while a run is missing."""
-    if mech not in _CACHE:
-        path = os.path.join(OUT, mech, "box_states_diurnal.csv")
+def states_for(mech, fname="box_states_diurnal.csv"):
+    """Cached (t_hours, lowercase-name -> values [molec/cm3]) read, or None
+    while a run is missing.  fname is parameterized so sibling figures can
+    read variant runs of the same mechanism (e.g. the het box states)."""
+    if (mech, fname) not in _CACHE:
+        path = os.path.join(OUT, mech, fname)
         if not os.path.exists(path):
-            _CACHE[mech] = None
+            _CACHE[(mech, fname)] = None
         else:
             with open(path) as f:
                 rows = list(csv.reader(f))
             t = [float(r[0]) / 3600.0 for r in rows[1:]]
             data = {n.strip().lower(): [float(row[i]) * NA for row in rows[1:]]
                     for i, n in enumerate(rows[0][1:], start=1) if n.strip()}
-            _CACHE[mech] = (t, data)
-    return _CACHE[mech]
+            _CACHE[(mech, fname)] = (t, data)
+    return _CACHE[(mech, fname)]
 
 
 def _smooth_log(vals, k=SMOOTH_K):
