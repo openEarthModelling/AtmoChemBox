@@ -30,7 +30,7 @@ using SciMLBase
 using Printf
 
 export LoweredBox, BoxResult,
-       load_and_lower, build_u0, load_jtable, solve_run, write_csv
+       load_and_lower, build_u0, load_jtable, load_solar, solve_run, write_csv
 
 # —— types ————————————————————————————————————————————————————————————————————
 
@@ -197,6 +197,45 @@ function load_jtable(julia_dir, mode::String, mech_name::String)
     return (ptimes = ptimes, pvals = pvals, pchans = pchans, pcol = pcol)
 end
 
+"""Load the TUV-x solar-geometry sidecar (same generation run as the J table,
+same node grid) and return a `t -> suncos` closure — linear interpolation
+between nodes with clamped ends, the EXACT interpolation `solve_run`'s
+diurnal photolysis callback applies to J, so a scenario SUNCOS derived here
+shares the sun of the photolysis.  Single-node (frozen) tables give a
+constant.  `suncos = cos(apparent_zenith)` — night (zenith > 90°) is
+negative."""
+function load_solar(julia_dir, mode::String, mech_name::String)
+    mode in ("frozen", "diurnal") ||
+        error("BoxCore: mode must be frozen|diurnal, got '$mode'")
+    p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
+                                   "geoschem_fullchem_het" => "_geoschem")
+    psuf = get(p_suffix, mech_name, "")
+    sfile = joinpath(julia_dir,
+                     mode == "frozen" ? "photolysis_solar$(psuf).csv" :
+                                        "photolysis_solar_diurnal$(psuf).csv")
+    isfile(sfile) ||
+        error("BoxCore: no solar sidecar at $sfile — regenerate the TUV-x tables")
+    cols = strip.(split(readlines(sfile)[1], ","))
+    zi = findfirst(==("apparent_zenith_deg"), cols)
+    zi === nothing &&
+        error("BoxCore: $sfile has no apparent_zenith_deg column")
+    times = Float64[]
+    zen = Float64[]
+    for ln in filter(!isempty, readlines(sfile))[2:end]
+        f = split(ln, ",")
+        push!(times, parse(Float64, f[1]))
+        push!(zen, parse(Float64, f[zi]))
+    end
+    isempty(zen) && error("BoxCore: empty solar sidecar at $sfile")
+    dt = length(times) > 1 ? times[2] - times[1] : 1.0
+    return function (t::Float64)
+        lo = clamp(Int(floor(t / dt)) + 1, 1, max(length(times) - 1, 1))
+        frac = length(times) > 1 ? clamp((t - times[lo]) / dt, 0.0, 1.0) : 0.0
+        z = (1 - frac) * zen[lo] + frac * zen[min(lo + 1, end)]
+        return cosd(z)
+    end
+end
+
 # —— solve ————————————————————————————————————————————————————————————————————
 
 """Solve the box.  Semantics are the driver's exactly:
@@ -216,7 +255,10 @@ end
     missing/eliminated species read as 0) and X = 6.02214076e17 — the
     CGS↔SI factor of the geos_het_k contract.  (The explicit t=0 pass exists
     because the callback first fires at the end of the first grid step; the
-    rates are zero-order-held between ticks.)  No `het_scenario` → het
+    rates are zero-order-held between ticks.)  `het_scenario` may instead be
+    a Function `t -> scenario` — time-interpolated scenario, evaluated at
+    t=0 and once per tick (diurnal SUNCOS/RELHUM; `load_solar` supplies a
+    photolysis-consistent `t -> suncos`).  No `het_scenario` → het
     parameters keep their default 0 (the documented zero-perturbation mode:
     identical dynamics to the gas-only freeze);
   * `progress` (optional) is called with the integrator time every hour
@@ -257,6 +299,8 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
 
     # Het layer guard: scenario without rows = wiring mismatch; rows without
     # scenario = the documented zero-perturbation mode (params stay at 0).
+    # het_scenario may be a scenario object (constant) or a Function
+    # t -> scenario (time-interpolated: evaluated at t=0 and once per tick).
     het_active = het_scenario !== nothing
     if het_active
         isempty(lb.hets) &&
@@ -266,6 +310,8 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
             error("BoxCore: het_scenario needs het_kfun ",
                   "(e.g. GeosHetRates.geos_het_k)")
     end
+    scen_at = het_active && het_scenario isa Function ?
+              het_scenario : (_ -> het_scenario)
 
     pairs = Any[]
     lb.Tparam === nothing || push!(pairs, lb.Tparam => temperature)
@@ -278,9 +324,10 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         XA0 = 6.02214076e17      # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
         c0 = Dict{String,Float64}(nm => u0[nm] * XA0
                                    for nm in het_cspecies if haskey(u0, nm))
+        sc0 = scen_at(0.0)
         for (i, h) in enumerate(lb.hets)
             push!(pairs, lb.hetsyms[i] =>
-                       het_kfun(h.kin, het_scenario, c0) * XA0^(h.order - 1))
+                       het_kfun(h.kin, sc0, c0) * XA0^(h.order - 1))
         end
     end
     if mode == "frozen"
@@ -313,12 +360,13 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         XA = 6.02214076e17          # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
         uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
         hsetters = [setp(sys, sym) for sym in lb.hetsyms]
-        kfun, scen, hets = het_kfun, het_scenario, lb.hets
+        kfun, hets = het_kfun, lb.hets
         apply_het!(integ) = begin
             c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * XA
                                       for nm in het_cspecies if haskey(uidx, nm))
+            sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
             @inbounds for (i, h) in enumerate(hets)
-                hsetters[i](integ, kfun(h.kin, scen, c) * XA^(h.order - 1))
+                hsetters[i](integ, kfun(h.kin, sc, c) * XA^(h.order - 1))
             end
             return nothing
         end

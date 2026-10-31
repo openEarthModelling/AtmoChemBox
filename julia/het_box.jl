@@ -14,11 +14,14 @@
 #   zero — NO scenario passed: het parameters keep their default 0 and the box
 #          is dynamically identical to the gas-only freeze (the documented
 #          zero-perturbation regression mode; species set is the same 357).
-#   het  — the prescribed constant HetScenario below (Gap-2 first wiring:
-#          mid-latitude daytime aerosol/cloud/cloud-free state, magnitudes
-#          from the geoschem_tuvx urban scenario + GEOS-Chem default
-#          microphysics; every field a documented literal, nothing diagnosed
-#          from the box state — Gap 3 will source aerosol water/pH/halides).
+#   het  — the prescribed HetScenario below (Gap-2 wiring, step 3 adds time
+#          interpolation): mid-latitude polluted urban aerosol/cloud state,
+#          every field a documented literal, nothing diagnosed from the box
+#          state (Gap 3 will source aerosol water/pH/halides).  Diurnal runs
+#          interpolate SUNCOS from the TUV-x solar sidecar (the sun of the
+#          photolysis table itself) and RELHUM on a diurnal shape crossing
+#          CRITRH=35 — the 26 rh>=35-gated rows shut off on dry afternoons;
+#          frozen runs hold the constant scenario with the frozen SUNCOS.
 #
 # ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
 # include both) + GeosHetRates.jl (het kernels/handler) are standalone
@@ -63,7 +66,8 @@ het_c_species(hets) = unique(vcat(
 """Prescribed mid-latitude polluted-aerosol scenario (Gap-2 first wiring).
 Every field is a documented literal (defaults left at the HetScenario
 doc-values where reasonable): mid-latitude polluted urban aerosol load,
-daytime, mostly cloud-free.  Gap 3 will source the composition proxies
+daytime, mostly cloud-free.  RELHUM/SUNCOS here are the t=0 anchors of the
+time-interpolated closure below.  Gap 3 will source the composition proxies
 (aerosol water, pH, halides) from the box state."""
 function prescribed_scenario()
     return HetScenario(;
@@ -87,6 +91,29 @@ function prescribed_scenario()
         SO4_molal = 1.0e-3, NO3_molal = 1.0e-3, HSO4_molal = 1.0e-4,
     )
 end
+
+"""Diurnal RELHUM shape [%, t in s]: mean 60, amplitude 30 — pre-dawn max
+at 04:00, mid-afternoon min at 16:00, range 30–90 (dry polluted-urban
+afternoon).  Crossing CRITRH=35 for ~2.4 h around the min shuts the 26
+rh>=35-gated rows off; the rh-step γ row flips at 50% (morning/evening)."""
+relhum_t(t) = clamp(60.0 + 30.0 * cos(2π * (t - 4.0 * 3600.0) / 86400.0), 5.0, 100.0)
+
+"""Rebuild the immutable @kwdef HetScenario with `kw...` fields overridden
+(merged NamedTuple splatted into the constructor)."""
+function with_overrides(base::HetScenario; kw...)
+    fields = NamedTuple{fieldnames(typeof(base))}(
+        ntuple(i -> getfield(base, i), fieldcount(typeof(base))))
+    return HetScenario(; merge(fields, values(kw))...)
+end
+
+"""Time-interpolated het scenario (Gap 2 step 3): the constant base with
+SUNCOS from the TUV-x solar sidecar (the same geometry and node grid that
+drive the photolysis table — `load_solar`'s closure interpolates exactly
+like the diurnal J callback) and RELHUM from `relhum_t`.  Everything else
+stays constant: T and NUMDEN track the box's fixed-T/fixed-P kinetic
+convention; cloud fractions and aerosol state are Gap 3."""
+scenario_fun(base::HetScenario, suncos) =
+    t -> with_overrides(base; SUNCOS = suncos(t), RELHUM = relhum_t(t))
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
@@ -146,12 +173,26 @@ if abspath(PROGRAM_FILE) == @__FILE__
         @warn "X_INIT key '$(k)' matches no species in $(MECH_NAME) — dropped"
     end
 
-    scenario = SCEN == "het" ? prescribed_scenario() : nothing
+    # het scenario: diurnal = the time-interpolated closure (SUNCOS from the
+    # TUV-x solar sidecar, RELHUM diurnal) evaluated by solve_run at t=0 and
+    # per 60 s tick; frozen = the constant base with the frozen table's SUNCOS
+    # (noon, zenith 30°) instead of the arbitrary literal 0.5.
+    scenario = if SCEN == "het"
+        base_scen = prescribed_scenario()
+        suncos = load_solar(@__DIR__, MODE, MECH_NAME)
+        MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
+            with_overrides(base_scen; SUNCOS = suncos(0.0))
+    else
+        nothing
+    end
     cspecies = het_c_species(lb.hets)
     if scenario === nothing
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
+    elseif scenario isa Function
+        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het TIME-INTERPOLATED scenario;",
+                " $(length(lb.hets)) rows, c reads ", length(cspecies), " species) ...")
     else
-        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het prescribed scenario;",
+        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het constant scenario;",
                 " $(length(lb.hets)) rows, c reads ", length(cspecies), " species) ...")
     end
     t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,

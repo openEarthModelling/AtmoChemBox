@@ -751,4 +751,67 @@ using .BoxCore
     @test r.u[end, s["HO2"]] < 0.01 * u0["HO2"]
     @test r.u[end, s["N2O5"]] < 0.9 * u0["N2O5"]
     @test r.u[end, s["N2O5"]] < 0.5 * u0["N2O5"]
+
+    # Gap 2 step 3 — het_scenario as a Function t -> HetScenario
+    # (time-interpolated scenario).  Two channels: gamma_HO2(t) swings ±50 %
+    # hourly and enters k1 LINEARLY (ars_l1k) — a solver that ignored the
+    # closure would miss the point-wise gate below by tens of percent — and
+    # RELHUM(t) rides into N2O5uptkBySALACl's coating eps (in this fixture
+    # regime γ is core-dominated, so k2's RH sensitivity is small; the full
+    # mechanism's 26 rh>=35-gated rows are where RH bites).  The reference
+    # evaluates the scenario AT EACH BLOCK START — pinning per-tick
+    # evaluation and the t=0 evaluation for closures.
+    rh_of_t(t) = 60.0 + 30.0 * cos(2π * (t - 4.0 * 3600.0) / 86400.0)  # 30–90 %
+    gh_of_t(t) = 0.2 + 0.1 * sin(2π * t / 3600.0)                       # ±50 %
+    scfields = NamedTuple{fieldnames(typeof(sc))}(
+        ntuple(i -> getfield(sc, i), fieldcount(typeof(sc))))
+    scf = t -> HetScenario(; merge(scfields, (gamma_HO2 = gh_of_t(t),
+                                              RELHUM = rh_of_t(t)))...)
+    c_probe = Dict("HO2" => 1.0e8, "N2O5" => 1.0e8, "SALACL" => 2.4e12)
+    @test geos_het_k(kin_ho2, scf(0.0), c_probe) !=
+          geos_het_k(kin_ho2, scf(900.0), c_probe)    # closure moves k1 (γ peak at t=900 s)
+
+    rt = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
+                   solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
+                   jtable = dummy_jt,
+                   het_scenario = scf, het_kfun = geos_het_k,
+                   het_cspecies = csp)
+    ho2, n2o5, salacl = u0["HO2"], u0["N2O5"], u0["SALACL"]   # mol/m³
+    reft = Dict{Float64,NTuple{3,Float64}}()
+    reft[0.0] = (ho2, n2o5, salacl)
+    for k in 1:(86400 ÷ 60)
+        sck = scf((k - 1) * 60.0)          # scenario AT the block start
+        c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
+                 "SALACL" => salacl * XA)                      # molec/cm³
+        k1 = geos_het_k(kin_ho2, sck, c)                       # s⁻¹
+        k2 = geos_het_k(kin_n2o5, sck, c)                      # cm³/molec/s
+        ho2 *= exp(-k1 * 60.0)
+        lam = k2 * XA * salacl                                 # s⁻¹ (SI order-2)
+        n_old = n2o5
+        n2o5 *= exp(-lam * 60.0)
+        salacl -= (n_old - n2o5)
+        reft[float(k) * 60.0] = (ho2, n2o5, salacl)
+    end
+    worst = 0.0
+    for (ti, t) in enumerate(rt.t)
+        haskey(reft, t) || continue
+        eh, en, es = reft[t]
+        for (val, expct) in ((rt.u[ti, s["HO2"]], eh),
+                             (rt.u[ti, s["N2O5"]], en),
+                             (rt.u[ti, s["SALACL"]], es))
+            e = relerr(val, expct)
+            worst = max(worst, e)
+            @test e < 1.0e-4
+        end
+    end
+    println("driver wiring: time-interpolated ZOH agreement worst rel err ",
+            worst, " over ", length(rt.t), " save points")
+    # the closure's gamma swing actually flowed: at t=600 s the varying run
+    # has integrated mean γ ≈ 0.25 vs the constant 0.2 — ~30 % less HO2
+    ti600 = findfirst(==(600.0), rt.t)
+    dh = abs(rt.u[ti600, s["HO2"]] - r.u[ti600, s["HO2"]]) /
+         max(r.u[ti600, s["HO2"]], 1.66e-12)
+    println("driver wiring: t=600 s HO2 shift vs constant γ: ", dh)
+    @test dh > 0.05
+    @test rt.u[end, s["N2O5"]] < 0.5 * u0["N2O5"]
 end

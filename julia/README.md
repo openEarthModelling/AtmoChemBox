@@ -201,7 +201,9 @@ refreshed on the 60 s grid as `geos_het_k(kin, scenario, c)·X^(order−1)`,
 `c` holding the state concentrations [molec/cm³] of the species the kernels
 read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species and second-order
 educt — collected from the loaded laws, no name guessing); between ticks
-the rates are zero-order-held.  The driven mechanism is the frozen
+the rates are zero-order-held.  `het_scenario` may be a scenario object
+(constant) or a **Function `t -> scenario`** — time-interpolated, evaluated
+at t=0 and once per tick (step 3).  The driven mechanism is the frozen
 `geoschem_fullchem_het.yaml` (gas 965 + the 62 uptake rows;
 `scripts/geoschem_het_freeze.py` drops the 53 het rows whose families have
 no Julia runtime yet):
@@ -213,8 +215,16 @@ srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> \
 
 `zero` = the zero-perturbation regression (key species ≤2.2e-4 vs the gas
 freeze over 4 days — solver-tolerance level); `het` = the prescribed
-constant scenario in the driver (every field a documented literal; Gap 3
-will source aerosol water/pH/halides from the state).
+scenario, **time-interpolated**: SUNCOS from the TUV-x solar sidecar —
+`BoxCore.load_solar` returns a `t -> suncos` closure interpolating the
+hourly nodes exactly like the diurnal J callback, so the scenario shares
+the photolysis's own sun (frozen mode: the frozen table's noon value) —
+and RELHUM on a diurnal shape (mean 60 %, amplitude 30 %, pre-dawn max
+04:00 / afternoon min 16:00, crossing CRITRH=35 for ≈2.4 h around the
+min → the 26 rh≥35-gated rows shut off on dry afternoons, the rh-step γ
+row flips at 50 %).  T and NUMDEN stay constant, matching the box's
+fixed-T/fixed-P kinetic convention; Gap 3 will source aerosol water/pH/
+halides from the state.
 
 ```
 srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_het_rates.jl
