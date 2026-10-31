@@ -7,9 +7,11 @@
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake rows, scripts/
 # geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl (TUV-x hosted);
 # the difference is the het layer: the mechanism's 62 gc-het-uptake rows
-# materialize as default-0 k_{j}_A parameters refreshed on a 60 s grid by the
-# law module's own layer (GeosHetRates.geos_het_layer) — this driver only
-# builds the layer and hands it to BoxCore.
+# lower through the law's symbolic_rate extension (ars_l1k resistor in the
+# RHS over named default-0 scenario parameters, option-B second-order folds
+# included) refreshed on a 60 s grid by the law module's own layer
+# (GeosHetRates.geos_het_layer) — this driver only builds the layer and
+# hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
 #   zero — NO scenario passed: het parameters keep their default 0 and the box

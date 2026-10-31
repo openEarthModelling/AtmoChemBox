@@ -37,12 +37,14 @@ export LoweredBox, BoxResult,
 """Lowered box system: a loaded mechanism plus its `:kinetic` ODESystem and the
 indices the solve needs.  `photos` are `(j = j, kin = rx.kinetics)` named
 tuples over wrf-photolysis reactions; `syms` the matching `k_{j}_A` parameter
-symbols (default 0 verified); `hets`/`hetsyms` the same over heterogeneous
-uptake reactions (empty unless `het_type` was given — the gc-het-uptake layer,
-Gap 2); `carried` is filled by `build_u0` with
+symbols (default 0 verified); `hets` the same over heterogeneous uptake
+reactions (empty unless `het_type` was given — the gc-het-uptake rows lower
+through the law's own symbolic_rate extension, direction A step 2, so they
+carry NO per-row parameter symbols here; the law's refresh layer resolves
+its minted names through `pindex`); `carried` is filled by `build_u0` with
 eliminated species whose initial abundance was moved onto an `M_eff_*` carrier
 (mutable Set — safe to rebuild per run on a cached LoweredBox)."""
-struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets; hetsyms;
+struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets;
                   byname; sysnames::Set{String}; carried::Set{String}; skipped::Int; end
 
 """Solve output: `t[k]`/`names[j]` index `u::Matrix{Float64}` (rows = times,
@@ -69,8 +71,8 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     sys = extract_system(r)
     ps = parameters(sys)
     pindex = Dict(String(getname(p)) => p for p in ps)
-    # T is a parameter only when some law needs it; a purely a-parameterized
-    # mechanism (e.g. the 2-row het analytic fixture) legitimately has none.
+    # T is a parameter only when some law needs it (gas Arrhenius laws do;
+    # GeosHetUptake's resistor does since direction A step 2).
     Tparam = get(pindex, "T", nothing)
     sysnames = Set(String.(getname.(unknowns(sys))))
     skipped = count(sp -> String(sp.name) ∉ sysnames, mech.species)
@@ -90,29 +92,21 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
         push!(syms, sym)
     end
 
-    # Heterogeneous uptake layer (optional; Gap 2): same materialization
-    # contract as photolysis — one default-0 k_{j}_A per row, values written
-    # per step by the het refresh callback (solve_run's `het_layer`, built by
-    # the law module — e.g. GeosHetRates.geos_het_layer).
+    # Heterogeneous uptake rows (optional; Gap 2 / direction A step 2): the
+    # law lowers through its own symbolic_rate extension (GeosRates-style),
+    # so there is no shared k_{j}_A contract here — the law module's refresh
+    # layer (solve_run's `het_layer`, e.g. GeosHetRates.geos_het_layer)
+    # resolves its minted parameter names through pindex itself.
     hets = Any[]
-    hetsyms = Any[]
     if het_type !== nothing
         for (j, rx) in enumerate(mech.reactions)
             rx.kinetics isa het_type || continue
-            name = "k_$(j)_A"
-            haskey(pindex, name) ||
-                error("BoxCore: no parameter $name — het row/parameter contract broke")
-            sym = pindex[name]
-            iszero(ModelingToolkit.getdefault(sym)) ||
-                error("BoxCore: $name default should be 0 (het), got ",
-                      ModelingToolkit.getdefault(sym))
             push!(hets, (j = j, kin = rx.kinetics,
                          order = sum(values(rx.reactants))))
-            push!(hetsyms, sym)
         end
     end
 
-    return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets, hetsyms,
+    return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets,
                       byname, sysnames, Set{String}(), skipped)
 end
 

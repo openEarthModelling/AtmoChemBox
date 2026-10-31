@@ -51,11 +51,16 @@
 #
 # == Units / lowering ========================================================
 # All evaluation is CGS exactly as the Fortran (cm, molec, s; areas cm²/cm³,
-# radii cm, T K, NUMDEN molec/cm³): geos_het_k returns s⁻¹ (order-1 rows) or
-# cm³/molec/s (order-2 rows).  The SI A-factor for the lowered parameter is
-# k·X^(order−1) with X = 6.02214076e17 (the driver-side callback's job — the
-# same WrfPhotolysis A-materialization pattern this module rides: ONE k_{j}_A
-# parameter per row, default 0, no aerosol state lives in the YAML).
+# radii cm, T K, NUMDEN molec/cm³): geos_het_k returns s⁻¹ for EVERY row
+# (option B: the kIIR1Ltd fold of a second-order row returns the effective
+# first-order rate with the prescribed educt concentration already folded
+# in — see HetScenario.educt_conc).  Direction A step 2 lowers the law
+# through its own ChemMechSim.symbolic_rate extension (the six gc-* gas-law
+# seam, GeosRates.jl): the ars_l1k resistor lives IN the RHS over named
+# default-0 scenario parameters (het_xArea_S, het_NUMDEN, …) that the law's
+# refresh layer (geos_het_layer) writes on a dt grid.  All parameters
+# default 0 — a layerless box is structurally zero-perturbation (γ=0 →
+# area/Inf = 0, the float semantics of the Fortran γ<1e-30 guard).
 #
 # == Constants provenance ====================================================
 # RSTARG/RGASLATM/AVO are GEOS-Chem PhysConstants values (the T-derived
@@ -73,7 +78,8 @@
 module GeosHetRates
 
 import ChemMechSim
-using ChemMechSim: AbstractKinetics, SpeciesID, afactor
+using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData
+using DynamicQuantities: @u_str
 using ModelingToolkit: getname, unknowns, setp
 using SciMLBase: DiscreteCallback
 
@@ -174,6 +180,24 @@ Base.@kwdef struct HetScenario
     NO3_molal::Float64  = 1.0             # mol/kg
     SO4_molal::Float64  = 1.0             # mol/kg
     HSO4_molal::Float64 = 1.0             # mol/kg
+    # prescribed second-order educt concentrations [molec/cm³] (option B,
+    # 2026-10-31): the educt species (H2O, SALACL, HCl, …) LEFT the uptake
+    # equations at freeze time — GEOS-Chem's box semantics, where the
+    # aerosol/halide reservoir is external to the gas-phase ODE, never a
+    # debited reactant (a kept-but-prescribed educt would drain the tracer
+    # below zero from its zero X_INIT).  geos_het_k folds this concentration
+    # into the kIIR1Ltd row constant (second-order rows return the EFFECTIVE
+    # first-order rate kII·cE [s⁻¹]); the defaults are documented placeholders
+    # — a real scenario sets its own values.
+    educt_conc::Dict{String,Float64} = Dict(
+        "H2O"    => 2.95e17,   # ≈ 1.2 % mixing ratio (the box driver's H2O X_INIT)
+        "SALACL" => 4.0e8,     # fine-mode chloride (the analytic fixture's level)
+        "SALCCL" => 4.0e8,     # coarse-mode chloride
+        "HCl"    => 2.5e9,     # ≈ 100 pptv marine boundary layer
+        "HBr"    => 2.5e7,     # ≈ 1 pptv
+        "BrSALA" => 1.0e7,     # fine-mode aerosol bromide, air-equivalent
+        "BrSALC" => 1.0e7,     # coarse-mode aerosol bromide
+    )
 end
 
 _surface(sc::HetScenario, i::Int) =
@@ -629,14 +653,16 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order, A)
+    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order)
 
 The `gc-het-uptake` kinetics law: parsed het-params + the schema evaluator.
-Lowers through the generic paramspec protocol like WrfPhotolysis — ONE
-materialized A-parameter (`k_{j}_A`, default 0; no aerosol state lives in the
-YAML) that the law's own refresh layer (`geos_het_layer`) updates each step
-from a `HetScenario` + concentrations via `geos_het_k`.  `second_order` is
-the educt species name (`nothing` on order-1 rows).
+Lowers through its own `ChemMechSim.symbolic_rate` extension (direction A
+step 2 — the six gc-* gas-law seam in GeosRates.jl): the rate-law expression
+lives IN the RHS over named default-0 scenario parameters that the law's
+refresh layer (`geos_het_layer`) writes on a dt grid from a `HetScenario` +
+concentrations.  `second_order` is the PRESCRIBED educt's scenario-dict key
+(`nothing` on order-1 rows; option B — the educt left the equation at freeze
+time, its concentration comes from HetScenario.educt_conc).
 """
 struct GeosHetUptake <: AbstractKinetics
     function_name::String
@@ -645,37 +671,223 @@ struct GeosHetUptake <: AbstractKinetics
     gates::Vector{String}
     terms::Vector{HetTerm}
     second_order::Union{String,Nothing}
-    A::Float64                     # materialized k (CGS); driver-updated
 end
 
-# WrfPhotolysis protocol: needs_T=false (A carries everything), single A-param
-# whose unit ChemMechSim derives from the reaction order via AFactor.
-ChemMechSim.needs_T(::GeosHetUptake) = false
-ChemMechSim.paramspec(kin::GeosHetUptake) = (afactor(:A, "", 0.0),)
-ChemMechSim.body(kin::GeosHetUptake) = (A, T) -> A
+# The resistor reads √T → the box's T parameter must exist (ctx.T).
+ChemMechSim.needs_T(::GeosHetUptake) = true
+
+# —— minted-parameter naming (shared walk: symbolic_rate + _row_plan) ———————
+# All minted parameters default 0 and carry the dimensionless unit u"1"
+# (CGS magnitudes; units are documentation here — the box lowers with
+# checks=false like every large mechanism).  SHARED scenario inputs use fixed
+# names (het_xArea_3, het_ClearFr, …): minting the same name twice yields the
+# same parameter (Symbolics name identity — pinned by a test), so rows share
+# one knob per scenario input.  Per-row params carry the reaction index j
+# (= ctx.j = enumerate(mech.reactions), the same j the layer sees).
+
+_rp(name::Symbol) = ChemMechSim.rate_param(name, 0.0, u"1")
+
+_area_name(i::Int) = i == ACL_IDX ? :het_aClArea : Symbol("het_xArea_", i)
+_radi_name(i::Int) = i == ACL_IDX ? :het_aClRadi : Symbol("het_xRadi_", i)
+_surf_tag(i::Int)  = i == ACL_IDX ? :ACL : i
+
+"""Symbolic twin of `ars_l1k` — the Jacob 2000 resistor over Nums.  The
+Float64 guards (γ/radius < 1e-30 → 0) live on the refresh side; here the
+default-0 parameters give the same float semantics (γ=0 → c/0 = Inf →
+area/Inf = 0)."""
+function _ars_sym(area, radius, gamma, srMw::Float64, T, numden)
+    dfkg = (9.45e17 / numden) * sqrt(T) * sqrt(3.472e-2 + 1.0 / (srMw * srMw))
+    return area / (radius / dfkg + 2.749064e-4 * srMw / (gamma * sqrt(T)))
+end
+
+# γ forms that enter the RHS inline (pure arithmetic over T); every other
+# kind resolves numerically per refresh tick into its own parameter.
+_gamma_sym(g::GammaSpec, T) =
+    g.kind === :const ? g.p[1] :
+    g.kind === :Texp  ? g.p[1] * exp(g.p[2] / T) :
+    g.kind === :T2    ? g.p[1] * exp(g.p[2] + g.p[3] / T + g.p[4] / T^2) :
+    nothing            # branchy/reactive → parameter (see _term_plan!)
 
 """
-    geos_het_k(kin, sc, c) -> k [CGS: s⁻¹ | cm³/molec/s]
+    _term_expr(t, j, ti, T, mw) -> Num | Float64
+
+Symbolic form of one term — the additive contribution to k inside the RHS.
+Paired line-by-line with `_term_plan!` (same j/ti naming); the decomposition
+invariant (tests) pins that substituting the plan's refreshed values
+reproduces `_term_k(t, sc, c, mw)`.
+"""
+function _term_expr(t::HetSurfaceTerm, j::Int, ti::Int, T, mw::Float64)
+    t.kheti > 0 && return sum(_rp(_area_name(i)) * _rp(Symbol("het_kheti_", t.kheti))
+                              for i in t.surfaces)
+    gate = t.gate_field !== :none ? _rp(Symbol("k_", j, "_gf", ti)) : 1.0
+    scale = t.clear ? _rp(:het_ClearFr) : 1.0
+    t.scale_field !== :none &&
+        (scale = scale * _rp(Symbol("het_", t.scale_field)))
+    srMw = sqrt(mw)
+    s = 0.0
+    for i in t.surfaces
+        γ = _gamma_sym(t.gamma, T)
+        γ === nothing && (γ = _rp(Symbol("k_", j, "_g", ti, "_", _surf_tag(i))))
+        s += _ars_sym(_rp(_area_name(i)) * scale, _rp(_radi_name(i)), γ,
+                      srMw, T, _rp(:het_NUMDEN))
+    end
+    return gate * s
+end
+
+# cloud term: the whole CloudHet (entrainment branches + γs) resolves per
+# refresh tick into one scalar parameter — every branch condition is
+# scenario-only, so nothing here depends on the trial state.
+_term_expr(t::HetCloudTerm, j::Int, ti::Int, T, mw::Float64) =
+    _rp(Symbol("k_", j, "_cl", ti))
+
+function _term_expr(t::HetN2O5Term, j::Int, ti::Int, T, mw::Float64)
+    srMw = sqrt(mw)
+    sa = _rp(Symbol("k_", j, "_sa", ti))
+    num = t.clear ? _rp(:het_ClearFr) * sa : sa
+    k = _ars_sym(num, _rp(Symbol("k_", j, "_rp", ti)),
+                 _rp(Symbol("k_", j, "_g", ti)), srMw, T, _rp(:het_NUMDEN))
+    y = _rp(Symbol("k_", j, "_y", ti))
+    return t.mode == "hno3" ? k * (1.0 - t.y_scale * y) : k * (t.y_scale * y)
+end
+
+"""
+    ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx, ctx) -> rate expression
+
+Direction A step 2: the rate law INSIDE the RHS.  Two row classes:
+
+* order-1 rows (52): `k_{j}_on · Σ_terms · mass_action` — each surface term
+  is the ars_l1k resistor over named scenario parameters and the box T
+  parameter; smooth γ forms (const/T/T2) inline; branchy or state-reactive γ
+  (Tlin, day-night, rh, rh-step, ice-nat, ref, lin, gam-no3, gam-o3-br,
+  epox) and whole cloud terms resolve per refresh tick into their own
+  default-0 parameters; kheti terms stay pure parameter arithmetic.
+* `second-order` rows (10): `k_{j}_K1 · mass_action` — option B: the educt
+  is a prescribed scenario concentration, so the kIIR1Ltd fold (guards
+  included) resolves per tick into the effective first-order rate k_K1.
+  Its guards read the STATE gas concentration, which varies within a step,
+  so they cannot enter the RHS.
+
+Every minted parameter defaults 0 → a layerless box is structurally
+zero-perturbation.  The scenario's T must equal the box temperature (the
+resistor reads ctx.T).
+"""
+function ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx::ReactionData,
+                                   ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error(
+        "symbolic_rate(GeosHetUptake): the resistor needs the T parameter, ",
+        "but the box has none (", kin.function_name, ")")
+    ctx.order == 1 || error(
+        "symbolic_rate(GeosHetUptake): order-1 rows only after the option-B ",
+        "freeze (educts are scenario concentrations); got order ", ctx.order,
+        " on ", kin.function_name)
+    j = ctx.j
+    if kin.second_order !== nothing
+        return _rp(Symbol("k_", j, "_K1")) *
+               ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+    end
+    expr = 0.0
+    for (ti, t) in enumerate(kin.terms)
+        expr += _term_expr(t, j, ti, ctx.T, kin.mw)
+    end
+    if !isempty(kin.gates)
+        expr = _rp(Symbol("k_", j, "_on")) * expr
+    end
+    return expr * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The refresh walk (one plan for both minting and value refresh)
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""
+    _row_plan(kin, j) -> Vector{Pair{Symbol,Function}}
+
+Every minted parameter of row `j` with its refresh value function
+`(sc, c) -> Float64` — the SAME walk symbolic_rate mints from, so the two
+sides cannot drift (the layer errors loudly on any name the system lacks;
+the decomposition test pins value agreement).  Shared scenario inputs
+(het_xArea_S, het_NUMDEN, het_ClearFr, het_<field>, het_kheti_i) appear in
+many rows' plans — same name, same value function, deduped by the layer.
+"""
+function _row_plan(kin::GeosHetUptake, j::Int)
+    out = Pair{Symbol,Any}[]
+    if kin.second_order !== nothing
+        # gates folded in via geos_het_k (no separate k_{j}_on for these rows)
+        push!(out, Symbol("k_", j, "_K1") => ((sc, c) -> geos_het_k(kin, sc, c)))
+        return out
+    end
+    for (ti, t) in enumerate(kin.terms)
+        _term_plan!(out, t, j, ti, kin.mw)
+    end
+    if !isempty(kin.gates)
+        push!(out, Symbol("k_", j, "_on") =>
+              ((sc, c) -> _gates_on(kin, sc) ? 1.0 : 0.0))
+    end
+    return out
+end
+
+function _term_plan!(out, t::HetSurfaceTerm, j::Int, ti::Int, mw::Float64)
+    if t.kheti > 0
+        for i in t.surfaces
+            push!(out, _area_name(i) =>
+                  ((sc, c) -> _surface(sc, i)[1]))
+        end
+        push!(out, Symbol("het_kheti_", t.kheti) =>
+              ((sc, c) -> sc.KHETI_SLA[t.kheti]))
+        return
+    end
+    t.gate_field !== :none &&
+        push!(out, Symbol("k_", j, "_gf", ti) =>
+              ((sc, c) -> getproperty(sc, t.gate_field) ? 1.0 : 0.0))
+    t.clear && push!(out, :het_ClearFr => ((sc, c) -> sc.ClearFr))
+    t.scale_field !== :none &&
+        push!(out, Symbol("het_", t.scale_field) =>
+              ((sc, c) -> getproperty(sc, t.scale_field)))
+    push!(out, :het_NUMDEN => ((sc, c) -> sc.NUMDEN))
+    if _gamma_sym(t.gamma, 1.0) === nothing       # branchy/reactive γ → param
+        for i in t.surfaces
+            push!(out, Symbol("k_", j, "_g", ti, "_", _surf_tag(i)) =>
+                  ((sc, c) -> eval_gamma(t.gamma, sc, c, mw, _surface(sc, i)...)))
+        end
+    end
+    for i in t.surfaces
+        push!(out, _area_name(i) => ((sc, c) -> _surface(sc, i)[1]))
+        push!(out, _radi_name(i) => ((sc, c) -> _surface(sc, i)[2]))
+    end
+    return
+end
+
+function _term_plan!(out, t::HetCloudTerm, j::Int, ti::Int, mw::Float64)
+    push!(out, Symbol("k_", j, "_cl", ti) => ((sc, c) -> _term_k(t, sc, c, mw)))
+    return
+end
+
+function _term_plan!(out, t::HetN2O5Term, j::Int, ti::Int, mw::Float64)
+    parts(sc, c) = t.geometry == "SNA_ORG" ?
+        n2o5_inorgorg(sc, t.geometry, get(c, "NIT", 0.0), get(c, "SALACL", 0.0), mw) :
+        n2o5_inorgorg(sc, t.geometry, get(c, "NITs", 0.0), get(c, "SALCCL", 0.0), mw)
+    push!(out, Symbol("k_", j, "_g", ti)  => ((sc, c) -> parts(sc, c)[1]))
+    push!(out, Symbol("k_", j, "_y", ti)  => ((sc, c) -> parts(sc, c)[2]))
+    push!(out, Symbol("k_", j, "_rp", ti) => ((sc, c) -> parts(sc, c)[3]))
+    push!(out, Symbol("k_", j, "_sa", ti) => ((sc, c) -> parts(sc, c)[4]))
+    t.clear && push!(out, :het_ClearFr => ((sc, c) -> sc.ClearFr))
+    push!(out, :het_NUMDEN => ((sc, c) -> sc.NUMDEN))
+    return
+end
+
+"""
+    geos_het_k(kin, sc, c) -> k [s⁻¹]
 
 Evaluate the row's rate constant at scenario `sc` with concentrations `c`
 (Dict name → molec/cm³; kernels read O3 and the N2O5-reactor NIT/SALACL/
-NITs/SALCCL entries).  Order-1 rows return s⁻¹; `second-order` rows return
-the kIIR1Ltd row constant (cm³/molec/s) — multiply by X^(order−1),
-X = 6.02214076e17, for the SI A-parameter.
+NITs/SALCCL entries).  EVERY row returns the effective FIRST-order rate
+[s⁻¹] (option B): `second-order` rows fold their PRESCRIBED educt
+concentration (HetScenario.educt_conc, molec/cm³) through kIIR1Ltd —
+kII(c_gas, c_educt, k1)·c_educt, guards included — so the educt never
+appears as a state reactant.
 """
 function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
-    for gate in kin.gates
-        if gate == "troposphere"
-            sc.stratBox && return 0.0
-        elseif gate == "stratosphere"
-            (!sc.stratBox) && return 0.0
-        elseif gate == "rh>=35"
-            sc.RELHUM < CRITRH && return 0.0
-        else
-            error("geos_het_rates: unknown gate \"", gate, "\" on ",
-                  kin.function_name)
-        end
-    end
+    _gates_on(kin, sc) || return 0.0
     k1 = 0.0
     for t in kin.terms
         k1 += _term_k(t, sc, c, kin.mw)
@@ -683,9 +895,21 @@ function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
     if kin.second_order === nothing
         return k1
     end
-    return kiir1_ltd(get(c, kin.mw_species, 0.0),
-                     get(c, kin.second_order, 0.0), k1)
+    cE = get(sc.educt_conc, kin.second_order, 0.0)
+    return kiir1_ltd(get(c, kin.mw_species, 0.0), cE, k1) * cE
 end
+
+"""Single-source gate predicate (geos_het_k short-circuit + the symbolic
+side's k_{j}_on refresh value)."""
+function _gate_on(gate::String, sc::HetScenario)
+    gate == "troposphere"  && return !sc.stratBox
+    gate == "stratosphere" && return sc.stratBox
+    gate == "rh>=35"       && return sc.RELHUM >= CRITRH
+    error("geos_het_rates: unknown gate \"", gate, "\"")
+end
+
+_gates_on(kin::GeosHetUptake, sc::HetScenario) =
+    all(_gate_on(g, sc) for g in kin.gates)
 
 # ═════════════════════════════════════════════════════════════════════════════
 # YAML parsing (loud: schema drift must not load silently)
@@ -846,8 +1070,9 @@ Handler for the converter's `gc-het-uptake` reaction type, for
 `load_mechanism(path; rate_type_handlers = geos_het_handlers())`.  Parses the
 row's `het-params` (mw/mw-species/terms/gates/second-order) with loud
 validation, returning a `GeosHetUptake` law.  All parameters stay CGS (the
-units block's molec/cm³ convention); the materialized A-parameter unit comes
-from the reaction order at lowering time.
+units block's molec/cm³ convention); `second-order` names the PRESCRIBED
+educt (a HetScenario.educt_conc key) — after the option-B freeze every row
+is order 1, the uptaking gas its only reactant.
 """
 function geos_het_handlers()
     D = Dict{String,Function}()
@@ -873,19 +1098,12 @@ function geos_het_handlers()
                 error("geos_het_rates: \"", eq, "\": unknown gate \"", g, "\"")
         end
         order = sum(values(reactants))
-        if haskey(hp, "second-order")
-            educt = String(hp["second-order"])
-            order == 2 || error("geos_het_rates: \"", eq, "\": second-order row ",
-                                "must have reactant order 2; got ", order)
-            haskey(name_to_id, educt) ||
-                error("geos_het_rates: \"", eq, "\": second-order educt \"",
-                      educt, "\" not in the phase")
-        else
-            order == 1 || error("geos_het_rates: \"", eq, "\": first-order row ",
-                                "must have reactant order 1; got ", order)
-        end
+        order == 1 || error("geos_het_rates: \"", eq, "\": gc-het-uptake rows ",
+                            "are order 1 after the option-B freeze (educts are ",
+                            "prescribed scenario concentrations, not reactants); ",
+                            "got ", order)
         second_order = haskey(hp, "second-order") ? String(hp["second-order"]) : nothing
-        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order, 0.0)
+        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order)
     end
     return D
 end
@@ -894,44 +1112,43 @@ end
 # The refresh layer (the law module owns its update protocol)
 # ═════════════════════════════════════════════════════════════════════════════
 
-"""Species whose state concentrations feed geos_het_k's c dict (molec/cm³):
-the kernels read O3 (gam_o3_br) and NIT/SALACL + NITs/SALCCL (n2o5_inorgorg),
-and every row reads its mw_species + second-order educt.  Derived from the
-loaded laws — no name guessing; absent-from-state names are simply missing
-from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
-never-initialized tracer)."""
+"""Species whose state concentrations feed the refresh walk's c dict
+(molec/cm³): the γ kernels read O3 (gam_o3_br) and the N2O5 reactor reads
+NIT/SALACL + NITs/SALCCL; every second-order row reads its mw_species for
+the kIIR1Ltd guards.  The PRESCRIBED educts (option B) are scenario values,
+NOT state reads.  Derived from the loaded laws — no name guessing;
+absent-from-state names are simply missing from c (the kernels' own
+get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
 function geos_het_c_species(hets)
     unique(vcat(["O3", "NIT", "SALACL", "NITs", "SALCCL"],
-                String[h.kin.mw_species for h in hets],
-                String[h.kin.second_order for h in hets
-                       if h.kin.second_order !== nothing]))
+                String[h.kin.mw_species for h in hets]))
 end
 
 """    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
 
-The gc-het-uptake refresh layer, owned by the LAW module (direction A step 1:
-the protocol moved out of the box driver — any driver can host it, the
-mechanism + a scenario is all it needs).  From a lowered box carrying
-GeosHetUptake rows (BoxCore.load_and_lower(...; het_type = GeosHetUptake))
-and a scenario — a `HetScenario` (constant) or a Function `t -> HetScenario`
-(time-interpolated, evaluated at t=0 and once per tick) — builds the whole
-zero-order-hold protocol:
+The gc-het-uptake refresh layer, owned by the LAW module (any driver can
+host it; the mechanism + a scenario is all it needs).  From a lowered box
+carrying GeosHetUptake rows (BoxCore.load_and_lower(...;
+het_type = GeosHetUptake)) and a scenario — a `HetScenario` (constant) or a
+Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
+per tick) — builds the whole zero-order-hold protocol over the parameters
+symbolic_rate minted (shared walk with `_row_plan`; scenario inputs, branchy
+γ values, gate factors, cloud scalars, reactor parts, k_K1 folds):
 
-  `init(u0)`    -> Vector{Pair{Any,Float64}}: every k_{j}_A at t=0 computed
+  `init(u0)`    -> Vector{Pair{Any,Float64}}: every parameter at t=0 computed
                   from u0 (the DiscreteCallback first fires at the END of the
                   first dt step — the explicit t=0 pass avoids a one-step
                   decay lag; het uptake runs day and night, so unlike
                   photolysis there is no benign all-zero first interval)
-  `cb`          -> DiscreteCallback recomputing every k_{j}_A on the dt grid
-                  as geos_het_k(kin, scenario(t), c)·X^(order−1); c maps the
-                  geos_het_c_species names to state concentrations
+  `cb`          -> DiscreteCallback refreshing every parameter on the dt grid;
+                  c maps the geos_het_c_species names to state concentrations
                   [molec/cm³] (u [mol/m³] × X = 6.02214076e17; missing/
                   eliminated species read as 0)
   `tstops(t_end)` -> Vector{Float64}: the dt grid through t_end
 
-BoxCore.solve_run takes the triple as `het_layer` and stays mechanism-generic
-(it never imports this module).  The arithmetic is the pre-refactor driver
-protocol verbatim — runs are bit-identical."""
+The scenario's T must equal the box temperature (the resistor reads the box
+T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
+`het_layer` and stays mechanism-generic (it never imports this module)."""
 function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     isempty(lb.hets) &&
         error("geos_het_layer: no gc-het-uptake rows in the lowered box — ",
@@ -940,22 +1157,40 @@ function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     sys = lb.sys
     cspecies = geos_het_c_species(lb.hets)
     uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
-    setters = [setp(sys, sym) for sym in lb.hetsyms]
-    hets = lb.hets
-    X = 6.02214076e17               # mol/m³ -> molec/cm³; k·X^(order−1) -> SI
+    # one (setter, value-fn) per DISTINCT minted name — shared params deduped
+    # (same name, same value); a name the walk emits but the system lacks
+    # means symbolic_rate and _row_plan diverged → loud error
+    plans = Dict{Symbol,Any}()
+    for h in lb.hets
+        for (name, fn) in _row_plan(h.kin, h.j)
+            haskey(plans, name) || (plans[name] = fn)
+        end
+    end
+    setters = @NamedTuple{sym::Any, set::Any, fn::Any}[]
+    for name in sort!(collect(keys(plans)))   # deterministic refresh order
+        sym = get(lb.pindex, String(name), nothing)
+        sym === nothing && error(
+            "geos_het_layer: plan parameter ", name, " not in the lowered ",
+            "system — the symbolic_rate/_row_plan walk diverged; reload the ",
+            "mechanism")
+        # sym feeds init's ODEProblem op pairs; set (the setp callable) feeds
+        # the in-solve refresh — never the same object (a setp wrapper is not
+        # a valid op key)
+        push!(setters, (sym = sym, set = setp(sys, sym), fn = plans[name]))
+    end
+    X = 6.02214076e17               # mol/m³ -> molec/cm³
     init = function (u0)
         c0 = Dict{String,Float64}(nm => u0[nm] * X
                                   for nm in cspecies if haskey(u0, nm))
         sc0 = scen_at(0.0)
-        return [lb.hetsyms[i] => geos_het_k(h.kin, sc0, c0) * X^(h.order - 1)
-                for (i, h) in enumerate(hets)]
+        return [row.sym => row.fn(sc0, c0) for row in setters]
     end
     apply! = function (integ)
         c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
                                  for nm in cspecies if haskey(uidx, nm))
         sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
-        @inbounds for (i, h) in enumerate(hets)
-            setters[i](integ, geos_het_k(h.kin, sc, c) * X^(h.order - 1))
+        for row in setters
+            row.set(integ, row.fn(sc, c))
         end
         return nothing
     end
