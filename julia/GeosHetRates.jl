@@ -1,6 +1,6 @@
-# GeosHetRates.jl — GEOS-Chem heterogeneous `gc-het-uptake` rate family for
-# ChemMechSim, as a STANDALONE extension module (the GeosRates.jl/WrfRates.jl
-# pattern: no ChemMechSim source file is modified). Lives in the
+# GeosHetRates.jl — GEOS-Chem heterogeneous rate families for ChemMechSim,
+# as a STANDALONE extension module (the GeosRates.jl/WrfRates.jl pattern:
+# no ChemMechSim source file is modified). Lives in the
 # kpp-cantera-converter_geoschem repository; loads into any unmodified
 # ChemMechSim via
 #
@@ -8,22 +8,32 @@
 #     mech = load_mechanism("fullchem_het.yaml";
 #                           rate_type_handlers = geos_het_handlers())
 #
+# Families: `gc-het-uptake` (62 rows) + `gc-het-sulfate-seasalt` (GeosKMT,
+# 6 K_MT rows) + `gc-het-halide-uptake` (41 rows, P2 2026-10-31 — same
+# GeosHetUptake struct via the state-second-order/tail/branch extensions,
+# so the driver's het_type is unchanged).
+#
 # == Schema contract =========================================================
 # The YAML `het-params` section is produced by the converter's hand-authored
-# lookup table (kpp_cantera_converter/parsers/rate_registry/het_uptake.py —
-# the module docstring there is the binding contract).  Per row:
+# lookup tables (kpp_cantera_converter/parsers/rate_registry/het_uptake.py
+# and het_halide.py — those module docstrings are the binding contract).
+# Per row:
 #
 #   mw / mw-species : the uptaking species' MW [g/mol] (srMw = sqrt(mw))
 #   terms           : additive rate contributions —
 #       {surfaces: [DU1..DU7,SUL,BKC,ORC,SSA,SSC,SLA,IIC,ACL], gamma: <form>,
-#        clear?, scale: <field>?, gate: <field>?, kheti: <index>?}
+#        clear?, scale: <field>?, gate: <field>?, kheti: <index>?, branch?}
 #           each surface contributes Ars_L1k(xArea(S)·[ClearFr]·[scale],
-#           xRadi(S), gamma, srMw); `kheti` replaces the sum with the direct
-#           rate xArea(S)·KHETI_SLA(i); ACL = derived acidified fine sea-salt
-#           surface (aClArea/aClRadi).
-#       {cloud: {gamLiq, gamIce, brLiq, brIce}}
+#           xRadi(S), gamma, srMw) · branch; `kheti` replaces the sum with
+#           the direct rate xArea(S)·KHETI_SLA(i) (i = 1..11); ACL = derived
+#           acidified fine sea-salt surface (aClArea/aClRadi).  `gate` may
+#           name a Bool field or "trop"/"strat" (halide: per-term regime
+#           gates).  `branch` (halide): a number, Float64 field, or grammar
+#           tree — {"out": name} (the γ template's branch output), {"1-minus":
+#           spec}, {"mul": [specs]}, {"br2-yield": {ratio, hi, form}}.
+#       {cloud: {gamLiq, gamIce, brLiq, brIce}, gate?}
 #           CloudHet entrainment-limited uptake (Holmes et al. 2019); branch
-#           ratios are numbers or scenario fields (frac_Br_CldA/C/G).
+#           ratios are numbers, scenario fields, or the same grammar trees.
 #       {n2o5-inorgorg: {geometry: SNA_ORG|SSC, mode: hno3|clno2, y-scale},
 #        clear?}
 #           McDuffie 2018 reactor: k_tmp·(1−y·Y_ClNO2) [hno3] or k_tmp·y·Y_ClNO2
@@ -32,35 +42,58 @@
 #                     stratBox) | "rh>=35" (0 unless RELHUM ≥ CRITRH)
 #   second-order    : educt species name — the Fortran wraps the 1st-order k in
 #                     kIIR1Ltd(C(gas), C(educt), k) (HET_MIN_LIFE 1e-3 s floor).
+#                     PRESCRIBED educt (option B): stripped from the equation
+#                     at freeze time, its concentration read from
+#                     HetScenario.educt_conc (row order 1).
+#   state-second-order (halide, P2): the educt stays a STATE reactant (gas
+#                     species — a real tracer, not a reservoir); row order 2,
+#                     RHS = k_{j}_K2·[gas]·[educt] with k_K2 = kIIR1Ltd refreshed
+#                     per tick from the STATE educt concentration.
+#   tail            (halide, P2): "HSO3m"|"SO3mm" — the HOCl SO2 rows multiply
+#                     the folded k by the scenario fraction AFTER kIIR1Ltd.
 #
 # Gamma forms ({"const": v} | {"T": [A,b]} | {"T2": [A,b0,b1,b2]} |
-# {"Tlin": [a,b]} | {"day-night": [d,n]} | {"rh": [[r0,v0],[r1,v1]]} |
-# {"rh-step": [s,lo,hi]} | {"ice-nat": [ice,nat]} | {"ref": field} |
-# {"lin": [a, field]} | {"from": "gam-no3"|"gam-o3-br"|"epox", ...}).
+# {"Tlin": [a,b]} | {"Tlin-nomax": [a,b]} (no max(·,0) clamp — BrNO3's
+# Deiber 2004 form goes negative at strat T and the ars guard zeroes it) |
+# {"day-night": [d,n]} | {"rh": [[r0,v0],[r1,v1]]} | {"rh-step": [s,lo,hi]} |
+# {"ice-nat": [ice,nat]} | {"ref": field} | {"lin": [a, field]} |
+# {"from": "gam-no3"|"gam-o3-br"|"epox"|"gam-clno2"|"gam-clno3a"|
+#  "gam-clno3i"|"gam-hobr-a"|"gam-hobr-c"|"gam-hobr-i"|"gam-hocl-c"|
+#  "gam-hocl-a", ph/hp?, cl?, br?}).
 #
-# == The 4-kernel taxonomy ===================================================
-# Everything above reduces to four physics kernels plus one schema flag
-# (decision 2026-10-30; Fortran ground truth in parentheses):
+# == The kernel taxonomy =====================================================
+# Everything above reduces to five physics kernel groups plus one schema
+# flag (decision 2026-10-30, halide templates added 2026-10-31; Fortran
+# ground truth in parentheses):
 #   1. ars_l1k       — Jacob 2000 resistor model     (rateLawUtilFuncs :77)
 #   2. cloud_het     — entrainment-limited uptake     (rateLawUtilFuncs :142)
 #   3. reactive gamma — gam_no3 / gam_o3_br / gam_epox
 #                      (fullchem_RateLawFuncs :2982 / :3198 / :3305)
 #   4. n2o5_inorgorg — Bertram&Thornton 2009 + McDuffie 2018 coating reactor
 #                      (fullchem_RateLawFuncs :2697 + ClNO2_BT :2852)
-# plus kIIR1Ltd (rateLawUtilFuncs :98) as the `second-order` schema flag.
+#   5. Schwartz-γ halide templates — gam_clno2 / gam_clno3_aer / gam_clno3_ice
+#      / gam_hobr_aer / gam_hobr_cld / gam_hobr_ice / gam_hocl_cld /
+#      gam_hocl_aer (fullchem_RateLawFuncs :868-2542) + Br2_Yield (:1490):
+#      the same 1/(1/α + 1/gb) resistor with reactive liquid-phase k terms;
+#      several return BRANCH OUTPUTS (halide/S(IV) shares of k_tot) that the
+#      branch grammar multiplies into the row.
+# plus kIIR1Ltd (rateLawUtilFuncs :98) as the `second-order` /
+# `state-second-order` schema flag.
 #
 # == Units / lowering ========================================================
 # All evaluation is CGS exactly as the Fortran (cm, molec, s; areas cm²/cm³,
-# radii cm, T K, NUMDEN molec/cm³): geos_het_k returns s⁻¹ for EVERY row
-# (option B: the kIIR1Ltd fold of a second-order row returns the effective
+# radii cm, T K, NUMDEN molec/cm³): geos_het_k returns s⁻¹ for order-1 and
+# prescribed rows (option B: the kIIR1Ltd fold returns the effective
 # first-order rate with the prescribed educt concentration already folded
-# in — see HetScenario.educt_conc).  Direction A step 2 lowers the law
-# through its own ChemMechSim.symbolic_rate extension (the six gc-* gas-law
-# seam, GeosRates.jl): the ars_l1k resistor lives IN the RHS over named
-# default-0 scenario parameters (het_xArea_S, het_NUMDEN, …) that the law's
-# refresh layer (geos_het_layer) writes on a dt grid.  All parameters
-# default 0 — a layerless box is structurally zero-perturbation (γ=0 →
-# area/Inf = 0, the float semantics of the Fortran γ<1e-30 guard).
+# in — see HetScenario.educt_conc); state-second-order rows return the
+# SECOND-order row constant kII [cm³/molec/s] (their RHS is kII·[gas]·[educt]
+# with both reactants in the equation, tail folded).  Direction A step 2
+# lowers the law through its own ChemMechSim.symbolic_rate extension (the
+# six gc-* gas-law seam, GeosRates.jl): the ars_l1k resistor lives IN the
+# RHS over named default-0 scenario parameters (het_xArea_S, het_NUMDEN, …)
+# that the law's refresh layer (geos_het_layer) writes on a dt grid.  All
+# parameters default 0 — a layerless box is structurally zero-perturbation
+# (γ=0 → area/Inf = 0, the float semantics of the Fortran γ<1e-30 guard).
 #
 # == Constants provenance ====================================================
 # RSTARG/RGASLATM/AVO are GEOS-Chem PhysConstants values (the T-derived
@@ -70,10 +103,11 @@
 # RSTARG/100; FOUR_RGASLATM_T pairs with HSTAR in mol/m³/atm (RGASLATM in
 # L·atm/(mol·K) + the 1e-3 L→m³ fold in the Fortran).
 #
-# Tests: julia/test_geos_het_rates.jl — every one of the 27 functions
-# recomputed at 4 sampled environmental states against independent Julia
-# transcriptions of the Fortran bodies (including the 9 kernel-γ functions
-# the Python suite defers here).
+# Tests: julia/test_geos_het_rates.jl — every function recomputed at sampled
+# environmental states against independent Julia transcriptions of the
+# Fortran bodies (27 uptake functions at 4 states; the 33 halide functions
+# at 7 states, including the kernel-γ functions the Python suite defers
+# here); plus the decomposition invariant and the full-freeze census.
 
 module GeosHetRates
 
@@ -86,6 +120,8 @@ using SciMLBase: DiscreteCallback
 export GeosHetUptake, GeosKMT, HetScenario, GammaSpec, geos_het_handlers,
        geos_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
        gam_epox, n2o5_inorgorg, kiir1_ltd,
+       gam_clno2, gam_clno3_aer, gam_clno3_ice, gam_hobr_aer, gam_hobr_cld,
+       gam_hobr_ice, gam_hocl_cld, gam_hocl_aer, br2_yield,
        geos_het_c_species, geos_het_layer
 
 # —— surface bins (Fortran aerosol indices 1..14; rateLawUtilFuncs.F90) ————————
@@ -118,9 +154,11 @@ scalar drivers (T, NUMDEN, RELHUM, SUNCOS, stratBox, natSurface), cloud
 geometry (CldFr/ClearFr/aLiq/aIce/rLiq/rIce), the 14 surface bins
 (xArea/xRadi/xH2O/xVol, index order `HET_SURFACES`; ACL lives in aClArea/
 aClRadi/aClVol), sea-salt liquid water (AWATER_FINE/AWATER_COARSE, µg/m³),
-halide concentrations (mol/L), the direct-rate lookup KHETI_SLA, the HO2
-uptake scenario parameter gamma_HO2, and the aerosol-composition inputs of
-the reactive-gamma kernels (OMOC ratios, H⁺ activity, molalities).
+halide concentrations (mol/L), the direct-rate lookup KHETI_SLA (1..11),
+the HO2 uptake scenario parameter gamma_HO2, the P2 Schwartz-template inputs
+(H⁺ activities, aqueous S(IV), Br⁻/Cl⁻ ratios, in-cloud Cl branch shares,
+ice coverages), and the aerosol-composition inputs of the reactive-gamma
+kernels (OMOC ratios, H⁺ activity, molalities).
 """
 Base.@kwdef struct HetScenario
     T::Float64       = 298.15             # K
@@ -149,8 +187,11 @@ Base.@kwdef struct HetScenario
     # gives mol/L aerosol) — fine (SSA) and coarse (SSC) bins, Gam_NO3 inputs
     AWATER_FINE::Float64   = 2.0e-4
     AWATER_COARSE::Float64 = 2.0e-4
-    # stratospheric liquid-aerosol direct-rate lookup KHETI_SLA(i), i = 1..6
-    KHETI_SLA::Vector{Float64} = zeros(6)
+    # stratospheric liquid-aerosol direct-rate lookup KHETI_SLA(i), i = 1..11
+    # (enum extended 6 -> 11 with the halide rows, 2026-10-31: 1 N2O5+H2O,
+    # 2 N2O5+HCl, 3 ClNO3+H2O, 4 ClNO3+HCl, 5 ClNO3+HBr, 6 BrNO3+H2O,
+    # 7 BrNO3+HCl, 8 HOCl+HCl, 9 HOCl+HBr, 10 HOBr+HCl, 11 HOBr+HBr)
+    KHETI_SLA::Vector{Float64} = zeros(11)
     # scenario parameters
     gamma_HO2::Float64 = 0.2              # HO2 uptake coefficient [1]
     # halide concentrations [mol/L] (Get_Halide_SsaConc/CldConc)
@@ -159,10 +200,48 @@ Base.@kwdef struct HetScenario
     Br_conc_SSA::Float64 = 0.1
     Br_conc_SSC::Float64 = 0.1
     Br_conc_Cld::Float64 = 1.0e-3
+    Cl_conc_Cld::Float64 = 2.0e-3
     # Br in-cloud branch ratios [0-1] (frac_Br_CldA/C/G)
     frac_Br_CldA::Float64 = 0.2
     frac_Br_CldC::Float64 = 0.2
     frac_Br_CldG::Float64 = 0.6
+    # ——— P2 halide fields (2026-10-31; the Gam_* template inputs ————————
+    # defaults are documented placeholders mirroring the Python test suite's
+    # base state; a real scenario sets its own values)
+    # H+ inputs of the Schwartz templates [mol/L]: ph >= 2.0 zeroes the Cl⁻
+    # path of Gam_ClNO2 (the "pH" parameter is an H+ CONCENTRATION)
+    phCloud::Float64 = 1.0e-4
+    phSSA1::Float64 = 2.0e-4            # Gam_ClNO2 on ACL/SSA
+    phSSA2::Float64 = 3.0e-4            # Gam_ClNO2 on SSC
+    H_conc_lCl::Float64 = 5.0e-5        # cloud H+ (Gam_HOBr_Cld / Gam_HOCl_Cld)
+    H_conc_SSA::Float64 = 2.0e-4        # Gam_HOBr_Aer / Gam_HOCl_Aer, fine bin
+    H_conc_SSC::Float64 = 1.0e-3        # coarse bin
+    # aqueous S(IV) [mol/L] (Gam_HOBr_Cld / Gam_HOCl_Cld k terms)
+    HSO3_aq::Float64 = 3.0e-6
+    SO3_aq::Float64 = 5.0e-8
+    TSO3_aq::Float64 = 1.0e-5           # total S(IV) (Gam_HOCl_Cld)
+    # post-fold tails of the HOCl SO2 rows [fraction]
+    HSO3m::Float64 = 0.7
+    SO3mm::Float64 = 0.2
+    # Br2_Yield switch ratios (Br⁻/Cl⁻; the 5e-4 threshold switches the
+    # cloud/aerosol branch between the fixed hi value and the yield curve)
+    Br_over_Cl_Cld::Float64 = 2.0e-3
+    Br_over_Cl_SSA::Float64 = 4.0e-4
+    Br_over_Cl_SSC::Float64 = 2.0e-3
+    # Cl in-cloud branch ratios [0-1] (the ClNO2/ClNO3/HOBr/HOCl cloud rows)
+    frac_Cl_CldA::Float64 = 0.35
+    frac_Cl_CldC::Float64 = 0.25
+    frac_Cl_CldG::Float64 = 0.40
+    # SALACL share of the ClNO3 fine-bin channel [fraction]
+    frac_SALACL::Float64 = 0.6
+    # S(IV)-speciation shares of the HOCl SO2 cloud channel [fraction]
+    frac_HSO3_aq::Float64 = 0.8
+    frac_SO3_aq::Float64 = 0.3
+    # ice surface coverages θ [fraction] (Gam_ClNO3_Ice / Gam_HOBr_Ice /
+    # the HOCl+HCl gamIce lin form)
+    HCl_theta::Float64 = 0.9
+    HBr_theta::Float64 = 0.05
+    HNO3_theta::Float64 = 0.4
     # acidified / alkaline sea-salt gating
     f_Acid_SSA::Float64 = 0.3
     f_Acid_SSC::Float64 = 0.4
@@ -523,18 +602,217 @@ function n2o5_inorgorg(sc::HetScenario, geometry::String, c_nit::Float64,
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
+# Kernel 5 — the Schwartz-γ halide templates (P2, 2026-10-31)
+# fullchem_RateLawFuncs.F90 :868-2542.  All share the reactive-uptake
+# resistor γ = 1/(1/α + 1/gb), gb = 4·R_LBAR·T·H_X·l_r·k_tot/cavg · corr;
+# several return BRANCH OUTPUTS (halide/S(IV) shares of k_tot) that the
+# branch grammar multiplies into the row.  The Fortran's un-guarded 0/0
+# branch shares are folded with _safe_div(·,·,0) here — float-equivalent
+# because γ = 0 zeroes the term downstream (ars guard / cloud gate).
+# ═════════════════════════════════════════════════════════════════════════════
+
+"Thermal speed [cm/s] for MW [g/mol] at T [K] — the EIGHT_RSTARG_T idiom."
+_cavg(mw::Float64, T::Float64) =
+    sqrt(8.0 * RSTARG * T / (pi * (mw * 1.0e-3))) * 100.0
+
+"""
+    br2_yield(br_over_cl) -> Y [1]
+
+`Br2_Yield` (fullchem_RateLawFuncs.F90:1490): `Y = clamp(0.41·log10(r) +
+2.25, 0, 0.9)`, Y = 0 at r ≤ 0.  The call sites switch on r vs 5e-4: above,
+the branch is a fixed hi value (0.9/0.1); at or below, the yield curve (or
+1−Y for the 1-minus form).
+"""
+br2_yield(br_over_cl::Float64) =
+    br_over_cl > 0.0 ? clamp(0.41 * log10(br_over_cl) + 2.25, 0.0, 0.9) : 0.0
+
+"""
+    gam_clno2(sc, radius, ph, c_cl, c_br) -> (γ, brCl, brBr)
+
+`Gam_ClNO2` (:868) — ClNO2 + Br⁻/Cl⁻ reactive uptake on sea salt/cloud.  The
+"pH" input is an H⁺ concentration [mol/L]: `ph >= 2.0` ZEROES the Cl⁻ path.
+k_tot = 0 → all outputs 0.
+"""
+function gam_clno2(sc::HetScenario, radius::Float64, ph::Float64,
+                   c_cl::Float64, c_br::Float64)
+    cavg = _cavg(81.45, sc.T)                       # MW(ClNO2) [g/mol]
+    h_x = 4.5e-2 * CON_ATM_BAR                      # Henry [M/bar]
+    k_cl = ph >= 2.0 ? 0.0 : 1.0e7 * c_cl
+    k_br = (1.01e-1 / (h_x * h_x * 1.0e-5)) * c_br
+    k_tot = k_cl + k_br
+    (gamma, br_cl, br_br) = (0.0, 0.0, 0.0)
+    if k_tot > 0.0
+        l_r = sqrt(1.0e-5 / k_tot)
+        gb = 4.0 * R_LBAR * sc.T * h_x * l_r * k_tot / cavg
+        gb *= _reactodiff_corr(radius, l_r)
+        gamma = 1.0 / (1.0 / 0.01 + 1.0 / gb)
+        br_cl = k_cl / k_tot
+        br_br = k_br / k_tot
+    end
+    return gamma, br_cl, br_br
+end
+
+"""
+    gam_clno3_aer(sc, c_br) -> (γ, brBr)
+
+`Gam_ClNO3_Aer` (:1095) — liquid ClNO3 on sea salt: k_tot = 1.2e5² + 1e12·[Br⁻]
+(always > 0), NO ReactoDiff_Corr (radius-free).
+"""
+function gam_clno3_aer(sc::HetScenario, c_br::Float64)
+    cavg = _cavg(97.45, sc.T)
+    k_br = 1.0e12 * c_br
+    k_tot = 1.2e5^2 + k_br
+    gb = 4.0 * R_LBAR * sc.T * sqrt(k_tot * 5.0e-6) / cavg
+    gamma = 1.0 / (1.0 / 0.108 + 1.0 / gb)
+    return gamma, k_br / k_tot
+end
+
+"""
+    gam_clno3_ice(sc) -> (γ, brHCl, brHBr, brH2O)
+
+`Gam_ClNO3_Ice` (:1135) — ClNO3 on ice, θ coverages from the scenario
+(HCl/HBr/HNO3_theta).  NO k_tot guard (γ = g1+g2+g3 > 0 always; the
+Fortran's `1.0/0.5` is 2 — the "twenty" comment there is wrong).
+"""
+function gam_clno3_ice(sc::HetScenario)
+    cavg = _cavg(97.45, sc.T)
+    g1 = 0.24 * sc.HCl_theta
+    g2 = 0.56 * sc.HBr_theta
+    h2os = 1.0e15 - 3.0 * 2.7e14 * sc.HNO3_theta
+    kks = 4.0 * 5.2e-17 * exp(2032.0 / sc.T)
+    g3 = 1.0 / (2.0 + cavg / (kks * h2os))
+    gamma = g1 + g2 + g3
+    return gamma, g1 / gamma, g2 / gamma, g3 / gamma
+end
+
+"""
+    gam_hobr_aer(sc, radius, hp, c_cl, c_br) -> γ
+
+`Gam_HOBr_Aer` (:1505) — HOBr on acidified sea salt; H⁺ double-clamped
+(Hp1 ∈ [1e-9,1e-6], Hp2 ∈ [1e-6,1e-2] — the HOBr+Cl⁻ and HOBr+Br⁻ paths
+probe different pH windows).  Henry: 1.3e3·exp(4000·(1/T − 1/298)).  k_tot
+= 0 → 0.
+"""
+function gam_hobr_aer(sc::HetScenario, radius::Float64, hp::Float64,
+                      c_cl::Float64, c_br::Float64)
+    h_x = (1.3e3 * CON_ATM_BAR) * exp(4000.0 * (1.0 / sc.T - INV_T298))
+    cavg = _cavg(96.91, sc.T)
+    hp1 = clamp(hp, 1.0e-9, 1.0e-6)
+    hp2 = clamp(hp, 1.0e-6, 1.0e-2)
+    k_cl = 2.3e10 * c_cl * hp1
+    k_br = 1.6e10 * c_br * hp2
+    k_tot = k_cl + k_br
+    gamma = 0.0
+    if k_tot > 0.0
+        l_r = sqrt(1.4e-5 / k_tot)
+        gb = 4.0 * R_LBAR * sc.T * h_x * l_r * k_tot / cavg
+        gb *= _reactodiff_corr(radius, l_r)
+        gamma = 1.0 / (1.0 / 0.6 + 1.0 / gb)
+    end
+    return gamma
+end
+
+"""
+    gam_hobr_cld(sc) -> (γ, k_cl, k_br, k_hso3, k_so3, k_tot)
+
+`Gam_HOBr_Cld` (:1553) — HOBr in cloud: halide + S(IV) reactive uptake over
+the cloud liquid radius (rLiq).  The raw k terms come back for the branch
+grammar (brHalide = (k_Cl+k_Br)/k_tot etc., safe-divided by the caller).
+"""
+function gam_hobr_cld(sc::HetScenario)
+    h_x = (1.3e3 * CON_ATM_BAR) * exp(4000.0 * (1.0 / sc.T - INV_T298))
+    cavg = _cavg(96.91, sc.T)
+    hp1 = clamp(sc.H_conc_lCl, 1.0e-9, 1.0e-6)
+    hp2 = clamp(sc.H_conc_lCl, 1.0e-6, 1.0e-2)
+    k_cl = 2.3e10 * sc.Cl_conc_Cld * hp1
+    k_br = 1.6e10 * sc.Br_conc_Cld * hp2
+    k_hso3 = 2.6e7 * sc.HSO3_aq
+    k_so3 = 5.0e9 * sc.SO3_aq
+    k_tot = k_cl + k_br + k_hso3 + k_so3
+    gamma = 0.0
+    if k_tot > 0.0
+        l_r = sqrt(1.4e-5 / k_tot)
+        gb = 4.0 * R_LBAR * sc.T * h_x * l_r * k_tot / cavg
+        gb *= _reactodiff_corr(sc.rLiq, l_r)
+        gamma = 1.0 / (1.0 / 0.6 + 1.0 / gb)
+    end
+    return gamma, k_cl, k_br, k_hso3, k_so3, k_tot
+end
+
+"""
+    gam_hobr_ice(sc) -> (γ, brHCl, brHBr)
+
+`Gam_HOBr_Ice` (:1607) — HOBr on ice: γ = 0.25·θ(HCl) +
+4.8e-4·exp(1240/T)·θ(HBr); branches guarded by γ > 0.
+"""
+function gam_hobr_ice(sc::HetScenario)
+    g_hcl = 0.25 * sc.HCl_theta
+    g_hbr = 4.8e-4 * exp(1240.0 / sc.T) * sc.HBr_theta
+    gamma = g_hcl + g_hbr
+    gamma > 0.0 || return 0.0, 0.0, 0.0
+    return gamma, g_hcl / gamma, g_hbr / gamma
+end
+
+"""
+    gam_hocl_cld(sc) -> (γ, brCl, brSO3)
+
+`Gam_HOCl_Cld` (:2072) — HOCl in cloud: Cl⁻ (k = 1.5e4·H⁺·[Cl⁻], the Fortran
+spells the field H_Conc_LCL) + S(IV) (k = 2.8e5·[TSO3]) over rLiq.  Henry:
+6.5e2·exp(5900·(1/T − 1/298)).  k_tot = 0 → all outputs 0.
+"""
+function gam_hocl_cld(sc::HetScenario)
+    k_cl = 1.5e4 * sc.H_conc_lCl * sc.Cl_conc_Cld
+    k_so3 = 2.8e5 * sc.TSO3_aq
+    k_tot = k_cl + k_so3
+    (gamma, br_cl, br_so3) = (0.0, 0.0, 0.0)
+    if k_tot > 0.0
+        cavg = _cavg(52.45, sc.T)
+        h_x = (6.5e2 * CON_ATM_BAR) * exp(5900.0 * (1.0 / sc.T - INV_T298))
+        l_r = sqrt(2.0e-5 / k_tot)
+        gb = 4.0 * R_LBAR * sc.T * h_x * l_r * k_tot / cavg
+        gb *= _reactodiff_corr(sc.rLiq, l_r)
+        gamma = 1.0 / (1.0 / 0.8 + 1.0 / gb)
+        br_cl = k_cl / k_tot
+        br_so3 = k_so3 / k_tot
+    end
+    return gamma, br_cl, br_so3
+end
+
+"""
+    gam_hocl_aer(sc, radius, hp, c_cl) -> γ
+
+`Gam_HOCl_Aer` (:2119) — HOCl on acidified sea salt: the K_TER·hp·cl form of
+gam_hocl_cld with its own l_r (no guard — c_cl ≤ 0 returns 0 EARLY).
+"""
+function gam_hocl_aer(sc::HetScenario, radius::Float64, hp::Float64,
+                      c_cl::Float64)
+    c_cl > 0.0 || return 0.0
+    cavg = _cavg(52.45, sc.T)
+    h_x = (6.5e2 * CON_ATM_BAR) * exp(5900.0 * (1.0 / sc.T - INV_T298))
+    k_ter = 1.5e4
+    l_r = sqrt(2.0e-5 / (k_ter * hp * c_cl))
+    gb = 4.0 * R_LBAR * sc.T * h_x * l_r * k_ter * hp * c_cl / cavg
+    gb *= _reactodiff_corr(radius, l_r)
+    return 1.0 / (1.0 / 0.8 + 1.0 / gb)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
 # Gamma forms
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GammaSpec(kind, p, field, radius_field, water_field, do_scale, scale)
+    GammaSpec(kind, p, field, radius_field, water_field, do_scale, scale,
+              in_fields)
 
-One γ form, parsed from the YAML dict (contract in het_uptake.py).  `kind` ∈
-:const, :Texp, :T2, :Tlin, :daynight, :rh, :rhstep, :icenat, :ref, :lin,
-:gam_no3, :gam_o3_br, :epox; `p` the kind's Float64 parameters (unused slots
-0); `field` the scenario-field name for :ref/:lin and the bulk-concentration
-field for the kernels; `radius_field`/`water_field` kernel inputs (:none when
-absent); `do_scale` the epox HMML flag; `scale` the gam-no3 multiplier.
+One γ form, parsed from the YAML dict (contract in het_uptake.py /
+het_halide.py).  `kind` ∈ :const, :Texp, :T2, :Tlin, :tlinnomax, :daynight,
+:rh, :rhstep, :icenat, :ref, :lin, :gam_no3, :gam_o3_br, :epox, :gam_clno2,
+:gam_clno3a, :gam_clno3i, :gam_hobr_a, :gam_hobr_c, :gam_hobr_i, :gam_hocl_c,
+:gam_hocl_a; `p` the kind's Float64 parameters (unused slots 0); `field` the
+scenario-field name for :ref/:lin and the bulk-concentration field for the
+kernels; `radius_field`/`water_field` kernel inputs (:none when absent);
+`do_scale` the epox HMML flag; `scale` the gam-no3 multiplier; `in_fields`
+the P2 Schwartz-template inputs (ph/hp, cl, br — :none slots unused).
 """
 struct GammaSpec
     kind::Symbol
@@ -544,50 +822,157 @@ struct GammaSpec
     water_field::Symbol
     do_scale::Bool
     scale::Float64
+    in_fields::NTuple{3,Symbol}
 end
+
+GammaSpec(kind::Symbol, p::NTuple{4,Float64}, field::Symbol,
+          radius_field::Symbol, water_field::Symbol, do_scale::Bool,
+          scale::Float64) =
+    GammaSpec(kind, p, field, radius_field, water_field, do_scale, scale,
+              (:none, :none, :none))
 
 GammaSpec(kind::Symbol, p::NTuple{4,Float64}=ntuple(_ -> 0.0, 4)) =
     GammaSpec(kind, p, :none, :none, :none, false, 1.0)
 
-"γ evaluated at the scenario, for a surface with (area, radius) [CGS]; `c` is
- the species-concentration dict (molec/cm³) the kernels read (O3)."
+# the Schwartz templates' branch outputs — NamedTuples keyed by the branch
+# grammar's {"out": name} (empty for every non-template kind)
+const _NO_OUT = NamedTuple()
+
+"""γ evaluated at the scenario, for a surface with (area, radius) [CGS] →
+ `(value, outputs)`; `c` is the species-concentration dict (molec/cm³) the
+ kernels read (O3).  `outputs` carries the template branch shares (brCl,
+ brBr, …) the branch grammar multiplies into the row."""
 function eval_gamma(g::GammaSpec, sc::HetScenario, c, mw::Float64,
                     area::Float64, radius::Float64)
     if g.kind === :const
-        return g.p[1]
+        return g.p[1], _NO_OUT
     elseif g.kind === :Texp
-        return g.p[1] * exp(g.p[2] / sc.T)
+        return g.p[1] * exp(g.p[2] / sc.T), _NO_OUT
     elseif g.kind === :T2
-        return g.p[1] * exp(g.p[2] + g.p[3] / sc.T + g.p[4] / sc.T^2)
+        return g.p[1] * exp(g.p[2] + g.p[3] / sc.T + g.p[4] / sc.T^2), _NO_OUT
     elseif g.kind === :Tlin
-        return max(g.p[1] * sc.T + g.p[2], 0.0)
+        return max(g.p[1] * sc.T + g.p[2], 0.0), _NO_OUT
+    elseif g.kind === :tlinnomax
+        # NO max(·,0) clamp: BrNO3's Deiber 2004 form goes negative at
+        # stratospheric T — the ars_l1k γ < 1e-30 guard does the zeroing
+        return g.p[1] * sc.T + g.p[2], _NO_OUT
     elseif g.kind === :daynight
-        return sc.SUNCOS > 0.0 ? g.p[1] : g.p[2]
+        return (sc.SUNCOS > 0.0 ? g.p[1] : g.p[2]), _NO_OUT
     elseif g.kind === :rh
         rh = sc.RELHUM
-        rh <= g.p[1] && return g.p[2]
-        rh >= g.p[3] && return g.p[4]
-        return g.p[2] + (g.p[4] - g.p[2]) * (rh - g.p[1]) / (g.p[3] - g.p[1])
+        rh <= g.p[1] && return g.p[2], _NO_OUT
+        rh >= g.p[3] && return g.p[4], _NO_OUT
+        return g.p[2] + (g.p[4] - g.p[2]) * (rh - g.p[1]) / (g.p[3] - g.p[1]),
+               _NO_OUT
     elseif g.kind === :rhstep
-        return sc.RELHUM < g.p[1] ? g.p[2] : g.p[3]
+        return (sc.RELHUM < g.p[1] ? g.p[2] : g.p[3]), _NO_OUT
     elseif g.kind === :icenat
-        return sc.natSurface ? g.p[2] : g.p[1]
+        return (sc.natSurface ? g.p[2] : g.p[1]), _NO_OUT
     elseif g.kind === :ref
-        return getproperty(sc, g.field)
+        return getproperty(sc, g.field), _NO_OUT
     elseif g.kind === :lin
-        return g.p[1] * getproperty(sc, g.field)
+        return g.p[1] * getproperty(sc, g.field), _NO_OUT
     elseif g.kind === :gam_no3
         water = getproperty(sc, g.water_field)
         return gam_no3(sc, area, radius, water, getproperty(sc, g.field), mw) *
-               g.scale
+               g.scale, _NO_OUT
     elseif g.kind === :gam_o3_br
         radius = g.radius_field === :none ? radius : getproperty(sc, g.radius_field)
         return gam_o3_br(sc, radius, getproperty(sc, g.field),
-                         get(c, "O3", 0.0), mw)
+                         get(c, "O3", 0.0), mw), _NO_OUT
     elseif g.kind === :epox
-        return gam_epox(sc, sqrt(mw), g.do_scale)
+        return gam_epox(sc, sqrt(mw), g.do_scale), _NO_OUT
+    elseif g.kind === :gam_clno2
+        f1, f2, f3 = g.in_fields
+        gam, br_cl, br_br = gam_clno2(sc, radius, getproperty(sc, f1),
+                                      getproperty(sc, f2), getproperty(sc, f3))
+        return gam, (brCl = br_cl, brBr = br_br)
+    elseif g.kind === :gam_clno3a
+        gam, br_br = gam_clno3_aer(sc, getproperty(sc, g.in_fields[1]))
+        return gam, (brBr = br_br,)
+    elseif g.kind === :gam_clno3i
+        gam, b1, b2, b3 = gam_clno3_ice(sc)
+        return gam, (brHCl = b1, brHBr = b2, brH2O = b3)
+    elseif g.kind === :gam_hobr_a
+        f1, f2, f3 = g.in_fields
+        return gam_hobr_aer(sc, radius, getproperty(sc, f1),
+                            getproperty(sc, f2), getproperty(sc, f3)), _NO_OUT
+    elseif g.kind === :gam_hobr_c
+        gam, k_cl, k_br, k_hso3, k_so3, k_tot = gam_hobr_cld(sc)
+        return gam, (brHalide = _safe_div(k_cl + k_br, k_tot, 0.0),
+                     brHSO3 = _safe_div(k_hso3, k_tot, 0.0),
+                     brSO3 = _safe_div(k_so3, k_tot, 0.0))
+    elseif g.kind === :gam_hobr_i
+        gam, b1, b2 = gam_hobr_ice(sc)
+        return gam, (brHCl = b1, brHBr = b2)
+    elseif g.kind === :gam_hocl_c
+        gam, br_cl, br_so3 = gam_hocl_cld(sc)
+        return gam, (brCl = br_cl, brSO3 = br_so3)
+    elseif g.kind === :gam_hocl_a
+        f1, f2, _ = g.in_fields
+        return gam_hocl_aer(sc, radius, getproperty(sc, f1),
+                            getproperty(sc, f2)), _NO_OUT
     end
     error("geos_het_rates: unhandled gamma kind ", g.kind)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Branch grammar (P2, 2026-10-31) — the halide rows' channel selector
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""
+    HetBranch — the `branch` grammar tree
+
+`<number>` → BrConst, `<Float64-field>` → BrField, `{"out": name}` → BrOut
+(the γ template's own branch output — brCl/brBr/brHCl/…), `{"1-minus": s}` →
+Br1Minus, `{"mul": [s…]}` → BrMul, `{"br2-yield": {ratio, hi, form}}` →
+BrBr2Yield (the Br2_Yield switch: ratio ≤ 5e-4 takes the yield curve — or
+1−Y for form = "1-minus-yield" — else the fixed `hi`).  Every form reads
+ONLY scenario state, so branch values resolve per refresh tick like the
+branchy γs.
+"""
+abstract type HetBranch end
+
+struct BrConst <: HetBranch
+    v::Float64
+end
+struct BrField <: HetBranch
+    field::Symbol            # a scenario Float64 field
+end
+struct BrOut <: HetBranch
+    out::Symbol              # the γ template's branch-output name
+end
+struct Br1Minus <: HetBranch
+    inner::HetBranch
+end
+struct BrMul <: HetBranch
+    parts::Vector{HetBranch}
+end
+struct BrBr2Yield <: HetBranch
+    ratio_field::Symbol      # Br_over_Cl_* scenario field
+    hi::Float64
+    minus::Bool              # form = "1-minus-yield"
+end
+
+_eval_branch(b::BrConst, sc::HetScenario, outs) = b.v
+_eval_branch(b::BrField, sc::HetScenario, outs) = getproperty(sc, b.field)
+function _eval_branch(b::BrOut, sc::HetScenario, outs::NamedTuple)
+    haskey(outs, b.out) || error(
+        "geos_het_rates: branch output \"", b.out, "\" not produced by this ",
+        "gamma form (outputs: ", keys(outs), ")")
+    return getindex(outs, b.out)
+end
+_eval_branch(b::Br1Minus, sc::HetScenario, outs) =
+    1.0 - _eval_branch(b.inner, sc, outs)
+_eval_branch(b::BrMul, sc::HetScenario, outs) =
+    prod(_eval_branch(p, sc, outs) for p in b.parts)
+function _eval_branch(b::BrBr2Yield, sc::HetScenario, outs)
+    r = getproperty(sc, b.ratio_field)
+    if r <= 5.0e-4
+        y = br2_yield(r)
+        return b.minus ? 1.0 - y : y
+    end
+    return b.hi
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -597,25 +982,34 @@ end
 abstract type HetTerm end
 
 "Aerosol-surface term: Σ_S Ars_L1k(xArea(S)·[ClearFr]·[scale-field], xRadi(S),
-γ, srMw), or the direct-rate lookup Σ_S xArea(S)·KHETI_SLA(kheti).  ACL = bin
-15 (aClArea/aClRadi)."
+γ, srMw) · branch, or the direct-rate lookup Σ_S xArea(S)·KHETI_SLA(kheti).
+ACL = bin 15 (aClArea/aClRadi)."
 struct HetSurfaceTerm <: HetTerm
     surfaces::Vector{Int}
     gamma::GammaSpec
     clear::Bool
     scale_field::Symbol    # :none or a scenario Float64 field
-    gate_field::Symbol     # :none or a scenario Bool field
-    kheti::Int             # 0 = none, else KHETI_SLA index
+    gate_field::Symbol     # :none, "trop"/"strat", or a scenario Bool field
+    kheti::Int             # 0 = none, else KHETI_SLA index (1..11)
+    branch::HetBranch      # P2 channel selector (BrConst(1) on uptake rows)
 end
 
+HetSurfaceTerm(surfaces, gamma, clear, scale_field, gate_field, kheti) =
+    HetSurfaceTerm(surfaces, gamma, clear, scale_field, gate_field, kheti,
+                   BrConst(1.0))
+
 "Cloud term: CloudHet(sc, srMw, γ_liq, γ_ice, br_liq, br_ice) with branch
-ratios as numbers or scenario fields."
+ratios as numbers, scenario fields, or grammar trees; optional regime gate."
 struct HetCloudTerm <: HetTerm
     gamLiq::GammaSpec
     gamIce::GammaSpec
-    brLiq::Union{Float64,Symbol}
-    brIce::Union{Float64,Symbol}
+    brLiq::HetBranch
+    brIce::HetBranch
+    gate_field::Symbol      # :none, "trop"/"strat", or a Bool field (P2)
 end
+
+HetCloudTerm(gamLiq, gamIce, brLiq, brIce) =
+    HetCloudTerm(gamLiq, gamIce, brLiq, brIce, :none)
 
 "N2O5 coating term: k_tmp·(1−y·Y_ClNO2) [mode=\"hno3\"] or k_tmp·y·Y_ClNO2
 [mode=\"clno2\"], k_tmp = Ars_L1k([ClearFr·]SA, Rp, γ, srMw) over the
@@ -627,26 +1021,39 @@ struct HetN2O5Term <: HetTerm
     clear::Bool
 end
 
+"Per-term gate: :trop on unless stratBox, :strat off unless stratBox, a Bool
+scenario field read directly, :none always on."
+function _term_gate_on(gate::Symbol, sc::HetScenario)
+    gate === :none && return true
+    gate === :trop && return !sc.stratBox
+    gate === :strat && return sc.stratBox
+    return getproperty(sc, gate)::Bool
+end
+
 function _term_k(t::HetSurfaceTerm, sc::HetScenario, c, mw::Float64)
+    # gate FIRST (the reference semantics): the strat rows gate their kheti
+    # lookups too (ClNO3uptkByHCl kheti 4 gate strat, …)
+    _term_gate_on(t.gate_field, sc) || return 0.0
     t.kheti > 0 && return sum(sc.xArea[i] * sc.KHETI_SLA[t.kheti] for i in t.surfaces)
-    t.gate_field !== :none && !getproperty(sc, t.gate_field) && return 0.0
     area_scale = t.clear ? sc.ClearFr : 1.0
     t.scale_field !== :none && (area_scale *= getproperty(sc, t.scale_field))
     k = 0.0
+    outs = _NO_OUT
     for i in t.surfaces
         area, radius = _surface(sc, i)
-        gamma = eval_gamma(t.gamma, sc, c, mw, area, radius)
+        gamma, outs = eval_gamma(t.gamma, sc, c, mw, area, radius)
         k += ars_l1k(sc, area * area_scale, radius, gamma, sqrt(mw))
     end
-    return k
+    return k * _eval_branch(t.branch, sc, outs)
 end
 
 function _term_k(t::HetCloudTerm, sc::HetScenario, c, mw::Float64)
-    br_liq = t.brLiq isa Symbol ? getproperty(sc, t.brLiq) : t.brLiq
-    br_ice = t.brIce isa Symbol ? getproperty(sc, t.brIce) : t.brIce
-    gam_liq = eval_gamma(t.gamLiq, sc, c, mw, sc.aLiq, sc.rLiq)
-    gam_ice = eval_gamma(t.gamIce, sc, c, mw, sc.aIce, sc.rIce)
-    return cloud_het(sc, sqrt(mw), gam_liq, gam_ice, br_liq, br_ice)
+    _term_gate_on(t.gate_field, sc) || return 0.0
+    gam_liq, outs_l = eval_gamma(t.gamLiq, sc, c, mw, sc.aLiq, sc.rLiq)
+    gam_ice, outs_i = eval_gamma(t.gamIce, sc, c, mw, sc.aIce, sc.rIce)
+    return cloud_het(sc, sqrt(mw), gam_liq, gam_ice,
+                     _eval_branch(t.brLiq, sc, outs_l),
+                     _eval_branch(t.brIce, sc, outs_i))
 end
 
 function _term_k(t::HetN2O5Term, sc::HetScenario, c, mw::Float64)
@@ -666,16 +1073,24 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order)
+    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+                  state_second_order, tail)
 
-The `gc-het-uptake` kinetics law: parsed het-params + the schema evaluator.
-Lowers through its own `ChemMechSim.symbolic_rate` extension (direction A
-step 2 — the six gc-* gas-law seam in GeosRates.jl): the rate-law expression
-lives IN the RHS over named default-0 scenario parameters that the law's
-refresh layer (`geos_het_layer`) writes on a dt grid from a `HetScenario` +
-concentrations.  `second_order` is the PRESCRIBED educt's scenario-dict key
-(`nothing` on order-1 rows; option B — the educt left the equation at freeze
-time, its concentration comes from HetScenario.educt_conc).
+The `gc-het-uptake` AND `gc-het-halide-uptake` kinetics law (P2 reuses the
+struct — the driver's het_type is unchanged): parsed het-params + the schema
+evaluator.  Lowers through its own `ChemMechSim.symbolic_rate` extension
+(direction A step 2 — the six gc-* gas-law seam in GeosRates.jl): the
+rate-law expression lives IN the RHS over named default-0 scenario
+parameters that the law's refresh layer (`geos_het_layer`) writes on a dt
+grid from a `HetScenario` + concentrations.  `second_order` is the PRESCRIBED
+educt's scenario-dict key (`nothing` on order-1 rows; option B — the educt
+left the equation at freeze time, its concentration comes from
+HetScenario.educt_conc).  `state_second_order` (P2, halide gas-educt rows)
+names an educt that STAYS a state reactant (H2O/HCl/HBr/SO2 — a real tracer,
+not a reservoir): row order 2, RHS = k_{j}_K2·[gas]·[educt] with the
+kIIR1Ltd fold refreshed per tick from the STATE educt concentration.  `tail`
+(:none or :HSO3m/:SO3mm) multiplies the folded k by the scenario fraction
+AFTER kIIR1Ltd (the HOCl SO2 rows).
 """
 struct GeosHetUptake <: AbstractKinetics
     function_name::String
@@ -684,7 +1099,13 @@ struct GeosHetUptake <: AbstractKinetics
     gates::Vector{String}
     terms::Vector{HetTerm}
     second_order::Union{String,Nothing}
+    state_second_order::Union{String,Nothing}
+    tail::Symbol
 end
+
+GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order) =
+    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+                  nothing, :none)
 
 # The resistor reads √T → the box's T parameter must exist (ctx.T).
 ChemMechSim.needs_T(::GeosHetUptake) = true
@@ -730,9 +1151,12 @@ invariant (tests) pins that substituting the plan's refreshed values
 reproduces `_term_k(t, sc, c, mw)`.
 """
 function _term_expr(t::HetSurfaceTerm, j::Int, ti::Int, T, mw::Float64)
-    t.kheti > 0 && return sum(_rp(_area_name(i)) * _rp(Symbol("het_kheti_", t.kheti))
-                              for i in t.surfaces)
     gate = t.gate_field !== :none ? _rp(Symbol("k_", j, "_gf", ti)) : 1.0
+    # gated kheti lookups exist (kheti 4/5/10/11 gate strat) — the gate
+    # multiplies the lookup sum exactly as it multiplies the resistor
+    t.kheti > 0 && return gate * sum(_rp(_area_name(i)) *
+                                     _rp(Symbol("het_kheti_", t.kheti))
+                                     for i in t.surfaces)
     scale = t.clear ? _rp(:het_ClearFr) : 1.0
     t.scale_field !== :none &&
         (scale = scale * _rp(Symbol("het_", t.scale_field)))
@@ -744,7 +1168,10 @@ function _term_expr(t::HetSurfaceTerm, j::Int, ti::Int, T, mw::Float64)
         s += _ars_sym(_rp(_area_name(i)) * scale, _rp(_radi_name(i)), γ,
                       srMw, T, _rp(:het_NUMDEN))
     end
-    return gate * s
+    # branch: a constant folds inline; every other grammar form is
+    # scenario-only and resolves per tick (br2-yield / template outputs)
+    br = t.branch isa BrConst ? t.branch.v : _rp(Symbol("k_", j, "_br", ti))
+    return gate * s * br
 end
 
 # cloud term: the whole CloudHet (entrainment branches + γs) resolves per
@@ -766,38 +1193,60 @@ end
 """
     ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx, ctx) -> rate expression
 
-Direction A step 2: the rate law INSIDE the RHS.  Two row classes:
+Direction A step 2: the rate law INSIDE the RHS.  Three row classes:
 
-* order-1 rows (52): `k_{j}_on · Σ_terms · mass_action` — each surface term
+* order-1 rows: `k_{j}_on · Σ_terms · mass_action` — each surface term
   is the ars_l1k resistor over named scenario parameters and the box T
   parameter; smooth γ forms (const/T/T2) inline; branchy or state-reactive γ
-  (Tlin, day-night, rh, rh-step, ice-nat, ref, lin, gam-no3, gam-o3-br,
-  epox) and whole cloud terms resolve per refresh tick into their own
-  default-0 parameters; kheti terms stay pure parameter arithmetic.
-* `second-order` rows (10): `k_{j}_K1 · mass_action` — option B: the educt
+  (Tlin, Tlin-nomax, day-night, rh, rh-step, ice-nat, ref, lin, the Schwartz
+  templates) and whole cloud terms resolve per refresh tick into their own
+  default-0 parameters; kheti terms stay pure parameter arithmetic; a
+  non-constant branch tree resolves into k_{j}_br{ti}.
+* `second-order` rows: `k_{j}_K1 · mass_action` — option B: the educt
   is a prescribed scenario concentration, so the kIIR1Ltd fold (guards
   included) resolves per tick into the effective first-order rate k_K1.
   Its guards read the STATE gas concentration, which varies within a step,
   so they cannot enter the RHS.
+* `state-second-order` rows (P2, halide gas educts — order 2, educt a state
+  reactant): `k_{j}_K2 · [k_{j}_tail] · mass_action(gas, educt)` — the
+  kIIR1Ltd fold resolves per tick from the STATE educt concentration; the
+  tail (HOCl SO2 rows) multiplies the fold's result, after kIIR1Ltd exactly
+  as in the Fortran.
 
 Every minted parameter defaults 0 → a layerless box is structurally
-zero-perturbation.  The scenario's T must equal the box temperature (the
-resistor reads ctx.T).
+zero-perturbation.  Only the order-1 (uptake) path reads ctx.T — the inline
+resistor keeps √T and dfkg(NUMDEN) in the RHS, so a box without a T
+parameter cannot host those rows.  The two second-order paths resolve the
+whole resistor per tick into k_K1/k_K2 (their RHS references no T at all —
+a pure-halide fixture lowers T-less, pinned by the halide fixture testset);
+the scenario's T must still equal the box temperature for the refresh.
 """
 function ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error(
-        "symbolic_rate(GeosHetUptake): the resistor needs the T parameter, ",
-        "but the box has none (", kin.function_name, ")")
-    ctx.order == 1 || error(
-        "symbolic_rate(GeosHetUptake): order-1 rows only after the option-B ",
-        "freeze (educts are scenario concentrations); got order ", ctx.order,
-        " on ", kin.function_name)
+    want = kin.second_order !== nothing ? 1 :
+           kin.state_second_order !== nothing ? 2 : 1
+    ctx.order == want || error(
+        "symbolic_rate(GeosHetUptake): order-", want, " rows only after the ",
+        "option-B freeze (", kin.second_order !== nothing ?
+            "prescribed educts are scenario concentrations" :
+        kin.state_second_order !== nothing ?
+            "state educts stay in the equation" :
+            "the uptaking gas is the only reactant", "); got order ",
+        ctx.order, " on ", kin.function_name)
     j = ctx.j
     if kin.second_order !== nothing
         return _rp(Symbol("k_", j, "_K1")) *
                ChemMechSim._mass_action(rx.reactants, ctx.cvar)
     end
+    if kin.state_second_order !== nothing
+        k = _rp(Symbol("k_", j, "_K2"))
+        kin.tail === :none || (k = k * _rp(Symbol("k_", j, "_tail")))
+        return k * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+    end
+    # order-1 uptake path: the inline resistor reads ctx.T (see docstring)
+    ctx.T === nothing && error(
+        "symbolic_rate(GeosHetUptake): the resistor needs the T parameter, ",
+        "but the box has none (", kin.function_name, ")")
     expr = 0.0
     for (ti, t) in enumerate(kin.terms)
         expr += _term_expr(t, j, ti, ctx.T, kin.mw)
@@ -829,6 +1278,18 @@ function _row_plan(kin::GeosHetUptake, j::Int)
         push!(out, Symbol("k_", j, "_K1") => ((sc, c) -> geos_het_k(kin, sc, c)))
         return out
     end
+    if kin.state_second_order !== nothing
+        # same fold shape, but the educt is a STATE species: k_K2 returns the
+        # BARE second-order row constant kII (gates + terms + kIIR1Ltd, tail
+        # NOT folded) — the tail rides its own k_{j}_tail parameter and the
+        # RHS multiplies it back, so feeding geos_het_k here would count the
+        # tail twice (caught by the fixture decomposition invariant)
+        push!(out, Symbol("k_", j, "_K2") => ((sc, c) -> _state_kii(kin, sc, c)))
+        kin.tail === :none ||
+            push!(out, Symbol("k_", j, "_tail") =>
+                  ((sc, c) -> getproperty(sc, kin.tail)))
+        return out
+    end
     for (ti, t) in enumerate(kin.terms)
         _term_plan!(out, t, j, ti, kin.mw)
     end
@@ -840,6 +1301,9 @@ function _row_plan(kin::GeosHetUptake, j::Int)
 end
 
 function _term_plan!(out, t::HetSurfaceTerm, j::Int, ti::Int, mw::Float64)
+    t.gate_field !== :none &&
+        push!(out, Symbol("k_", j, "_gf", ti) =>
+              ((sc, c) -> _term_gate_on(t.gate_field, sc) ? 1.0 : 0.0))
     if t.kheti > 0
         for i in t.surfaces
             push!(out, _area_name(i) =>
@@ -849,9 +1313,6 @@ function _term_plan!(out, t::HetSurfaceTerm, j::Int, ti::Int, mw::Float64)
               ((sc, c) -> sc.KHETI_SLA[t.kheti]))
         return
     end
-    t.gate_field !== :none &&
-        push!(out, Symbol("k_", j, "_gf", ti) =>
-              ((sc, c) -> getproperty(sc, t.gate_field) ? 1.0 : 0.0))
     t.clear && push!(out, :het_ClearFr => ((sc, c) -> sc.ClearFr))
     t.scale_field !== :none &&
         push!(out, Symbol("het_", t.scale_field) =>
@@ -860,9 +1321,18 @@ function _term_plan!(out, t::HetSurfaceTerm, j::Int, ti::Int, mw::Float64)
     if _gamma_sym(t.gamma, 1.0) === nothing       # branchy/reactive γ → param
         for i in t.surfaces
             push!(out, Symbol("k_", j, "_g", ti, "_", _surf_tag(i)) =>
-                  ((sc, c) -> eval_gamma(t.gamma, sc, c, mw, _surface(sc, i)...)))
+                  ((sc, c) -> eval_gamma(t.gamma, sc, c, mw, _surface(sc, i)...)[1]))
         end
     end
+    # non-constant branch → its own tick parameter (template outputs are
+    # radius-independent k-ratios, so any surface's evaluation feeds BrOut)
+    t.branch isa BrConst ||
+        push!(out, Symbol("k_", j, "_br", ti) =>
+              ((sc, c) -> begin
+                   area, radius = _surface(sc, t.surfaces[1])
+                   _, outs = eval_gamma(t.gamma, sc, c, mw, area, radius)
+                   _eval_branch(t.branch, sc, outs)
+               end))
     for i in t.surfaces
         push!(out, _area_name(i) => ((sc, c) -> _surface(sc, i)[1]))
         push!(out, _radi_name(i) => ((sc, c) -> _surface(sc, i)[2]))
@@ -889,17 +1359,28 @@ function _term_plan!(out, t::HetN2O5Term, j::Int, ti::Int, mw::Float64)
 end
 
 """
-    geos_het_k(kin, sc, c) -> k [s⁻¹]
+    geos_het_k(kin, sc, c) -> k
 
 Evaluate the row's rate constant at scenario `sc` with concentrations `c`
 (Dict name → molec/cm³; kernels read O3 and the N2O5-reactor NIT/SALACL/
-NITs/SALCCL entries).  EVERY row returns the effective FIRST-order rate
-[s⁻¹] (option B): `second-order` rows fold their PRESCRIBED educt
-concentration (HetScenario.educt_conc, molec/cm³) through kIIR1Ltd —
-kII(c_gas, c_educt, k1)·c_educt, guards included — so the educt never
-appears as a state reactant.
+NITs/SALCCL entries).  Return semantics by row class:
+
+* order-1 and `second-order` rows (educt STRIPPED, option B): the effective
+  FIRST-order rate [s⁻¹] — the prescribed educt folds through kIIR1Ltd,
+  `kII(c_gas, c_educt, k1)·c_educt`, guards included.
+* `state-second-order` rows (P2 halide, educt KEPT — H2O/HCl/HBr/SO2 are
+  real tracers): the SECOND-order row constant kII [cm³/molec/s] with the
+  tail already multiplied — the FULL row constant, exactly the Fortran fold
+  order (the θ fraction folds inside the Fortran function).  The lowered
+  RHS keeps the tail on its own parameter and refreshes k_K2 BARE — see
+  `_state_kii` / `_row_plan`.
 """
 function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
+    if kin.state_second_order !== nothing
+        k = _state_kii(kin, sc, c)
+        kin.tail === :none || (k *= getproperty(sc, kin.tail))
+        return k
+    end
     _gates_on(kin, sc) || return 0.0
     k1 = 0.0
     for t in kin.terms
@@ -910,6 +1391,25 @@ function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
     end
     cE = get(sc.educt_conc, kin.second_order, 0.0)
     return kiir1_ltd(get(c, kin.mw_species, 0.0), cE, k1) * cE
+end
+
+"""
+    _state_kii(kin, sc, c) -> kII
+
+The BARE second-order constant of a `state-second-order` row: row gates +
+surface terms + the kIIR1Ltd fold, WITHOUT the tail.  `geos_het_k` multiplies
+the tail back on top (full-k Fortran-ref semantics); the refresh plan lowers
+this bare value into `k_{j}_K2` so the RHS's own `k_{j}_tail` factor counts
+the θ fraction exactly once.
+"""
+function _state_kii(kin::GeosHetUptake, sc::HetScenario, c)
+    _gates_on(kin, sc) || return 0.0
+    k1 = 0.0
+    for t in kin.terms
+        k1 += _term_k(t, sc, c, kin.mw)
+    end
+    return kiir1_ltd(get(c, kin.mw_species, 0.0),
+                     get(c, kin.state_second_order, 0.0), k1)
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1040,12 +1540,13 @@ _gates_on(kin::GeosHetUptake, sc::HetScenario) =
 
 
 function _parse_gamma(d, eq::String)
-    # allowed keys = the 11 forms + the kernel sub-keys (scale/water/conc/
-    # radius/do-scale pair with "from"; "@raw" is resolved extractor-side and
+    # allowed keys = the 12 forms + the kernel sub-keys (scale/water/conc/
+    # radius/do-scale pair with "from"; ph/hp/cl/br are the Schwartz
+    # templates' scenario inputs; "@raw" is resolved extractor-side and
     # never reaches YAML)
-    out_keys = ("const", "T", "T2", "Tlin", "day-night", "rh", "rh-step",
-                "ice-nat", "ref", "lin", "from", "scale", "water", "conc",
-                "radius", "do-scale")
+    out_keys = ("const", "T", "T2", "Tlin", "Tlin-nomax", "day-night", "rh",
+                "rh-step", "ice-nat", "ref", "lin", "from", "scale", "water",
+                "conc", "radius", "do-scale", "ph", "hp", "cl", "br")
     extra = sort!(setdiff!(String.(collect(keys(d))), collect(out_keys)))
     isempty(extra) || error("geos_het_rates: \"", eq, "\": gamma carries unknown ",
                             "key(s): ", join(extra, ", "))
@@ -1060,6 +1561,11 @@ function _parse_gamma(d, eq::String)
     elseif haskey(d, "Tlin")
         v = Float64.(d["Tlin"]); length(v) == 2 || _gerr(eq, "Tlin", 2)
         return GammaSpec(:Tlin, (v[1], v[2], 0.0, 0.0))
+    elseif haskey(d, "Tlin-nomax")
+        # NO max(·,0) clamp — BrNO3's Deiber form goes negative at
+        # stratospheric T; the ars_l1k γ < 1e-30 guard zeroes it
+        v = Float64.(d["Tlin-nomax"]); length(v) == 2 || _gerr(eq, "Tlin-nomax", 2)
+        return GammaSpec(:tlinnomax, (v[1], v[2], 0.0, 0.0))
     elseif haskey(d, "day-night")
         v = Float64.(d["day-night"]); length(v) == 2 || _gerr(eq, "day-night", 2)
         return GammaSpec(:daynight, (v[1], v[2], 0.0, 0.0))
@@ -1102,6 +1608,39 @@ function _parse_gamma(d, eq::String)
             do_scale = haskey(d, "do-scale") ? Bool(d["do-scale"]) : false
             return GammaSpec(:epox, ntuple(_ -> 0.0, 4), :none, :none, :none,
                              do_scale, 1.0)
+        elseif f == "gam-clno2"
+            ph = _field_symbol(d["ph"], Float64, eq, "gam-clno2 ph")
+            cl = _field_symbol(d["cl"], Float64, eq, "gam-clno2 cl")
+            br = _field_symbol(d["br"], Float64, eq, "gam-clno2 br")
+            return GammaSpec(:gam_clno2, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0, (ph, cl, br))
+        elseif f == "gam-clno3a"
+            br = _field_symbol(d["br"], Float64, eq, "gam-clno3a br")
+            return GammaSpec(:gam_clno3a, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0, (br, :none, :none))
+        elseif f == "gam-clno3i"
+            return GammaSpec(:gam_clno3i, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0)
+        elseif f == "gam-hobr-a"
+            hp = _field_symbol(d["hp"], Float64, eq, "gam-hobr-a hp")
+            cl = _field_symbol(d["cl"], Float64, eq, "gam-hobr-a cl")
+            br = _field_symbol(d["br"], Float64, eq, "gam-hobr-a br")
+            return GammaSpec(:gam_hobr_a, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0, (hp, cl, br))
+        elseif f == "gam-hobr-c"
+            return GammaSpec(:gam_hobr_c, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0)
+        elseif f == "gam-hobr-i"
+            return GammaSpec(:gam_hobr_i, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0)
+        elseif f == "gam-hocl-c"
+            return GammaSpec(:gam_hocl_c, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0)
+        elseif f == "gam-hocl-a"
+            hp = _field_symbol(d["hp"], Float64, eq, "gam-hocl-a hp")
+            cl = _field_symbol(d["cl"], Float64, eq, "gam-hocl-a cl")
+            return GammaSpec(:gam_hocl_a, ntuple(_ -> 0.0, 4), :none, :none,
+                             :none, false, 1.0, (hp, cl, :none))
         else
             error("geos_het_rates: \"", eq, "\": unknown gamma kernel \"", f, "\"")
         end
@@ -1112,12 +1651,19 @@ end
 _gerr(eq, key, n) = error("geos_het_rates: \"", eq, "\": gamma ", key,
                           " form must have ", n, " values")
 
-# scenario fields the schema may reference by name (loud on drift)
+# scenario fields the schema may reference by name (loud on drift); the P2
+# additions (2026-10-31) are the halide templates' chemistry state — pH,
+# halide/bisulfite concentrations, cloud fractions, θ coverages, tails
 const _FLOAT_FIELDS = Set{Symbol}(Symbol.((
     "gamma_HO2", "Cl_conc_SSA", "Cl_conc_SSC", "Br_conc_SSA", "Br_conc_SSC",
     "Br_conc_Cld", "frac_Br_CldA", "frac_Br_CldC", "frac_Br_CldG",
     "f_Acid_SSA", "f_Acid_SSC", "f_Alk_SSA", "f_Alk_SSC",
-    "AWATER_FINE", "AWATER_COARSE", "rLiq", "rIce")))
+    "AWATER_FINE", "AWATER_COARSE", "rLiq", "rIce",
+    "Cl_conc_Cld", "phCloud", "phSSA1", "phSSA2", "H_conc_lCl",
+    "H_conc_SSA", "H_conc_SSC", "HSO3_aq", "SO3_aq", "TSO3_aq",
+    "HSO3m", "SO3mm", "Br_over_Cl_Cld", "Br_over_Cl_SSA", "Br_over_Cl_SSC",
+    "frac_Cl_CldA", "frac_Cl_CldC", "frac_Cl_CldG", "frac_SALACL",
+    "frac_HSO3_aq", "frac_SO3_aq", "HCl_theta", "HBr_theta", "HNO3_theta")))
 const _BOOL_FIELDS = Set{Symbol}(Symbol.((
     "SSA_is_Acid", "SSC_is_Acid", "SSA_is_Alk", "SSC_is_Alk")))
 
@@ -1129,24 +1675,77 @@ function _field_symbol(name::AbstractString, ::Type{T}, eq::String, where_) wher
     return sym
 end
 
+# the γ templates' branch-output names (BrOut validates loudly against this
+# set — a typo must fail at PARSE time, not at the first refresh tick)
+const _BR_OUT_NAMES = (:brCl, :brBr, :brHCl, :brHBr, :brH2O, :brHalide,
+                       :brHSO3, :brSO3)
+
+"""Parse one `branch` grammar node: `<number>` | `<Float64-field>` |
+`{"out": name}` | `{"1-minus": spec}` | `{"mul": [specs]}` |
+`{"br2-yield": {ratio, hi, form}}`."""
+function _parse_branch(x, eq::String)
+    if x isa Real
+        return BrConst(Float64(x))
+    elseif x isa AbstractString
+        return BrField(_field_symbol(x, Float64, eq, "branch"))
+    end
+    x isa Dict || error("geos_het_rates: \"", eq, "\": branch form not ",
+                        "recognized: ", x)
+    ks = String.(collect(keys(x)))
+    length(ks) == 1 || error("geos_het_rates: \"", eq, "\": branch dict must ",
+                             "carry exactly one key, got ", join(ks, ", "))
+    k = ks[1]
+    if k == "out"
+        out = Symbol(x["out"])
+        out in _BR_OUT_NAMES || error(
+            "geos_het_rates: \"", eq, "\": branch out \"", x["out"],
+            "\" not a template output (", join(string.(_BR_OUT_NAMES), "/"), ")")
+        return BrOut(out)
+    elseif k == "1-minus"
+        return Br1Minus(_parse_branch(x["1-minus"], eq))
+    elseif k == "mul"
+        return BrMul(HetBranch[_parse_branch(p, eq) for p in x["mul"]])
+    elseif k == "br2-yield"
+        by = x["br2-yield"]
+        form = String(get(by, "form", "yield"))
+        form in ("yield", "1-minus-yield") || error(
+            "geos_het_rates: \"", eq, "\": br2-yield form must be ",
+            "yield|1-minus-yield, got \"", form, "\"")
+        return BrBr2Yield(_field_symbol(by["ratio"], Float64, eq,
+                                        "br2-yield ratio"),
+                          Float64(by["hi"]), form == "1-minus-yield")
+    end
+    error("geos_het_rates: \"", eq, "\": branch key \"", k, "\" not recognized")
+end
+
+"""Per-term gate: `"trop"`/`"strat"` regime strings (P2) or a Bool scenario
+field (uptake family: SSA_is_Acid…)."""
+function _parse_gate(x, eq::String)
+    x === nothing && return :none
+    s = String(x)
+    s == "trop" && return :trop
+    s == "strat" && return :strat
+    return _field_symbol(s, Bool, eq, "gate")
+end
+
 function _parse_term(d, eq::String)
     allowed = ("surfaces", "gamma", "clear", "scale", "gate", "kheti",
-               "cloud", "n2o5-inorgorg")
+               "cloud", "n2o5-inorgorg", "branch")
     extra = sort!(setdiff!(String.(collect(keys(d))), collect(allowed)))
     isempty(extra) || error("geos_het_rates: \"", eq, "\": term carries unknown ",
                             "key(s): ", join(extra, ", "))
     if haskey(d, "cloud")
         haskey(d, "surfaces") &&
             error("geos_het_rates: \"", eq, "\": term mixes cloud + surfaces")
+        gate = _parse_gate(get(d, "gate", nothing), eq)
         cl = d["cloud"]
         setdiff!(String.(collect(keys(cl))), ["gamLiq", "gamIce", "brLiq", "brIce"]) |>
             isempty || error("geos_het_rates: \"", eq, "\": cloud keys must be ",
                              "gamLiq/gamIce/brLiq/brIce")
-        _br(x) = x isa AbstractString ?
-                 _field_symbol(x, Float64, eq, "cloud br") : Float64(x)
         return HetCloudTerm(_parse_gamma(cl["gamLiq"], eq),
                             _parse_gamma(cl["gamIce"], eq),
-                            _br(cl["brLiq"]), _br(cl["brIce"]))
+                            _parse_branch(cl["brLiq"], eq),
+                            _parse_branch(cl["brIce"], eq), gate)
     elseif haskey(d, "n2o5-inorgorg")
         io = d["n2o5-inorgorg"]
         geom = String(io["geometry"])
@@ -1177,12 +1776,14 @@ function _parse_term(d, eq::String)
             GammaSpec(:const, (1.0, 0.0, 0.0, 0.0))
     scale = haskey(d, "scale") ?
             _field_symbol(d["scale"], Float64, eq, "scale") : :none
-    gate = haskey(d, "gate") ? _field_symbol(d["gate"], Bool, eq, "gate") : :none
+    gate = _parse_gate(get(d, "gate", nothing), eq)
     kheti = haskey(d, "kheti") ? Int(d["kheti"]) : 0
-    kheti == 0 || 1 <= kheti <= 6 ||
-        error("geos_het_rates: \"", eq, "\": kheti index must be 1..6, got ", kheti)
+    # P2 widened the lookup table to 11 rows (1..6 uptake, 7..11 halide)
+    kheti == 0 || 1 <= kheti <= 11 ||
+        error("geos_het_rates: \"", eq, "\": kheti index must be 1..11, got ", kheti)
+    branch = _parse_branch(get(d, "branch", 1.0), eq)
     return HetSurfaceTerm(surfaces, gamma, Bool(get(d, "clear", false)),
-                          scale, gate, kheti)
+                          scale, gate, kheti, branch)
 end
 
 """
@@ -1226,6 +1827,71 @@ function geos_het_handlers()
                             "got ", order)
         second_order = haskey(hp, "second-order") ? String(hp["second-order"]) : nothing
         return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order)
+    end
+    D["gc-het-halide-uptake"] = function (rxn, reactants, name_to_id, ctx)
+        # same law, halide schema (het_halide.py HALIDE_TABLE): the Schwartz-γ
+        # templates + branch grammar + Tlin-nomax; the row classes differ from
+        # the uptake family in ONE way — gas educts (H2O/HCl/HBr/SO2) stay
+        # state reactants (`state-second-order`, order 2) instead of being
+        # prescribed scenario concentrations
+        eq = String(rxn["equation"])
+        haskey(rxn, "het-params") ||
+            error("geos_het_rates: \"", eq, "\": gc-het-halide-uptake row ",
+                  "has no het-params")
+        hp = rxn["het-params"]
+        allowed = ("function", "mw", "mw-species", "terms", "gates",
+                   "second-order", "state-second-order", "tail")
+        extra = sort!(setdiff!(String.(collect(keys(hp))), collect(allowed)))
+        isempty(extra) || error("geos_het_rates: \"", eq, "\": het-params carry ",
+                                "unknown key(s): ", join(extra, ", "))
+        fname = String(hp["function"])
+        mw_species = String(hp["mw-species"])
+        mw = Float64(hp["mw"])
+        haskey(name_to_id, mw_species) ||
+            error("geos_het_rates: \"", eq, "\": mw-species \"", mw_species,
+                  "\" not in the phase")
+        terms = HetTerm[_parse_term(t, eq) for t in hp["terms"]]
+        gates = String.(get(hp, "gates", String[]))
+        for g in gates
+            g in ("troposphere", "stratosphere", "rh>=35") ||
+                error("geos_het_rates: \"", eq, "\": unknown gate \"", g, "\"")
+        end
+        second_order = haskey(hp, "second-order") ?
+                       String(hp["second-order"]) : nothing
+        state_second_order = haskey(hp, "state-second-order") ?
+                             String(hp["state-second-order"]) : nothing
+        second_order === nothing || state_second_order === nothing || error(
+            "geos_het_rates: \"", eq, "\": row carries BOTH second-order and ",
+            "state-second-order — one educt flavor per row")
+        tail = :none
+        if haskey(hp, "tail")
+            tail = _field_symbol(hp["tail"], Float64, eq, "tail")
+            state_second_order !== nothing || error(
+                "geos_het_rates: \"", eq, "\": tail without state-second-order ",
+                "(the HOCl+SO2 rows' bisulfite fractions multiply kII)")
+        end
+        order = sum(values(reactants))
+        if state_second_order !== nothing
+            # reactants is keyed by SpeciesID (Int) — translate the name
+            haskey(name_to_id, state_second_order) &&
+                haskey(reactants, name_to_id[state_second_order]) || error(
+                "geos_het_rates: \"", eq, "\": state-second-order educt \"",
+                state_second_order, "\" is not a reactant of the equation")
+            order == 2 || error(
+                "geos_het_rates: \"", eq, "\": state-second-order rows keep ",
+                "their educt — order 2 (gas + educt as state reactants); ",
+                "got ", order)
+        elseif second_order !== nothing
+            order == 1 || error(
+                "geos_het_rates: \"", eq, "\": second-order rows are order 1 ",
+                "after the option-B freeze (aerosol educts are prescribed ",
+                "scenario concentrations); got ", order)
+        else
+            error("geos_het_rates: \"", eq, "\": halide row carries neither ",
+                  "second-order nor state-second-order")
+        end
+        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order,
+                             state_second_order, tail)
     end
     D["gc-het-sulfate-seasalt"] = function (rxn, reactants, name_to_id, ctx)
         eq = String(rxn["equation"])
@@ -1284,14 +1950,22 @@ end
 """Species whose state concentrations feed the refresh walk's c dict
 (molec/cm³): the γ kernels read O3 (gam_o3_br, and GeosKMT's div-o3 gate);
 the N2O5 reactor reads NIT/SALACL + NITs/SALCCL; every second-order row
-reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too).  The
-PRESCRIBED educts (option B) are scenario values, NOT state reads.  Derived
-from the loaded laws — no name guessing; absent-from-state names are simply
-missing from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
-never-initialized tracer)."""
+reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too); the P2
+`state-second-order` rows additionally read their gas educt (H2O/HCl/HBr/
+SO2 — kept as state reactants, so kII's educt-side lifetime floor follows
+the tracer).  The PRESCRIBED educts (option B) are scenario values, NOT
+state reads.  Derived from the loaded laws — no name guessing;
+absent-from-state names are simply missing from c (the kernels' own
+get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
 function geos_het_c_species(hets)
-    unique(vcat(["O3", "NIT", "SALACL", "NITs", "SALCCL"],
-                String[h.kin.mw_species for h in hets]))
+    names = String["O3", "NIT", "SALACL", "NITs", "SALCCL"]
+    for h in hets
+        push!(names, h.kin.mw_species)
+        if h.kin isa GeosHetUptake && h.kin.state_second_order !== nothing
+            push!(names, h.kin.state_second_order)
+        end
+    end
+    return unique(names)
 end
 
 """    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
