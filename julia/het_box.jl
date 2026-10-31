@@ -7,8 +7,9 @@
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake rows, scripts/
 # geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl (TUV-x hosted);
 # the difference is the het layer: the mechanism's 62 gc-het-uptake rows
-# materialize as default-0 k_{j}_A parameters which this driver updates per
-# step on a 60 s grid through BoxCore's optional het callback.
+# materialize as default-0 k_{j}_A parameters refreshed on a 60 s grid by the
+# law module's own layer (GeosHetRates.geos_het_layer) — this driver only
+# builds the layer and hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
 #   zero — NO scenario passed: het parameters keep their default 0 and the box
@@ -51,17 +52,6 @@ using .BoxCore
 
 # het rate handlers: gas superset (gc-* + wrf-photolysis) + gc-het-uptake
 het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
-
-"""Species whose state concentrations feed geos_het_k's c dict (molec/cm³):
-the kernels read O3 (gam_o3_br) and NIT/SALACL + NITs/SALCCL (n2o5_inorgorg),
-and every row reads its mw_species + second-order educt.  Derived from the
-loaded laws — no name guessing; absent-from-state names are simply missing
-from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
-never-initialized tracer)."""
-het_c_species(hets) = unique(vcat(
-    ["O3", "NIT", "SALACL", "NITs", "SALCCL"],
-    String[h.kin.mw_species for h in hets],
-    String[h.kin.second_order for h in hets if h.kin.second_order !== nothing]))
 
 """Prescribed mid-latitude polluted-aerosol scenario (Gap-2 first wiring).
 Every field is a documented literal (defaults left at the HetScenario
@@ -174,9 +164,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     end
 
     # het scenario: diurnal = the time-interpolated closure (SUNCOS from the
-    # TUV-x solar sidecar, RELHUM diurnal) evaluated by solve_run at t=0 and
-    # per 60 s tick; frozen = the constant base with the frozen table's SUNCOS
-    # (noon, zenith 30°) instead of the arbitrary literal 0.5.
+    # TUV-x solar sidecar, RELHUM diurnal) evaluated by the law's refresh
+    # layer at t=0 and per 60 s tick; frozen = the constant base with the
+    # frozen table's SUNCOS (noon, zenith 30°) instead of the literal 0.5.
     scenario = if SCEN == "het"
         base_scen = prescribed_scenario()
         suncos = load_solar(@__DIR__, MODE, MECH_NAME)
@@ -185,22 +175,26 @@ if abspath(PROGRAM_FILE) == @__FILE__
     else
         nothing
     end
-    cspecies = het_c_species(lb.hets)
-    if scenario === nothing
+    # direction A step 1: the refresh protocol (rate arithmetic, unit fold,
+    # c-species derivation, callback grid) lives in the LAW module — the
+    # driver builds the layer and hands it to BoxCore, nothing else.
+    layer = scenario === nothing ? nothing :
+            geos_het_layer(lb; scenario = scenario)
+    if layer === nothing
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
     elseif scenario isa Function
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het TIME-INTERPOLATED scenario;",
-                " $(length(lb.hets)) rows, c reads ", length(cspecies), " species) ...")
+                " $(length(lb.hets)) rows, c reads ",
+                length(geos_het_c_species(lb.hets)), " species) ...")
     else
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het constant scenario;",
-                " $(length(lb.hets)) rows, c reads ", length(cspecies), " species) ...")
+                " $(length(lb.hets)) rows, c reads ",
+                length(geos_het_c_species(lb.hets)), " species) ...")
     end
     t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,
                                    solver_name = SOLVER, mode = MODE, j_scale = 1.0,
                                    jtable = jt, progress = nothing,
-                                   het_scenario = scenario,
-                                   het_kfun = scenario === nothing ? nothing : geos_het_k,
-                                   het_cspecies = cspecies)
+                                   het_layer = layer)
     @printf("  solved in %.1f s\n", t_sol)
 
     sidx = Dict(name => i for (i, name) in enumerate(r.names))

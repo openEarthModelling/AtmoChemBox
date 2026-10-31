@@ -74,10 +74,13 @@ module GeosHetRates
 
 import ChemMechSim
 using ChemMechSim: AbstractKinetics, SpeciesID, afactor
+using ModelingToolkit: getname, unknowns, setp
+using SciMLBase: DiscreteCallback
 
 export GeosHetUptake, HetScenario, GammaSpec, geos_het_handlers, geos_het_k,
        HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br, gam_epox,
-       n2o5_inorgorg, kiir1_ltd
+       n2o5_inorgorg, kiir1_ltd,
+       geos_het_c_species, geos_het_layer
 
 # —— surface bins (Fortran aerosol indices 1..14; rateLawUtilFuncs.F90) ————————
 const HET_SURFACES = ("DU1", "DU2", "DU3", "DU4", "DU5", "DU6", "DU7",
@@ -631,9 +634,9 @@ end
 The `gc-het-uptake` kinetics law: parsed het-params + the schema evaluator.
 Lowers through the generic paramspec protocol like WrfPhotolysis — ONE
 materialized A-parameter (`k_{j}_A`, default 0; no aerosol state lives in the
-YAML) that the box driver updates each step from a `HetScenario` +
-concentrations via `geos_het_k`.  `second_order` is the educt species name
-(`nothing` on order-1 rows).
+YAML) that the law's own refresh layer (`geos_het_layer`) updates each step
+from a `HetScenario` + concentrations via `geos_het_k`.  `second_order` is
+the educt species name (`nothing` on order-1 rows).
 """
 struct GeosHetUptake <: AbstractKinetics
     function_name::String
@@ -885,6 +888,81 @@ function geos_het_handlers()
         return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order, 0.0)
     end
     return D
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The refresh layer (the law module owns its update protocol)
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""Species whose state concentrations feed geos_het_k's c dict (molec/cm³):
+the kernels read O3 (gam_o3_br) and NIT/SALACL + NITs/SALCCL (n2o5_inorgorg),
+and every row reads its mw_species + second-order educt.  Derived from the
+loaded laws — no name guessing; absent-from-state names are simply missing
+from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
+never-initialized tracer)."""
+function geos_het_c_species(hets)
+    unique(vcat(["O3", "NIT", "SALACL", "NITs", "SALCCL"],
+                String[h.kin.mw_species for h in hets],
+                String[h.kin.second_order for h in hets
+                       if h.kin.second_order !== nothing]))
+end
+
+"""    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
+
+The gc-het-uptake refresh layer, owned by the LAW module (direction A step 1:
+the protocol moved out of the box driver — any driver can host it, the
+mechanism + a scenario is all it needs).  From a lowered box carrying
+GeosHetUptake rows (BoxCore.load_and_lower(...; het_type = GeosHetUptake))
+and a scenario — a `HetScenario` (constant) or a Function `t -> HetScenario`
+(time-interpolated, evaluated at t=0 and once per tick) — builds the whole
+zero-order-hold protocol:
+
+  `init(u0)`    -> Vector{Pair{Any,Float64}}: every k_{j}_A at t=0 computed
+                  from u0 (the DiscreteCallback first fires at the END of the
+                  first dt step — the explicit t=0 pass avoids a one-step
+                  decay lag; het uptake runs day and night, so unlike
+                  photolysis there is no benign all-zero first interval)
+  `cb`          -> DiscreteCallback recomputing every k_{j}_A on the dt grid
+                  as geos_het_k(kin, scenario(t), c)·X^(order−1); c maps the
+                  geos_het_c_species names to state concentrations
+                  [molec/cm³] (u [mol/m³] × X = 6.02214076e17; missing/
+                  eliminated species read as 0)
+  `tstops(t_end)` -> Vector{Float64}: the dt grid through t_end
+
+BoxCore.solve_run takes the triple as `het_layer` and stays mechanism-generic
+(it never imports this module).  The arithmetic is the pre-refactor driver
+protocol verbatim — runs are bit-identical."""
+function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
+    isempty(lb.hets) &&
+        error("geos_het_layer: no gc-het-uptake rows in the lowered box — ",
+              "load with het_type = GeosHetUptake")
+    scen_at = scenario isa Function ? scenario : (_ -> scenario)
+    sys = lb.sys
+    cspecies = geos_het_c_species(lb.hets)
+    uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+    setters = [setp(sys, sym) for sym in lb.hetsyms]
+    hets = lb.hets
+    X = 6.02214076e17               # mol/m³ -> molec/cm³; k·X^(order−1) -> SI
+    init = function (u0)
+        c0 = Dict{String,Float64}(nm => u0[nm] * X
+                                  for nm in cspecies if haskey(u0, nm))
+        sc0 = scen_at(0.0)
+        return [lb.hetsyms[i] => geos_het_k(h.kin, sc0, c0) * X^(h.order - 1)
+                for (i, h) in enumerate(hets)]
+    end
+    apply! = function (integ)
+        c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
+                                 for nm in cspecies if haskey(uidx, nm))
+        sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
+        @inbounds for (i, h) in enumerate(hets)
+            setters[i](integ, geos_het_k(h.kin, sc, c) * X^(h.order - 1))
+        end
+        return nothing
+    end
+    cb = DiscreteCallback((u, t, integ) -> iszero(mod(t, dt)),
+                          apply!; save_positions = (false, false))
+    tstops = t_end -> collect(0.0:dt:t_end)
+    return (init = init, cb = cb, tstops = tstops)
 end
 
 end # module GeosHetRates

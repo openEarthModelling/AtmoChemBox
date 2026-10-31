@@ -92,7 +92,8 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
 
     # Heterogeneous uptake layer (optional; Gap 2): same materialization
     # contract as photolysis — one default-0 k_{j}_A per row, values written
-    # per step by the driver's callback (solve_run; het_kfun/scenario).
+    # per step by the het refresh callback (solve_run's `het_layer`, built by
+    # the law module — e.g. GeosHetRates.geos_het_layer).
     hets = Any[]
     hetsyms = Any[]
     if het_type !== nothing
@@ -247,20 +248,16 @@ end
     and a DiscreteCallback on a 60 s grid linearly interpolates the hourly
     table between nodes (zero-order hold made NO/NO2 jump at hour marks),
     saveat 600;
-  * het layer (optional, Gap 2): with `het_scenario` given and `lb.hets`
-    nonempty, the k_{j}_A are applied once at t=0 from u0 and then
-    recomputed by a DiscreteCallback on the `het_dt` grid as
-    `het_kfun(kin, het_scenario, c) · X^(order−1)` where `c` maps the names
-    in `het_cspecies` to state concentrations [molec/cm³] (u [mol/m³] × X;
-    missing/eliminated species read as 0) and X = 6.02214076e17 — the
-    CGS↔SI factor of the geos_het_k contract.  (The explicit t=0 pass exists
-    because the callback first fires at the end of the first grid step; the
-    rates are zero-order-held between ticks.)  `het_scenario` may instead be
-    a Function `t -> scenario` — time-interpolated scenario, evaluated at
-    t=0 and once per tick (diurnal SUNCOS/RELHUM; `load_solar` supplies a
-    photolysis-consistent `t -> suncos`).  No `het_scenario` → het
-    parameters keep their default 0 (the documented zero-perturbation mode:
-    identical dynamics to the gas-only freeze);
+  * het layer (optional): `het_layer` is the refresh protocol BUILT BY THE
+    LAW MODULE (e.g. `GeosHetRates.geos_het_layer(lb; scenario, dt)`) — a
+    `(init, cb, tstops)` triple BoxCore applies mechanically: `init(u0)`
+    pairs once at t=0, the `cb` DiscreteCallback on the law's dt grid,
+    `tstops(t_end)` merged into the solve's forced stops.  BoxCore stays
+    mechanism-generic (it never imports the law module); the rate
+    arithmetic, unit fold k·X^(order−1) and zero-order-hold semantics are
+    the law's to own.  No `het_layer` → het parameters keep their default 0
+    (the documented zero-perturbation mode: identical dynamics to the
+    gas-only freeze);
   * `progress` (optional) is called with the integrator time every hour
     (save_positions=(false,false), no state touched — numerics identical);
   * solver-name dispatch: rodas5p|fbdf|qndf|rosenbrock23|tsit5;
@@ -271,9 +268,7 @@ Returns a `BoxResult` (rows = saveat times, columns = species in
 `unknowns(sys)` order)."""
 function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable,
                    progress::Union{Function,Nothing} = nothing,
-                   het_scenario = nothing, het_kfun = nothing,
-                   het_cspecies::Vector{String} = String[],
-                   het_dt::Float64 = 60.0)
+                   het_layer = nothing)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     sys, photos, syms = lb.sys, lb.photos, lb.syms
@@ -297,38 +292,22 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         isnan(ph.kin.cap) ? jv : min(jv, ph.kin.cap)
     end
 
-    # Het layer guard: scenario without rows = wiring mismatch; rows without
-    # scenario = the documented zero-perturbation mode (params stay at 0).
-    # het_scenario may be a scenario object (constant) or a Function
-    # t -> scenario (time-interpolated: evaluated at t=0 and once per tick).
-    het_active = het_scenario !== nothing
-    if het_active
+    # Het layer guard: layer without rows = wiring mismatch; rows without a
+    # layer = the documented zero-perturbation mode (params stay at 0).
+    if het_layer !== nothing
         isempty(lb.hets) &&
-            error("BoxCore: het_scenario given but the mechanism has no het ",
+            error("BoxCore: het_layer given but the mechanism has no het ",
                   "rows — load with het_type")
-        het_kfun === nothing &&
-            error("BoxCore: het_scenario needs het_kfun ",
-                  "(e.g. GeosHetRates.geos_het_k)")
     end
-    scen_at = het_active && het_scenario isa Function ?
-              het_scenario : (_ -> het_scenario)
 
     pairs = Any[]
     lb.Tparam === nothing || push!(pairs, lb.Tparam => temperature)
-    if het_active
-        # Initial application at t=0: the DiscreteCallback first fires at the
-        # END of the first het_dt step, so without this the first interval
-        # would run at the default k=0 — a one-step decay lag (photolysis has
-        # the same first-fire lag, but every TUV-x table starts at night where
-        # J≈0; het uptake runs day and night and needs the explicit t=0 value).
-        XA0 = 6.02214076e17      # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
-        c0 = Dict{String,Float64}(nm => u0[nm] * XA0
-                                   for nm in het_cspecies if haskey(u0, nm))
-        sc0 = scen_at(0.0)
-        for (i, h) in enumerate(lb.hets)
-            push!(pairs, lb.hetsyms[i] =>
-                       het_kfun(h.kin, sc0, c0) * XA0^(h.order - 1))
-        end
+    if het_layer !== nothing
+        # Initial application at t=0 comes from the layer itself (the
+        # DiscreteCallback first fires at the END of the first dt step, so
+        # without it the first interval would run at the default k=0 — a
+        # one-step decay lag).
+        append!(pairs, het_layer.init(u0))
     end
     if mode == "frozen"
         for (i, ph) in enumerate(photos)
@@ -352,27 +331,13 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
                                    integ -> (progress(integ.t); nothing);
                                    save_positions = (false, false))
 
-    # Het update callback (both modes): recomputes every het k_{j}_A on the
-    # het_dt grid from the state (molec/cm³) + the caller's scenario.
+    # Het update callback (both modes): the law module's layer owns the
+    # refresh (rate arithmetic, unit fold, scenario evaluation, grid).
     het_cbs = ()
     het_tstops = Float64[]
-    if het_active
-        XA = 6.02214076e17          # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
-        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
-        hsetters = [setp(sys, sym) for sym in lb.hetsyms]
-        kfun, hets = het_kfun, lb.hets
-        apply_het!(integ) = begin
-            c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * XA
-                                      for nm in het_cspecies if haskey(uidx, nm))
-            sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
-            @inbounds for (i, h) in enumerate(hets)
-                hsetters[i](integ, kfun(h.kin, sc, c) * XA^(h.order - 1))
-            end
-            return nothing
-        end
-        het_cbs = (DiscreteCallback((u, t, integ) -> iszero(mod(t, het_dt)),
-                                    apply_het!; save_positions = (false, false)),)
-        het_tstops = collect(0.0:het_dt:t_end)
+    if het_layer !== nothing
+        het_cbs = (het_layer.cb,)
+        het_tstops = het_layer.tstops(t_end)
     end
 
     local sol
@@ -406,7 +371,7 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 600.0, maxiters = 10^7,
                     callback = CallbackSet(cbs...), tstops = tstops)
-    elseif cb_progress === nothing && !het_active
+    elseif cb_progress === nothing && het_layer === nothing
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 1800.0, maxiters = 10^7)
     else

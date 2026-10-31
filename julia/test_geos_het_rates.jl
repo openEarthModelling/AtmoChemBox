@@ -651,8 +651,8 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
         " zero-reference columns (gates), max strict rel err ", MAXREL[])
 
 # —— Gap 2: driver wiring ———————————————————————————————————————————————————
-# BoxCore's optional het layer (load_and_lower het_type + solve_run
-# het_scenario/het_kfun/het_cspecies) on a 2-row mini mechanism: rows R781
+# The law module's refresh layer (GeosHetRates.geos_het_layer) applied
+# through BoxCore's `het_layer` kwarg on a 2-row mini mechanism: rows R781
 # (HO2 => H2O, order 1) and R789 (N2O5 + SALACL => ClNO2 + HNO3, order 2)
 # verbatim from julia/mechanisms/geoschem_fullchem_het.yaml.  The 60 s
 # callback updates k_{j}_A from (HetScenario, concentrations); the check is
@@ -689,9 +689,8 @@ using .BoxCore
 
     dummy_jt = (ptimes = [0.0, 3600.0], pvals = [[0.0], [0.0]],
                 pchans = String[], pcol = Dict{String,Int}())
-    csp = ["HO2", "N2O5", "SALACL", "NIT"]
 
-    # zero mode first: no scenario → parameters stay 0 → HO2/SALACL frozen
+    # zero mode first: no layer → parameters stay 0 → HO2/SALACL frozen
     r0 = solve_run(lb; u0 = u0, days = 0.25, temperature = 298.0,
                    solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                    jtable = dummy_jt)
@@ -699,11 +698,14 @@ using .BoxCore
     @test all(iszero, r0.u[:, s0["SALACL"]] .- u0["SALACL"])
     @test all(iszero, r0.u[:, s0["HO2"]] .- u0["HO2"])
 
+    # direction A step 1: the layer is built by the LAW module (cspecies
+    # derived from the laws themselves) and applied by BoxCore generically
+    layer = geos_het_layer(lb; scenario = sc)
+    @test Set(keys(layer)) == Set([:init, :cb, :tstops])
     r = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
                   solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                   jtable = dummy_jt,
-                  het_scenario = sc, het_kfun = geos_het_k,
-                  het_cspecies = csp)
+                  het_layer = layer)
 
     # independent ZOH reference: same geos_het_k at each 60 s step start,
     # exponential advance within the step (what the callback's piecewise-
@@ -771,11 +773,11 @@ using .BoxCore
     @test geos_het_k(kin_ho2, scf(0.0), c_probe) !=
           geos_het_k(kin_ho2, scf(900.0), c_probe)    # closure moves k1 (γ peak at t=900 s)
 
+    layer_t = geos_het_layer(lb; scenario = scf)   # Function scenario → per-tick
     rt = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
                    solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                    jtable = dummy_jt,
-                   het_scenario = scf, het_kfun = geos_het_k,
-                   het_cspecies = csp)
+                   het_layer = layer_t)
     ho2, n2o5, salacl = u0["HO2"], u0["N2O5"], u0["SALACL"]   # mol/m³
     reft = Dict{Float64,NTuple{3,Float64}}()
     reft[0.0] = (ho2, n2o5, salacl)

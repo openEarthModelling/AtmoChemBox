@@ -190,20 +190,24 @@ WrfPhotolysis protocol). Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
 verbatim from a full-conversion run plus the loader-required top-level
 species section.
 
-**Gap 2 (driver wiring, 2026-10-31).** The `k_{j}_A` parameters are driven
-per step: `BoxCore.solve_run` accepts `het_scenario` / `het_kfun` /
-`het_cspecies` / `het_dt` (all optional; absent → parameters keep 0 and the
-solve path is bit-identical to the gas-only freeze).  With a scenario, every
-`k_{j}_A` is applied once at **t=0** from `u0` — the `DiscreteCallback`
-first fires at the END of the first grid step, so without the explicit t=0
-pass the first interval would run at k=0, a one-step decay lag — then
-refreshed on the 60 s grid as `geos_het_k(kin, scenario, c)·X^(order−1)`,
+**Gap 2 (driver wiring, 2026-10-31; direction A step 1 same day: the
+protocol moved into the law module).** The `k_{j}_A` parameters are driven
+per step by the **law-owned refresh layer**:
+`GeosHetRates.geos_het_layer(lb; scenario, dt = 60.0)` builds an
+`(init, cb, tstops)` triple that `BoxCore.solve_run`'s `het_layer` kwarg
+applies mechanically (absent → parameters keep 0 and the solve path is
+bit-identical to the gas-only freeze; BoxCore never imports the law module).
+Every `k_{j}_A` is applied once at **t=0** from `u0` — the
+`DiscreteCallback` first fires at the END of the first grid step, so without
+the explicit t=0 pass the first interval would run at k=0, a one-step decay
+lag — then refreshed on the dt grid as `geos_het_k(kin, scenario(t), c)·X^(order−1)`,
 `c` holding the state concentrations [molec/cm³] of the species the kernels
 read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species and second-order
-educt — collected from the loaded laws, no name guessing); between ticks
-the rates are zero-order-held.  `het_scenario` may be a scenario object
-(constant) or a **Function `t -> scenario`** — time-interpolated, evaluated
-at t=0 and once per tick (step 3).  The driven mechanism is the frozen
+educt — derived from the loaded laws by `geos_het_c_species`, no name
+guessing); between ticks the rates are zero-order-held.  `scenario` may be a
+scenario object (constant) or a **Function `t -> scenario`** —
+time-interpolated, evaluated at t=0 and once per tick (step 3).  The driven
+mechanism is the frozen
 `geoschem_fullchem_het.yaml` (gas 965 + the 62 uptake rows;
 `scripts/geoschem_het_freeze.py` drops the 53 het rows whose families have
 no Julia runtime yet):
