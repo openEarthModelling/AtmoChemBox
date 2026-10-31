@@ -1,16 +1,18 @@
 #!/usr/bin/env python
 """Figure: GEOS-Chem fullchem 4-day diurnal box — the SAME run with and
-without the 62 gc-het-uptake rows (Gap 2 driver wiring, commits a5350d3
-.. a693084): gas-only freeze vs the het freeze driven by the prescribed
-time-interpolated scenario (polluted-urban aerosol, SUNCOS from the TUV-x
-solar sidecar, RELHUM 30-90 % diurnal crossing CRITRH=35).
+without the 62 gc-het-uptake rows (Gap 2 driver wiring + direction A step 2
+with option B: the rows lower through symbolic_rate with named default-0
+scenario parameters, the 10 second-order educts prescribed via
+HetScenario.educt_conc): gas-only freeze vs the het freeze driven by the
+prescribed time-interpolated scenario (polluted-urban aerosol, SUNCOS from
+the TUV-x solar sidecar, RELHUM 30-90 % diurnal crossing CRITRH=35).
 
 Figure contract:
 1. Core conclusion: heterogeneous uptake is a radical-budget story in this
-   scenario — HO2 (end 21x) and OH (30x) suppressed, the isoprene-product
-   cascade throttled with them (HNO2, MPAN), N2O5 halved by hydrolysis,
+   scenario — HO2 (end 21x) and OH (32x) suppressed, the isoprene-product
+   cascade throttled with them (HNO2, MPAN), N2O5 down ~5x by hydrolysis,
    GLYX carrying the day-night gamma row's clean signature (flat nights,
-   daytime decline) — while O3 drops only ~10 % and HNO3 is nearly
+   daytime decline) — while O3 drops only ~15 % and HNO3 is nearly
    unchanged (the N2O5-hydrolysis source offsets its own uptake sink).
 2. Evidence chain: each panel = one species, two traces (gas-only vs het)
    from the identical 4-day TUV-x diurnal box; night bands mark the
