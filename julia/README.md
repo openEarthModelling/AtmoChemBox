@@ -186,10 +186,35 @@ kwdef struct (T, NUMDEN, RELHUM, SUNCOS, CldFr/ClearFr, per-bin area/radius/
 water/volume, halide concentrations, pH proxies …) — gates
 (`troposphere`, `stratosphere`, `rh>=35`) zero rows outside their regime, and
 lowering materializes exactly one `k_{j}_A` parameter per row (default 0,
-WrfPhotolysis protocol); a driver updating those parameters per step is the
-open Gap-2 work. Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
+WrfPhotolysis protocol). Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
 verbatim from a full-conversion run plus the loader-required top-level
 species section.
+
+**Gap 2 (driver wiring, 2026-10-31).** The `k_{j}_A` parameters are driven
+per step: `BoxCore.solve_run` accepts `het_scenario` / `het_kfun` /
+`het_cspecies` / `het_dt` (all optional; absent → parameters keep 0 and the
+solve path is bit-identical to the gas-only freeze).  With a scenario, every
+`k_{j}_A` is applied once at **t=0** from `u0` — the `DiscreteCallback`
+first fires at the END of the first grid step, so without the explicit t=0
+pass the first interval would run at k=0, a one-step decay lag — then
+refreshed on the 60 s grid as `geos_het_k(kin, scenario, c)·X^(order−1)`,
+`c` holding the state concentrations [molec/cm³] of the species the kernels
+read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species and second-order
+educt — collected from the loaded laws, no name guessing); between ticks
+the rates are zero-order-held.  The driven mechanism is the frozen
+`geoschem_fullchem_het.yaml` (gas 965 + the 62 uptake rows;
+`scripts/geoschem_het_freeze.py` drops the 53 het rows whose families have
+no Julia runtime yet):
+
+```
+srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> \
+  julia/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal [zero|het]
+```
+
+`zero` = the zero-perturbation regression (key species ≤2.2e-4 vs the gas
+freeze over 4 days — solver-tolerance level); `het` = the prescribed
+constant scenario in the driver (every field a documented literal; Gap 3
+will source aerosol water/pH/halides from the state).
 
 ```
 srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_het_rates.jl
@@ -197,8 +222,13 @@ srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_he
 
 The test recomputes all 30 uptake functions against independent re-transcriptions
 of the Fortran bodies (the kernel-γ and N2O5 paths the Python suite defers)
-across 4 scenario states, sweeps all 62 rows for finiteness, and lowers the
-fixture through the real `load_mechanism` handler path.
+across 4 scenario states, sweeps all 62 rows for finiteness, lowers the
+fixture through the real `load_mechanism` handler path, and drives the
+2-row analytic fixture (`het_analytic_fixture.yaml`: R781 HO2 order 1 +
+R789 N2O5+SALACL order 2, verbatim from the freeze) through the full
+BoxCore callback stack — zero mode frozen exactly, het mode matching the
+zero-order-hold reference to 6.5e-8 (the t=0 application above is what
+this pins: without it every point sits one grid step off).
 
 
 

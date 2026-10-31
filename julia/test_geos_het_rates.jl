@@ -649,3 +649,106 @@ end
 println()
 println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
         " zero-reference columns (gates), max strict rel err ", MAXREL[])
+
+# —— Gap 2: driver wiring ———————————————————————————————————————————————————
+# BoxCore's optional het layer (load_and_lower het_type + solve_run
+# het_scenario/het_kfun/het_cspecies) on a 2-row mini mechanism: rows R781
+# (HO2 => H2O, order 1) and R789 (N2O5 + SALACL => ClNO2 + HNO3, order 2)
+# verbatim from julia/mechanisms/geoschem_fullchem_het.yaml.  The 60 s
+# callback updates k_{j}_A from (HetScenario, concentrations); the check is
+# the analytic decay the zero-order-hold grid implies, computed with the
+# SAME geos_het_k (the kernels themselves are pinned by the testsets above —
+# this testset pins the WIRING: setp writes, the X^(order-1) unit
+# conversion, c-dict assembly, callback cadence).
+include(joinpath(@__DIR__, "BoxCore.jl"))
+using .BoxCore
+
+@testset "driver wiring: 60 s het callback → analytic decay" begin
+    fx = joinpath(@__DIR__, "het_analytic_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,        # no photo rows in the fixture
+                        het_type = GeosHetUptake)
+    @test length(lb.hets) == 2
+    @test [h.order for h in lb.hets] == [1, 2]
+    kin_ho2  = lb.hets[1].kin                    # HO2uptk1stOrd
+    kin_n2o5 = lb.hets[2].kin                    # N2O5uptkBySALACl
+
+    # scenario: only the 12 fixture surfaces carry area (HET_SURFACES order
+    # DU1-7,SUL,BKC,ORC,SSA,SSC,SLA,IIC — SLA/IIC stay 0)
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.46e19, RELHUM = 60.0,
+                     SUNCOS = 0.5, gamma_HO2 = 0.2,
+                     xArea = [fill(1.0e-7, 12); fill(0.0, 2)],
+                     xRadi = fill(0.8e-5, 14),
+                     aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11)
+
+    c_air = 101325.0 / (8.31446 * 298.0)         # mol/m³ ≈ 40.9
+    xinit = Dict{String,Float64}("HO2" => 1.0e-8, "N2O5" => 1.0e-9,
+                                 "SALACL" => 4.0e-6)
+    u0, dropped = build_u0(lb, xinit, c_air)
+    @test isempty(dropped)
+
+    dummy_jt = (ptimes = [0.0, 3600.0], pvals = [[0.0], [0.0]],
+                pchans = String[], pcol = Dict{String,Int}())
+    csp = ["HO2", "N2O5", "SALACL", "NIT"]
+
+    # zero mode first: no scenario → parameters stay 0 → HO2/SALACL frozen
+    r0 = solve_run(lb; u0 = u0, days = 0.25, temperature = 298.0,
+                   solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
+                   jtable = dummy_jt)
+    s0 = Dict(n => i for (i, n) in enumerate(r0.names))
+    @test all(iszero, r0.u[:, s0["SALACL"]] .- u0["SALACL"])
+    @test all(iszero, r0.u[:, s0["HO2"]] .- u0["HO2"])
+
+    r = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
+                  solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
+                  jtable = dummy_jt,
+                  het_scenario = sc, het_kfun = geos_het_k,
+                  het_cspecies = csp)
+
+    # independent ZOH reference: same geos_het_k at each 60 s step start,
+    # exponential advance within the step (what the callback's piecewise-
+    # constant parameter means for these single-reactant decays)
+    XA = 6.02214076e17
+    ho2, n2o5, salacl = u0["HO2"], u0["N2O5"], u0["SALACL"]   # mol/m³
+    ref = Dict{Float64,NTuple{3,Float64}}()
+    ref[0.0] = (ho2, n2o5, salacl)
+    for k in 1:(86400 ÷ 60)
+        c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
+                 "SALACL" => salacl * XA)                      # molec/cm³
+        k1 = geos_het_k(kin_ho2, sc, c)                        # s⁻¹
+        k2 = geos_het_k(kin_n2o5, sc, c)                       # cm³/molec/s
+        ho2 *= exp(-k1 * 60.0)
+        lam = k2 * XA * salacl                                 # s⁻¹ (SI order-2)
+        n_old = n2o5
+        n2o5 *= exp(-lam * 60.0)
+        salacl -= (n_old - n2o5)
+        ref[float(k) * 60.0] = (ho2, n2o5, salacl)
+    end
+
+    s = Dict(n => i for (i, n) in enumerate(r.names))
+    # rel-err floor ~1e6 molec/cm³ (1.66e-12 mol/m³): HO2 is fully consumed
+    # early (lifetime ~420 s vs the 24 h run) and its tail sits far below any
+    # meaningful concentration — the floor keeps the check on the dynamics,
+    # not underflow noise.
+    relerr(a, b) = abs(a - b) / max(abs(a), abs(b), 1.66e-12)
+    worst = 0.0
+    for (ti, t) in enumerate(r.t)
+        haskey(ref, t) || continue
+        eh, en, es = ref[t]
+        for (val, expct) in ((r.u[ti, s["HO2"]], eh),
+                             (r.u[ti, s["N2O5"]], en),
+                             (r.u[ti, s["SALACL"]], es))
+            e = relerr(val, expct)
+            worst = max(worst, e)
+            @test e < 1.0e-4
+        end
+    end
+    println("driver wiring: ZOH agreement worst rel err ", worst,
+            " over ", length(r.t), " save points")
+    # the two rows actually did something (k wiring live, not dead zeros):
+    # HO2 is gone (lifetime ~420 s); N2O5 decays at k2·[SALACL] ≈ 1.3e-5 s⁻¹
+    # → ~67 % over the 24 h run
+    @test r.u[end, s["HO2"]] < 0.01 * u0["HO2"]
+    @test r.u[end, s["N2O5"]] < 0.9 * u0["N2O5"]
+    @test r.u[end, s["N2O5"]] < 0.5 * u0["N2O5"]
+end

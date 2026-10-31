@@ -1,0 +1,81 @@
+# Single-row analytic-decay fixture for julia/test_geos_het_rates.jl (Gap-2
+# driver-wiring testset): two gc-het-uptake rows VERBATIM from
+# julia/mechanisms/geoschem_fullchem_het.yaml —
+#   R781  HO2 => H2O                (order 1, gamma ref gamma_HO2, 12 surfaces)
+#   R789  N2O5 + SALACL => ClNO2 + HNO3  (order 2, n2o5-inorgorg, second-order
+#          SALACL, troposphere gate)
+# — on a 6-species stage.  The BoxCore het callback updates their k_{j}_A
+# from (HetScenario, concentrations); the test checks the integrated decay
+# against the same zero-order-hold reference the 60 s grid implies.
+description: gc-het-uptake analytic-decay fixture (2 fullchem rows, verbatim)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - HO2
+  - H2O
+  - N2O5
+  - SALACL
+  - ClNO2
+  - HNO3
+reactions:
+- equation: HO2 => H2O
+  order: 1
+  type: gc-het-uptake
+  het-params:
+    function: HO2uptk1stOrd
+    mw: 33.01
+    mw-species: HO2
+    terms:
+    - surfaces:
+      - DU1
+      - DU2
+      - DU3
+      - DU4
+      - DU5
+      - DU6
+      - DU7
+      - SUL
+      - BKC
+      - ORC
+      - SSA
+      - SSC
+      gamma:
+        ref: gamma_HO2
+- equation: N2O5 + SALACL => ClNO2 + HNO3
+  order: 2
+  type: gc-het-uptake
+  het-params:
+    function: N2O5uptkBySALACl
+    mw: 108.02
+    mw-species: N2O5
+    terms:
+    - n2o5-inorgorg:
+        geometry: SNA_ORG
+        mode: clno2
+        y-scale: 0.25
+      clear: true
+    gates:
+    - troposphere
+    second-order: SALACL
+species:
+- name: HO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: H2O
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: N2O5
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALACL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: ClNO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HNO3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
