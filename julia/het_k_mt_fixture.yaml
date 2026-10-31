@@ -1,0 +1,130 @@
+# Single-family analytic fixture for julia/test_geos_het_rates.jl (P1,
+# K_MT): the 6 gc-het-sulfate-seasalt rows from
+# julia/mechanisms/geoschem_fullchem_het.yaml, VERBATIM after the option-B
+# freeze strip —
+#   K_MT(1..3)  SO2+O3 => SO4 / HCl => SALACL / HNO3 => NIT    (bin 11, SALAAL)
+#   K_MT(4..6)  SO2+O3 => SO4s / HCl => SALCCL / HNO3 => NITs  (bin 12, SALCAL)
+# The educt (SALAAL/SALCAL) left BOTH sides at freeze time (the SO2+O3 rows
+# also drop their `- SALAAL/- SALCAL` alkalinity-return product token) and is
+# a prescribed HetScenario.educt_conc value; the div-o3 rows keep O3 in the
+# equation (order 2) and fold 1/[O3] at the refresh tick.
+# — on a 10-species stage.  The refresh tick resolves γ_eff
+# (kIIR1Ltd's lifetime floors as the γ cap); the decomposition testset pins
+# symbolic_rate × refreshed params == geos_het_k for all 6 rows.
+description: gc-het-sulfate-seasalt fixture (6 K_MT fullchem rows)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - SO2
+  - HCl
+  - HNO3
+  - O3
+  - SO4
+  - SO4s
+  - NIT
+  - NITs
+  - SALACL
+  - SALCCL
+species:
+- name: SO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HCl
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HNO3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: O3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4s
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NIT
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NITs
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALACL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALCCL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+- equation: SO2 + O3 => SO4
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 1
+    mw: 64.04
+    mw-species: SO2
+    surface: SSA
+    gamma: 0.11
+    second-order: SALAAL
+    div-o3: true
+- equation: HCl => SALACL
+  order: 1
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 2
+    mw: 36.45
+    mw-species: HCl
+    surface: SSA
+    gamma: 0.07
+    second-order: SALAAL
+- equation: HNO3 => NIT
+  order: 1
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 3
+    mw: 63.01
+    mw-species: HNO3
+    surface: SSA
+    gamma: 0.5
+    second-order: SALAAL
+- equation: SO2 + O3 => SO4s
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 4
+    mw: 64.04
+    mw-species: SO2
+    surface: SSC
+    gamma: 0.11
+    second-order: SALCAL
+    div-o3: true
+- equation: HCl => SALCCL
+  order: 1
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 5
+    mw: 36.45
+    mw-species: HCl
+    surface: SSC
+    gamma: 0.07
+    second-order: SALCAL
+- equation: HNO3 => NITs
+  order: 1
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 6
+    mw: 63.01
+    mw-species: HNO3
+    surface: SSC
+    gamma: 0.5
+    second-order: SALCAL

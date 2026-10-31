@@ -83,9 +83,9 @@ using DynamicQuantities: @u_str
 using ModelingToolkit: getname, unknowns, setp
 using SciMLBase: DiscreteCallback
 
-export GeosHetUptake, HetScenario, GammaSpec, geos_het_handlers, geos_het_k,
-       HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br, gam_epox,
-       n2o5_inorgorg, kiir1_ltd,
+export GeosHetUptake, GeosKMT, HetScenario, GammaSpec, geos_het_handlers,
+       geos_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
+       gam_epox, n2o5_inorgorg, kiir1_ltd,
        geos_het_c_species, geos_het_layer
 
 # —— surface bins (Fortran aerosol indices 1..14; rateLawUtilFuncs.F90) ————————
@@ -197,6 +197,12 @@ Base.@kwdef struct HetScenario
         "HBr"    => 2.5e7,     # ≈ 1 pptv
         "BrSALA" => 1.0e7,     # fine-mode aerosol bromide, air-equivalent
         "BrSALC" => 1.0e7,     # coarse-mode aerosol bromide
+        # sea-salt ALKALINITY (the K_MT educts, environmentalized 2026-10-31):
+        # default 0 — below the SulfurAqChem 0.1 molec/cm³ guard the rows are
+        # structurally off, so a layerless box stays zero-perturbation.  A
+        # marine-boundary-layer scenario sets ~4e8 (fine) / ~1e9 (coarse).
+        "SALAAL" => 0.0,
+        "SALCAL" => 0.0,
     )
 end
 
@@ -263,12 +269,19 @@ function kiir1_ltd(concGas::Float64, concEduct::Float64, kI::Float64)
     kIEduct = kIGas * concGas / concEduct
     kII = kIGas / concEduct
     if kIGas > 0.0
-        lifeA = _safe_div(1.0, kIGas, 0.0)
-        lifeB = _safe_div(1.0, kIEduct, 0.0)
+        # the Fortran divides DIRECTLY (IEEE: 1/0.0 = +Inf, no exception):
+        # zero gas makes kIEduct 0 → lifeB = Inf → both lifetime floors are
+        # false and kII keeps kI/concEduct.  A 0-valued SafeDiv alternate
+        # would instead trip the educt floor — the gas_zero divergence found
+        # with the K_MT port (2026-10-31; flux-invisible, k-visible).
+        # Both floor branches divide by values > 0 when they fire (concEduct
+        # ≥ 1; lifeB < HET_MIN_LIFE with kI > 0 forces concGas > 0).
+        lifeA = 1.0 / kIGas
+        lifeB = 1.0 / kIEduct
         if lifeA < lifeB && lifeA < HET_MIN_LIFE
-            kII = _safe_div(HET_MIN_RATE, concEduct, 0.0)
+            kII = HET_MIN_RATE / concEduct
         elseif lifeB < HET_MIN_LIFE
-            kII = _safe_div(HET_MIN_RATE, concGas, 0.0)
+            kII = HET_MIN_RATE / concGas
         end
     end
     return kII
@@ -899,6 +912,115 @@ function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
     return kiir1_ltd(get(c, kin.mw_species, 0.0), cE, k1) * cE
 end
 
+# ═════════════════════════════════════════════════════════════════════════════
+# GeosKMT — the gc-het-sulfate-seasalt family (6 rows, K_MT(1..6))
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""
+    GeosKMT(function_name, index, mw_species, mw, surface, gamma, educt, div_o3)
+
+The `gc-het-sulfate-seasalt` kinetics law — SO2/HCl/HNO3 uptake on alkaline
+sea salt (fullchem_SulfurAqChem, hand-authored K_MT_TABLE in
+parsers/rate_registry/het_k_mt.py).  Same RHS shape as GeosHetUptake
+(direction A step 2): the `ars_l1k` resistor lives IN the RHS over named
+default-0 scenario parameters; the refresh tick resolves the EFFECTIVE γ
+(design §4.1 — not an opaque k_j), with kIIR1Ltd's two lifetime floors
+(HET_MIN_LIFE = 1e-3 s) expressed as a γ cap:
+
+    γ_eff = min(γ_row, γ_max),  k_target = HET_MIN_RATE·min(1, [educt]/[gas])
+    γ_max = 2.749064e-4·srMw/(√T·(A/k_target − r/Dfkg))    (if A/k_target > r/Dfkg)
+
+(Ars_L1k is monotone in γ, so capping γ at the value that reproduces
+k_target is exact; an unreachable target leaves γ_row).  Gates:
+educt_conc[educt] > 0.1 (molec/cm³) and, on the div_o3 rows, [O3] > 1e10 —
+else γ_eff = 0 and the resistor's γ < 1e-30 guard gives the structural
+zero.  `educt` (SALAAL/SALCAL) is environmentalized exactly like the
+uptake second-order educts: prescribed via HetScenario.educt_conc, never a
+state reactant.  `div_o3` rows (SO2+O3) keep O3 in the equation (order 2)
+and fold 1/[O3] per tick (`k_{j}_o3inv`, itself 0 when the O3 gate fails —
+avoids 0·Inf = NaN), preserving the Fortran's ÷C(ind_O3) mass action.
+"""
+struct GeosKMT <: AbstractKinetics
+    function_name::String
+    index::Int                 # K_MT(1..6) — diagnostics parity
+    mw_species::String         # SO2 / HCl / HNO3 (the limiting gas)
+    mw::Float64
+    surface::Int               # bin index: SSA = 11 (SALAAL), SSC = 12 (SALCAL)
+    gamma::Float64             # the row's uptake coefficient (per-ROW constant)
+    educt::String              # SALAAL / SALCAL — HetScenario.educt_conc key
+    div_o3::Bool               # SO2+O3 rows: RHS folds k_{j}_o3inv = 1/[O3]
+end
+
+ChemMechSim.needs_T(::GeosKMT) = true
+
+"""The refresh tick's γ_eff (design §4.1) — see the GeosKMT docstring."""
+function _kmt_gamma(kin::GeosKMT, sc::HetScenario, c)
+    cE = get(sc.educt_conc, kin.educt, 0.0)
+    cE <= 0.1 && return 0.0                     # SulfurAqChem div-by-zero guard
+    kin.div_o3 && get(c, "O3", 0.0) <= 1.0e10 && return 0.0
+    cgas = get(c, kin.mw_species, 0.0)
+    area, radius = _surface(sc, kin.surface)
+    srMw = sqrt(kin.mw)
+    dfkg = (9.45e17 / sc.NUMDEN) * sqrt(sc.T) * sqrt(3.472e-2 + 1.0 / (srMw * srMw))
+    # zero gas → k_target unreachable → no cap (Julia's 1/0.0 = Inf gives
+    # A/Inf = Inf, s < 0 below) — matches the Fortran IEEE semantics
+    k_target = 1.0e3 * (cgas > 0.0 ? min(1.0, cE / cgas) : Inf)
+    s = area / k_target - radius / dfkg
+    g = kin.gamma
+    s > 0.0 && (g = min(g, 2.749064e-4 * srMw / (sqrt(sc.T) * s)))
+    return g
+end
+
+function ChemMechSim.symbolic_rate(kin::GeosKMT, rx::ReactionData,
+                                   ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error(
+        "symbolic_rate(GeosKMT): the resistor needs the T parameter, but ",
+        "the box has none (", kin.function_name, ")")
+    want = kin.div_o3 ? 2 : 1
+    ctx.order == want || error(
+        "symbolic_rate(GeosKMT): K_MT order is ", want, " after the option-B ",
+        "freeze (educts are scenario concentrations; div-o3 rows keep O3); ",
+        "got ", ctx.order, " on ", kin.function_name, "(", kin.index, ")")
+    j = ctx.j
+    k = _ars_sym(_rp(_area_name(kin.surface)), _rp(_radi_name(kin.surface)),
+                 _rp(Symbol("k_", j, "_g1")), sqrt(kin.mw), ctx.T,
+                 _rp(:het_NUMDEN))
+    kin.div_o3 && (k = k * _rp(Symbol("k_", j, "_o3inv")))
+    return k * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+end
+
+function _row_plan(kin::GeosKMT, j::Int)
+    out = Pair{Symbol,Any}[]
+    push!(out, Symbol("k_", j, "_g1") => ((sc, c) -> _kmt_gamma(kin, sc, c)))
+    kin.div_o3 && push!(out, Symbol("k_", j, "_o3inv") => ((sc, c) ->
+        begin
+            o3 = get(c, "O3", 0.0)
+            o3 <= 1.0e10 ? 0.0 : 1.0 / o3
+        end))
+    push!(out, _area_name(kin.surface) =>
+          ((sc, c) -> _surface(sc, kin.surface)[1]))
+    push!(out, _radi_name(kin.surface) =>
+          ((sc, c) -> _surface(sc, kin.surface)[2]))
+    push!(out, :het_NUMDEN => ((sc, c) -> sc.NUMDEN))
+    return out
+end
+
+"""Direct Fortran-transcription evaluation (the tests' reference path):
+gates → k_ex = Ars_L1k(area, radius, γ_row, srMw) → kIIR1Ltd·[educt] →
+÷[O3] on the div_o3 rows.  Returns the POST-STRIP row constant, the same
+quantity the γ path yields — the Julia test pins their agreement."""
+function geos_het_k(kin::GeosKMT, sc::HetScenario, c)
+    cE = get(sc.educt_conc, kin.educt, 0.0)
+    cE <= 0.1 && return 0.0
+    o3 = get(c, "O3", 0.0)
+    kin.div_o3 && o3 <= 1.0e10 && return 0.0
+    area, radius = _surface(sc, kin.surface)
+    k_ex = ars_l1k(sc, area, radius, kin.gamma, sqrt(kin.mw))
+    k = kiir1_ltd(get(c, kin.mw_species, 0.0), cE, k_ex) * cE
+    kin.div_o3 && (k = k / o3)
+    return k
+end
+
 """Single-source gate predicate (geos_het_k short-circuit + the symbolic
 side's k_{j}_on refresh value)."""
 function _gate_on(gate::String, sc::HetScenario)
@@ -1105,6 +1227,53 @@ function geos_het_handlers()
         second_order = haskey(hp, "second-order") ? String(hp["second-order"]) : nothing
         return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order)
     end
+    D["gc-het-sulfate-seasalt"] = function (rxn, reactants, name_to_id, ctx)
+        eq = String(rxn["equation"])
+        haskey(rxn, "het-params") || error(
+            "geos_het_rates: \"", eq, "\": gc-het-sulfate-seasalt row has no ",
+            "het-params")
+        hp = rxn["het-params"]
+        allowed = ("function", "index", "mw", "mw-species", "surface",
+                   "gamma", "second-order", "div-o3")
+        extra = sort!(setdiff!(String.(collect(keys(hp))), collect(allowed)))
+        isempty(extra) || error("geos_het_rates: \"", eq, "\": het-params carry ",
+                                "unknown key(s): ", join(extra, ", "))
+        fname = String(hp["function"])
+        fname == "K_MT" || error(
+            "geos_het_rates: \"", eq, "\": gc-het-sulfate-seasalt function ",
+            "must be K_MT, got \"", fname, "\"")
+        index = Int(hp["index"])
+        1 <= index <= 6 || error("geos_het_rates: \"", eq, "\": K_MT index ",
+                                 "must be 1..6, got ", index)
+        mw_species = String(hp["mw-species"])
+        mw = Float64(hp["mw"])
+        haskey(name_to_id, mw_species) || error(
+            "geos_het_rates: \"", eq, "\": mw-species \"", mw_species,
+            "\" not in the phase")
+        surf_name = String(hp["surface"])
+        haskey(_SURF_IDX, surf_name) || error(
+            "geos_het_rates: \"", eq, "\": unknown surface \"", surf_name, "\"")
+        surface = _SURF_IDX[surf_name]
+        gamma = Float64(hp["gamma"])
+        haskey(hp, "second-order") || error(
+            "geos_het_rates: \"", eq, "\": K_MT rows carry the prescribed ",
+            "educt as second-order (option B)")
+        educt = String(hp["second-order"])
+        # the hand-authored table's pairing: the fine bin takes SALAAL, the
+        # coarse bin SALCAL — reject a hand-edited mismatch loudly
+        want_educt = surf_name == "SSA" ? "SALAAL" :
+                     surf_name == "SSC" ? "SALCAL" : educt
+        educt == want_educt || error(
+            "geos_het_rates: \"", eq, "\": surface ", surf_name, " pairs with ",
+            "educt ", want_educt, ", got ", educt)
+        div_o3 = Bool(get(hp, "div-o3", false))
+        order = sum(values(reactants))
+        order == (div_o3 ? 2 : 1) || error(
+            "geos_het_rates: \"", eq, "\": K_MT order is ", div_o3 ? 2 : 1,
+            " after the option-B freeze (educt stripped from both sides; ",
+            "div-o3 rows keep O3); got ", order)
+        return GeosKMT(fname, index, mw_species, mw, surface, gamma, educt, div_o3)
+    end
     return D
 end
 
@@ -1113,12 +1282,13 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 
 """Species whose state concentrations feed the refresh walk's c dict
-(molec/cm³): the γ kernels read O3 (gam_o3_br) and the N2O5 reactor reads
-NIT/SALACL + NITs/SALCCL; every second-order row reads its mw_species for
-the kIIR1Ltd guards.  The PRESCRIBED educts (option B) are scenario values,
-NOT state reads.  Derived from the loaded laws — no name guessing;
-absent-from-state names are simply missing from c (the kernels' own
-get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
+(molec/cm³): the γ kernels read O3 (gam_o3_br, and GeosKMT's div-o3 gate);
+the N2O5 reactor reads NIT/SALACL + NITs/SALCCL; every second-order row
+reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too).  The
+PRESCRIBED educts (option B) are scenario values, NOT state reads.  Derived
+from the loaded laws — no name guessing; absent-from-state names are simply
+missing from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
+never-initialized tracer)."""
 function geos_het_c_species(hets)
     unique(vcat(["O3", "NIT", "SALACL", "NITs", "SALCCL"],
                 String[h.kin.mw_species for h in hets]))
@@ -1126,10 +1296,11 @@ end
 
 """    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
 
-The gc-het-uptake refresh layer, owned by the LAW module (any driver can
-host it; the mechanism + a scenario is all it needs).  From a lowered box
-carrying GeosHetUptake rows (BoxCore.load_and_lower(...;
-het_type = GeosHetUptake)) and a scenario — a `HetScenario` (constant) or a
+The gc-het refresh layer, owned by the LAW module (any driver can host it;
+the mechanism + a scenario is all it needs).  From a lowered box carrying
+GeosHetUptake and/or GeosKMT rows (BoxCore.load_and_lower(...;
+het_type = Union{GeosHetUptake,GeosKMT})) and a scenario — a `HetScenario`
+(constant) or a
 Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
 per tick) — builds the whole zero-order-hold protocol over the parameters
 symbolic_rate minted (shared walk with `_row_plan`; scenario inputs, branchy
@@ -1151,8 +1322,8 @@ T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
 `het_layer` and stays mechanism-generic (it never imports this module)."""
 function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     isempty(lb.hets) &&
-        error("geos_het_layer: no gc-het-uptake rows in the lowered box — ",
-              "load with het_type = GeosHetUptake")
+        error("geos_het_layer: no gc-het rows in the lowered box — load ",
+              "with het_type = Union{GeosHetUptake,GeosKMT}")
     scen_at = scenario isa Function ? scenario : (_ -> scenario)
     sys = lb.sys
     cspecies = geos_het_c_species(lb.hets)

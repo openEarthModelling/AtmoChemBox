@@ -24,6 +24,8 @@
 # Tolerance rtol 1e-9 (same as the Python suite): the fixture YAML round-trips
 # the table's exact doubles, so the only slack is transcription-level.
 
+include(joinpath(@__DIR__, "GeosRates.jl"))
+using .GeosRates          # hosts WrfRates; the freeze census testset needs it
 include(joinpath(@__DIR__, "GeosHetRates.jl"))
 using .GeosHetRates
 using ChemMechSim
@@ -500,7 +502,9 @@ function _base_state()
             "SALACL" => 4.0e8,
             "SALCCL" => 3.0e8, "BrSALA" => 1.0e6, "BrSALC" => 2.0e6,
             "OH" => 1.0e6, "N2O5" => 1.0e9, "IONO2" => 1.0e7,
-            "O3" => 1.0e12, "NIT" => 1.0e10, "NITs" => 5.0e9),
+            "O3" => 1.0e12, "NIT" => 1.0e10, "NITs" => 5.0e9,
+            "SO2" => 1.0e10, "HNO3" => 5.0e9,          # K_MT gases
+            "SALAAL" => 4.0e8, "SALCAL" => 1.0e9),     # K_MT educts (MBL)
     )
 end
 
@@ -520,7 +524,8 @@ const STATES = Dict(
 (option B: the second-order educts ride from st[\"C\"] into educt_conc —
 the references below fold the SAME value through kiir1_ltd_f)."
 function to_scenario(st)
-    educts = ("H2O", "HCl", "HBr", "SALACL", "SALCCL", "BrSALA", "BrSALC")
+    educts = ("H2O", "HCl", "HBr", "SALACL", "SALCCL", "BrSALA", "BrSALC",
+              "SALAAL", "SALCAL")
     HetScenario(;
         T=st["T"], NUMDEN=st["NUMDEN"], RELHUM=st["RELHUM"], SUNCOS=st["SUNCOS"],
         stratBox=st["stratBox"], natSurface=st["natSurface"],
@@ -891,4 +896,224 @@ using .BoxCore
     println("driver wiring: t=600 s HO2 shift vs constant γ: ", dh)
     @test dh > 0.05
     @test rt.u[end, s["N2O5"]] < 0.5 * u0["N2O5"]
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# K_MT (P1, 2026-10-31) — the gc-het-sulfate-seasalt family (6 rows).
+# Fortran reference: fullchem_SulfurAqChem (fullchem_SulfurChemFuncs.F90
+# :120-:314) transcribed INDEPENDENTLY of GeosHetRates (mirrors
+# tests/test_het_k_mt_params.py — same states, same γ-cap contract).
+# ═════════════════════════════════════════════════════════════════════════════
+
+# (index, gas, γ, surface bin, educt, div-o3) — pinned from the Fortran's
+# reaction-list comments (:153-:186); the surface names follow HET_SURFACES
+const KMT_ROWS = [
+    (1, "SO2",  0.11, "SSA", "SALAAL", true),
+    (2, "HCl",  0.07, "SSA", "SALAAL", false),
+    (3, "HNO3", 0.5,  "SSA", "SALAAL", false),
+    (4, "SO2",  0.11, "SSC", "SALCAL", true),
+    (5, "HCl",  0.07, "SSC", "SALCAL", false),
+    (6, "HNO3", 0.5,  "SSC", "SALCAL", false),
+]
+const KMT_MW = Dict("SO2" => 64.04, "HCl" => 36.45, "HNO3" => 63.01)
+
+kmt_kin(index::Int) = begin
+    (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
+    GeosKMT("K_MT", index, gas, KMT_MW[gas],
+            GeosHetRates._SURF_IDX[surf], gamma, educt, div)
+end
+
+# K_MT-sampled states (mirrors the Python STATES): the shared STATES' four
+# regimes hit no K_MT cap — these exercise both lifetime floors, both gates,
+# and zero gas (the IEEE-vs-SafeDiv kiir1_ltd divergence case).
+function _kmt_over(base; kw...)
+    st = copy(base)                                          # Dict{String,Any}
+    for (k, v) in kw
+        st[String(k)] = (k in (:C, :xArea)) ? merge(base[String(k)], v) : v
+    end
+    st
+end
+const KMT_ST = Dict(
+    "mbl"        => _base_state(),
+    "cold_dense" => _kmt_over(_base_state(), T = 273.15, NUMDEN = 2.7e19),
+    # gas-lifetime floor (branch 1): huge area + gas scarcer than educt
+    # → k_post pinned to exactly HET_MIN_RATE = 1e3 s⁻¹
+    "gas_cap"    => _kmt_over(_base_state(),
+        xArea = Dict("SSA" => 2.0, "SSC" => 3.0),
+        C = Dict("SALAAL" => 5.0e11, "SALCAL" => 2.0e12)),
+    # educt-lifetime floor (branch 2): tiny educt, huge gas
+    # → k_post = 1e3·cE/c_gas
+    "educt_cap"  => _kmt_over(_base_state(),
+        C = Dict("SALAAL" => 1.0e3, "SALCAL" => 2.0e3,
+                 "SO2" => 1.0e12, "HCl" => 2.0e12, "HNO3" => 5.0e12)),
+    # SulfurAqChem gates: [O3] ≤ 1e10 kills ONLY the SO2+O3 rows (1, 4)
+    "o3_gate_off" => _kmt_over(_base_state(), C = Dict("O3" => 5.0e9)),
+    # alkalinity below the 0.1 molec/cm³ guard kills the SALAAL rows (1-3)
+    "educt_gate_off" => _kmt_over(_base_state(), C = Dict("SALAAL" => 0.05)),
+    # zero gas: uncapped k_ex, zero flux — pins the Fortran IEEE lifetime
+    # semantics (lifeB = 1/0 = Inf → both floors false → kII = k_ex/cE)
+    "gas_zero"   => _kmt_over(_base_state(),
+        C = Dict("SO2" => 0.0, "HCl" => 0.0, "HNO3" => 0.0)),
+)
+
+"""fullchem_SulfurAqChem transcription — the POST-STRIP row constant
+(kII·[educt][/O3]): gates → Ars_L1k → kIIR1Ltd (IEEE direct division)."""
+function ref_k_mt_post(index::Int, st)
+    (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
+    cE = st["C"][educt]
+    cgas = st["C"][gas]
+    cE <= 0.1 && return 0.0
+    div && st["C"]["O3"] <= 1.0e10 && return 0.0
+    area, radius = st["xArea"][surf], st["xRadi"][surf]
+    sr = sqrt(KMT_MW[gas])
+    dfkg = (9.45e17 / st["NUMDEN"]) * sqrt(st["T"]) *
+           sqrt(3.472e-2 + 1.0 / (sr * sr))
+    (gamma < 1.0e-30 || radius < 1.0e-30) && return 0.0
+    k_ex = area / (radius / dfkg + 2.749064e-4 * sr / (gamma * sqrt(st["T"])))
+    # kIIR1Ltd verbatim (rateLawUtilFuncs.F90:98) — Fortran divides directly;
+    # Julia's 1.0/0.0 = Inf is the same IEEE semantics
+    kII = k_ex / cE
+    if k_ex > 0.0
+        lifeA = 1.0 / k_ex
+        lifeB = 1.0 / (k_ex * cgas / cE)
+        if lifeA < lifeB && lifeA < 1.0e-3
+            kII = 1.0e3 / cE
+        elseif lifeB < 1.0e-3
+            kII = 1.0e3 / cgas
+        end
+    end
+    return div ? kII * cE / st["C"]["O3"] : kII * cE
+end
+
+@testset "K_MT: geos_het_k (transcription path) vs Fortran" begin
+    for (sname, st) in KMT_ST
+        sc = to_scenario(st)
+        for r in KMT_ROWS
+            got = geos_het_k(kmt_kin(r[1]), sc, st["C"])
+            kcheck("K_MT($(r[1]))/$sname", got, ref_k_mt_post(r[1], st))
+        end
+    end
+end
+
+@testset "K_MT: γ path (tick γ_eff → resistor) == Fortran" begin
+    # the RHS's own path: _kmt_gamma resolves γ_eff (gates → γ_max cap), the
+    # resistor evaluates it — must equal the transcription at every state
+    for (sname, st) in KMT_ST
+        sc = to_scenario(st)
+        for r in KMT_ROWS
+            kin = kmt_kin(r[1])
+            area, radius = GeosHetRates._surface(sc, kin.surface)
+            k = ars_l1k(sc, area, radius,
+                        GeosHetRates._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
+            kin.div_o3 && (k = k / st["C"]["O3"])
+            kcheck("K_MTγ($(r[1]))/$sname", k, ref_k_mt_post(r[1], st))
+        end
+    end
+end
+
+@testset "K_MT: caps and gates pin exact values" begin
+    st = KMT_ST["gas_cap"]; sc = to_scenario(st)
+    @test geos_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 rtol = 1e-9  # branch 1
+    st = KMT_ST["educt_cap"]; sc = to_scenario(st)
+    cE, cgas = st["C"]["SALAAL"], st["C"]["HCl"]
+    @test geos_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 * cE / cgas rtol = 1e-9
+    st = KMT_ST["o3_gate_off"]; sc = to_scenario(st)
+    @test geos_het_k(kmt_kin(1), sc, st["C"]) == 0.0      # O3 gate, row 1
+    @test geos_het_k(kmt_kin(4), sc, st["C"]) == 0.0      # O3 gate, row 4
+    @test geos_het_k(kmt_kin(2), sc, st["C"]) > 0.0       # HCl rows unaffected
+    st = KMT_ST["educt_gate_off"]; sc = to_scenario(st)
+    @test all(i -> geos_het_k(kmt_kin(i), sc, st["C"]) == 0.0, 1:3)
+    @test geos_het_k(kmt_kin(5), sc, st["C"]) > 0.0       # SALCAL rows live
+    st = KMT_ST["gas_zero"]; sc = to_scenario(st)
+    for r in KMT_ROWS                                      # k stays finite,
+        k = geos_het_k(kmt_kin(r[1]), sc, st["C"])         # = k_ex[/O3] (IEEE
+        @test isfinite(k) && k > 0.0                       # lifetime floors)
+        kcheck("K_MTgz($(r[1]))", k, ref_k_mt_post(r[1], st))
+    end
+end
+
+@testset "K_MT: zero-perturbation default (educt 0 → γ 0 → k 0)" begin
+    st = _base_state()
+    sc = to_scenario(st)
+    sc.educt_conc["SALAAL"] = 0.0     # Dict field: in-place override to the
+    sc.educt_conc["SALCAL"] = 0.0     # documented default — gate below 0.1
+    for r in KMT_ROWS
+        kin = kmt_kin(r[1])
+        @test GeosHetRates._kmt_gamma(kin, sc, st["C"]) == 0.0
+        @test geos_het_k(kin, sc, st["C"]) == 0.0
+    end
+end
+
+@testset "K_MT: fixture loader + decomposition invariant" begin
+    fx = joinpath(@__DIR__, "het_k_mt_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,           # no photo rows in fixture
+                        het_type = GeosKMT)
+    @test length(lb.hets) == 6
+    @test [h.order for h in lb.hets] == [2, 1, 1, 2, 1, 1]
+    @test [h.kin.index for h in lb.hets] == [1, 2, 3, 4, 5, 6]
+    # every minted parameter defaults 0 (zero-perturbation), names shared
+    # with the uptake rows (het_xArea_11 / het_NUMDEN are one knob per input)
+    sys = lb.sys
+    params = MTK.parameters(sys)
+    for p in params
+        String(getname(p)) == "T" && continue
+        @test iszero(MTK.getdefault(p))
+    end
+    # decomposition (same numfold machinery as the uptake testset):
+    # symbolic_rate × refreshed plan values == geos_het_k, all 6 rows × states
+    numfold(y) = begin
+        y = try MTK.value(y) catch; y end
+        y isa Real ? y :
+        MTK.istree(y) ? MTK.operation(y)(map(numfold, MTK.arguments(y))...) : y
+    end
+    pindex = Dict(String(getname(p)) => p for p in params)
+    T = pindex["T"]
+    mech = lb.mech
+    ns = length(mech.species)
+    cs = only(MTK.@variables cs[1:ns])
+    cvar = Dict(mech.species[i].id => cs[i] for i in 1:ns)
+    csub = Dict(cs[i] => 1.0 for i in 1:ns)   # mass action divided out
+    nrow, worst = 0, 0.0
+    for (j, rx) in enumerate(mech.reactions)
+        kin = rx.kinetics
+        kin isa GeosKMT || continue
+        nrow += 1
+        ctx = ChemMechSim.RateCtx(mech, cvar, T, j,
+                                  sum(values(rx.reactants)), nothing,
+                                  nothing, Dict{Int,Any}(), nothing, Any[],
+                                  Dict{Vector{Float64},Any}())
+        expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
+        for (sname, st) in KMT_ST
+            sc = to_scenario(st)
+            got_ref = geos_het_k(kin, sc, st["C"])
+            plan = GeosHetRates._row_plan(kin, j)
+            sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
+            sub[T] = sc.T
+            val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
+            if got_ref == 0.0
+                @test val == 0.0
+            else
+                rel = abs(val - got_ref) / abs(got_ref)
+                worst = max(worst, rel)
+                @test rel < 1.0e-12
+            end
+        end
+    end
+    @test nrow == 6
+    println("K_MT decomposition: ", nrow, " rows × ", length(KMT_ST),
+            " states, worst rel err ", worst)
+end
+
+@testset "K_MT: full freeze loads (68 het rows, census)" begin
+    # the COMPLETE freeze (gas gc-* + photo + uptake + K_MT rows) parses
+    # under the merged handler table the driver uses
+    mech = load_mechanism(joinpath(@__DIR__, "mechanisms",
+                                   "geoschem_fullchem_het.yaml");
+                          rate_type_handlers = merge(geos_rate_handlers(),
+                                                     geos_het_handlers()))
+    n_kmt = count(rx.kinetics isa GeosKMT for rx in mech.reactions)
+    n_upt = count(rx.kinetics isa GeosHetUptake for rx in mech.reactions)
+    @test (n_kmt, n_upt) == (6, 62)
+    @test length(mech.reactions) == 1033
 end

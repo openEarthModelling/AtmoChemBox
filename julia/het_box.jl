@@ -4,14 +4,16 @@
 #   julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
 #
 # <mech-name> selects julia/mechanisms/<name>.yaml — the het freeze
-# (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake rows, scripts/
-# geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl (TUV-x hosted);
-# the difference is the het layer: the mechanism's 62 gc-het-uptake rows
-# lower through the law's symbolic_rate extension (ars_l1k resistor in the
-# RHS over named default-0 scenario parameters, option-B second-order folds
-# included) refreshed on a 60 s grid by the law module's own layer
-# (GeosHetRates.geos_het_layer) — this driver only builds the layer and
-# hands it to BoxCore.
+# (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
+# gc-het-sulfate-seasalt rows, scripts/geoschem_het_freeze.py).  Photolysis
+# identical to wrf_box.jl (TUV-x hosted); the difference is the het layer:
+# the mechanism's 68 het rows lower through the law's symbolic_rate
+# extension (ars_l1k resistor in the RHS over named default-0 scenario
+# parameters, option-B second-order folds included; the K_MT rows resolve
+# an effective γ per tick with the kIIR1Ltd lifetime floors as the γ cap,
+# div-o3 rows folding 1/[O3]) refreshed on a 60 s grid by the law module's
+# own layer (GeosHetRates.geos_het_layer) — this driver only builds the
+# layer and hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
 #   zero — NO scenario passed: het parameters keep their default 0 and the box
@@ -52,7 +54,7 @@ using .GeosHetRates
 include(joinpath(@__DIR__, "BoxCore.jl"))
 using .BoxCore
 
-# het rate handlers: gas superset (gc-* + wrf-photolysis) + gc-het-uptake
+# het rate handlers: gas superset (gc-* + wrf-photolysis) + the two het laws
 het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
 
 """Prescribed mid-latitude polluted-aerosol scenario (Gap-2 first wiring).
@@ -81,6 +83,17 @@ function prescribed_scenario()
         f_Acid_SSA = 0.5, f_Acid_SSC = 0.5,
         H_PLUS = 1.0e-4,                            # mol/L, pH≈4
         SO4_molal = 1.0e-3, NO3_molal = 1.0e-3, HSO4_molal = 1.0e-4,
+        # prescribed option-B educts (molec/cm³): halide/alkalinity reservoirs
+        # external to the gas ODE.  Sea-salt alkalinity (SALAAL/SALCAL, the
+        # K_MT educts) at marine-boundary-layer levels turns the 6 K_MT rows
+        # on; the uptake defaults carry the halide keys.
+        educt_conc = Dict(
+            "H2O"    => 2.95e17,   # ≈ 1.2 % mixing ratio (the H2O X_INIT)
+            "SALACL" => 4.0e8, "SALCCL" => 4.0e8,
+            "HCl"    => 2.5e9, "HBr" => 2.5e7,
+            "BrSALA" => 1.0e7, "BrSALC" => 1.0e7,
+            "SALAAL" => 4.0e8, "SALCAL" => 1.0e9,
+        ),
     )
 end
 
@@ -128,9 +141,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     t_low = @elapsed lb = load_and_lower(SRC;
                                          rate_handlers = het_box_handlers(),
                                          photo_type = WrfPhotolysis,
-                                         het_type = GeosHetUptake)
+                                         het_type = Union{GeosHetUptake,GeosKMT})
     mech = lb.mech
-    @printf("  %d species, %d reactions (%d het uptake rows)\n",
+    @printf("  %d species, %d reactions (%d het rows)\n",
             length(mech.species), length(mech.reactions), length(lb.hets))
     @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
 
