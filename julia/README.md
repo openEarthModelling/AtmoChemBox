@@ -183,32 +183,53 @@ reduces to **4 kernels** plus reference-γ helpers:
 `kIIR1Ltd` second-order saturation is a `second-order:` schema flag on
 `ars_l1k`, not a fifth kernel. Environmental state arrives via the `HetScenario`
 kwdef struct (T, NUMDEN, RELHUM, SUNCOS, CldFr/ClearFr, per-bin area/radius/
-water/volume, halide concentrations, pH proxies …) — gates
-(`troposphere`, `stratosphere`, `rh>=35`) zero rows outside their regime, and
-lowering materializes exactly one `k_{j}_A` parameter per row (default 0,
-WrfPhotolysis protocol). Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
-verbatim from a full-conversion run plus the loader-required top-level
-species section.
+water/volume, halide concentrations, pH proxies …, plus `educt_conc` — see
+option B below) — gates (`troposphere`, `stratosphere`, `rh>=35`) zero rows
+outside their regime.  Fixture: `geos_het_uptake_fixture.yaml` — the 62 rows
+from a full-conversion run (post option-B strip) plus the loader-required
+top-level species section.
 
-**Gap 2 (driver wiring, 2026-10-31; direction A step 1 same day: the
-protocol moved into the law module).** The `k_{j}_A` parameters are driven
-per step by the **law-owned refresh layer**:
+**Direction A step 2 (2026-10-31, option B): the rate law lives in the RHS.**
+`GeosHetRates.jl` extends `ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx,
+ctx)` — the same seam the gc-* gas laws use — so lowering mints **named
+default-0 scenario parameters** (119 incl. T, replacing the former one
+opaque `k_{j}_A` per row): the `ars_l1k` resistor over `het_xArea_i` /
+`het_xRadi_i` / `het_NUMDEN` / γ in the RHS, smooth γ forms (const/T/T²)
+inline, branchy/reactive γ + whole cloud terms + the N2O5 reactor's
+γ/Rp/SA/yield resolved per refresh tick into per-row `k_{j}_*` parameters.
+Option B: the 10 `second-order` educts (SALACL, SALCCL, HCl, HBr, BrSALA,
+BrSALC, H2O×2) left the EQUATIONS at freeze time
+(`strip_second_order_educts` in the freeze script; census pins the count)
+and are prescribed `HetScenario.educt_conc` concentrations — those rows
+lower as `k_{j}_K1 · mass_action`, the kIIR1Ltd fold (guards included)
+resolving per tick into `k_{j}_K1`.  Every minted parameter defaulting 0
+makes a layerless box **structurally zero-perturbation** (γ=0 → area/Inf=0,
+the float semantics of the Fortran γ<1e-30 guard); minting a shared name
+twice yields the same parameter, so one knob per scenario input.  The
+scenario's T must equal the box temperature (the resistor reads ctx.T —
+`needs_T(::GeosHetUptake) = true`).
+
+**Gap 2 (driver wiring, 2026-10-31; step 1 same day: the protocol moved
+into the law module).** The minted parameters are driven per step by the
+**law-owned refresh layer**:
 `GeosHetRates.geos_het_layer(lb; scenario, dt = 60.0)` builds an
 `(init, cb, tstops)` triple that `BoxCore.solve_run`'s `het_layer` kwarg
 applies mechanically (absent → parameters keep 0 and the solve path is
-bit-identical to the gas-only freeze; BoxCore never imports the law module).
-Every `k_{j}_A` is applied once at **t=0** from `u0` — the
+identical to the gas-only freeze; BoxCore never imports the law module).
+Every parameter is applied once at **t=0** from `u0` — the
 `DiscreteCallback` first fires at the END of the first grid step, so without
-the explicit t=0 pass the first interval would run at k=0, a one-step decay
-lag — then refreshed on the dt grid as `geos_het_k(kin, scenario(t), c)·X^(order−1)`,
-`c` holding the state concentrations [molec/cm³] of the species the kernels
-read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species and second-order
-educt — derived from the loaded laws by `geos_het_c_species`, no name
-guessing); between ticks the rates are zero-order-held.  `scenario` may be a
-scenario object (constant) or a **Function `t -> scenario`** —
-time-interpolated, evaluated at t=0 and once per tick (step 3).  The driven
-mechanism is the frozen
-`geoschem_fullchem_het.yaml` (gas 965 + the 62 uptake rows;
+the explicit t=0 pass the first interval would run at all-zero, a one-step
+decay lag — then refreshed on the dt grid from `_row_plan(kin, j)`, the
+SAME walk `symbolic_rate` minted from (a name missing from the system
+errors loudly; the decomposition testset pins value agreement), with `c`
+holding the state concentrations [molec/cm³] of the species the kernels
+read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species — derived from the
+loaded laws by `geos_het_c_species`, no name guessing); between ticks the
+values are zero-order-held.  `scenario` may be a scenario object (constant)
+or a **Function `t -> scenario`** — time-interpolated, evaluated at t=0 and
+once per tick (step 3).  The driven mechanism is the frozen
+`geoschem_fullchem_het.yaml` (gas 965 + the 62 uptake rows, 10 of them
+educt-stripped;
 `scripts/geoschem_het_freeze.py` drops the 53 het rows whose families have
 no Julia runtime yet):
 
@@ -236,13 +257,18 @@ srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_he
 
 The test recomputes all 30 uptake functions against independent re-transcriptions
 of the Fortran bodies (the kernel-γ and N2O5 paths the Python suite defers)
-across 4 scenario states, sweeps all 62 rows for finiteness, lowers the
-fixture through the real `load_mechanism` handler path, and drives the
-2-row analytic fixture (`het_analytic_fixture.yaml`: R781 HO2 order 1 +
-R789 N2O5+SALACL order 2, verbatim from the freeze) through the full
-BoxCore callback stack — zero mode frozen exactly, het mode matching the
-zero-order-hold reference to 6.5e-8 (the t=0 application above is what
-this pins: without it every point sits one grid step off).
+across 4 scenario states — the 10 second-order references fold the same
+prescribed educt — sweeps all 62 rows for finiteness, lowers the
+fixture through the real `load_mechanism` handler path (param census: all
+default 0, no `k_{j}_A`, name-identity sharing), pins the **decomposition
+invariant** (substituting the plan's refreshed values into `symbolic_rate`'s
+expression reproduces `geos_het_k`, all 62 rows × 4 states, rtol 1e-12), and
+drives the 2-row analytic fixture (`het_analytic_fixture.yaml`: R781 HO2 +
+R789 N2O5=>ClNO2+HNO3, both order 1 after option B, verbatim from the
+freeze) through the full BoxCore callback stack — zero mode frozen exactly,
+het mode matching the zero-order-hold reference to 6.5e-8 (the t=0
+application above is what this pins: without it every point sits one grid
+step off).
 
 
 
