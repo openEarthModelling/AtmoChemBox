@@ -1,9 +1,11 @@
-# julia/test_geos_het_rates.jl — golden tests for the GEOS-Chem
-# gc-het-uptake family hosted by julia/GeosHetRates.jl, against the REAL
-# fullchem conversion rows (julia/geos_het_uptake_fixture.yaml: the 62
-# gc-het-uptake rows, with the option-B second-order rewrite — the 10 educt
-# reactants became prescribed HetScenario.educt_conc values, and geos_het_k
-# returns s⁻¹ for every row).
+# julia/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
+# families hosted by julia/GeosHetRates.jl, against the REAL fullchem
+# conversion rows: gc-het-uptake (julia/geos_het_uptake_fixture.yaml: the 62
+# rows, with the option-B second-order rewrite — the 10 educt reactants
+# became prescribed HetScenario.educt_conc values, and geos_het_k returns
+# s⁻¹ for every row), gc-het-sulfate-seasalt/K_MT (julia/het_k_mt_fixture.yaml
+# + the full freeze), and gc-het-halide-uptake (P2, 2026-10-31: the 41 rows
+# of the full freeze + julia/het_halide_fixture.yaml).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
@@ -477,7 +479,11 @@ function _base_state()
     vol = Dict(s => 1.0e-12 for s in allsurfaces)
     h2o["SUL"] = 1.5e-11; vol["ORC"] = 1.0e-11; h2o["ORC"] = 0.5e-11
     h2o["SSC"] = 5.0e-13
-    kheti = zeros(6); kheti[1] = 1.0e-4; kheti[2] = 5.0e-5; kheti[6] = 3.0e-5
+    kheti = zeros(11)                         # P2 widened 6 → 11 (halide 7-11)
+    kheti[1] = 1.0e-4; kheti[2] = 5.0e-5; kheti[3] = 4.0e-4
+    kheti[4] = 2.0e-4;  kheti[5] = 6.0e-4;  kheti[6] = 3.0e-5
+    kheti[7] = 7.0e-5;  kheti[8] = 8.0e-5;  kheti[9] = 9.0e-5
+    kheti[10] = 1.05e-4; kheti[11] = 1.1e-4
     Dict{String,Any}(
         "T" => 288.0, "NUMDEN" => 2.5e19, "SUNCOS" => 0.5, "RELHUM" => 55.0,
         "stratBox" => false, "natSurface" => false,
@@ -487,9 +493,10 @@ function _base_state()
         "aClArea" => 3.0e-8, "aClRadi" => 1.2e-5, "aClVol" => 2.0e-11,
         "AWATER_FINE" => 2.0e-4, "AWATER_COARSE" => 2.0e-4,
         "gamma_HO2" => 0.2, "KHETI_SLA" => kheti,
-        "Cl_conc_SSA" => 5.5, "Cl_conc_SSC" => 5.5,
-        "Br_conc_SSA" => 0.1, "Br_conc_SSC" => 0.1, "Br_conc_Cld" => 1.0e-3,
-        "frac_Br_CldA" => 0.2, "frac_Br_CldC" => 0.2, "frac_Br_CldG" => 0.6,
+        "Cl_conc_SSA" => 5.5, "Cl_conc_SSC" => 5.5, "Cl_conc_Cld" => 2.0e-3,
+        "Br_conc_SSA" => 0.02, "Br_conc_SSC" => 0.01, "Br_conc_Cld" => 8.0e-4,
+        "frac_Br_CldA" => 0.45, "frac_Br_CldC" => 0.30, "frac_Br_CldG" => 0.25,
+        "frac_Cl_CldA" => 0.35, "frac_Cl_CldC" => 0.25, "frac_Cl_CldG" => 0.40,
         "f_Acid_SSA" => 0.3, "f_Acid_SSC" => 0.4,
         "SSA_is_Acid" => true, "SSC_is_Acid" => false,
         "f_Alk_SSA" => 0.25, "f_Alk_SSC" => 0.35,
@@ -497,14 +504,26 @@ function _base_state()
         "OMOC_POA" => 1.4, "OMOC_OPOA" => 2.2,
         "H_PLUS" => 1.0e-3, "NO3_molal" => 1.0, "SO4_molal" => 1.0,
         "HSO4_molal" => 1.0,
+        # —— P2 halide chemistry state (mirrors tests/test_het_halide_params) ————
+        "phCloud" => 1.0e-4, "phSSA1" => 2.0e-4, "phSSA2" => 3.0e-4,
+        "H_conc_lCl" => 5.0e-5, "H_conc_SSA" => 2.0e-4, "H_conc_SSC" => 1.0e-3,
+        "HSO3_aq" => 3.0e-6, "SO3_aq" => 5.0e-8, "TSO3_aq" => 1.0e-5,
+        "HSO3m" => 0.7, "SO3mm" => 0.2,
+        "Br_over_Cl_Cld" => 2.0e-3, "Br_over_Cl_SSA" => 4.0e-4,
+        "Br_over_Cl_SSC" => 2.0e-3,
+        "frac_SALACL" => 0.6, "frac_HSO3_aq" => 0.8, "frac_SO3_aq" => 0.3,
+        "HCl_theta" => 0.9, "HBr_theta" => 0.05, "HNO3_theta" => 0.4,
         "C" => Dict{String,Float64}(
-            "H2O" => 5.0e16, "HCl" => 2.0e9, "HBr" => 2.0e9,
+            "H2O" => 5.0e16, "HCl" => 2.0e9, "HBr" => 1.5e9,
             "SALACL" => 4.0e8,
             "SALCCL" => 3.0e8, "BrSALA" => 1.0e6, "BrSALC" => 2.0e6,
-            "OH" => 1.0e6, "N2O5" => 1.0e9, "IONO2" => 1.0e7,
+            "OH" => 1.0e6, "N2O5" => 1.0e9, "IONO2" => 9.0e7,
             "O3" => 1.0e12, "NIT" => 1.0e10, "NITs" => 5.0e9,
-            "SO2" => 1.0e10, "HNO3" => 5.0e9,          # K_MT gases
-            "SALAAL" => 4.0e8, "SALCAL" => 1.0e9),     # K_MT educts (MBL)
+            "SO2" => 8.0e9, "HNO3" => 5.0e9,          # K_MT gases
+            "SALAAL" => 4.0e8, "SALCAL" => 1.0e9,     # K_MT educts (MBL)
+            "BrNO3" => 3.0e8, "ClNO3" => 4.0e8, "ClNO2" => 5.0e8,  # halide gases
+            "HOCl" => 2.0e8, "HOBr" => 6.0e8,
+            "IONO" => 7.0e7, "HOI" => 4.0e7),
     )
 end
 
@@ -539,10 +558,23 @@ function to_scenario(st)
         AWATER_FINE=st["AWATER_FINE"], AWATER_COARSE=st["AWATER_COARSE"],
         KHETI_SLA=st["KHETI_SLA"], gamma_HO2=st["gamma_HO2"],
         Cl_conc_SSA=st["Cl_conc_SSA"], Cl_conc_SSC=st["Cl_conc_SSC"],
+        Cl_conc_Cld=st["Cl_conc_Cld"],
         Br_conc_SSA=st["Br_conc_SSA"], Br_conc_SSC=st["Br_conc_SSC"],
         Br_conc_Cld=st["Br_conc_Cld"],
         frac_Br_CldA=st["frac_Br_CldA"], frac_Br_CldC=st["frac_Br_CldC"],
         frac_Br_CldG=st["frac_Br_CldG"],
+        frac_Cl_CldA=st["frac_Cl_CldA"], frac_Cl_CldC=st["frac_Cl_CldC"],
+        frac_Cl_CldG=st["frac_Cl_CldG"], frac_SALACL=st["frac_SALACL"],
+        phCloud=st["phCloud"], phSSA1=st["phSSA1"], phSSA2=st["phSSA2"],
+        H_conc_lCl=st["H_conc_lCl"], H_conc_SSA=st["H_conc_SSA"],
+        H_conc_SSC=st["H_conc_SSC"],
+        HSO3_aq=st["HSO3_aq"], SO3_aq=st["SO3_aq"], TSO3_aq=st["TSO3_aq"],
+        HSO3m=st["HSO3m"], SO3mm=st["SO3mm"],
+        Br_over_Cl_Cld=st["Br_over_Cl_Cld"], Br_over_Cl_SSA=st["Br_over_Cl_SSA"],
+        Br_over_Cl_SSC=st["Br_over_Cl_SSC"],
+        frac_HSO3_aq=st["frac_HSO3_aq"], frac_SO3_aq=st["frac_SO3_aq"],
+        HCl_theta=st["HCl_theta"], HBr_theta=st["HBr_theta"],
+        HNO3_theta=st["HNO3_theta"],
         f_Acid_SSA=st["f_Acid_SSA"], f_Acid_SSC=st["f_Acid_SSC"],
         SSA_is_Acid=st["SSA_is_Acid"], SSC_is_Acid=st["SSC_is_Acid"],
         f_Alk_SSA=st["f_Alk_SSA"], f_Alk_SSC=st["f_Alk_SSC"],
@@ -1105,15 +1137,855 @@ end
             " states, worst rel err ", worst)
 end
 
-@testset "K_MT: full freeze loads (68 het rows, census)" begin
-    # the COMPLETE freeze (gas gc-* + photo + uptake + K_MT rows) parses
-    # under the merged handler table the driver uses
-    mech = load_mechanism(joinpath(@__DIR__, "mechanisms",
-                                   "geoschem_fullchem_het.yaml");
-                          rate_type_handlers = merge(geos_rate_handlers(),
-                                                     geos_het_handlers()))
+# ═════════════════════════════════════════════════════════════════════════════
+# P2 (2026-10-31) — gc-het-halide-uptake: the 33 functions / 41 rows of the
+# full freeze (julia/mechanisms/geoschem_fullchem_het.yaml), loaded through
+# the merged handler table.  References transcribed INDEPENDENTLY from
+# fullchem_RateLawFuncs.F90 :803-2542, mirroring tests/test_het_halide_params.py
+# (same 8 Schwartz-γ template kernels, same 7 sampled states).
+#
+# Return semantics differ from the Python evaluator BY DESIGN on the 26
+# stripped rows: geos_het_k returns the option-B effective FIRST-order rate
+# (kII·[educt], s⁻¹) for prescribed-educt rows, so their references append the
+# SAME `* st["C"][educt]` fold the uptake references use; the 15 state rows
+# (state-second-order — H2O/HCl/HBr/SO2 educts stay in the equation) return
+# the bare second-order kII with the tail (HOCl SO2 rows) multiplied after
+# kIIR1Ltd.  The 4 Ibrkdn functions cover all 12 real call sites
+# (fullchem.eqn :1757-1768: γ per species IONO 0.02 / IONO2 0.01 / HOI 0.01,
+# ratio per function 0.15/0.15/0.85/0.85).
+# ═════════════════════════════════════════════════════════════════════════════
+
+const HAL_MW = Dict("BrNO3" => 141.91, "ClNO3" => 97.45, "ClNO2" => 81.45,
+                    "HOCl" => 52.45, "HOBr" => 96.91, "IONO" => 172.91,
+                    "IONO2" => 188.91, "HOI" => 143.89)
+
+const HAL_RSTARG = 8.31446          # J/(mol·K)
+const HAL_R_LBAR = HAL_RSTARG / 100.0     # L·bar/(mol·K) — pairs with H_X [M/bar]
+const HAL_CON_ATM_BAR = 1.0 / 1.01325
+const HAL_INV_T298 = 1.0 / 298.15
+cavg_f(mw, T) = sqrt(8.0 * HAL_RSTARG * T / (pi * (mw * 1.0e-3))) * 100.0
+# Br2_Yield (:1490) — Y clamped to [0, 0.9], 0 at ratio <= 0
+br2_yield_f(r) = r > 0.0 ? clamp(0.41 * log10(r) + 2.25, 0.0, 0.9) : 0.0
+
+# —— the 8 gamma templates (verbatim; shared by every reference) ————————————
+
+# Gam_ClNO2 (:868) -> (γ, branchCl, branchBr); ph >= 2 zeroes the Cl- path
+gam_clno2_f(radius, ph, c_cl, c_br, T) = begin
+    cavg = cavg_f(HAL_MW["ClNO2"], T)
+    h_x = 4.5e-2 * HAL_CON_ATM_BAR            # Henry [M/bar]
+    k_cl = ph >= 2.0 ? 0.0 : 1.0e7 * c_cl
+    k_br = (1.01e-1 / (h_x * h_x * 1.0e-5)) * c_br
+    k_tot = k_cl + k_br
+    (gamma, br_cl, br_br) = (0.0, 0.0, 0.0)
+    if k_tot > 0.0
+        l_r = sqrt(1.0e-5 / k_tot)
+        gb = 4.0 * HAL_R_LBAR * T * h_x * l_r * k_tot / cavg
+        gb *= reactodiff_f(radius, l_r)
+        gamma = 1.0 / (1.0 / 0.01 + 1.0 / gb)
+        br_cl = k_cl / k_tot
+        br_br = k_br / k_tot
+    end
+    (gamma, br_cl, br_br)
+end
+
+# Gam_ClNO3_Aer (:1095) -> (γ, branchBr) — no ReactoDiff_Corr
+gam_clno3_aer_f(c_br, T) = begin
+    cavg = cavg_f(HAL_MW["ClNO3"], T)
+    k_br = 1.0e12 * c_br
+    k_tot = 1.2e5^2 + k_br                    # always > 0
+    gb = 4.0 * HAL_R_LBAR * T * sqrt(k_tot * 5.0e-6) / cavg
+    (1.0 / (1.0 / 0.108 + 1.0 / gb), k_br / k_tot)
+end
+
+# Gam_ClNO3_Ice (:1135) -> (γ, brHCl, brHBr, brH2O) — no guard
+gam_clno3_ice_f(hcl, hbr, hno3, T) = begin
+    cavg = cavg_f(HAL_MW["ClNO3"], T)
+    g1 = 0.24 * hcl
+    g2 = 0.56 * hbr
+    h2os = 1.0e15 - 3.0 * 2.7e14 * hno3
+    kks = 4.0 * 5.2e-17 * exp(2032.0 / T)
+    twenty = 1.0 / 0.5                        # = 2.0 ("= 20" in an F90 comment)
+    g3 = 1.0 / (twenty + cavg / (kks * h2os))
+    gamma = g1 + g2 + g3
+    (gamma, g1 / gamma, g2 / gamma, g3 / gamma)
+end
+
+# Gam_HOBr_Aer (:1505) -> γ
+gam_hobr_aer_f(radius, c_hp, c_cl, c_br, T) = begin
+    h_x = (1.3e3 * HAL_CON_ATM_BAR) * exp(4000.0 * (1.0 / T - HAL_INV_T298))
+    cavg = cavg_f(HAL_MW["HOBr"], T)
+    hp1 = clamp(c_hp, 1.0e-9, 1.0e-6)
+    hp2 = clamp(c_hp, 1.0e-6, 1.0e-2)
+    k_cl = 2.3e10 * c_cl * hp1
+    k_br = 1.6e10 * c_br * hp2
+    k_tot = k_cl + k_br
+    gamma = 0.0
+    if k_tot > 0.0
+        l_r = sqrt(1.4e-5 / k_tot)
+        gb = 4.0 * HAL_R_LBAR * T * h_x * l_r * k_tot / cavg
+        gb *= reactodiff_f(radius, l_r)
+        gamma = 1.0 / (1.0 / 0.6 + 1.0 / gb)
+    end
+    gamma
+end
+
+# Gam_HOBr_Cld (:1553) -> (γ, k_Cl, k_Br, k_HSO3, k_SO3, k_tot)
+gam_hobr_cld_f(cl_cld, br_cld, hso3, so3, hp_lcl, r_liq, T) = begin
+    h_x = (1.3e3 * HAL_CON_ATM_BAR) * exp(4000.0 * (1.0 / T - HAL_INV_T298))
+    cavg = cavg_f(HAL_MW["HOBr"], T)
+    hp1 = clamp(hp_lcl, 1.0e-9, 1.0e-6)
+    hp2 = clamp(hp_lcl, 1.0e-6, 1.0e-2)
+    k_cl = 2.3e10 * cl_cld * hp1
+    k_br = 1.6e10 * br_cld * hp2
+    k_hso3 = 2.6e7 * hso3
+    k_so3 = 5.0e9 * so3
+    k_tot = k_cl + k_br + k_hso3 + k_so3
+    gamma = 0.0
+    if k_tot > 0.0
+        l_r = sqrt(1.4e-5 / k_tot)
+        gb = 4.0 * HAL_R_LBAR * T * h_x * l_r * k_tot / cavg
+        gb *= reactodiff_f(r_liq, l_r)
+        gamma = 1.0 / (1.0 / 0.6 + 1.0 / gb)
+    end
+    (gamma, k_cl, k_br, k_hso3, k_so3, k_tot)
+end
+
+# Gam_HOBr_Ice (:1607) -> (γ, brHCl, brHBr)
+gam_hobr_ice_f(hcl, hbr, T) = begin
+    g_hcl = 0.25 * hcl
+    g_hbr = 4.8e-4 * exp(1240.0 / T) * hbr
+    gamma = g_hcl + g_hbr
+    gamma > 0.0 ? (gamma, g_hcl / gamma, g_hbr / gamma) : (0.0, 0.0, 0.0)
+end
+
+# Gam_HOCl_Cld (:2072) -> (γ, brCl, brSO3) — branches live in the k_tot > 0
+# guard (Fortran initializes them 0, NOT 0/0)
+gam_hocl_cld_f(hp_lcl, cl_cld, tso3, r_liq, T) = begin
+    k_cl = 1.5e4 * hp_lcl * cl_cld
+    k_so3 = 2.8e5 * tso3
+    k_tot = k_cl + k_so3
+    (gamma, br_cl, br_so3) = (0.0, 0.0, 0.0)
+    if k_tot > 0.0
+        cavg = cavg_f(HAL_MW["HOCl"], T)
+        h_x = (6.5e2 * HAL_CON_ATM_BAR) * exp(5900.0 * (1.0 / T - HAL_INV_T298))
+        l_r = sqrt(2.0e-5 / k_tot)
+        gb = 4.0 * HAL_R_LBAR * T * h_x * l_r * k_tot / cavg
+        gb *= reactodiff_f(r_liq, l_r)
+        gamma = 1.0 / (1.0 / 0.8 + 1.0 / gb)
+        br_cl = k_cl / k_tot
+        br_so3 = k_so3 / k_tot
+    end
+    (gamma, br_cl, br_so3)
+end
+
+# Gam_HOCl_Aer (:2119) -> γ — 0 if C_Cl <= 0
+gam_hocl_aer_f(radius, c_hp, c_cl, T) = begin
+    c_cl > 0.0 || return 0.0
+    cavg = cavg_f(HAL_MW["HOCl"], T)
+    h_x = (6.5e2 * HAL_CON_ATM_BAR) * exp(5900.0 * (1.0 / T - HAL_INV_T298))
+    k_ter = 1.5e4
+    l_r = sqrt(2.0e-5 / (k_ter * c_hp * c_cl))
+    gb = 4.0 * HAL_R_LBAR * T * h_x * l_r * k_ter * c_hp * c_cl / cavg
+    gb *= reactodiff_f(radius, l_r)
+    1.0 / (1.0 / 0.8 + 1.0 / gb)
+end
+
+# —— the repeated call patterns ——————————————————————————————————————————————
+
+_clno2_cld_f(st, frac) = begin
+    g, _, br_br = gam_clno2_f(st["rLiq"], st["phCloud"], st["Cl_conc_Cld"],
+                              st["Br_conc_Cld"], st["T"])
+    (g, br_br * frac)
+end
+
+_clno3_ice_f(st) = gam_clno3_ice_f(st["HCl_theta"], st["HBr_theta"],
+                                   st["HNO3_theta"], st["T"])
+
+_hobr_cld_f(st) = gam_hobr_cld_f(st["Cl_conc_Cld"], st["Br_conc_Cld"],
+                                 st["HSO3_aq"], st["SO3_aq"],
+                                 st["H_conc_lCl"], st["rLiq"], st["T"])
+
+# the trop-cloud Br2 switch: branch = branch_0 · (Y if ratio <= 5e-4 else hi),
+# form=true -> yield, form=false -> 1-minus-yield
+_hobr_cld_branch_f(st, hi, form) = begin
+    g, k_cl, k_br, _, _, k_tot = _hobr_cld_f(st)
+    branch_0 = safe_div_f(k_cl + k_br, k_tot, 0.0)
+    if st["Br_over_Cl_Cld"] <= 5.0e-4
+        y = br2_yield_f(st["Br_over_Cl_Cld"])
+        (g, branch_0 * (form ? y : 1.0 - y))
+    else
+        (g, branch_0 * hi)
+    end
+end
+
+# the clear-sky Br2 switch (no branch_0 factor)
+_hobr_aer_branch_f(st, ratio_field, hi, form) = begin
+    r = st[ratio_field]
+    r <= 5.0e-4 ? (form ? br2_yield_f(r) : 1.0 - br2_yield_f(r)) : hi
+end
+
+_hocl_cld_f(st) = gam_hocl_cld_f(st["H_conc_lCl"], st["Cl_conc_Cld"],
+                                 st["TSO3_aq"], st["rLiq"], st["T"])
+
+# —— Fortran reference bodies (per function) ————————————————————————————————
+
+ref_brno3_h2o(st) = begin                       # :803 — STATE row (H2O)
+    sr = sqrt(HAL_MW["BrNO3"])
+    gam_liq = 0.0021 * st["T"] - 0.561          # Deiber 2004 — NO MAX guard
+    gam_ice = 5.3e-4 * exp(1100.0 / st["T"])
+    k  = ars_l1k_f(st["ClearFr"] * st["xArea"]["SUL"], st["xRadi"]["SUL"],
+                   gam_liq, sr, st)
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["SSA"], st["xRadi"]["SSA"],
+                   gam_liq, sr, st)
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+                   gam_liq, sr, st)
+    k += st["xArea"]["SLA"] * st["KHETI_SLA"][6]
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                   st["natSurface"] ? 0.001 : 0.3, sr, st)
+    k += cloud_het_f(st, sr, gam_liq, gam_ice, 1.0, 1.0)
+    kiir1_ltd_f(st["C"]["BrNO3"], st["C"]["H2O"], k)         # bare kII
+end
+
+ref_brno3_hcl(st) = begin                       # :836 — STATE row (HCl)
+    sr = sqrt(HAL_MW["BrNO3"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 0.9, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][7]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], 0.3, sr, st)
+    end
+    kiir1_ltd_f(st["C"]["BrNO3"], st["C"]["HCl"], k)         # bare kII
+end
+
+ref_clno2_brsala(st) = begin                    # :916 — STRIPPED (BrSALA)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br = _clno2_cld_f(st, st["frac_Br_CldA"])
+        k += cloud_het_f(st, sr, g, 0.0, br, 0.0)
+    end
+    g, _, br_br = gam_clno2_f(st["aClRadi"], st["phSSA1"],
+                              st["Cl_conc_SSA"], st["Br_conc_SSA"], st["T"])
+    k += ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"], g, sr, st) *
+        br_br
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["BrSALA"], k) * st["C"]["BrSALA"]
+end
+
+ref_clno2_brsalc(st) = begin                    # :949 — STRIPPED (BrSALC)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br = _clno2_cld_f(st, st["frac_Br_CldC"])
+        k += cloud_het_f(st, sr, g, 0.0, br, 0.0)
+    end
+    g, _, br_br = gam_clno2_f(st["xRadi"]["SSC"], st["phSSA2"],
+                              st["Cl_conc_SSC"], st["Br_conc_SSC"], st["T"])
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+                   g, sr, st) * br_br
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["BrSALC"], k) * st["C"]["BrSALC"]
+end
+
+ref_clno2_hbr(st) = begin                       # :982 — STATE row (HBr)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br = _clno2_cld_f(st, st["frac_Br_CldG"])
+        k += cloud_het_f(st, sr, g, 0.0, br, 0.0)
+    end
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["HBr"], k)         # bare kII
+end
+
+ref_clno2_salacl(st) = begin                    # :1007 — STRIPPED (SALACL)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_cl, _ = gam_clno2_f(st["rLiq"], st["phCloud"],
+                                  st["Cl_conc_Cld"], st["Br_conc_Cld"],
+                                  st["T"])
+        k += cloud_het_f(st, sr, g, 0.0, br_cl * st["frac_Cl_CldA"], 0.0)
+    end
+    g, br_cl, _ = gam_clno2_f(st["aClRadi"], st["phSSA1"],
+                              st["Cl_conc_SSA"], st["Br_conc_SSA"], st["T"])
+    k += ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"], g, sr, st) *
+        br_cl
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
+end
+
+ref_clno2_salccl(st) = begin                    # :1040 — STRIPPED (SALCCL)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_cl, _ = gam_clno2_f(st["rLiq"], st["phCloud"],
+                                  st["Cl_conc_Cld"], st["Br_conc_Cld"],
+                                  st["T"])
+        k += cloud_het_f(st, sr, g, 0.0, br_cl * st["frac_Cl_CldC"], 0.0)
+    end
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
+end
+
+ref_clno2_hcl(st) = begin                       # :1066 — STATE row (HCl)
+    sr = sqrt(HAL_MW["ClNO2"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_cl, _ = gam_clno2_f(st["rLiq"], st["phCloud"],
+                                  st["Cl_conc_Cld"], st["Br_conc_Cld"],
+                                  st["T"])
+        k += cloud_het_f(st, sr, g, 0.0, br_cl * st["frac_Cl_CldG"], 0.0)
+    end
+    kiir1_ltd_f(st["C"]["ClNO2"], st["C"]["HCl"], k)         # bare kII
+end
+
+ref_clno3_h2o(st) = begin                       # :1172 — STATE row (H2O)
+    sr = sqrt(HAL_MW["ClNO3"])
+    g, br_br = gam_clno3_aer_f(st["Br_conc_SSA"], st["T"])
+    branch = (1.0 - br_br) * (1.0 - st["frac_SALACL"])
+    k = ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"], g, sr, st) *
+        branch
+    k += st["xArea"]["SLA"] * st["KHETI_SLA"][3]
+    k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                   st["natSurface"] ? 0.004 : 0.3, sr, st)
+    if !st["stratBox"]
+        g, br_br = gam_clno3_aer_f(st["Br_conc_Cld"], st["T"])
+        g_ice, _, _, br_h2o = _clno3_ice_f(st)
+        k += cloud_het_f(st, sr, g, g_ice, 1.0 - br_br, br_h2o)
+    end
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["H2O"], k)         # bare kII
+end
+
+ref_clno3_hcl(st) = begin                       # :1217 — STATE row (HCl)
+    sr = sqrt(HAL_MW["ClNO3"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 1.0e-5, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][4]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                       st["natSurface"] ? 0.2 : 0.3, sr, st)
+    else
+        # NOTE: no ClNO3 + HCl in tropospheric LIQUID cloud (gamLiq 0)
+        g_ice, br_hcl, _, _ = _clno3_ice_f(st)
+        k += cloud_het_f(st, sr, 0.0, g_ice, 0.0, br_hcl)
+    end
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["HCl"], k)         # bare kII
+end
+
+ref_clno3_hbr(st) = begin                       # :1256 — STATE row (HBr)
+    sr = sqrt(HAL_MW["ClNO3"])
+    k = 0.0
+    if st["stratBox"]
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][5]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], 0.3, sr, st)
+    else
+        g, br_br = gam_clno3_aer_f(st["Br_conc_Cld"], st["T"])
+        g_ice, _, br_hbr, _ = _clno3_ice_f(st)
+        k = cloud_het_f(st, sr, g, g_ice, br_br * st["frac_Br_CldG"], br_hbr)
+    end
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["HBr"], k)         # bare kII
+end
+
+ref_clno3_brsala(st) = begin                    # :1298 — STRIPPED (BrSALA)
+    sr = sqrt(HAL_MW["ClNO3"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_br = gam_clno3_aer_f(st["Br_conc_Cld"], st["T"])
+        k += cloud_het_f(st, sr, g, 0.0, br_br * st["frac_Br_CldA"], 0.0)
+    end
+    g, br_br = gam_clno3_aer_f(st["Br_conc_SSA"], st["T"])
+    k += ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"], g, sr, st) *
+        br_br
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["BrSALA"], k) * st["C"]["BrSALA"]
+end
+
+ref_clno3_brsalc(st) = begin                    # :1334 — STRIPPED (BrSALC)
+    sr = sqrt(HAL_MW["ClNO3"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_br = gam_clno3_aer_f(st["Br_conc_Cld"], st["T"])
+        k += cloud_het_f(st, sr, g, 0.0, br_br * st["frac_Br_CldC"], 0.0)
+    end
+    g, br_br = gam_clno3_aer_f(st["Br_conc_SSC"], st["T"])
+    k += ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+                   g, sr, st) * br_br
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["BrSALC"], k) * st["C"]["BrSALC"]
+end
+
+ref_clno3_salacl(st) = begin                    # :1370 — STRIPPED (SALACL)
+    st["stratBox"] && return 0.0
+    sr = sqrt(HAL_MW["ClNO3"])
+    g, br_br = gam_clno3_aer_f(st["Br_conc_SSA"], st["T"])
+    branch = (1.0 - br_br) * st["frac_SALACL"]
+    k = ars_l1k_f(st["ClearFr"] * st["aClArea"], st["aClRadi"], g, sr, st) *
+        branch
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
+end
+
+ref_clno3_salccl(st) = begin                    # :1395 — STRIPPED (SALCCL)
+    st["stratBox"] && return 0.0
+    sr = sqrt(HAL_MW["ClNO3"])
+    g, br_br = gam_clno3_aer_f(st["Br_conc_SSC"], st["T"])
+    branch = 1.0 - br_br           # NO frac factor on the coarse bin
+    # Fortran :1408 area = ClearFr * xArea(SSC) — ClearFr IS applied (only
+    # the frac_SALACL branch factor is absent vs the SALACL analog)
+    k = ars_l1k_f(st["ClearFr"] * st["xArea"]["SSC"], st["xRadi"]["SSC"],
+                  g, sr, st) * branch
+    kiir1_ltd_f(st["C"]["ClNO3"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
+end
+
+ref_hobr_hbr(st) = begin                        # :1633 — STATE row (HBr)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 0.25, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][11]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                       st["natSurface"] ? 0.001 : 0.3, sr, st)
+    else
+        g_liq, branch = _hobr_cld_branch_f(st, 0.9, true)
+        g_ice, _, br_hbr = gam_hobr_ice_f(st["HCl_theta"], st["HBr_theta"],
+                                          st["T"])
+        k += cloud_het_f(st, sr, g_liq, g_ice,
+                         branch * st["frac_Br_CldG"], br_hbr)
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["HBr"], k)          # bare kII
+end
+
+ref_hobr_hcl(st) = begin                        # :1696 — STATE row (HCl)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 0.2, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][10]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                       st["natSurface"] ? 0.1 : 0.3, sr, st)
+    else
+        g_liq, branch = _hobr_cld_branch_f(st, 0.1, false)
+        g_ice, br_hcl, _ = gam_hobr_ice_f(st["HCl_theta"], st["HBr_theta"],
+                                          st["T"])
+        k += cloud_het_f(st, sr, g_liq, g_ice,
+                         branch * st["frac_Cl_CldG"], br_hcl)
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["HCl"], k)          # bare kII
+end
+
+ref_hobr_brsala(st) = begin                     # :1759 — STRIPPED (BrSALA)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if !st["stratBox"]
+        g_liq, branch = _hobr_cld_branch_f(st, 0.9, true)
+        k += cloud_het_f(st, sr, g_liq, 0.0,
+                         branch * st["frac_Br_CldA"], 0.0)
+    end
+    if st["SSA_is_Acid"]
+        g_aer = gam_hobr_aer_f(st["aClRadi"], st["H_conc_SSA"],
+                               st["Cl_conc_SSA"], st["Br_conc_SSA"], st["T"])
+        branch = _hobr_aer_branch_f(st, "Br_over_Cl_SSA", 0.9, true)
+        area = st["ClearFr"] * st["aClArea"] * st["f_Acid_SSA"]
+        k += ars_l1k_f(area, st["aClRadi"], g_aer, sr, st) * branch
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["BrSALA"], k) * st["C"]["BrSALA"]
+end
+
+ref_hobr_brsalc(st) = begin                     # :1819 — STRIPPED (BrSALC)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if !st["stratBox"]
+        g_liq, branch = _hobr_cld_branch_f(st, 0.9, true)
+        k += cloud_het_f(st, sr, g_liq, 0.0,
+                         branch * st["frac_Br_CldC"], 0.0)
+    end
+    if st["SSC_is_Acid"]
+        g_aer = gam_hobr_aer_f(st["xRadi"]["SSC"], st["H_conc_SSC"],
+                               st["Cl_conc_SSC"], st["Br_conc_SSC"], st["T"])
+        branch = _hobr_aer_branch_f(st, "Br_over_Cl_SSC", 0.9, true)
+        area = st["ClearFr"] * st["xArea"]["SSC"] * st["f_Acid_SSC"]
+        k += ars_l1k_f(area, st["xRadi"]["SSC"], g_aer, sr, st) * branch
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["BrSALC"], k) * st["C"]["BrSALC"]
+end
+
+ref_hobr_salacl(st) = begin                     # :1879 — STRIPPED (SALACL)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if !st["stratBox"]
+        g_liq, branch = _hobr_cld_branch_f(st, 0.1, false)
+        k += cloud_het_f(st, sr, g_liq, 0.0,
+                         branch * st["frac_Cl_CldA"], 0.0)
+    end
+    if st["SSA_is_Acid"]
+        g_aer = gam_hobr_aer_f(st["aClRadi"], st["H_conc_SSA"],
+                               st["Cl_conc_SSA"], st["Br_conc_SSA"], st["T"])
+        branch = _hobr_aer_branch_f(st, "Br_over_Cl_SSA", 0.1, false)
+        area = st["ClearFr"] * st["aClArea"] * st["f_Acid_SSA"]
+        k += ars_l1k_f(area, st["aClRadi"], g_aer, sr, st) * branch
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
+end
+
+ref_hobr_salccl(st) = begin                     # :1939 — STRIPPED (SALCCL)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if !st["stratBox"]
+        g_liq, branch = _hobr_cld_branch_f(st, 0.1, false)
+        k += cloud_het_f(st, sr, g_liq, 0.0,
+                         branch * st["frac_Cl_CldC"], 0.0)
+    end
+    if st["SSC_is_Acid"]
+        g_aer = gam_hobr_aer_f(st["xRadi"]["SSC"], st["H_conc_SSC"],
+                               st["Cl_conc_SSC"], st["Br_conc_SSC"], st["T"])
+        branch = _hobr_aer_branch_f(st, "Br_over_Cl_SSC", 0.1, false)
+        area = st["ClearFr"] * st["xArea"]["SSC"] * st["f_Acid_SSC"]
+        k += ars_l1k_f(area, st["xRadi"]["SSC"], g_aer, sr, st) * branch
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
+end
+
+function _hobr_so2(st, which)                   # :1999 / :2034 — STATE (SO2)
+    sr = sqrt(HAL_MW["HOBr"])
+    k = 0.0
+    if !st["stratBox"]
+        g, k_cl, k_br, k_hso3, k_so3, k_tot = _hobr_cld_f(st)
+        br = safe_div_f(which ? k_hso3 : k_so3, k_tot, 0.0)
+        k += cloud_het_f(st, sr, g, 0.0, br, 0.0)
+    end
+    kiir1_ltd_f(st["C"]["HOBr"], st["C"]["SO2"], k)   # bare kII, NO tail
+end
+
+ref_hobr_hso3m(st) = _hobr_so2(st, true)
+ref_hobr_so3mm(st) = _hobr_so2(st, false)
+
+ref_hocl_hcl(st) = begin                        # :2156 — STATE row (HCl)
+    sr = sqrt(HAL_MW["HOCl"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 0.8, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][8]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"],
+                       st["natSurface"] ? 0.1 : 0.2, sr, st)
+        return kiir1_ltd_f(st["C"]["HOCl"], st["C"]["HCl"], k)
+    end
+    g, br_cl, _ = _hocl_cld_f(st)
+    g_ice = 0.22 * st["HCl_theta"]
+    k += cloud_het_f(st, sr, g, g_ice, br_cl * st["frac_Cl_CldG"], 1.0)
+    kiir1_ltd_f(st["C"]["HOCl"], st["C"]["HCl"], k)          # bare kII
+end
+
+ref_hocl_hbr(st) = begin                        # :2204 — STATE row (HBr)
+    sr = sqrt(HAL_MW["HOCl"])
+    k = 0.0
+    if st["stratBox"]
+        k += ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], 0.8, sr, st)
+        k += st["xArea"]["SLA"] * st["KHETI_SLA"][9]
+        k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], 0.3, sr, st)
+    end
+    kiir1_ltd_f(st["C"]["HOCl"], st["C"]["HBr"], k)          # bare kII
+end
+
+ref_hocl_salacl(st) = begin                     # :2238 — STRIPPED (SALACL)
+    sr = sqrt(HAL_MW["HOCl"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_cl, _ = _hocl_cld_f(st)
+        k += cloud_het_f(st, sr, g, 0.0, br_cl * st["frac_Cl_CldA"], 0.0)
+    end
+    if st["SSA_is_Acid"]
+        g = gam_hocl_aer_f(st["aClRadi"], st["H_conc_SSA"],
+                           st["Cl_conc_SSA"], st["T"])
+        area = st["ClearFr"] * st["aClArea"] * st["f_Acid_SSA"]
+        k += ars_l1k_f(area, st["aClRadi"], g, sr, st)
+    end
+    kiir1_ltd_f(st["C"]["HOCl"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
+end
+
+ref_hocl_salccl(st) = begin                     # :2273 — STRIPPED (SALCCL)
+    sr = sqrt(HAL_MW["HOCl"])
+    k = 0.0
+    if !st["stratBox"]
+        g, br_cl, _ = _hocl_cld_f(st)
+        k += cloud_het_f(st, sr, g, 0.0, br_cl * st["frac_Cl_CldC"], 0.0)
+    end
+    if st["SSC_is_Acid"]
+        g = gam_hocl_aer_f(st["xRadi"]["SSC"], st["H_conc_SSC"],
+                           st["Cl_conc_SSC"], st["T"])
+        area = st["ClearFr"] * st["xArea"]["SSC"] * st["f_Acid_SSC"]
+        k += ars_l1k_f(area, st["xRadi"]["SSC"], g, sr, st)
+    end
+    kiir1_ltd_f(st["C"]["HOCl"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
+end
+
+function _hocl_so2(st, frac_field, tail_field)  # :2308 / :2337 — STATE (SO2)
+    sr = sqrt(HAL_MW["HOCl"])
+    k = 0.0
+    if !st["stratBox"]
+        g, _, br_so3 = _hocl_cld_f(st)
+        k += cloud_het_f(st, sr, g, 0.0, br_so3 * st[frac_field], 0.0)
+    end
+    # the tail multiplies AFTER the kIIR1Ltd fold
+    kiir1_ltd_f(st["C"]["HOCl"], st["C"]["SO2"], k) * st[tail_field]
+end
+
+ref_hocl_hso3m(st) = _hocl_so2(st, "frac_HSO3_aq", "HSO3m")
+ref_hocl_so3mm(st) = _hocl_so2(st, "frac_SO3_aq", "SO3mm")
+
+# Ibrkdn (:2460-2542) — γ/conc per call site, ratio+surface per function.
+# Prescribed row: geos_het_k returns the option-B fold, so the reference
+# appends the SAME ·cE.
+function ref_ibrkdn(sp, gamma, surface, acid_flag, acid_frac, ratio, educt, st)
+    st["stratBox"] && return 0.0
+    k = 0.0
+    if st[acid_flag]
+        area = st[acid_frac] * st["xArea"][surface]
+        k = ratio * ars_l1k_f(area, st["xRadi"][surface], gamma,
+                              sqrt(HAL_MW[sp]), st)
+        k = kiir1_ltd_f(st["C"][sp], st["C"][educt], k)
+    end
+    k * st["C"][educt]
+end
+
+# —— sampled states (mirrors tests/test_het_halide_params.py) ————————————————
+
+const HALIDE_ST = Dict(
+    # SSA acid gate on, SSC off; Cld/SSC Br-ratio high (hi branch), SSA low
+    "trop_day" => _base_state(),
+    # all Br-ratios below the 5e-4 switch (Y branch on every cloud row)
+    "trop_lowbr" => merge(_base_state(),
+        Dict("Br_over_Cl_Cld" => 2.0e-5, "Br_over_Cl_SSA" => 2.0e-5,
+             "Br_over_Cl_SSC" => 2.0e-5)),
+    # ratio exactly at the switch (<= branch) and Y = 0 at ratio = 0
+    "trop_brzero" => merge(_base_state(),
+        Dict("Br_over_Cl_Cld" => 5.0e-4, "Br_over_Cl_SSA" => 0.0,
+             "Br_over_Cl_SSC" => 5.0e-4)),
+    # pH >= 2 zeroes the Cl- path of Gam_ClNO2 in cloud; acidic lCl
+    "trop_highph" => merge(_base_state(),
+        Dict("phCloud" => 5.0, "H_conc_lCl" => 1.0e-3)),
+    # the coarse bin acidified — activates every SSC_is_Acid term
+    "trop_ssc_acid" => merge(_base_state(), Dict("SSC_is_Acid" => true)),
+    # k_tot = 0 templates: Gam_HOBr_Cld / Gam_HOCl_Cld / Gam_ClNO2 in cloud
+    "trop_ktot0" => merge(_base_state(),
+        Dict("Cl_conc_Cld" => 0.0, "Br_conc_Cld" => 0.0, "HSO3_aq" => 0.0,
+             "SO3_aq" => 0.0, "TSO3_aq" => 0.0, "H_conc_lCl" => 1.0e-8)),
+    "strat_nat" => STATES["strat_nat"],
+)
+
+# —— the full freeze: all 41 halide rows, keyed (function, mw-species) ———————
+
+const IBRKDN_SITE = Dict("IONO" => 0.02, "IONO2" => 0.01, "HOI" => 0.01)
+
+const HALIDE_REFS = Dict{String,Any}(
+    "BrNO3uptkByH2O"    => (sp, st) -> ref_brno3_h2o(st),
+    "BrNO3uptkByHCl"    => (sp, st) -> ref_brno3_hcl(st),
+    "ClNO2uptkByBrSALA" => (sp, st) -> ref_clno2_brsala(st),
+    "ClNO2uptkByBrSALC" => (sp, st) -> ref_clno2_brsalc(st),
+    "ClNO2uptkByHBr"    => (sp, st) -> ref_clno2_hbr(st),
+    "ClNO2uptkBySALACL" => (sp, st) -> ref_clno2_salacl(st),
+    "ClNO2uptkBySALCCL" => (sp, st) -> ref_clno2_salccl(st),
+    "ClNO2uptkByHCl"    => (sp, st) -> ref_clno2_hcl(st),
+    "ClNO3uptkByH2O"    => (sp, st) -> ref_clno3_h2o(st),
+    "ClNO3uptkByHCl"    => (sp, st) -> ref_clno3_hcl(st),
+    "ClNO3uptkByHBr"    => (sp, st) -> ref_clno3_hbr(st),
+    "ClNO3uptkByBrSALA" => (sp, st) -> ref_clno3_brsala(st),
+    "ClNO3uptkByBrSALC" => (sp, st) -> ref_clno3_brsalc(st),
+    "ClNO3uptkBySALACL" => (sp, st) -> ref_clno3_salacl(st),
+    "ClNO3uptkBySALCCL" => (sp, st) -> ref_clno3_salccl(st),
+    "HOBrUptkByHBr"     => (sp, st) -> ref_hobr_hbr(st),
+    "HOBrUptkByHCl"     => (sp, st) -> ref_hobr_hcl(st),
+    "HOBrUptkByBrSALA"  => (sp, st) -> ref_hobr_brsala(st),
+    "HOBrUptkByBrSALC"  => (sp, st) -> ref_hobr_brsalc(st),
+    "HOBrUptkBySALACL"  => (sp, st) -> ref_hobr_salacl(st),
+    "HOBrUptkBySALCCL"  => (sp, st) -> ref_hobr_salccl(st),
+    "HOBrUptkByHSO3m"   => (sp, st) -> ref_hobr_hso3m(st),
+    "HOBrUptkBySO3mm"   => (sp, st) -> ref_hobr_so3mm(st),
+    "HOClUptkByHCl"     => (sp, st) -> ref_hocl_hcl(st),
+    "HOClUptkByHBr"     => (sp, st) -> ref_hocl_hbr(st),
+    "HOClUptkBySALACL"  => (sp, st) -> ref_hocl_salacl(st),
+    "HOClUptkBySALCCL"  => (sp, st) -> ref_hocl_salccl(st),
+    "HOClUptkByHSO3m"   => (sp, st) -> ref_hocl_hso3m(st),
+    "HOClUptkBySO3mm"   => (sp, st) -> ref_hocl_so3mm(st),
+    "IbrkdnByAcidBrSALA" => (sp, st) -> ref_ibrkdn(sp, IBRKDN_SITE[sp],
+        "SSA", "SSA_is_Acid", "f_Acid_SSA", 0.15, "BrSALA", st),
+    "IbrkdnByAcidBrSALC" => (sp, st) -> ref_ibrkdn(sp, IBRKDN_SITE[sp],
+        "SSC", "SSC_is_Acid", "f_Acid_SSC", 0.15, "BrSALC", st),
+    "IbrkdnByAcidSALACl" => (sp, st) -> ref_ibrkdn(sp, IBRKDN_SITE[sp],
+        "SSA", "SSA_is_Acid", "f_Acid_SSA", 0.85, "SALACL", st),
+    "IbrkdnByAcidSALCCl" => (sp, st) -> ref_ibrkdn(sp, IBRKDN_SITE[sp],
+        "SSC", "SSC_is_Acid", "f_Acid_SSC", 0.85, "SALCCL", st),
+)
+
+println("loading full freeze (halide rows) ...")
+const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "mechanisms",
+                                            "geoschem_fullchem_het.yaml");
+                                   rate_type_handlers =
+                                       merge(geos_rate_handlers(),
+                                             geos_het_handlers()))
+const HALIDE_KINS = Dict{Tuple{String,String},GeosHetUptake}()
+for rx in HALIDE_MECH.reactions
+    kin = rx.kinetics
+    kin isa GeosHetUptake || continue
+    haskey(HALIDE_REFS, kin.function_name) || continue   # uptake rows skip
+    key = (kin.function_name, kin.mw_species)
+    HALIDE_KINS[key] = kin
+end
+@test length(HALIDE_KINS) == 41
+@test Set(first.(keys(HALIDE_KINS))) == Set(keys(HALIDE_REFS))
+
+@testset "halide recompute vs Fortran ($(length(HALIDE_KINS)) rows × $(length(HALIDE_ST)) states)" begin
+    for ((fname, sp), kin) in HALIDE_KINS
+        # the freeze row's mw must equal the Fortran MW transcription
+        @test kin.mw == HAL_MW[sp]
+        ref = HALIDE_REFS[fname]
+        for (sname, st) in HALIDE_ST
+            got = geos_het_k(kin, to_scenario(st), st["C"])
+            kcheck("halide/$fname/$sp/$sname", got, ref(sp, st))
+        end
+    end
+end
+
+@testset "halide row classes: 15 state (order 2) / 26 prescribed (order 1)" begin
+    n_state = count(k -> k.state_second_order !== nothing,
+                    values(HALIDE_KINS))
+    n_pres = count(k -> k.second_order !== nothing, values(HALIDE_KINS))
+    @test (n_state, n_pres) == (15, 26)
+    @test count(k -> k.tail !== :none, values(HALIDE_KINS)) == 2  # HOCl SO2
+    # educt census (halide rows only): H2O×2 HCl×5 HBr×4 SO2×4 state;
+    # BrSALA×6 BrSALC×6 SALACL×7 SALCCL×7 prescribed
+    ed = Dict{String,Int}()
+    for k in values(HALIDE_KINS)
+        e = k.state_second_order !== nothing ? k.state_second_order :
+            k.second_order
+        ed[e] = get(ed, e, 0) + 1
+    end
+    @test ed == Dict("H2O" => 2, "HCl" => 5, "HBr" => 4, "SO2" => 4,
+                     "BrSALA" => 6, "BrSALC" => 6, "SALACL" => 7,
+                     "SALCCL" => 7)
+end
+
+@testset "halide branch edges: Br2_Yield switch + template guards" begin
+    # the yield curve: 0.41·log10(r)+2.25 clamped to [0, 0.9], 0 at r <= 0
+    @test br2_yield_f(1.0) == 0.9                     # 1.84 clamps to 0.9
+    @test br2_yield_f(1.0e-6) ≈ max(min(0.41 * (-6.0) + 2.25, 0.9), 0.0)  # -0.21 → 0
+    @test br2_yield_f(0.0) == 0.0
+    @test br2_yield_f(-1.0) == 0.0
+    # ratio 5e-4 lands ON the yield branch (<=): Y = 0.8674… inside (0, 0.9)
+    y = 0.41 * log10(5.0e-4) + 2.25
+    @test 0.0 < y < 0.9
+    # the low-Br state actually exercises the yield branch (≠ the day state)
+    kin = HALIDE_KINS[("HOBrUptkByHBr", "HOBr")]
+    @test geos_het_k(kin, to_scenario(HALIDE_ST["trop_lowbr"]),
+                     HALIDE_ST["trop_lowbr"]["C"]) !=
+          geos_het_k(kin, to_scenario(HALIDE_ST["trop_day"]),
+                     HALIDE_ST["trop_day"]["C"])
+    # ph ≥ 2 zeroes Gam_ClNO2's cloud Cl- path — the HCl row loses its cloud
+    # term entirely (kIIR1Ltd of k1=0 is 0)
+    khcl = HALIDE_KINS[("ClNO2uptkByHCl", "ClNO2")]
+    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_highph"]),
+                     HALIDE_ST["trop_highph"]["C"]) == 0.0
+    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_day"]),
+                     HALIDE_ST["trop_day"]["C"]) > 0.0
+    # acidifying the coarse bin turns the SSC aerosol term on (strictly more)
+    ksal = HALIDE_KINS[("HOClUptkBySALCCL", "HOCl")]
+    @test geos_het_k(ksal, to_scenario(HALIDE_ST["trop_ssc_acid"]),
+                     HALIDE_ST["trop_ssc_acid"]["C"]) >
+          geos_het_k(ksal, to_scenario(HALIDE_ST["trop_day"]),
+                     HALIDE_ST["trop_day"]["C"])
+    # k_tot = 0 cloud templates stay finite everywhere (γ=0 → term 0)
+    st = HALIDE_ST["trop_ktot0"]
+    for ((fname, sp), kin) in HALIDE_KINS
+        @test isfinite(geos_het_k(kin, to_scenario(st), st["C"]))
+    end
+    # strat T = 215: the Deiber Tlin-nomax γ is negative — Ars's γ<1e-30
+    # guard zeroes the surface terms; the gated-kheti strat rows stay live
+    @test 0.0021 * HALIDE_ST["strat_nat"]["T"] - 0.561 < 0.0
+    @test geos_het_k(HALIDE_KINS[("ClNO3uptkByHCl", "ClNO3")],
+                     to_scenario(HALIDE_ST["strat_nat"]),
+                     HALIDE_ST["strat_nat"]["C"]) > 0.0
+end
+
+@testset "halide: fixture loader + decomposition invariant (5 rows)" begin
+    fx = joinpath(@__DIR__, "het_halide_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,           # no photo rows in fixture
+                        het_type = GeosHetUptake)
+    @test length(lb.hets) == 5
+    @test [h.order for h in lb.hets] == [2, 2, 2, 2, 1]
+    @test [h.kin.function_name for h in lb.hets] == [
+        "BrNO3uptkByH2O", "ClNO2uptkByHBr", "HOClUptkByHSO3m",
+        "HOClUptkBySO3mm", "IbrkdnByAcidBrSALA"]
+    @test [h.kin.tail for h in lb.hets] == [:none, :none, :HSO3m, :SO3mm,
+                                            :none]
+    @test lb.hets[end].kin.second_order == "BrSALA"    # prescribed row
+    # every minted parameter defaults 0 (zero-perturbation), incl. the new
+    # k_{j}_K2 / k_{j}_tail names of the state rows.  NO T parameter exists:
+    # the halide γ templates (branchy/reactive) resolve per refresh tick
+    # into per-row params — no T symbol enters the RHS (unlike the
+    # uptake/K_MT fixtures whose inline resistor keeps √T; there the
+    # needs_T mint adds the shared T).  Pin that design fact.
+    sys = lb.sys
+    params = MTK.parameters(sys)
+    @test !any(p -> String(getname(p)) == "T", params)
+    for p in params
+        @test iszero(MTK.getdefault(p))
+    end
+    # decomposition (same numfold machinery as the uptake/K_MT testsets):
+    # symbolic_rate × refreshed plan values == geos_het_k — BOTH return
+    # semantics (order-1 s⁻¹ folds and order-2 bare kII, the tail on its own
+    # parameter), 5 rows × the 7 halide states
+    numfold(y) = begin
+        y = try MTK.value(y) catch; y end
+        y isa Real ? y :
+        MTK.istree(y) ? MTK.operation(y)(map(numfold, MTK.arguments(y))...) : y
+    end
+    pindex = Dict(String(getname(p)) => p for p in params)
+    # no T parameter in this system (pinned above) — nothing to substitute
+    mech = lb.mech
+    ns = length(mech.species)
+    cs = only(MTK.@variables cs[1:ns])
+    cvar = Dict(mech.species[i].id => cs[i] for i in 1:ns)
+    csub = Dict(cs[i] => 1.0 for i in 1:ns)   # mass action divided out
+    nrow, worst = 0, 0.0
+    for (j, rx) in enumerate(mech.reactions)
+        kin = rx.kinetics
+        kin isa GeosHetUptake || continue
+        nrow += 1
+        ctx = ChemMechSim.RateCtx(mech, cvar, nothing, j,
+                                  sum(values(rx.reactants)), nothing,
+                                  nothing, Dict{Int,Any}(), nothing, Any[],
+                                  Dict{Vector{Float64},Any}())
+        expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
+        for (sname, st) in HALIDE_ST
+            sc = to_scenario(st)
+            got_ref = geos_het_k(kin, sc, st["C"])
+            plan = GeosHetRates._row_plan(kin, j)
+            sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
+            val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
+            if got_ref == 0.0
+                @test val == 0.0
+            else
+                rel = abs(val - got_ref) / abs(got_ref)
+                worst = max(worst, rel)
+                @test rel < 1.0e-12
+            end
+        end
+    end
+    @test nrow == 5
+    println("halide fixture decomposition: ", nrow, " rows × ",
+            length(HALIDE_ST), " states, worst rel err ", worst)
+end
+
+@testset "full freeze census (gas 965 + uptake 62 + K_MT 6 + halide 41)" begin
+    # the COMPLETE freeze parses under the merged handler table the driver
+    # uses; the halide rows ride GeosHetUptake (P2 extension)
+    mech = HALIDE_MECH
     n_kmt = count(rx.kinetics isa GeosKMT for rx in mech.reactions)
-    n_upt = count(rx.kinetics isa GeosHetUptake for rx in mech.reactions)
-    @test (n_kmt, n_upt) == (6, 62)
-    @test length(mech.reactions) == 1033
+    n_hal = count(rx.kinetics isa GeosHetUptake &&
+                  haskey(HALIDE_REFS, rx.kinetics.function_name)
+                  for rx in mech.reactions)
+    n_upt = count(rx.kinetics isa GeosHetUptake &&
+                  !haskey(HALIDE_REFS, rx.kinetics.function_name)
+                  for rx in mech.reactions)
+    n_state = count(rx.kinetics isa GeosHetUptake &&
+                    rx.kinetics.state_second_order !== nothing
+                    for rx in mech.reactions)
+    @test (n_kmt, n_upt, n_hal) == (6, 62, 41)
+    @test n_state == 15
+    @test length(mech.reactions) == 1074
+    println("full freeze: ", length(mech.reactions), " reactions = 965 gas + ",
+            "62 uptake + 6 K_MT + 41 halide (15 state-second-order rows)")
 end

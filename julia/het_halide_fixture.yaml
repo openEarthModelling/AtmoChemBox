@@ -1,0 +1,239 @@
+# Single-family analytic fixture for julia/test_geos_het_rates.jl (P2,
+# halide): 4 gc-het-halide-uptake equations (5 rows) after the option-B
+# freeze strip —
+#   BrNO3 + H2O  (state-second-order, Tlin-nomax gamLiq + ice/cloud terms)
+#   ClNO2 + HBr  (state-second-order, Gam_ClNO2 cloud + ACL surface)
+#   HOCl + SO2   x2 (duplicate dual channels, tails HSO3m/SO3mm)
+#   IONO2 => IBr (IbrkdnByAcidBrSALA: BrSALA STRIPPED to a prescribed
+#                 scenario educt, order 2->1, gamma 0.01 from the call site)
+# The 4 state rows keep their gas educt as a state reactant (order 2); the
+# decomposition testset pins symbolic_rate x refreshed params == geos_het_k.
+description: |
+  Mechanism converted from KPP.
+  Units: {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
+  Note: 'hv' is removed from reactants as it is not a mass species.
+  Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
+  Photolysis rates should be adjusted in the simulation code.
+  HetState external fields required for heterogeneous reactions:
+    NUMDEN: float [molec/cm3] — Air number density
+    SUNCOS: float [cos(zenith)] — Solar zenith angle cosine
+    Area_SSA: float [cm2/cm3] — SSA aerosol surface area
+    AerRad: float [cm] — Aerosol radius
+    xH2O: float — Aerosol water mass fraction
+    pHSSA: float — SSA pH
+    f_Alk_Dust: float — Alkaline dust fraction
+    f_Alk_SALA: float — Alkaline sea-salt fraction
+    HCl_theta: float — HCl equilibrium uptake coefficient
+    HBr_theta: float — HBr equilibrium uptake coefficient
+    HNO3_theta: float — HNO3 equilibrium uptake coefficient
+    KHETI_SLA: float — Sulfate/sea-salt uptake scaling
+    f_Acid_SALA: float — Acidified sea-salt fraction
+    f_Acid_SS: float — Acidified sulfate fraction
+    SSA_is_Nitrate: bool — Whether SSA contains nitrate
+    SSA_is_Chloride: bool — Whether SSA contains chloride
+    frac_Br_Cld: float — Fraction of Br in cloud
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+  - name: gas
+    thermo: ideal-gas
+    kinetics: gas
+    species: [BrCl, BrNO3, BrSALA, ClNO2, H2O, HBr, HCl, HNO2, HNO3, HOBr, HOCl, IBr, IONO2, M, N2, O2, PROD, SO2, SO4]
+    explicit-third-body-duplicates: mark-duplicate
+species:
+  - name: BrCl
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: BrNO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: BrSALA
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ClNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: H2O
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HBr
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HCl
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HNO3
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HOBr
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HOCl
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: IBr
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: IONO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: M
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PROD
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: SO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: SO4
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# R1: BrNO3 + H2O = HOBr + HNO3
+# Original Rate Expression: BrNO3uptkByH2O( State_Het )
+# Expanded Rate Expression: BRNO3UPTKBYH2O_STATE_HET
+  - equation: BrNO3 + H2O => HOBr + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: BrNO3uptkByH2O
+      mw: 141.91
+      mw-species: BrNO3
+      terms:
+        - surfaces:
+            - SUL
+            - SSA
+            - SSC
+          gamma:
+            Tlin-nomax:
+              - 0.0021
+              - -0.561
+          clear: true
+        - surfaces:
+            - SLA
+          kheti: 6
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.001
+          clear: true
+        - cloud:
+            gamLiq:
+              Tlin-nomax:
+                - 0.0021
+                - -0.561
+            gamIce:
+              T:
+                - 0.00053
+                - 1100.0
+            brLiq: 1.0
+            brIce: 1.0
+      state-second-order: H2O
+# R2: ClNO2 + HBr = BrCl + HNO2
+# Original Rate Expression: ClNO2uptkByHBr( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYHBR_STATE_HET
+  - equation: ClNO2 + HBr => BrCl + HNO2
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkByHBr
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldG
+            brIce: 0.0
+          gate: trop
+      state-second-order: HBr
+# R3 (Channel 1): HOCl + SO2 = SO4 + HCl
+# Original Rate Expression: HOClUptkByHSO3m( State_Het ) + HOClUptkBySO3mm( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYHSO3M_STATE_HET + HOCLUPTKBYSO3MM_STATE_HET
+  - equation: HOCl + SO2 => SO4 + HCl
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkByHSO3m
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brSO3
+                - frac_HSO3_aq
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+      tail: HSO3m
+# R3 (Channel 2): HOCl + SO2 = SO4 + HCl
+# Original Rate Expression: HOClUptkByHSO3m( State_Het ) + HOClUptkBySO3mm( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYHSO3M_STATE_HET + HOCLUPTKBYSO3MM_STATE_HET
+  - equation: HOCl + SO2 => SO4 + HCl
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkBySO3mm
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brSO3
+                - frac_SO3_aq
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+      tail: SO3mm
+# R4: IONO2 + BrSALA = IBr + HNO3
+# Original Rate Expression: IbrkdnByAcidBrSALA( SR_MW(ind_IONO2), C(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_8250AC9C
+  - equation: IONO2 => IBr + HNO3
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALA
+      mw: 188.91
+      mw-species: IONO2
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.01
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALA
