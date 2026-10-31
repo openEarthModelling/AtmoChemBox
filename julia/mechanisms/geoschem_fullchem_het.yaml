@@ -5,26 +5,29 @@ description: |
   Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
   Photolysis rates should be adjusted in the simulation code.
   geoschem_fullchem_het (box-suite mechanism): geoschem_fullchem_tuvx
-  plus the 62 gc-het-uptake rows and the 6 gc-het-sulfate-seasalt
-  K_MT rows.  Source KPP: fullchem.eqn (FULL mechanism, not the
-  gas-only extract) + fullchem_RateLawFuncs.F90; photolysis hosted on
-  the same 168-channel TUV-x table (same 177 rows as the gas freeze).
-  The other 47 heterogeneous rows (41 gc-het-halide-uptake, 6
-  gc-het-aqueous) are DROPPED at freeze time — no Julia runtime for
-  them yet.  The 68 kept rows carry per-row het-params (hand-authored
-  tables: UPTAKE_TABLE in parsers/rate_registry/het_uptake.py,
-  K_MT_TABLE in het_k_mt.py) and lower through the law's
+  plus the 62 gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT
+  rows and the 41 gc-het-halide-uptake rows.  Source KPP:
+  fullchem.eqn (FULL mechanism, not the gas-only extract) +
+  fullchem_RateLawFuncs.F90; photolysis hosted on the same
+  168-channel TUV-x table (same 177 rows as the gas freeze).  The
+  other 6 heterogeneous rows (gc-het-aqueous) are DROPPED at freeze
+  time — no Julia runtime for them yet.  The 109 kept rows carry
+  per-row het-params (hand-authored tables: UPTAKE_TABLE in
+  parsers/rate_registry/het_uptake.py, K_MT_TABLE in het_k_mt.py,
+  HALIDE_TABLE in het_halide.py) and lower through the law's
   symbolic_rate extension (ars_l1k resistor in the RHS over named
   default-0 scenario parameters, refreshed per step by the law's
-  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 16
-  second-order rows are rewritten — the educt species left the
-  equation and is a prescribed HetScenario.educt_conc background
-  concentration instead (the K_MT rows strip BOTH sides: the
-  reactant token and the '- SALAAL/- SALCAL' alkalinity-return
+  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 42
+  aerosol-educt second-order rows are rewritten — the educt species
+  left the equation and is a prescribed HetScenario.educt_conc
+  background concentration instead (the K_MT rows strip BOTH sides:
+  the reactant token and the '- SALAAL/- SALCAL' alkalinity-return
   product token; the SO2+O3 rows keep O3 in the equation and fold
-  1/[O3] at the refresh tick).  Generation: python
-  scripts/geoschem_het_freeze.py (byte-reproducible; same conversion
-  code path as the gas freeze).
+  1/[O3] at the refresh tick).  The 15 halide GAS-educt rows
+  (state-second-order: H2O/HCl/HBr/SO2) keep their educt as a state
+  reactant — a gas species is a real tracer, not a reservoir.
+  Generation: python scripts/geoschem_het_freeze.py
+  (byte-reproducible; same conversion code path as the gas freeze).
   geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0
   gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.
   Source KPP: examples/geoschem_fullchem/fullchem_gas.kpp (gas-only extract).
@@ -10906,6 +10909,7 @@ reactions:
 # Original Rate Expression: N2O5uptkByH2O( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYH2O_STATE_HET
   - equation: N2O5 => 2 HNO3
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -10955,6 +10959,7 @@ reactions:
 # Expanded Rate Expression: N2O5UPTKBYSTRATHCL_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
   - equation: N2O5 => ClNO2 + HNO3
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -10978,6 +10983,7 @@ reactions:
 # Original Rate Expression: N2O5uptkByCloud( State_Het )
 # Expanded Rate Expression: N2O5UPTKBYCLOUD_STATE_HET
   - equation: N2O5 => 2 HNO3
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11001,6 +11007,7 @@ reactions:
 # Expanded Rate Expression: N2O5UPTKBYSALACL_STATE_HET
 # Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
   - equation: N2O5 => ClNO2 + HNO3
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11021,6 +11028,7 @@ reactions:
 # Expanded Rate Expression: N2O5UPTKBYSALCCL_STATE_HET
 # Reference: 2018/01/19; Sherwen2017;TS,JAS,SDE,XW
   - equation: N2O5 => ClNO2 + HNO3
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11040,6 +11048,7 @@ reactions:
 # Original Rate Expression: OHuptkBySALACl( State_Het )
 # Expanded Rate Expression: OHUPTKBYSALACL_STATE_HET
   - equation: OH => 0.5 Cl2
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11060,6 +11069,7 @@ reactions:
 # Original Rate Expression: OHuptkBySALCCl( State_Het )
 # Expanded Rate Expression: OHUPTKBYSALCCL_STATE_HET
   - equation: OH => 0.5 Cl2
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11080,7 +11090,1011 @@ reactions:
 # Original Rate Expression: BrNO3uptkByH2O( State_Het )
 # Expanded Rate Expression: BRNO3UPTKBYH2O_STATE_HET
 # Reference: 2014/02/03; Eastham2014; SDE
+  - equation: BrNO3 + H2O => HOBr + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: BrNO3uptkByH2O
+      mw: 141.91
+      mw-species: BrNO3
+      terms:
+        - surfaces:
+            - SUL
+            - SSA
+            - SSC
+          gamma:
+            Tlin-nomax:
+              - 0.0021
+              - -0.561
+          clear: true
+        - surfaces:
+            - SLA
+          kheti: 6
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.001
+          clear: true
+        - cloud:
+            gamLiq:
+              Tlin-nomax:
+                - 0.0021
+                - -0.561
+            gamIce:
+              T:
+                - 0.00053
+                - 1100.0
+            brLiq: 1.0
+            brIce: 1.0
+      state-second-order: H2O
+# R794: BrNO3 + HCl = BrCl + HNO3
+# Original Rate Expression: BrNO3uptkByHCl( State_Het )
+# Expanded Rate Expression: BRNO3UPTKBYHCL_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: BrNO3 + HCl => BrCl + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: BrNO3uptkByHCl
+      mw: 141.91
+      mw-species: BrNO3
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 0.9
+        - surfaces:
+            - SLA
+          kheti: 7
+        - surfaces:
+            - IIC
+          gamma:
+            const: 0.3
+      gates:
+        - stratosphere
+      state-second-order: HCl
+# R795: ClNO3 + H2O = HOCl + HNO3
+# Original Rate Expression: ClNO3uptkByH2O( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYH2O_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: ClNO3 + H2O => HOCl + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkByH2O
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - surfaces:
+            - ACL
+          clear: true
+          gamma:
+            from: gam-clno3a
+            br: Br_conc_SSA
+          branch:
+            mul:
+              - 1-minus:
+                  out: brBr
+              - 1-minus: frac_SALACL
+        - surfaces:
+            - SLA
+          kheti: 3
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.004
+        - cloud:
+            gamLiq:
+              from: gam-clno3a
+              br: Br_conc_Cld
+            gamIce:
+              from: gam-clno3i
+            brLiq:
+              1-minus:
+                out: brBr
+            brIce:
+              out: brH2O
+          gate: trop
+      state-second-order: H2O
+# R796: ClNO3 + HCl = Cl2 + HNO3
+# Original Rate Expression: ClNO3uptkByHCl( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYHCL_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: ClNO3 + HCl => Cl2 + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkByHCl
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 1e-05
+          gate: strat
+        - surfaces:
+            - SLA
+          kheti: 4
+          gate: strat
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.2
+          gate: strat
+        - cloud:
+            gamLiq:
+              const: 0.0
+            gamIce:
+              from: gam-clno3i
+            brLiq: 0.0
+            brIce:
+              out: brHCl
+          gate: trop
+      state-second-order: HCl
+# R797: ClNO3 + HBr = BrCl + HNO3
+# Original Rate Expression: ClNO3uptkByHBr( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYHBR_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: ClNO3 + HBr => BrCl + HNO3
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkByHBr
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - surfaces:
+            - SLA
+          kheti: 5
+          gate: strat
+        - surfaces:
+            - IIC
+          gamma:
+            const: 0.3
+          gate: strat
+        - cloud:
+            gamLiq:
+              from: gam-clno3a
+              br: Br_conc_Cld
+            gamIce:
+              from: gam-clno3i
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldG
+            brIce:
+              out: brHBr
+          gate: trop
+      state-second-order: HBr
+# R798: ClNO3 + BrSALA = BrCl + HNO3
+# Original Rate Expression: ClNO3uptkByBrSALA( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYBRSALA_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+  - equation: ClNO3 => BrCl + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkByBrSALA
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno3a
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gamma:
+            from: gam-clno3a
+            br: Br_conc_SSA
+          branch:
+            out: brBr
+      second-order: BrSALA
+# R799: ClNO3 + BrSALC = BrCl + HNO3
+# Original Rate Expression: ClNO3uptkByBrSALC( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYBRSALC_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+  - equation: ClNO3 => BrCl + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkByBrSALC
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno3a
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldC
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - SSC
+          clear: true
+          gamma:
+            from: gam-clno3a
+            br: Br_conc_SSC
+          branch:
+            out: brBr
+      second-order: BrSALC
+# R800: ClNO3 + SALACL = Cl2 + HNO3
+# Original Rate Expression: ClNO3uptkBySALACL( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYSALACL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO3 => Cl2 + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkBySALACL
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - surfaces:
+            - ACL
+          clear: true
+          gamma:
+            from: gam-clno3a
+            br: Br_conc_SSA
+          branch:
+            mul:
+              - 1-minus:
+                  out: brBr
+              - frac_SALACL
+      gates:
+        - troposphere
+      second-order: SALACL
+# R801: ClNO3 + SALCCL = Cl2 + HNO3
+# Original Rate Expression: ClNO3uptkBySALCCL( State_Het )
+# Expanded Rate Expression: CLNO3UPTKBYSALCCL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO3 => Cl2 + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO3uptkBySALCCL
+      mw: 97.45
+      mw-species: ClNO3
+      terms:
+        - surfaces:
+            - SSC
+          clear: true
+          gamma:
+            from: gam-clno3a
+            br: Br_conc_SSC
+          branch:
+            1-minus:
+              out: brBr
+      gates:
+        - troposphere
+      second-order: SALCCL
+# R802: ClNO2 + SALACL = Cl2 + HNO2
+# Original Rate Expression: ClNO2uptkBySALACL( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYSALACL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 => Cl2 + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkBySALACL
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gamma:
+            from: gam-clno2
+            ph: phSSA1
+            cl: Cl_conc_SSA
+            br: Br_conc_SSA
+          branch:
+            out: brCl
+      second-order: SALACL
+# R803: ClNO2 + SALCCL = Cl2 + HNO2
+# Original Rate Expression: ClNO2uptkBySALCCL( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYSALCCL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 => Cl2 + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkBySALCCL
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldC
+            brIce: 0.0
+          gate: trop
+      second-order: SALCCL
+# R804: ClNO2 + HCl = Cl2 + HNO2
+# Original Rate Expression: ClNO2uptkByHCl( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYHCL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 + HCl => Cl2 + HNO2
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkByHCl
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldG
+            brIce: 0.0
+          gate: trop
+      state-second-order: HCl
+# R805: ClNO2 + BrSALA = BrCl + HNO2
+# Original Rate Expression: ClNO2uptkByBrSALA( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYBRSALA_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 => BrCl + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkByBrSALA
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gamma:
+            from: gam-clno2
+            ph: phSSA1
+            cl: Cl_conc_SSA
+            br: Br_conc_SSA
+          branch:
+            out: brBr
+      second-order: BrSALA
+# R806: ClNO2 + BrSALC = BrCl + HNO2
+# Original Rate Expression: ClNO2uptkByBrSALC( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYBRSALC_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 => BrCl + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkByBrSALC
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldC
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - SSC
+          clear: true
+          gamma:
+            from: gam-clno2
+            ph: phSSA2
+            cl: Cl_conc_SSC
+            br: Br_conc_SSC
+          branch:
+            out: brBr
+      second-order: BrSALC
+# R807: ClNO2 + HBr = BrCl + HNO2
+# Original Rate Expression: ClNO2uptkByHBr( State_Het )
+# Expanded Rate Expression: CLNO2UPTKBYHBR_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: ClNO2 + HBr => BrCl + HNO2
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: ClNO2uptkByHBr
+      mw: 81.45
+      mw-species: ClNO2
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-clno2
+              ph: phCloud
+              cl: Cl_conc_Cld
+              br: Br_conc_Cld
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brBr
+                - frac_Br_CldG
+            brIce: 0.0
+          gate: trop
+      state-second-order: HBr
+# R808: HOCl + HCl = Cl2 + H2O
+# Original Rate Expression: HOClUptkByHCl( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYHCL_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: HOCl + HCl => Cl2 + H2O
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkByHCl
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 0.8
+          gate: strat
+        - surfaces:
+            - SLA
+          kheti: 8
+          gate: strat
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.2
+              - 0.1
+          gate: strat
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              lin:
+                - 0.22
+                - HCl_theta
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldG
+            brIce: 1.0
+          gate: trop
+      state-second-order: HCl
+# R809: HOCl + HBr = BrCl + H2O
+# Original Rate Expression: HOClUptkByHBr( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYHBR_STATE_HET
+# Reference: 2014/02/03; Eastham2014; SDE
+  - equation: HOCl + HBr => BrCl + H2O
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkByHBr
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 0.8
+        - surfaces:
+            - SLA
+          kheti: 9
+        - surfaces:
+            - IIC
+          gamma:
+            const: 0.3
+      gates:
+        - stratosphere
+      state-second-order: HBr
+# R810: HOCl + SALACL = Cl2 + H2O
+# Original Rate Expression: HOClUptkBySALACL( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYSALACL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: HOCl => Cl2 + H2O
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkBySALACL
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            from: gam-hocl-a
+            hp: H_conc_SSA
+            cl: Cl_conc_SSA
+      second-order: SALACL
+# R811: HOCl + SALCCL = Cl2 + H2O
+# Original Rate Expression: HOClUptkBySALCCL( State_Het )
+# Expanded Rate Expression: HOCLUPTKBYSALCCL_STATE_HET
+# Reference: 2018/01/22; XW
+  - equation: HOCl => Cl2 + H2O
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkBySALCCL
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brCl
+                - frac_Cl_CldC
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - SSC
+          clear: true
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            from: gam-hocl-a
+            hp: H_conc_SSC
+            cl: Cl_conc_SSC
+      second-order: SALCCL
+# R812 (Channel 1): HOCl + SO2 = SO4 + HCl
+# Original Rate Expression: HOClUptkByHSO3m( State_Het ) + HOClUptkBySO3mm( State_Het ) + SRHOCl
+# Expanded Rate Expression: HOCLUPTKBYHSO3M_STATE_HET + HOCLUPTKBYSO3MM_STATE_HET + SRHOCL
+# Reference: 2023/01/30; Add SRHOCL, BA; 2018/11/08; XW; June 6, 2021, MSL
+  - equation: HOCl + SO2 => SO4 + HCl
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkByHSO3m
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brSO3
+                - frac_HSO3_aq
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+      tail: HSO3m
+# R812 (Channel 2): HOCl + SO2 = SO4 + HCl
+# Original Rate Expression: HOClUptkByHSO3m( State_Het ) + HOClUptkBySO3mm( State_Het ) + SRHOCl
+# Expanded Rate Expression: HOCLUPTKBYHSO3M_STATE_HET + HOCLUPTKBYSO3MM_STATE_HET + SRHOCL
+# Reference: 2023/01/30; Add SRHOCL, BA; 2018/11/08; XW; June 6, 2021, MSL
+  - equation: HOCl + SO2 => SO4 + HCl
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOClUptkBySO3mm
+      mw: 52.45
+      mw-species: HOCl
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hocl-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brSO3
+                - frac_SO3_aq
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+      tail: SO3mm
+# R813: HOBr + HBr = Br2 + H2O
+# Original Rate Expression: HOBrUptkByHBr( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYHBR_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+  - equation: HOBr + HBr => Br2 + H2O
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkByHBr
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 0.25
+          gate: strat
+        - surfaces:
+            - SLA
+          kheti: 11
+          gate: strat
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.001
+          gate: strat
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              from: gam-hobr-i
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.9
+                    form: yield
+                - frac_Br_CldG
+            brIce:
+              out: brHBr
+          gate: trop
+      state-second-order: HBr
+# R814: HOBr + HCl = BrCl + H2O
+# Original Rate Expression: HOBrUptkByHCl( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYHCL_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
+  - equation: HOBr + HCl => BrCl + H2O
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkByHCl
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - surfaces:
+            - SUL
+          gamma:
+            const: 0.2
+          gate: strat
+        - surfaces:
+            - SLA
+          kheti: 10
+          gate: strat
+        - surfaces:
+            - IIC
+          gamma:
+            ice-nat:
+              - 0.3
+              - 0.1
+          gate: strat
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              from: gam-hobr-i
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.1
+                    form: 1-minus-yield
+                - frac_Cl_CldG
+            brIce:
+              out: brHCl
+          gate: trop
+      state-second-order: HCl
+# R815: HOBr + SALACL = BrCl + H2O
+# Original Rate Expression: HOBrUptkBySALACL( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYSALACL_STATE_HET
+# Reference: 2018/01/22; Sherwen2017;TS,JAS,SDE;XW
+  - equation: HOBr => BrCl + H2O
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkBySALACL
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.1
+                    form: 1-minus-yield
+                - frac_Cl_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            from: gam-hobr-a
+            hp: H_conc_SSA
+            cl: Cl_conc_SSA
+            br: Br_conc_SSA
+          branch:
+            br2-yield:
+              ratio: Br_over_Cl_SSA
+              hi: 0.1
+              form: 1-minus-yield
+      second-order: SALACL
+# R816: HOBr + SALCCL = BrCl + H2O
+# Original Rate Expression: HOBrUptkBySALCCL( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYSALCCL_STATE_HET
+# Reference: 2018/01/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: HOBr => BrCl + H2O
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkBySALCCL
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.1
+                    form: 1-minus-yield
+                - frac_Cl_CldC
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - SSC
+          clear: true
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            from: gam-hobr-a
+            hp: H_conc_SSC
+            cl: Cl_conc_SSC
+            br: Br_conc_SSC
+          branch:
+            br2-yield:
+              ratio: Br_over_Cl_SSC
+              hi: 0.1
+              form: 1-minus-yield
+      second-order: SALCCL
+# R817: HOBr + BrSALA = Br2
+# Original Rate Expression: HOBrUptkByBrSALA( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYBRSALA_STATE_HET
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE
+  - equation: HOBr => Br2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkByBrSALA
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.9
+                    form: yield
+                - frac_Br_CldA
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - ACL
+          clear: true
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            from: gam-hobr-a
+            hp: H_conc_SSA
+            cl: Cl_conc_SSA
+            br: Br_conc_SSA
+          branch:
+            br2-yield:
+              ratio: Br_over_Cl_SSA
+              hi: 0.9
+              form: yield
+      second-order: BrSALA
+# R818: HOBr + BrSALC = Br2
+# Original Rate Expression: HOBrUptkByBrSALC( State_Het )
+# Expanded Rate Expression: HOBRUPTKBYBRSALC_STATE_HET
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE
+  - equation: HOBr => Br2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkByBrSALC
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              mul:
+                - out: brHalide
+                - br2-yield:
+                    ratio: Br_over_Cl_Cld
+                    hi: 0.9
+                    form: yield
+                - frac_Br_CldC
+            brIce: 0.0
+          gate: trop
+        - surfaces:
+            - SSC
+          clear: true
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            from: gam-hobr-a
+            hp: H_conc_SSC
+            cl: Cl_conc_SSC
+            br: Br_conc_SSC
+          branch:
+            br2-yield:
+              ratio: Br_over_Cl_SSC
+              hi: 0.9
+              form: yield
+      second-order: BrSALC
+# R819 (Channel 1): HOBr + SO2 = SO4 + HBr
+# Original Rate Expression: HOBrUptkByHSO3m( State_Het ) + HOBrUptkBySO3mm( State_Het ) + SRHOBr
+# Expanded Rate Expression: HOBRUPTKBYHSO3M_STATE_HET + HOBRUPTKBYSO3MM_STATE_HET + SRHOBR
+# Reference: 2023/01/30; Add SRHOBrL, BA; 2017/11/15; Chen2017; QJC; June 6, 2021, MSL
+  - equation: HOBr + SO2 => SO4 + HBr
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkByHSO3m
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              out: brHSO3
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+# R819 (Channel 2): HOBr + SO2 = SO4 + HBr
+# Original Rate Expression: HOBrUptkByHSO3m( State_Het ) + HOBrUptkBySO3mm( State_Het ) + SRHOBr
+# Expanded Rate Expression: HOBRUPTKBYHSO3M_STATE_HET + HOBRUPTKBYSO3MM_STATE_HET + SRHOBR
+# Reference: 2023/01/30; Add SRHOBrL, BA; 2017/11/15; Chen2017; QJC; June 6, 2021, MSL
+  - equation: HOBr + SO2 => SO4 + HBr
+    duplicate: true
+    order: 2
+    type: gc-het-halide-uptake
+    het-params:
+      function: HOBrUptkBySO3mm
+      mw: 96.91
+      mw-species: HOBr
+      terms:
+        - cloud:
+            gamLiq:
+              from: gam-hobr-c
+            gamIce:
+              const: 0.0
+            brLiq:
+              out: brSO3
+            brIce: 0.0
+          gate: trop
+      state-second-order: SO2
+# R820: O3 + HBr = HOBr
+# Original Rate Expression: O3uptkByHBr( State_Het )
+# Expanded Rate Expression: O3UPTKBYHBR_STATE_HET
+# Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
   - equation: O3 => HOBr
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11105,6 +12119,7 @@ reactions:
 # Expanded Rate Expression: O3UPTKBYBRSALA_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
   - equation: O3 => HOBr
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11137,6 +12152,7 @@ reactions:
 # Expanded Rate Expression: O3UPTKBYBRSALC_STATE_HET
 # Reference: 2017/09/22; Sherwen2016b;TS,JAS,SDE
   - equation: O3 => HOBr
+    duplicate: true
     order: 1
     type: gc-het-uptake
     het-params:
@@ -11570,6 +12586,282 @@ reactions:
 # Original Rate Expression: IbrkdnByAcidBrSALA( SR_MW(ind_IONO), C(ind_IONO), 0.02_dp, State_Het )
 # Expanded Rate Expression: SYN_81849E98
 # Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO => IBr + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALA
+      mw: 172.91
+      mw-species: IONO
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.02
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALA
+# R845: IONO + BrSALC = IBr + HNO2
+# Original Rate Expression: IbrkdnByAcidBrSALC( SR_MW(ind_IONO), C(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_DAC562F0
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO => IBr + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALC
+      mw: 172.91
+      mw-species: IONO
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.02
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALC
+# R846: IONO + SALACL = ICl + HNO2
+# Original Rate Expression: IbrkdnByAcidSALACl( SR_MW(ind_IONO), C(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_6F2C3CA6
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO => ICl + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALACl
+      mw: 172.91
+      mw-species: IONO
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.02
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALACL
+# R847: IONO + SALCCL = ICl + HNO2
+# Original Rate Expression: IbrkdnByAcidSALCCl( SR_MW(ind_IONO), C(ind_IONO), 0.02_dp, State_Het )
+# Expanded Rate Expression: SYN_3A124E57
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO => ICl + HNO2
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALCCl
+      mw: 172.91
+      mw-species: IONO
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.02
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALCCL
+# R848: IONO2 + BrSALA = IBr + HNO3
+# Original Rate Expression: IbrkdnByAcidBrSALA( SR_MW(ind_IONO2), C(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_8250AC9C
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO2 => IBr + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALA
+      mw: 188.91
+      mw-species: IONO2
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.01
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALA
+# R849: IONO2 + BrSALC = IBr + HNO3
+# Original Rate Expression: IbrkdnByAcidBrSALC( SR_MW(ind_IONO2), C(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_615F2C2B
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO2 => IBr + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALC
+      mw: 188.91
+      mw-species: IONO2
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.01
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALC
+# R850: IONO2 + SALACL = ICl + HNO3
+# Original Rate Expression: IbrkdnByAcidSALACl( SR_MW(ind_IONO2), C(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_02D6A367
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO2 => ICl + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALACl
+      mw: 188.91
+      mw-species: IONO2
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.01
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALACL
+# R851: IONO2 + SALCCL = ICl + HNO3
+# Original Rate Expression: IbrkdnByAcidSALCCl( SR_MW(ind_IONO2), C(ind_IONO2), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_BBE25447
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: IONO2 => ICl + HNO3
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALCCl
+      mw: 188.91
+      mw-species: IONO2
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.01
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALCCL
+# R852: HOI + BrSALA = IBr
+# Original Rate Expression: IbrkdnByAcidBrSALA( SR_MW(ind_HOI), C(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_340C597F
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: HOI => IBr
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALA
+      mw: 143.89
+      mw-species: HOI
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.01
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALA
+# R853: HOI + BrSALC = IBr
+# Original Rate Expression: IbrkdnByAcidBrSALC( SR_MW(ind_HOI), C(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_AD13683A
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: HOI => IBr
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidBrSALC
+      mw: 143.89
+      mw-species: HOI
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.01
+          branch: 0.15
+      gates:
+        - troposphere
+      second-order: BrSALC
+# R854: HOI + SALACL = ICl
+# Original Rate Expression: IbrkdnByAcidSALACl( SR_MW(ind_HOI), C(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_2317E4EA
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: HOI => ICl
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALACl
+      mw: 143.89
+      mw-species: HOI
+      terms:
+        - surfaces:
+            - SSA
+          gate: SSA_is_Acid
+          scale: f_Acid_SSA
+          gamma:
+            const: 0.01
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALACL
+# R855: HOI + SALCCL = ICl
+# Original Rate Expression: IbrkdnByAcidSALCCl( SR_MW(ind_HOI), C(ind_HOI), 0.01_dp, State_Het )
+# Expanded Rate Expression: SYN_C08F4702
+# Reference: 2017/09/22; Sherwen2017;TS,JAS,SDE,XW
+  - equation: HOI => ICl
+    duplicate: true
+    order: 1
+    type: gc-het-halide-uptake
+    het-params:
+      function: IbrkdnByAcidSALCCl
+      mw: 143.89
+      mw-species: HOI
+      terms:
+        - surfaces:
+            - SSC
+          gate: SSC_is_Acid
+          scale: f_Acid_SSC
+          gamma:
+            const: 0.01
+          branch: 0.85
+      gates:
+        - troposphere
+      second-order: SALCCL
+# R856: GLYX = SOAGX
+# Original Rate Expression: GLYXuptk1stOrd( SR_MW(ind_GLYX), State_Het)
+# Expanded Rate Expression: GLYXUPTK1STORD(SR_MW_IND_GLYX, STATE_HET)
+# Reference: 2017/06/15; Marais2016, EAM
   - equation: GLYX => SOAGX
     order: 1
     type: gc-het-uptake
