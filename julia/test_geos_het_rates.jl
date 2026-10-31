@@ -1,7 +1,9 @@
 # julia/test_geos_het_rates.jl — golden tests for the GEOS-Chem
 # gc-het-uptake family hosted by julia/GeosHetRates.jl, against the REAL
 # fullchem conversion rows (julia/geos_het_uptake_fixture.yaml: the 62
-# gc-het-uptake rows verbatim).
+# gc-het-uptake rows, with the option-B second-order rewrite — the 10 educt
+# reactants became prescribed HetScenario.educt_conc values, and geos_het_k
+# returns s⁻¹ for every row).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
@@ -263,7 +265,7 @@ ref_n2o5_strat_hcl(st) = begin                             # :2899
         g = st["natSurface"] ? 0.003 : 0.03
         k += ars_l1k_f(st["xArea"]["IIC"], st["xRadi"]["IIC"], g, SR("N2O5"), st)
     end
-    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["HCl"], k)
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["HCl"], k) * st["C"]["HCl"]
 end
 
 ref_n2o5_cloud(st) = begin                                 # :2881
@@ -276,14 +278,14 @@ ref_oh_uptk_salacl(st) = begin                             # :3244
     st["stratBox"] && return 0.0
     k = ars_l1k_f(st["aClArea"], st["aClRadi"], 0.04 * st["Cl_conc_SSA"],
                   SR("OH"), st)
-    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALACL"], k)
+    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
 end
 
 ref_oh_uptk_salccl(st) = begin                             # :3263
     st["stratBox"] && return 0.0
     k = ars_l1k_f(st["xArea"]["SSC"], st["xRadi"]["SSC"],
                   0.04 * st["Cl_conc_SSC"], SR("OH"), st)
-    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALCCL"], k)
+    kiir1_ltd_f(st["C"]["OH"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
 end
 
 ref_hbr_uptk_sala(st) = begin                              # :1423
@@ -333,7 +335,7 @@ ref_iono2_uptk(st) = begin                                 # :2544
     k += ars_l1k_f(st["ClearFr"] * st["xArea"]["IIC"], st["xRadi"]["IIC"],
                    g2, SR("IONO2"), st)
     k += cloud_het_f(st, SR("IONO2"), 0.01, 0.01, 1.0, 1.0)
-    kiir1_ltd_f(st["C"]["IONO2"], st["C"]["H2O"], k)
+    kiir1_ltd_f(st["C"]["IONO2"], st["C"]["H2O"], k) * st["C"]["H2O"]
 end
 
 ref_glyx_uptk(st) = begin                                  # :3286
@@ -386,7 +388,7 @@ ref_n2o5_h2o(st) = begin                                   # :2579
     k += st["xArea"]["SLA"] * st["KHETI_SLA"][1]
     k += ars_l1k_f(st["ClearFr"] * st["xArea"]["IIC"], st["xRadi"]["IIC"],
                    st["natSurface"] ? 4.0e-4 : 0.02, SR("N2O5"), st)
-    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["H2O"], k)
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["H2O"], k) * st["C"]["H2O"]
 end
 
 ref_n2o5_salacl(st) = begin                                # :2643
@@ -398,7 +400,7 @@ ref_n2o5_salacl(st) = begin                                # :2643
                                        st["C"]["SALACL"])
         k = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st) * y * 0.25
     end
-    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALACL"], k)
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALACL"], k) * st["C"]["SALACL"]
 end
 
 ref_n2o5_salccl(st) = begin                                # :2670
@@ -410,7 +412,7 @@ ref_n2o5_salccl(st) = begin                                # :2670
                                        st["C"]["SALCCL"])
         k = ars_l1k_f(st["ClearFr"] * sa, rp, g, SR("N2O5"), st) * y
     end
-    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALCCL"], k)
+    kiir1_ltd_f(st["C"]["N2O5"], st["C"]["SALCCL"], k) * st["C"]["SALCCL"]
 end
 
 # O3uptkByBrInTropCloud helper (:3106): stratBox → 0
@@ -420,7 +422,7 @@ o3_cloud_f(st, br_branch) =
 
 ref_o3_hbr(st) =                                           # :3126
     kiir1_ltd_f(st["C"]["O3"], st["C"]["HBr"],
-                st["stratBox"] ? 0.0 : o3_cloud_f(st, st["frac_Br_CldG"]))
+                st["stratBox"] ? 0.0 : o3_cloud_f(st, st["frac_Br_CldG"])) * st["C"]["HBr"]
 
 ref_o3_brsala(st) = begin                                  # :3140
     k = 0.0
@@ -432,7 +434,7 @@ ref_o3_brsala(st) = begin                                  # :3140
                            st["aClRadi"], gamma, SR("O3"), st)
         end
     end
-    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALA"], k)
+    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALA"], k) * st["C"]["BrSALA"]
 end
 
 ref_o3_brsalc(st) = begin                                  # :3167
@@ -446,7 +448,7 @@ ref_o3_brsalc(st) = begin                                  # :3167
                            st["xRadi"]["SSC"], gamma, SR("O3"), st)
         end
     end
-    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALC"], k)
+    kiir1_ltd_f(st["C"]["O3"], st["C"]["BrSALC"], k) * st["C"]["BrSALC"]
 end
 
 ref_iepox_uptk(sp, do_scale, st) = begin                   # :3382
@@ -514,8 +516,11 @@ const STATES = Dict(
              "NUMDEN" => 5.0e18, "RELHUM" => 10.0, "SUNCOS" => 0.3)),
 )
 
-"`HetScenario` carrying the same numbers the reference functions read."
+"`HetScenario` carrying the same numbers the reference functions read
+(option B: the second-order educts ride from st[\"C\"] into educt_conc —
+the references below fold the SAME value through kiir1_ltd_f)."
 function to_scenario(st)
+    educts = ("H2O", "HCl", "HBr", "SALACL", "SALCCL", "BrSALA", "BrSALC")
     HetScenario(;
         T=st["T"], NUMDEN=st["NUMDEN"], RELHUM=st["RELHUM"], SUNCOS=st["SUNCOS"],
         stratBox=st["stratBox"], natSurface=st["natSurface"],
@@ -539,7 +544,8 @@ function to_scenario(st)
         SSA_is_Alk=st["SSA_is_Alk"], SSC_is_Alk=st["SSC_is_Alk"],
         OMOC_POA=st["OMOC_POA"], OMOC_OPOA=st["OMOC_OPOA"],
         H_PLUS=st["H_PLUS"], NO3_molal=st["NO3_molal"],
-        SO4_molal=st["SO4_molal"], HSO4_molal=st["HSO4_molal"])
+        SO4_molal=st["SO4_molal"], HSO4_molal=st["HSO4_molal"],
+        educt_conc=Dict(k => st["C"][k] for k in educts))
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -625,25 +631,87 @@ end
     end
 end
 
-@testset "lowering smoke: one k_{j}_A parameter per row, default 0" begin
+@testset "lowering smoke: symbolic_rate params, all default 0, T present" begin
     r = BatchReactor(MECH; mode = :kinetic, checks = false)
     sys = extract_system(r)
     params = MTK.parameters(sys)
-    asyms = [p for p in params
-             if startswith(String(getname(p)), "k_") &&
-                endswith(String(getname(p)), "_A")]
-    @test length(asyms) == 62
-    @test length(params) == 62          # the fixture has no other parameters
-    # The zero default is the paramspec contract (no aerosol state lives in
-    # the YAML — scenario inputs, like WrfPhotolysis J values): every law
-    # declares ONE afactor with A = 0 and carries A = 0.
-    for ((fname, sp), kin) in KINS
-        @test kin.A == 0.0
-        @test ChemMechSim.paramspec(kin) == (ChemMechSim.afactor(:A, "", 0.0),)
-        @test ChemMechSim.needs_T(kin) == false
+    pnames = Set(String.(getname.(params)))
+    @test length(params) > 62           # every row mints ≥ 1 named parameter
+    @test "T" in pnames                 # needs_T — the resistor reads √T
+    @test !any(endswith(n, "_A") for n in pnames)  # k_{j}_A protocol is gone
+    # zero-perturbation guarantee: every minted parameter defaults 0 (γ=0 →
+    # area/Inf = 0 reproduces the Fortran γ<1e-30 guard in float semantics)
+    for p in params
+        String(getname(p)) == "T" && continue
+        @test iszero(MTK.getdefault(p))
     end
-    println("lowering: ", length(asyms), " k_*_A parameters (62 rows, ",
-            "no other parameters)")
+    # name-identity sharing: minting the same shared scenario name twice
+    # yields the SAME parameter — one knob per scenario input across rows
+    # (isequal, not ==: symbolic Nums equate symbolically, never return Bool)
+    @test isequal(GeosHetRates._rp(:het_NUMDEN), GeosHetRates._rp(:het_NUMDEN))
+    @test all(p -> isequal(GeosHetRates._rp(Symbol(getname(p))), p),
+              filter(p -> startswith(String(getname(p)), "het_"), params))
+    println("lowering: ", length(params), " parameters (incl. T), all default 0")
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Decomposition invariant (direction A step 2): substituting the plan's
+# refreshed values into the row's symbolic_rate expression reproduces
+# geos_het_k — pins that the symbolic walk and the refresh walk are the SAME
+# walk, for every row class (surface smooth-γ, branchy-γ param, kheti,
+# cloud scalar, n2o5 reactor, second-order k_K1 fold, gates).
+# ═════════════════════════════════════════════════════════════════════════════
+
+@testset "decomposition: symbolic_rate × refreshed params == geos_het_k" begin
+    # substitute folds arithmetic but NOT function application — sqrt(T)/
+    # exp(·/T) with T→Float64 stay symbolic terms.  Walk the tree and apply
+    # the operations to their folded leaves (istree covers Add/Mul/Term
+    # uniformly; MTK.value unwraps Num and the float-valued leaf syms).
+    numfold(y) = begin
+        y = try MTK.value(y) catch; y end
+        y isa Real ? y :
+        MTK.istree(y) ? MTK.operation(y)(map(numfold, MTK.arguments(y))...) : y
+    end
+    r = BatchReactor(MECH; mode = :kinetic, checks = false)
+    sys = extract_system(r)
+    pindex = Dict(String(getname(p)) => p for p in MTK.parameters(sys))
+    T = pindex["T"]
+    ns = length(MECH.species)
+    cs = only(MTK.@variables cs[1:ns])   # @variables wraps the array in a
+    # 1-element vector; only() unwraps so cs[i] indexes the symbolic elements
+    # symbolic concentrations keyed by SpeciesID (1.0 at comparison time —
+    # mass action divided out; geos_het_k is the pure k)
+    cvar = Dict(MECH.species[i].id => cs[i] for i in 1:ns)
+    csub = Dict(cs[i] => 1.0 for i in 1:ns)
+    nrow, worst = 0, 0.0
+    for (j, rx) in enumerate(MECH.reactions)
+        kin = rx.kinetics
+        kin isa GeosHetUptake || continue
+        nrow += 1
+        ctx = ChemMechSim.RateCtx(MECH, cvar, T, j, 1.0, nothing, nothing,
+                                  Dict{Int,Any}(), nothing, Any[],
+                                  Dict{Vector{Float64},Any}())
+        expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
+        for (sname, st) in STATES
+            sc = to_scenario(st)
+            got_ref = geos_het_k(kin, sc, st["C"])
+            plan = GeosHetRates._row_plan(kin, j)
+            sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
+            sub[T] = sc.T
+            val = MTK.substitute(MTK.substitute(expr, sub), csub)
+            val = Float64(numfold(val))
+            if got_ref == 0.0
+                @test val == 0.0
+            else
+                rel = abs(val - got_ref) / abs(got_ref)
+                worst = max(worst, rel)
+                @test rel < 1.0e-12
+            end
+        end
+    end
+    @test nrow == 62
+    println("decomposition: ", nrow, " rows × ", length(STATES),
+            " states, worst rel err ", worst)
 end
 
 println()
@@ -653,13 +721,14 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
 # —— Gap 2: driver wiring ———————————————————————————————————————————————————
 # The law module's refresh layer (GeosHetRates.geos_het_layer) applied
 # through BoxCore's `het_layer` kwarg on a 2-row mini mechanism: rows R781
-# (HO2 => H2O, order 1) and R789 (N2O5 + SALACL => ClNO2 + HNO3, order 2)
-# verbatim from julia/mechanisms/geoschem_fullchem_het.yaml.  The 60 s
-# callback updates k_{j}_A from (HetScenario, concentrations); the check is
-# the analytic decay the zero-order-hold grid implies, computed with the
-# SAME geos_het_k (the kernels themselves are pinned by the testsets above —
-# this testset pins the WIRING: setp writes, the X^(order-1) unit
-# conversion, c-dict assembly, callback cadence).
+# (HO2 => H2O) and R789 (N2O5 => ClNO2 + HNO3, second-order SALACL folded
+# into k_K1 by option B) from julia/mechanisms/geoschem_fullchem_het.yaml.
+# The 60 s callback refreshes the minted scenario parameters from
+# (HetScenario, concentrations); the check is the analytic decay the
+# zero-order-hold grid implies, computed with the SAME geos_het_k (the
+# kernels themselves are pinned by the testsets above — this testset pins
+# the WIRING: setp writes, c-dict assembly, callback cadence, and the
+# end-to-end symbolic_rate lowering through a real solve).
 include(joinpath(@__DIR__, "BoxCore.jl"))
 using .BoxCore
 
@@ -669,19 +738,30 @@ using .BoxCore
                         photo_type = Int,        # no photo rows in the fixture
                         het_type = GeosHetUptake)
     @test length(lb.hets) == 2
-    @test [h.order for h in lb.hets] == [1, 2]
+    @test [h.order for h in lb.hets] == [1, 1]   # option B: every row order 1
     kin_ho2  = lb.hets[1].kin                    # HO2uptk1stOrd
     kin_n2o5 = lb.hets[2].kin                    # N2O5uptkBySALACl
+    # SALACL stays DECLARED but reaction-less (option B: the educt is a
+    # prescribed scenario value).  The lowering keeps it as an inert state;
+    # the no-drain regression (the pre-option-B state-reactant form drained
+    # the zero-initialized tracer negative from t=0) runs after the solve.
+    @test "SALACL" in Set(String(s.name) for s in lb.mech.species)
 
     # scenario: only the 12 fixture surfaces carry area (HET_SURFACES order
-    # DU1-7,SUL,BKC,ORC,SSA,SSC,SLA,IIC — SLA/IIC stay 0)
+    # DU1-7,SUL,BKC,ORC,SSA,SSC,SLA,IIC — SLA/IIC stay 0); the N2O5 row's
+    # PRESCRIBED educt (option B) replaces the old 4e-6 mixing-ratio state
     sc = HetScenario(; T = 298.0, NUMDEN = 2.46e19, RELHUM = 60.0,
                      SUNCOS = 0.5, gamma_HO2 = 0.2,
                      xArea = [fill(1.0e-7, 12); fill(0.0, 2)],
                      xRadi = fill(0.8e-5, 14),
-                     aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11)
+                     aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11,
+                     educt_conc = Dict("SALACL" => 9.85e13))
 
     c_air = 101325.0 / (8.31446 * 298.0)         # mol/m³ ≈ 40.9
+    # SALACL enters u0 as a CONSTANT inert state (the option-B reading of the
+    # aerosol reservoir in this fixture): the n2o5 reactor reads it from the
+    # layer's c-dict, the kIIR1Ltd fold reads it from educt_conc, and the row
+    # never debits it — it stays at init for the whole run (asserted below).
     xinit = Dict{String,Float64}("HO2" => 1.0e-8, "N2O5" => 1.0e-9,
                                  "SALACL" => 4.0e-6)
     u0, dropped = build_u0(lb, xinit, c_air)
@@ -690,13 +770,13 @@ using .BoxCore
     dummy_jt = (ptimes = [0.0, 3600.0], pvals = [[0.0], [0.0]],
                 pchans = String[], pcol = Dict{String,Int}())
 
-    # zero mode first: no layer → parameters stay 0 → HO2/SALACL frozen
+    # zero mode first: no layer → every minted parameter stays 0 → frozen
     r0 = solve_run(lb; u0 = u0, days = 0.25, temperature = 298.0,
                    solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                    jtable = dummy_jt)
     s0 = Dict(n => i for (i, n) in enumerate(r0.names))
-    @test all(iszero, r0.u[:, s0["SALACL"]] .- u0["SALACL"])
     @test all(iszero, r0.u[:, s0["HO2"]] .- u0["HO2"])
+    @test all(iszero, r0.u[:, s0["N2O5"]] .- u0["N2O5"])
 
     # direction A step 1: the layer is built by the LAW module (cspecies
     # derived from the laws themselves) and applied by BoxCore generically
@@ -708,23 +788,21 @@ using .BoxCore
                   het_layer = layer)
 
     # independent ZOH reference: same geos_het_k at each 60 s step start,
-    # exponential advance within the step (what the callback's piecewise-
-    # constant parameter means for these single-reactant decays)
+    # exponential advance within the step (what the piecewise-constant
+    # refreshed parameters mean for these single-reactant decays).  BOTH
+    # rows are first-order now — option B folds the prescribed educt into
+    # k_K1, so geos_het_k returns s⁻¹ for N2O5 too (no SALACL coupling).
     XA = 6.02214076e17
-    ho2, n2o5, salacl = u0["HO2"], u0["N2O5"], u0["SALACL"]   # mol/m³
-    ref = Dict{Float64,NTuple{3,Float64}}()
-    ref[0.0] = (ho2, n2o5, salacl)
+    ho2, n2o5 = u0["HO2"], u0["N2O5"]                         # mol/m³
+    salacl = u0["SALACL"] * XA                                  # molec/cm³, const
+    ref = Dict{Float64,NTuple{2,Float64}}()
+    ref[0.0] = (ho2, n2o5)
     for k in 1:(86400 ÷ 60)
         c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
-                 "SALACL" => salacl * XA)                      # molec/cm³
-        k1 = geos_het_k(kin_ho2, sc, c)                        # s⁻¹
-        k2 = geos_het_k(kin_n2o5, sc, c)                       # cm³/molec/s
-        ho2 *= exp(-k1 * 60.0)
-        lam = k2 * XA * salacl                                 # s⁻¹ (SI order-2)
-        n_old = n2o5
-        n2o5 *= exp(-lam * 60.0)
-        salacl -= (n_old - n2o5)
-        ref[float(k) * 60.0] = (ho2, n2o5, salacl)
+                 "SALACL" => salacl)                            # molec/cm³
+        ho2 *= exp(-geos_het_k(kin_ho2, sc, c) * 60.0)
+        n2o5 *= exp(-geos_het_k(kin_n2o5, sc, c) * 60.0)
+        ref[float(k) * 60.0] = (ho2, n2o5)
     end
 
     s = Dict(n => i for (i, n) in enumerate(r.names))
@@ -736,10 +814,9 @@ using .BoxCore
     worst = 0.0
     for (ti, t) in enumerate(r.t)
         haskey(ref, t) || continue
-        eh, en, es = ref[t]
+        eh, en = ref[t]
         for (val, expct) in ((r.u[ti, s["HO2"]], eh),
-                             (r.u[ti, s["N2O5"]], en),
-                             (r.u[ti, s["SALACL"]], es))
+                             (r.u[ti, s["N2O5"]], en))
             e = relerr(val, expct)
             worst = max(worst, e)
             @test e < 1.0e-4
@@ -747,12 +824,16 @@ using .BoxCore
     end
     println("driver wiring: ZOH agreement worst rel err ", worst,
             " over ", length(r.t), " save points")
-    # the two rows actually did something (k wiring live, not dead zeros):
-    # HO2 is gone (lifetime ~420 s); N2O5 decays at k2·[SALACL] ≈ 1.3e-5 s⁻¹
-    # → ~67 % over the 24 h run
+    # the two rows actually did something (parameter wiring live, not dead
+    # zeros): HO2 is gone (lifetime ~420 s); N2O5 decays at the folded
+    # k_K1 ≈ kII·[SALACL_scen] — tens of percent over the 24 h run
     @test r.u[end, s["HO2"]] < 0.01 * u0["HO2"]
     @test r.u[end, s["N2O5"]] < 0.9 * u0["N2O5"]
     @test r.u[end, s["N2O5"]] < 0.5 * u0["N2O5"]
+    # option-B regression: the reaction-less educt tracer never moved —
+    # pinned at its init for the whole run (the state-reactant form would
+    # have gone negative from the first step)
+    @test all(==(u0["SALACL"]), r.u[:, s["SALACL"]])
 
     # Gap 2 step 3 — het_scenario as a Function t -> HetScenario
     # (time-interpolated scenario).  Two channels: gamma_HO2(t) swings ±50 %
@@ -778,29 +859,23 @@ using .BoxCore
                    solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                    jtable = dummy_jt,
                    het_layer = layer_t)
-    ho2, n2o5, salacl = u0["HO2"], u0["N2O5"], u0["SALACL"]   # mol/m³
-    reft = Dict{Float64,NTuple{3,Float64}}()
-    reft[0.0] = (ho2, n2o5, salacl)
+    ho2, n2o5 = u0["HO2"], u0["N2O5"]                         # mol/m³
+    reft = Dict{Float64,NTuple{2,Float64}}()
+    reft[0.0] = (ho2, n2o5)
     for k in 1:(86400 ÷ 60)
         sck = scf((k - 1) * 60.0)          # scenario AT the block start
         c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
-                 "SALACL" => salacl * XA)                      # molec/cm³
-        k1 = geos_het_k(kin_ho2, sck, c)                       # s⁻¹
-        k2 = geos_het_k(kin_n2o5, sck, c)                      # cm³/molec/s
-        ho2 *= exp(-k1 * 60.0)
-        lam = k2 * XA * salacl                                 # s⁻¹ (SI order-2)
-        n_old = n2o5
-        n2o5 *= exp(-lam * 60.0)
-        salacl -= (n_old - n2o5)
-        reft[float(k) * 60.0] = (ho2, n2o5, salacl)
+                 "SALACL" => salacl)                            # molec/cm³
+        ho2 *= exp(-geos_het_k(kin_ho2, sck, c) * 60.0)
+        n2o5 *= exp(-geos_het_k(kin_n2o5, sck, c) * 60.0)      # s⁻¹ (option B)
+        reft[float(k) * 60.0] = (ho2, n2o5)
     end
     worst = 0.0
     for (ti, t) in enumerate(rt.t)
         haskey(reft, t) || continue
-        eh, en, es = reft[t]
+        eh, en = reft[t]
         for (val, expct) in ((rt.u[ti, s["HO2"]], eh),
-                             (rt.u[ti, s["N2O5"]], en),
-                             (rt.u[ti, s["SALACL"]], es))
+                             (rt.u[ti, s["N2O5"]], en))
             e = relerr(val, expct)
             worst = max(worst, e)
             @test e < 1.0e-4
