@@ -140,12 +140,14 @@ PROVENANCE = (
 )
 
 
-def convert_gas() -> str:
-    """Gas-only conversion, in-process (mirrors kpp_cantera_converter.py's
-    main() with default config EXCEPT the engine dialect: utf-8, no fortran
-    file, no unit conversion, no composition parsing, species thermo
-    emitted, cm/s/molec/K units — and convert_catalysts=False, i.e. the
-    ``--engine chemmechsim`` dialect; see the comment at the writer call)."""
+def convert_mech(source_kpp: str = SOURCE_KPP, fortran_path: str | None = None) -> str:
+    """In-process conversion (mirrors kpp_cantera_converter.py's main() with
+    default config EXCEPT the engine dialect: utf-8, no unit conversion, no
+    composition parsing, species thermo emitted, cm/s/molec/K units — and
+    convert_catalysts=False, i.e. the ``--engine chemmechsim`` dialect; see
+    the comment at the writer call).  Parameterized for the het freeze
+    (scripts/geoschem_het_freeze.py: fullchem.eqn + the rate-law Fortran);
+    ``convert_gas()`` keeps the gas-only defaults unchanged."""
     from lark import Lark
 
     from kpp_cantera_converter.kpp_aggregator import aggregate_kpp_files
@@ -154,7 +156,7 @@ def convert_gas() -> str:
     from kpp_cantera_converter.writer import CanteraYamlWriter
 
     kpp_content, species_comments, reaction_comments = aggregate_kpp_files(
-        SOURCE_KPP, encoding="utf-8"
+        source_kpp, encoding="utf-8"
     )
     kpp_content = wrf_preprocess(kpp_content)   # auto-gated: no-op for GEOS-Chem
     grammar_path = os.path.join(REPO, "kpp_cantera_converter", "KPP.lark")
@@ -162,7 +164,7 @@ def convert_gas() -> str:
         kpp_parser = Lark(f.read(), parser="lalr", start="program")
     parse_tree = kpp_parser.parse(kpp_content)
     transformer = KPPtoCanteraDictTransformer(
-        root_dir=REPO, fortran_path=None, parse_compositions=False
+        root_dir=REPO, fortran_path=fortran_path, parse_compositions=False
     )
     cantera_dict = transformer.process(
         parse_tree,
@@ -183,6 +185,11 @@ def convert_gas() -> str:
     units = {"length": "cm", "time": "s", "quantity": "molec",
              "activation-energy": "K"}
     return writer.to_yaml(cantera_dict, units=units)
+
+
+def convert_gas() -> str:
+    """Gas-only conversion (the historical default; see convert_mech)."""
+    return convert_mech()
 
 
 def _hosted_row(equation: str, index: int, duplicate: str | None) -> str:

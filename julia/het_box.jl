@@ -1,0 +1,185 @@
+# GEOS-Chem fullchem HETEROGENEOUS-uptake box driver (self-contained; lives in
+# the kpp-cantera-converter_geoschem repository).
+#
+#   julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
+#
+# <mech-name> selects julia/mechanisms/<name>.yaml — the het freeze
+# (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake rows, scripts/
+# geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl (TUV-x hosted);
+# the difference is the het layer: the mechanism's 62 gc-het-uptake rows
+# materialize as default-0 k_{j}_A parameters which this driver updates per
+# step on a 60 s grid through BoxCore's optional het callback.
+#
+# Scenario modes (last CLI arg):
+#   zero — NO scenario passed: het parameters keep their default 0 and the box
+#          is dynamically identical to the gas-only freeze (the documented
+#          zero-perturbation regression mode; species set is the same 357).
+#   het  — the prescribed constant HetScenario below (Gap-2 first wiring:
+#          mid-latitude daytime aerosol/cloud/cloud-free state, magnitudes
+#          from the geoschem_tuvx urban scenario + GEOS-Chem default
+#          microphysics; every field a documented literal, nothing diagnosed
+#          from the box state — Gap 3 will source aerosol water/pH/halides).
+#
+# ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
+# include both) + GeosHetRates.jl (het kernels/handler) are standalone
+# extension modules merged at the handler-table level.
+
+using ChemMechSim
+using ModelingToolkit
+using ModelingToolkit: getname
+using OrdinaryDiffEq
+using SciMLBase
+using Printf
+using YAML
+
+# —— scenario constants (same physical setup as wrf_box.jl) ————————————————
+const T0    = 298.0        # K
+const P0    = 101325.0     # Pa
+const R_GAS = 8.31446      # J/(mol·K)
+const C_AIR = P0 / (R_GAS * T0)   # total air [mol/m³] ≈ 40.9
+const PPB   = 1.0e-9
+
+include(joinpath(@__DIR__, "GeosRates.jl"))
+using .GeosRates
+include(joinpath(@__DIR__, "GeosHetRates.jl"))
+using .GeosHetRates
+include(joinpath(@__DIR__, "BoxCore.jl"))
+using .BoxCore
+
+# het rate handlers: gas superset (gc-* + wrf-photolysis) + gc-het-uptake
+het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
+
+"""Species whose state concentrations feed geos_het_k's c dict (molec/cm³):
+the kernels read O3 (gam_o3_br) and NIT/SALACL + NITs/SALCCL (n2o5_inorgorg),
+and every row reads its mw_species + second-order educt.  Derived from the
+loaded laws — no name guessing; absent-from-state names are simply missing
+from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
+never-initialized tracer)."""
+het_c_species(hets) = unique(vcat(
+    ["O3", "NIT", "SALACL", "NITs", "SALCCL"],
+    String[h.kin.mw_species for h in hets],
+    String[h.kin.second_order for h in hets if h.kin.second_order !== nothing]))
+
+"""Prescribed mid-latitude polluted-aerosol scenario (Gap-2 first wiring).
+Every field is a documented literal (defaults left at the HetScenario
+doc-values where reasonable): mid-latitude polluted urban aerosol load,
+daytime, mostly cloud-free.  Gap 3 will source the composition proxies
+(aerosol water, pH, halides) from the box state."""
+function prescribed_scenario()
+    return HetScenario(;
+        T = T0,
+        NUMDEN = C_AIR * 6.022140857e23 / 1.0e6,   # molec/cm³
+        RELHUM = 60.0,
+        SUNCOS = 0.5,
+        stratBox = false,
+        natSurface = false,
+        # mostly cloud-free (cloud terms contribute ~0 through CldFr=0.05)
+        CldFr = 0.05, ClearFr = 0.95,
+        # polluted urban aerosol: sulfate/OC surface prominent
+        xArea = [1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7,
+                 2.0e-7, 1.0e-7, 5.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7],
+        xRadi = fill(0.8e-5, 14),
+        aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11,
+        AWATER_FINE = 10.0, AWATER_COARSE = 2.0,   # µg/m³
+        KHETI_SLA = [1.0e-4, 5.0e-5, 0.0, 0.0, 0.0, 3.0e-5],
+        f_Acid_SSA = 0.5, f_Acid_SSC = 0.5,
+        H_PLUS = 1.0e-4,                            # mol/L, pH≈4
+        SO4_molal = 1.0e-3, NO3_molal = 1.0e-3, HSO4_molal = 1.0e-4,
+    )
+end
+
+# —— driver ———————————————————————————————————————————————————————————————
+if abspath(PROGRAM_FILE) == @__FILE__
+    usage = "usage: julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]"
+    isempty(ARGS) && error(usage)
+    const MECH_NAME = ARGS[1]
+    const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
+    const T_END = DAYS * 86400.0
+    const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
+    const MODE = length(ARGS) >= 4 ? ARGS[4] : "diurnal"
+    const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
+    MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
+    SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
+    const SRC = joinpath(@__DIR__, "mechanisms", MECH_NAME * ".yaml")
+    isfile(SRC) || error("het_box: no converted mechanism at $SRC")
+    const OUTDIR = joinpath(@__DIR__, "output", MECH_NAME)
+    mkpath(OUTDIR)
+
+    println("loading ", basename(SRC), " ...")
+    t_low = @elapsed lb = load_and_lower(SRC;
+                                         rate_handlers = het_box_handlers(),
+                                         photo_type = WrfPhotolysis,
+                                         het_type = GeosHetUptake)
+    mech = lb.mech
+    @printf("  %d species, %d reactions (%d het uptake rows)\n",
+            length(mech.species), length(mech.reactions), length(lb.hets))
+    @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
+
+    jt = load_jtable(@__DIR__, MODE, MECH_NAME)
+    if MODE == "frozen"
+        @printf("  %d photolysis reactions set from the frozen TUV-x table\n", length(lb.photos))
+    else
+        @printf("  diurnal table: %d steps x %d channels\n",
+                length(jt.ptimes), length(jt.pchans))
+    end
+
+    # X_INIT: the het freeze shares the gas freeze's species set — reuse the
+    # geoschem X_INIT (xinit_defaults.json key or wrf_box's built-in dict).
+    xinit = Dict{String,Float64}(
+        "N2" => 0.779, "H2O" => 0.012, "O2" => 0.209,
+        "CH4" => 1.8e-6, "CO" => 1.5e-7, "O3" => 4.0e-8, "NO" => 5.0e-10,
+        "NO2" => 2.0e-9, "H2O2" => 1.0e-9, "HNO3" => 5.0e-10,
+        "ISOP" => 2.0 * PPB, "CH2O" => 1.0 * PPB, "MOH" => 1.0 * PPB,
+        "HCOOH" => 0.2 * PPB)
+    xinit_json = joinpath(@__DIR__, "xinit_defaults.json")
+    if isfile(xinit_json)
+        jdoc = YAML.load(read(xinit_json, String))
+        key = haskey(jdoc, MECH_NAME) ? MECH_NAME : "geoschem_fullchem_tuvx"
+        if jdoc isa Dict && haskey(jdoc, key) && jdoc[key] isa Dict
+            xinit = Dict{String,Float64}(String(k) => Float64(v)
+                                         for (k, v) in jdoc[key])
+            println("  X_INIT from ", basename(xinit_json), " [$key]")
+        end
+    end
+    u0, dropped = build_u0(lb, xinit, C_AIR)
+    for k in dropped
+        @warn "X_INIT key '$(k)' matches no species in $(MECH_NAME) — dropped"
+    end
+
+    scenario = SCEN == "het" ? prescribed_scenario() : nothing
+    cspecies = het_c_species(lb.hets)
+    if scenario === nothing
+        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
+    else
+        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het prescribed scenario;",
+                " $(length(lb.hets)) rows, c reads ", length(cspecies), " species) ...")
+    end
+    t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,
+                                   solver_name = SOLVER, mode = MODE, j_scale = 1.0,
+                                   jtable = jt, progress = nothing,
+                                   het_scenario = scenario,
+                                   het_kfun = scenario === nothing ? nothing : geos_het_k,
+                                   het_cspecies = cspecies)
+    @printf("  solved in %.1f s\n", t_sol)
+
+    sidx = Dict(name => i for (i, name) in enumerate(r.names))
+    conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
+    println("\n—— box summary (molec/cm³) ——")
+    watch = intersect(["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP", "CH2O",
+                       "H2O2", "HNO3", "N2O5"], collect(keys(sidx)))
+    println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
+    t24 = min(86400.0, T_END)
+    for name in watch
+        v = [conc_to_molec(r.u[row, sidx[name]])
+             for row in (1, something(findfirst(>=(t24), r.t), lastindex(r.t)), lastindex(r.t))]
+        println(rpad(name, 10), rpad(@sprintf("%.3e", v[1]), 12),
+                rpad(@sprintf("%.3e", v[2]), 12), rpad(@sprintf("%.3e", v[3]), 12))
+    end
+
+    suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
+    csv = joinpath(OUTDIR, SCEN == "het" ? suffix * "_het.csv" : suffix * ".csv")
+    open(csv, "w") do io
+        write_csv(io, r)
+    end
+    println("\nstates written to ", csv)
+end

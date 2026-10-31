@@ -8,8 +8,10 @@ no Julia, no subprocess, no server.  Widgets are driven programmatically
 (``value = ...``, ``clicks += 1``) — param watchers fire synchronously, so
 assertions run against the freshly rebuilt panes.
 
-The family map is validated against the REAL 32 mechanism YAMLs in
-``webapp.config.MECH_DIR`` (controller pre-flight ruling), and the
+The family map is validated against the REAL 32 webapp-visible mechanism
+YAMLs in ``webapp.config.MECH_DIR`` (controller pre-flight ruling; the
+gc-het-uptake freeze ``geoschem_fullchem_het`` is deliberately hidden —
+``app.WEBAPP_HIDDEN_MECHS``, the worker cannot lower it yet), and the
 ``cache_info`` runmgr extension is driven through a real ``RunManager`` +
 the fake-worker harness from ``test_runmgr``.
 """

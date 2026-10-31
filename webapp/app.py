@@ -138,9 +138,18 @@ def mech_family(name: str) -> str:
     return "Other WRF"
 
 
+#: Mechanism YAMLs in ``MECH_DIR`` the app does NOT offer.  The gc-het-uptake
+#: freeze (``geoschem_fullchem_het``, 2026-10-31) is a box-suite artifact for
+#: ``julia/het_box.jl``: lowering it needs the het handler layer
+#: (``geos_het_handlers``/``GeosHetUptake``) the webapp worker does not load
+#: yet — the app lists exactly what the worker can lower.
+WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het",)
+
+
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:
-    """All converted mechanism names (``*.yaml`` stems in ``mech_dir``)."""
-    return sorted(path.stem for path in Path(mech_dir).glob("*.yaml"))
+    """Converted mechanism names offered in the app (``*.yaml`` stems)."""
+    return sorted(path.stem for path in Path(mech_dir).glob("*.yaml")
+                  if path.stem not in WEBAPP_HIDDEN_MECHS)
 
 
 def group_by_family(names) -> dict[str, list[str]]:

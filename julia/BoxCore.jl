@@ -37,11 +37,13 @@ export LoweredBox, BoxResult,
 """Lowered box system: a loaded mechanism plus its `:kinetic` ODESystem and the
 indices the solve needs.  `photos` are `(j = j, kin = rx.kinetics)` named
 tuples over wrf-photolysis reactions; `syms` the matching `k_{j}_A` parameter
-symbols (default 0 verified); `carried` is filled by `build_u0` with
+symbols (default 0 verified); `hets`/`hetsyms` the same over heterogeneous
+uptake reactions (empty unless `het_type` was given — the gc-het-uptake layer,
+Gap 2); `carried` is filled by `build_u0` with
 eliminated species whose initial abundance was moved onto an `M_eff_*` carrier
 (mutable Set — safe to rebuild per run on a cached LoweredBox)."""
-struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; byname;
-                  sysnames::Set{String}; carried::Set{String}; skipped::Int; end
+struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets; hetsyms;
+                  byname; sysnames::Set{String}; carried::Set{String}; skipped::Int; end
 
 """Solve output: `t[k]`/`names[j]` index `u::Matrix{Float64}` (rows = times,
 columns = species in `unknowns(sys)` order)."""
@@ -57,7 +59,7 @@ caller's rate module (GeosRates.geos_rate_handlers() — the superset host — o
 WrfRates.wrf_rate_handlers()); `photo_type` the photolysis kinetics type of
 that same module (WrfPhotolysis), used to pick the photo reactions out of the
 mechanism."""
-function load_and_lower(yaml_path; rate_handlers, photo_type)
+function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
     mech = load_mechanism(yaml_path; rate_type_handlers = rate_handlers)
 
     photos = [(j = j, kin = rx.kinetics) for (j, rx) in enumerate(mech.reactions)
@@ -67,7 +69,9 @@ function load_and_lower(yaml_path; rate_handlers, photo_type)
     sys = extract_system(r)
     ps = parameters(sys)
     pindex = Dict(String(getname(p)) => p for p in ps)
-    Tparam = pindex["T"]
+    # T is a parameter only when some law needs it; a purely a-parameterized
+    # mechanism (e.g. the 2-row het analytic fixture) legitimately has none.
+    Tparam = get(pindex, "T", nothing)
     sysnames = Set(String.(getname.(unknowns(sys))))
     skipped = count(sp -> String(sp.name) ∉ sysnames, mech.species)
     byname = Dict(String(getname(u)) => u for u in unknowns(sys))
@@ -86,8 +90,29 @@ function load_and_lower(yaml_path; rate_handlers, photo_type)
         push!(syms, sym)
     end
 
-    return LoweredBox(mech, sys, pindex, Tparam, photos, syms, byname,
-                      sysnames, Set{String}(), skipped)
+    # Heterogeneous uptake layer (optional; Gap 2): same materialization
+    # contract as photolysis — one default-0 k_{j}_A per row, values written
+    # per step by the driver's callback (solve_run; het_kfun/scenario).
+    hets = Any[]
+    hetsyms = Any[]
+    if het_type !== nothing
+        for (j, rx) in enumerate(mech.reactions)
+            rx.kinetics isa het_type || continue
+            name = "k_$(j)_A"
+            haskey(pindex, name) ||
+                error("BoxCore: no parameter $name — het row/parameter contract broke")
+            sym = pindex[name]
+            iszero(ModelingToolkit.getdefault(sym)) ||
+                error("BoxCore: $name default should be 0 (het), got ",
+                      ModelingToolkit.getdefault(sym))
+            push!(hets, (j = j, kin = rx.kinetics,
+                         order = sum(values(rx.reactants))))
+            push!(hetsyms, sym)
+        end
+    end
+
+    return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets, hetsyms,
+                      byname, sysnames, Set{String}(), skipped)
 end
 
 # —— initial conditions ———————————————————————————————————————————————————————
@@ -148,7 +173,8 @@ suffix; every other mechanism shares the suite tables byte-identically."""
 function load_jtable(julia_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
-    p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem")
+    p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
+                                   "geoschem_fullchem_het" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
     pfile = joinpath(julia_dir,
                      mode == "frozen" ? "photolysis_j$(psuf).csv" :
@@ -182,15 +208,30 @@ end
     and a DiscreteCallback on a 60 s grid linearly interpolates the hourly
     table between nodes (zero-order hold made NO/NO2 jump at hour marks),
     saveat 600;
+  * het layer (optional, Gap 2): with `het_scenario` given and `lb.hets`
+    nonempty, the k_{j}_A are applied once at t=0 from u0 and then
+    recomputed by a DiscreteCallback on the `het_dt` grid as
+    `het_kfun(kin, het_scenario, c) · X^(order−1)` where `c` maps the names
+    in `het_cspecies` to state concentrations [molec/cm³] (u [mol/m³] × X;
+    missing/eliminated species read as 0) and X = 6.02214076e17 — the
+    CGS↔SI factor of the geos_het_k contract.  (The explicit t=0 pass exists
+    because the callback first fires at the end of the first grid step; the
+    rates are zero-order-held between ticks.)  No `het_scenario` → het
+    parameters keep their default 0 (the documented zero-perturbation mode:
+    identical dynamics to the gas-only freeze);
   * `progress` (optional) is called with the integrator time every hour
     (save_positions=(false,false), no state touched — numerics identical);
   * solver-name dispatch: rodas5p|fbdf|qndf|rosenbrock23|tsit5;
-  * throws on an unknown channel, unknown solver, or failed retcode.
+  * throws on an unknown channel, unknown solver, het wiring mismatch, or a
+    failed retcode.
 
 Returns a `BoxResult` (rows = saveat times, columns = species in
 `unknowns(sys)` order)."""
 function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable,
-                   progress::Union{Function,Nothing} = nothing)
+                   progress::Union{Function,Nothing} = nothing,
+                   het_scenario = nothing, het_kfun = nothing,
+                   het_cspecies::Vector{String} = String[],
+                   het_dt::Float64 = 60.0)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     sys, photos, syms = lb.sys, lb.photos, lb.syms
@@ -214,7 +255,34 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         isnan(ph.kin.cap) ? jv : min(jv, ph.kin.cap)
     end
 
-    pairs = Any[[lb.Tparam => temperature]...]
+    # Het layer guard: scenario without rows = wiring mismatch; rows without
+    # scenario = the documented zero-perturbation mode (params stay at 0).
+    het_active = het_scenario !== nothing
+    if het_active
+        isempty(lb.hets) &&
+            error("BoxCore: het_scenario given but the mechanism has no het ",
+                  "rows — load with het_type")
+        het_kfun === nothing &&
+            error("BoxCore: het_scenario needs het_kfun ",
+                  "(e.g. GeosHetRates.geos_het_k)")
+    end
+
+    pairs = Any[]
+    lb.Tparam === nothing || push!(pairs, lb.Tparam => temperature)
+    if het_active
+        # Initial application at t=0: the DiscreteCallback first fires at the
+        # END of the first het_dt step, so without this the first interval
+        # would run at the default k=0 — a one-step decay lag (photolysis has
+        # the same first-fire lag, but every TUV-x table starts at night where
+        # J≈0; het uptake runs day and night and needs the explicit t=0 value).
+        XA0 = 6.02214076e17      # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
+        c0 = Dict{String,Float64}(nm => u0[nm] * XA0
+                                   for nm in het_cspecies if haskey(u0, nm))
+        for (i, h) in enumerate(lb.hets)
+            push!(pairs, lb.hetsyms[i] =>
+                       het_kfun(h.kin, het_scenario, c0) * XA0^(h.order - 1))
+        end
+    end
     if mode == "frozen"
         for (i, ph) in enumerate(photos)
             push!(pairs, syms[i] => _jval(ph, ch -> pvals[1][pcol[ch]]))
@@ -236,6 +304,28 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
                   DiscreteCallback((u, t, integ) -> iszero(mod(t, 3600.0)),
                                    integ -> (progress(integ.t); nothing);
                                    save_positions = (false, false))
+
+    # Het update callback (both modes): recomputes every het k_{j}_A on the
+    # het_dt grid from the state (molec/cm³) + the caller's scenario.
+    het_cbs = ()
+    het_tstops = Float64[]
+    if het_active
+        XA = 6.02214076e17          # mol/m³ -> molec/cm³; k·XA^(order−1) -> SI
+        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+        hsetters = [setp(sys, sym) for sym in lb.hetsyms]
+        kfun, scen, hets = het_kfun, het_scenario, lb.hets
+        apply_het!(integ) = begin
+            c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * XA
+                                      for nm in het_cspecies if haskey(uidx, nm))
+            @inbounds for (i, h) in enumerate(hets)
+                hsetters[i](integ, kfun(h.kin, scen, c) * XA^(h.order - 1))
+            end
+            return nothing
+        end
+        het_cbs = (DiscreteCallback((u, t, integ) -> iszero(mod(t, het_dt)),
+                                    apply_het!; save_positions = (false, false)),)
+        het_tstops = collect(0.0:het_dt:t_end)
+    end
 
     local sol
     if mode == "diurnal"
@@ -262,20 +352,23 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         end
         cb_photo = DiscreteCallback((u, t, integ) -> iszero(mod(t, fine_step)),
                                     apply_photolysis!; save_positions = (false, false))
-        tstops = collect(0.0:fine_step:t_end)
-        callback = cb_progress === nothing ? cb_photo : CallbackSet(cb_photo, cb_progress)
+        cbs = cb_progress === nothing ? (cb_photo, het_cbs...) :
+                                        (cb_photo, cb_progress, het_cbs...)
+        tstops = sort!(unique!(vcat(collect(0.0:fine_step:t_end), het_tstops)))
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 600.0, maxiters = 10^7,
-                    callback = callback, tstops = tstops)
-    elseif cb_progress === nothing
+                    callback = CallbackSet(cbs...), tstops = tstops)
+    elseif cb_progress === nothing && !het_active
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 1800.0, maxiters = 10^7)
     else
-        # frozen + progress: hour-grid tstops so the hourly condition can hit
-        # (the frozen solve itself has no forced stops otherwise)
+        # frozen + (progress and/or het): forced stops so the periodic
+        # conditions can hit (the frozen solve itself has none otherwise)
+        tstops = sort!(unique!(vcat(collect(0.0:3600.0:t_end), het_tstops)))
+        cbs = cb_progress === nothing ? het_cbs : (cb_progress, het_cbs...)
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                    saveat = 1800.0, maxiters = 10^7, callback = cb_progress,
-                    tstops = collect(0.0:3600.0:t_end))
+                    saveat = 1800.0, maxiters = 10^7,
+                    callback = CallbackSet(cbs...), tstops = tstops)
     end
     SciMLBase.successful_retcode(sol) || error("BoxCore: solve failed: ", sol.retcode)
 
