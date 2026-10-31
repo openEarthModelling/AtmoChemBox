@@ -85,7 +85,9 @@ Key structural facts, all verified against the frozen rows:
 ## Explicitly out of scope (unchanged from direction A/B split)
 
 - The 53 no-runtime het rows (halide/K_MT/K_CLD) — that is direction B
-  (scenario→state algebra), not step 2.
+  (scenario→state algebra), not step 2.  [Update later the same day: the
+  6 K_MT rows now have a runtime — see `het_three_families_design.md` §6.1;
+  the drop count is 47, not 53.]
 - Any ChemMechSim core change (the `symbolic_rate` extension protocol is
   the designed seam; the engine is shared by 30+ WRF mechanisms).
 - n2o5-reactor / reactive-γ aerosol reads (NIT/SALACL/NITs/SALCCL from

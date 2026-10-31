@@ -1,19 +1,23 @@
 #!/usr/bin/env python
 """Figure: GEOS-Chem fullchem 4-day diurnal box — the SAME run with and
-without the 62 gc-het-uptake rows (Gap 2 driver wiring + direction A step 2
+without the 68 het rows (62 gc-het-uptake + 6 K_MT gc-het-sulfate-seasalt;
+Gap 2 driver wiring + direction A step 2
 with option B: the rows lower through symbolic_rate with named default-0
-scenario parameters, the 10 second-order educts prescribed via
+scenario parameters, the 16 second-order educts prescribed via
 HetScenario.educt_conc): gas-only freeze vs the het freeze driven by the
 prescribed time-interpolated scenario (polluted-urban aerosol, SUNCOS from
 the TUV-x solar sidecar, RELHUM 30-90 % diurnal crossing CRITRH=35).
 
-Figure contract:
+Figure contract (re-measured 2026-10-31 after P1 added the 6 K_MT rows):
 1. Core conclusion: heterogeneous uptake is a radical-budget story in this
-   scenario — HO2 (end 21x) and OH (32x) suppressed, the isoprene-product
-   cascade throttled with them (HNO2, MPAN), N2O5 down ~5x by hydrolysis,
-   GLYX carrying the day-night gamma row's clean signature (flat nights,
-   daytime decline) — while O3 drops only ~15 % and HNO3 is nearly
-   unchanged (the N2O5-hydrolysis source offsets its own uptake sink).
+   scenario — HO2 (end 33x) and OH (75x) suppressed, the isoprene-product
+   cascade throttled with them (HNO2 0.18, MPAN ~0), N2O5 down ~2000x
+   (hydrolysis plus the NO collapse), GLYX carrying the day-night gamma
+   row's clean signature (flat nights, daytime decline) — while O3 drops
+   ~26 %.  The K_MT rows change the HNO3 panel's story: seasalt uptake
+   (gamma=0.5, the family's largest) now depletes HNO3 by ~5 orders
+   (end 4e-12 vs 1.2e-7 gas-only), its NIT/NITs products accumulating
+   from zero — the coarse-nitrate sink GEOS-Chem expects.
 2. Evidence chain: each panel = one species, two traces (gas-only vs het)
    from the identical 4-day TUV-x diurnal box; night bands mark the
    photolysis off-state the two runs share.
@@ -168,7 +172,7 @@ def main():
     fig.legend([plt.Line2D([], [], color=GAS_COLOR, lw=1.2),
                 plt.Line2D([], [], color=HET_COLOR, lw=1.2)],
                ["gas-only freeze (965 reactions)",
-                "het (62 gc-het-uptake rows, prescribed scenario)"],
+                "het (68 rows: 62 uptake + 6 K_MT, prescribed scenario)"],
                ncol=2, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.3, columnspacing=1.5,
                labelspacing=0.35)

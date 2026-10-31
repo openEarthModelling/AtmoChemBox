@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Zero-perturbation regression: het freeze in `zero` mode vs the gas-only
-freeze, both 4-day diurnal runs.  The het run's 62 gc-het-uptake rows lower
-through symbolic_rate with every minted parameter at its default 0 — the
-rates are structurally zero — so the two CSVs must agree to solver tolerance.
+freeze, both 4-day diurnal runs.  The het run's 68 het rows (62 gc-het-uptake
++ 6 K_MT gc-het-sulfate-seasalt) lower through symbolic_rate with every
+minted parameter at its default 0 — the rates are structurally zero — so the
+two CSVs must agree to solver tolerance.
 
 Usage: python scripts/cmp_zero_perturbation.py [het_csv] [gas_csv]
 """
@@ -18,7 +19,7 @@ gas_csv = sys.argv[2] if len(sys.argv) > 2 else \
     f"{HERE_DEF}/geoschem_fullchem_tuvx/box_states_diurnal.csv"
 
 KEY = ["O3", "NO", "NO2", "OH", "HO2", "ISOP", "CH2O", "H2O2", "HNO3",
-       "N2O5", "NO3", "HCl", "ClNO2", "HBr"]
+       "N2O5", "NO3", "SO2", "HCl", "ClNO2", "HBr"]
 
 
 def load(path):

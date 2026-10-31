@@ -1,0 +1,558 @@
+# GEOS-Chem 非均相系统完整拆解与剩余 53 行转换设计
+
+日期：2026-10-31。状态：**设计稿，待批准后实施**。
+
+上下文：direction A step 2 + option B 已落地（62 行 `gc-het-uptake` 经
+`symbolic_rate` 进 RHS，10 行二阶 educt 走 `HetScenario.educt_conc`）；
+选项 A（X_INIT 耗竭实验）与选项 C（Gap 3 松弛源）**已弃**（用户决定，
+2026-10-31）。本设计的目标：**fullchem.eqn 的全部 1058 行反应都有可运行的
+Julia runtime，freeze 不再丢行**。
+
+本文从基本原理出发拆解 GEOS-Chem 的 het 系统，给出剩余三族的完整公式、
+归纳结论、参数/环境分类法，以及逐族的具体转换方法。
+
+---
+
+## 0. 范围与账目
+
+fullchem.eqn = **945 gas + 113 het** 行。转换分层账目：
+
+| 层 | 状态 |
+|---|---|
+| 转换器（Python registry → YAML） | ✅ 100%：945 gas 全部真实类型（**零** `custom-geoschem` 占位）；113 het 行全部输出 custom-rate（115 YAML 行，+2 来自 HOCl+SO2 / HOBr+SO2 双通道拆分） |
+| Freeze（YAML → Julia 机制） | ships 965 gas + 62 `gc-het-uptake` = 1027 行；**drop 53 行**（无 runtime 的三族，census 钉死） |
+| Julia runtime | `gc-het-uptake` 已交付（GeosHetRates.jl：4 kernels + `symbolic_rate` + layer）；其余三族为零 |
+
+缺口 = **53 行，三个族**：
+
+| 族 | 行数 | 方程数（去重后函数组） | Fortran 来源 |
+|---|---|---|---|
+| `gc-het-halide-uptake` | 41 | 33 个 FUNCTION | `fullchem_RateLawFuncs.F90`（共 1179 行） |
+| `gc-het-sulfate-seasalt`（K_MT 1–6） | 6 | — | `fullchem_SulfurAqChem`（SulfurChemFuncs.F90 120–320） |
+| `gc-het-aqueous`（K_CLD 1–6） | 6 | — | `SET_SO2` + `AQCHEM_SO2`（SulfurChemFuncs.F90） |
+
+（registry 单例族 `gc-het-n2o5` / `gc-het-iepox` 在 fullchem.eqn 中 0 行
+——其物理已内嵌在 uptake 行内，无需动。）
+
+被 drop 行的 YAML 现状：halide 只有 `het-params: {function: 名字}` 占位；
+K_MT/K_CLD 只有 `index`。**"转换"= 补齐 het-params 物理 + Julia kernel +
+场景字段 + freeze 解封 + 测试**，五件事。
+
+---
+
+## 1. 基本原理
+
+53 行共享同一条物理链：**气体扩散到表面 → 被表面/液相反应吃掉 → 云的
+夹带限制 → 二阶限制折算**。四个模块，每个都是封闭公式。
+
+### 1.1 电阻器模型：`Ars_L1k`（一阶损失频率）
+
+气体分子损失要过两道串联阻力——气相扩散（爬到表面）与表面反应（被吃掉）：
+
+$$
+k \;=\; \frac{A}{\dfrac{r}{D_g} \;+\; \dfrac{2.749\times10^{-4}\,\mu}{\gamma\,T}}
+\qquad
+D_g \;=\; \frac{9.45\times10^{17}}{n}\,T\sqrt{0.0347+\mu^{-2}}
+$$
+
+其中 $A$ = 表面积密度 [cm²/cm³]，$r$ = 粒径 [cm]，$\mu=\sqrt{M}$
+（分子量平方根，g/mol），$\gamma$ = 反应摄取系数（无量纲），$n$ = 空气数密度
+[molec/cm³]，$T$ [K]。守卫：$\gamma<10^{-30}$ 或 $r<10^{-30}$ → $k=0$
+（这就是 GeosHetRates.jl 已有的 γ=0 → area/Inf = 0 结构性零扰动语义）。
+
+### 1.2 Schwartz 反应摄取：γ 的来源
+
+对反应性液相摄取，γ 不是常数，由 Henry 溶解 + 液相动力学 + 扩散反应
+长度共同决定（Schwartz 模型，串联"表面调节"与"体反应"两个电阻）：
+
+$$
+\gamma \;=\; \left(\frac{1}{\alpha}+\frac{1}{g_b}\right)^{-1}
+\qquad
+g_b \;=\; \frac{4RT\,H_X\,\sqrt{D_l\,k_{\text{tot}}}}{\bar c}\;
+C_{\text{corr}}(r,\,l_r)
+$$
+
+$$
+\bar c = \sqrt{\frac{8RT}{\pi M_X}}\times 10^2,\quad
+H_X = H_0\,e^{\Delta H\,(1/T-1/298)},\quad
+l_r=\sqrt{\frac{D_l}{k_{\text{tot}}}},\quad
+k_{\text{tot}} = \sum_i a_i C_i
+$$
+
+$$
+C_{\text{corr}}(x) = \coth x - \frac{1}{x},\quad x=\frac{r}{l_r}
+\;\;(\to 1\ \text{当}\ x>10^3;\ \to x/3\ \text{当}\ x<0.1)
+$$
+
+分支比 $\mathrm{branch}_i = k_i/k_{\text{tot}}$ 决定产物去向。
+$\alpha$（质量调节系数）、$D_l$（液相扩散系数）、$H_0,\Delta H$（Henry）、
+$a_i$（各液相通道 pseudo-一阶系数）是**每族/每行的常数**；
+$C_i$（Cl⁻、Br⁻、HSO₃⁻、SO₃²⁻、H⁺，mol/L）是**环境量**。
+
+### 1.3 云中摄取：`CloudHet`（Holmes et al. 2019 夹带限制）
+
+部分云覆盖网格里，云内损失频率要先算云内（面积除以云量），再经夹带
+限制折算成网格平均：
+
+$$
+k_I = \sum_{\phi\in\{\text{liq},\text{ice}\}}
+\mathrm{Ars\_L1k}\!\left(\frac{A_\phi}{f_{\text{cld}}},\,r_\phi,\,\gamma_\phi,\,\mu\right)\!\cdot\,\mathrm{br}_\phi,
+\qquad
+\mathrm{br} = \frac{\sum_\phi k_\phi\,\mathrm{br}_\phi}{k_I}
+$$
+
+$$
+\kappa = k_I\,\tau_c\ (\tau_c=3600\,\mathrm{s}),\quad
+\varphi = \frac{f_{\text{cld}}}{f_{\text{clear}}},\quad
+\xi = \frac{\varphi-\kappa-1}{2}+\frac{\sqrt{1+\varphi^2+\kappa^2+2\varphi+2\kappa-2\varphi\kappa}}{2}
+$$
+
+$$
+k_{\text{het}} = \frac{k_I}{1+1/\max(\xi,0)}\cdot \mathrm{br}
+$$
+
+守卫：$f_{\text{cld}}<10^{-4}$ 或 $A_{\text{liq}}+A_{\text{ice}}\le 0$ → 0。
+
+### 1.4 二阶限制折算：`kIIR1Ltd`
+
+二阶 het 行（气体 X + 库 Y）假设 Y 充裕、X 限制，把一阶损失率折算成
+有效二阶速率（box 语义里 Y 是外置库，与 option B 的 `educt_conc` 精确对应）：
+
+$$
+k_{II} = \frac{k_I}{[\,Y\,]}\quad([\,Y\,]>1\ \text{molec/cm}^3\ \text{时};\ \text{否则}\ 0)
+$$
+
+寿命下限保护：$\tau_{\min}=10^{-3}$ s，任一反应体寿命短于它则
+$k_I \to 10^{3}$ s⁻¹ 重折算。
+
+### 1.5 水相平衡链：K_CLD 的前置（也是 halide SO₂ 通道的环境来源）
+
+给定 $T,P,\mathrm{LWC},[\mathrm{H^+}],\mathrm{Mn},\mathrm{Fe}$ 后，亚硫酸盐
+解离与 Henry 增强是**封闭代数**（无迭代）：
+
+$$
+K_{s1}=1.30\times10^{-2}e^{6.75(\frac{298.15}{T}-1)},\quad
+K_{s2}=6.31\times10^{-8}e^{5.05(\frac{298.15}{T}-1)}
+$$
+
+$$
+X_{\mathrm{SO_2,aq}}=\frac{1}{1+\frac{K_{s1}}{H}+\frac{K_{s1}K_{s2}}{H^2}},\quad
+X_{\mathrm{HSO_3^-}}=\frac{1}{1+\frac{H}{K_{s1}}+\frac{K_{s2}}{H}},\quad
+X_{\mathrm{SO_3^{2-}}}=\frac{1}{1+\frac{H}{K_{s2}}+\frac{H^2}{K_{s1}K_{s2}}}
+$$
+
+$$
+F_{\mathrm{SO_2}}=H_{\mathrm{SO_2}}\Big(1+\frac{K_{s1}}{H}+\frac{K_{s1}K_{s2}}{H^2}\Big),\quad
+H_{\mathrm{SO_2}}=1.22\,e^{10.55(\frac{298.15}{T}-1)},\quad
+X_{\mathrm{SO_2,g}}=\frac{1}{1+F_{\mathrm{SO_2}}RT\,\mathrm{LWC}}
+$$
+
+（$\mathrm{H_2O_2}$、$\mathrm{O_3}$ 各有同型的 $F,\,X_g$ 一套。）派生量
+
+$$
+\mathrm{SIV}=F_{\mathrm{SO_2}}X_{\mathrm{SO_2,g}}[\mathrm{SO_2}]P,\qquad
+[\mathrm{HSO_3^-}]_{\mathrm{aq}}=\mathrm{SIV}\cdot X_{\mathrm{HSO_3^-}},\quad
+[\mathrm{SO_3^{2-}}]_{\mathrm{aq}}=\mathrm{SIV}\cdot X_{\mathrm{SO_3^{2-}}}
+$$
+
+正是 halide 族 `HOClUptkByHSO3m/SO3mm` 通道用的
+`H%HSO3_aq / H%SO3_aq`——**两族经环境耦合，前置链只算一次**。
+
+**物理图像**（为什么公式长这样）：云滴是微型液相反应器，四道关卡——
+① 溶解（Henry，被电离放大 $F_{\mathrm{SO_2}}$）；② 电离配分（pH 选
+S(IV) 形态）；③ 液相氧化（H₂O₂ 酸催化主导 / O₃ 偏爱 SO₃²⁻、速率差
+数量级 / Mn-Fe 协同催化，产物 SO₄²⁻ 不挥发 = 不可逆）；④ 几何折叠
+（LWC 体积比 + FC 云量）。K_CLD 是把这台反应器**折算成气相等效速率**
+的打包，不是 Arrhenius 速率常数。公式链是封闭代数，因为它已经假设
+解离/Henry 平衡瞬时成立（电离 ~秒 vs 气相化学 ~小时的时间尺度分离）。
+Fortran 实现的 ~1500 行里公式链只占 ~40 行，其余全是在线解 pH
+（碱度预算的牛顿迭代 + 7 对 k/dk 导数函数）——本设计将其场景化。
+
+> **注**：`fullchem_HetDropChem`（SulfurChemFuncs.F90 414–808）是对
+> SO₂+H₂O₂ / SO₂+O₃ / 金属催化 / HOCl+SO₂ 这些刚性对的**解析子步进**
+> （对 $\dot R_1=\dot R_2=-kR_1R_2$ 的精确解，v/v/timestep 增量），
+> 是 GEOS-Chem 粗步长下的数值替代方案。ODE 路径（ChemMechSim 自适应
+> 步长积分）**不需要**它——K_CLD 速率直接作为反应速率即可，与 KPP
+> 语义一致。不转换。
+
+---
+
+## 2. 系统拆解：Fortran 侧架构
+
+三层调用结构：
+
+```
+层 1  行函数（41 halide + 6 K_MT + 6 K_CLD）
+        相组合（晴空气溶胶 / 平流层 / 冰 / 云）
+        × branch 系数
+        → kIIR1Ltd 折算            ← 层 3
+层 2  Gam_* γ 子程序（8 个）       ← 全部是 §1.2 的同一个模板 + 常数变体
+        或常数 γ / 查表（平流层、冰）
+层 3  共享工具：Ars_L1k、CloudHet、kIIR1Ltd、ReactoDiff_Corr、Br2_Yield
+```
+
+**HetState 是环境的单一来源**（`H%xxx` 字段）。GEOS-Chem 每 chemistry
+step 在 KPP 积分**之前**预计算全部速率并保持固定——即零阶保持（ZOH）。
+GeosHetRates.jl 的 60 s 刷新层与之同构；转换就是把 Fortran 的
+"step 前预计算" 映射到 "tick 预解析 + RHS 符号式"。
+
+`Gam_*` 八个子程序的模板变体表（层 2 → 归纳为一张常数表）：
+
+| 子程序 | $\alpha$ | $D_l$ | Henry | 通道 $k_i$ | 备注 |
+|---|---|---|---|---|---|
+| `Gam_ClNO2` | 0.01 | 1e-5 | 常数 $4.5\times10^{-2}\cdot$bar | $10^7[\mathrm{Cl^-}]$；$\frac{0.101}{H_X^2 D_l}[\mathrm{Br^-}]$ | $[\mathrm{H^+}]\ge2$ 时禁 Cl 通道 |
+| `Gam_ClNO3_Aer` | 0.108 | 5e-6 | 无（Henry 已折进 $K_0$） | $K_0=(1.2\times10^5)^2$（水解）；$10^{12}[\mathrm{Br^-}]$ | 无 ReactoDiff_Corr |
+| `Gam_HOBr_Aer/Cld` | 0.6 | 1.4e-5 | HENRY 表 (HOBr) | $2.3\times10^{10}[\mathrm{Cl^-}][\mathrm{H^+}]_1$；$1.6\times10^{10}[\mathrm{Br^-}][\mathrm{H^+}]_2$；云版加 $2.6\times10^7[\mathrm{HSO_3^-}]$、$5\times10^9[\mathrm{SO_3^{2-}}]$ | pH clamp（§3.1） |
+| `Gam_HOCl_Cld/AER` | 0.8 | 2e-5 | HENRY 表 (HOCl) | 云：$1.5\times10^4[\mathrm{H^+}][\mathrm{Cl^-}]$、$2.8\times10^5[\mathrm{TSO_3}]_{\mathrm{aq}}$；气溶胶：$1.5\times10^4[\mathrm{H^+}][\mathrm{Cl^-}]$ 单通道 | — |
+
+常数/简单式 γ 通道（层 2 的另一半）：
+
+$$
+\text{平流层: } \gamma_{\text{SUL}}=0.2,\ \gamma_{\text{SLA}}=\text{KHETI\_SLA 查表},\
+\gamma_{\text{IIC}}=0.3\ (\text{NAT}:0.004)
+$$
+
+$$
+\text{冰: }\ \mathrm{Gam\_HOBr\_Ice}:\ \gamma_{\mathrm{HCl}}=0.25\,\theta_{\mathrm{HCl}},\quad
+\gamma_{\mathrm{HBr}}=4.8\times10^{-4}\,\theta_{\mathrm{HBr}}\,e^{1240/T}
+$$
+
+$$
+\mathrm{Gam\_ClNO3\_Ice}:\ g_1=0.24\,\theta_{\mathrm{HCl}},\ g_2=0.56\,\theta_{\mathrm{HBr}},\
+g_3=\Big(20+\frac{\bar c}{k_{ks}\,\theta_{\mathrm{HNO_3}}^{\prime}}\Big)^{-1},\
+k_{ks}=4\times5.2\times10^{-17}e^{2032/T}
+$$
+
+（$\theta$ = 冰面覆盖份数，环境量；$\theta'$ =
+$10^{15}-3\times2.7\times10^{14}\theta_{\mathrm{HNO_3}}$。）
+
+分支特例（行函数层）：HOBr+HCl 的
+$\mathrm{branch}=\mathrm{branch}_0\times0.1$，且
+$\mathrm{Br/Cl}\le5\times10^{-4}$ 时改为
+$\mathrm{branch}_0\,(1-Y_{\mathrm{Br_2}})$，
+$Y_{\mathrm{Br_2}}=\mathrm{clip}(0.41\log_{10}(\mathrm{Br/Cl})+2.25,\,0,\,0.9)$；
+碘系 `IbrkdnByAcid*` 的 IBr:ICl = 0.15:0.85（行常数）。
+
+---
+
+## 3. 三族公式明细（含每符号归属）
+
+标记：**【行】**= het-params 常数；**【环】**= HetScenario 字段（tick
+预计算）；**【态】**= ODE 状态浓度（mass action 自动处理）；
+**【温】**= $T$ 光滑依赖（RHS 内联或 tick 解析）。
+
+### 3.1 gc-het-halide-uptake（41 行）
+
+每行的总骨架：
+
+$$
+k^{(1)} = \underbrace{\sum_{\phi\,\in\,\text{晴空}}\mathrm{Ars\_L1k}(A_\phi,r_\phi,\gamma_\phi,\mu)\cdot \mathrm{br}_\phi}_{A_\phi,r_\phi\ 【环】;\ \gamma_\phi\ \text{见层 2}}\;+\;\mathrm{CloudHet}(\ldots)\;+\;\underbrace{\text{平流层项}}_{A_{\text{SLA/IIC}}【环】=0\ \text{时为} 0}
+$$
+
+$$
+k_{\text{final}} = \mathrm{kIIR1Ltd}\big([\,X\,]_{\text{gas}},\ [\,Y\,]_{\text{educt}},\ k^{(1)}\big)
+\qquad [\,X\,],[\,Y\,]\ 【态】
+$$
+
+41 行按反应组（educt → 产物）：
+
+| 组 | 行数 | 方程样例 | γ 来源 |
+|---|---|---|---|
+| BrNO₃ | 2 | `BrNO3 + H2O → HOBr + HNO3`；`+ HCl → BrCl + HNO3` | Gam_ClNO3_Aer / 常数 |
+| ClNO₃ | 7 | `ClNO3 + H2O → HOCl + HNO3`；`+HCl→Cl2`；`+HBr/BrSALA/BrSALC→BrCl`；`+SALACL/SALCCL→Cl2` | Gam_ClNO3_Aer + Ice |
+| ClNO₂ | 6 | `ClNO2 + SALACL/SALCCL/HCl → Cl2 + HNO2`；`+BrSALA/BrSALC/HBr → BrCl + HNO2` | Gam_ClNO2（云+SSA 双相） |
+| HOCl | 6 | `HOCl + HCl/HBr/SALACL/SALCCL → Cl2/BrCl + H2O`；`+ SO2 → SO4 + HCl`（HSO3m、SO3mm 两通道，各一行） | Gam_HOCl_Cld / AER |
+| HOBr | 8 | `HOBr + HBr/HBr→Br2`；`+HCl/SALACL/SALCCL→BrCl`；`+BrSALA/BrSALC→Br2`；`+SO2→SO4+HBr`（两通道） | Gam_HOBr_Aer/Cld + Ice |
+| 碘系 Ibrkdn | 12 | `IONO/IONO2/HOI + BrSALA/BrSALC → IBr(…)`；`+ SALACL/SALCCL → ICl(…)` | 常数 γ（调用点传入）+ 酸性 SSA gate |
+
+**educt 归属关键**：26 行的 educt 是气溶胶示踪物
+（SALACL×7、SALCCL×7、BrSALA×6、BrSALC×6）→ 与 option-B 完全同构，
+freeze 时 strip + `educt_conc` 处方；其余 15 行纯气体 educt
+（HCl、HBr、H₂O、SO₂），保留为状态反应物。HOCl/HOBr+SO₂ 的两通道行
+方程相同 → 需要 duplicate 标记（既有 writer 已支持）。
+
+### 3.2 gc-het-sulfate-seasalt（K_MT 1–6，6 行）
+
+$$
+k_{\text{ex}} = \mathrm{Ars\_L1k}\big(A_{\text{bin}},\,R_{\text{bin}},\,\gamma_{\text{row}},\,\mu_{\text{gas}}\big),\qquad
+\mathrm{K\_MT}(i)=\mathrm{kIIR1Ltd}\big([\,X\,]_{\text{gas}},\,[\mathrm{SALAAL/SALCAL}],\,k_{\text{ex}}\big)\;\big/\;[\mathrm{O_3}]\ (\text{仅 } i=1,4)
+$$
+
+$$
+\text{gate}:\ [\mathrm{SALAAL}] > 0.1\ \wedge\ [\mathrm{O_3}]>10^{10}\ (i=1,4)
+$$
+
+| 量 | 值/说明 | 归属 |
+|---|---|---|
+| $\gamma_{\text{row}}$ | SO₂+O₃ 行 0.11；HCl 行 0.07；HNO₃ 行 0.5 | **【行】** |
+| bin 索引 | 11（细模碱度海盐 SALAAL）/ 12（粗模 SALCAL） | **【行】** |
+| $A_{\text{bin}},R_{\text{bin}}$ | 湿气溶胶面积/半径 | **【环】** |
+| ÷[O₃] 折算 | tick 解析时用当时 [O₃]，方程保持 order 3（KPP 通量 $=\mathrm{K\_MT}\cdot[\mathrm{SO_2}][\mathrm{SALAAL}][\mathrm{O_3}]$ 中 O₃ 精确相消） | 【态】 |
+
+**SALAAL/SALCAL 完全环境化**（2026-10-31 与用户确认；替代早先"库初值"
+提法，更干净）。strip 双侧：rows 2/3/5/6 只有 LHS educt（现有
+`strip_second_order_educts` 直接可用）；rows 1/4 需额外删产物侧
+`- SALAAL/- SALCAL` token——**唯一新机器**（~10 行）。碱度浓度**复用
+`educt_conc` 字段**（与 uptake 的 10 个 educt 同一机制，零新增字段），
+gate 每 tick 对场景值判断。依据：(i) **与既有立场自洽**——气溶胶面积/
+半径已是外部维持的场景量，同一气溶胶种群的碱度没有理由例外；(ii)
+**代数恰好精确**——Fortran 通量
+$\frac{k_{\text{ex}}}{[\mathrm{SALAAL}][\mathrm{O_3}]}\cdot[\mathrm{SO_2}][\mathrm{SALAAL}][\mathrm{O_3}]=k_{\text{ex}}[\mathrm{SO_2}]$，
+状态 SALAAL 在速率里被 mass action 精确相消（kIIR1Ltd 的"educt 充裕"
+假设），strip 后在 tick 时刻逐点相等（O₃ tick 冻结与 Fortran step
+冻结同语义）；"净 −2 不能 strip"只适用于**保留状态物种**的前提——
+环境化立场下 `- SALAAL` 产物项是气溶胶簿记，气体侧化学计量
+（SO₂+O₃→SO₄、HCl→SALACL、HNO₃→NIT）才是 ODE 该管的；(iii) 场景
+默认 0 → gate $[\mathrm{SALAAL}]>0.1$ 关 → **结构性零扰动自动保持**。
+代价：失去碱度自耗竭动力学——缓解：场景支持时间函数 `t -> scenario`，
+想要老化给一条衰减曲线即可（比状态耗竭更可控）。已知接缝：K_MT(2)/(5)
+生产**状态** SALACL/SALCCL（惰性诊断量），与 halide 族读的场景
+`educt_conc["SALACL"]` 不联动——GEOS-Chem 盒子语义本就如此；日后可让
+tick 函数（本就拿到 `(sc, c)`）派生联动，留作精化不承诺。
+
+### 3.3 gc-het-aqueous（K_CLD 1–6，6 行）
+
+共享前置 = §1.5 全链（输入 $T,P,\mathrm{LWC},\mathrm{FC},[\mathrm{H^+}],
+\mathrm{Mn},\mathrm{Fe}$ 全【环】，每 tick 一次，6 行公用）。
+液相速率常数（族内固定，写死 kernel）：
+
+$$
+k_{\mathrm{H_2O_2}}=6.31\times10^{14}e^{-4760/T},\quad
+K_{O0}=2.4\times10^{4},\quad K_{O1}=3.49\times10^{12}e^{-4830/T},\quad K_{O2}=7.32\times10^{14}e^{-4030/T}
+$$
+
+$$
+H_{\mathrm{O_3}}=1.13\times10^{-2}e^{8.51(\frac{298.15}{T}-1)},\quad
+K_1=7.9\times10^{2}e^{-16.44(\frac{298.15}{T}-1)},\quad
+K_2=2.5\times10^{7}e^{-6.04(\frac{298.15}{T}-1)}
+$$
+
+$$
+K_{\mathrm{HMS}}=3.6\times10^{3}e^{-15.09(\frac{298.15}{T}-1)},\quad
+K_{\mathrm{HMS2}}=2.65\times10^{8}e^{-5.03(\frac{298.15}{T}-1)},\quad
+\Delta_{\mathrm{OH}}=10^{-19}\ \mathrm{[M\,cm^3/molec]}
+$$
+
+六行速率（$\mathrm{FC}$ = 云量；实际通量再乘方程反应物浓度，全【态】）：
+
+$$
+\mathrm{K\_CLD}(1)=k_{\mathrm{H_2O_2}}\,K_{s1}\,F_{\mathrm{H_2O_2}}\,F_{\mathrm{SO_2}}\,X_{\mathrm{H_2O_2,g}}\,X_{\mathrm{SO_2,g}}\,P\,\mathrm{LWC}\,RT\cdot\mathrm{FC}
+$$
+
+$$
+\mathrm{K\_CLD}(2)=\big(K_{O0}X_{\mathrm{SO_2,aq}}+K_{O1}X_{\mathrm{HSO_3^-}}+K_{O2}X_{\mathrm{SO_3^{2-}}}\big)F_{\mathrm{SO_2}}\,X_{\mathrm{SO_2,g}}\,H_{\mathrm{O_3}}\,X_{\mathrm{O_3,g}}\,P\,\mathrm{LWC}\,RT\cdot\mathrm{FC}
+$$
+
+$$
+\mathrm{K\_CLD}(3)=F_{\mathrm{SO_2}}\,X_{\mathrm{SO_2,g}}\big(750\,\mathrm{Mn}+2600\,\mathrm{Fe}+10^{10}\,\mathrm{Mn\,Fe}\big)\mathrm{LWC}\,RT\cdot\mathrm{FC}
+$$
+
+$$
+\mathrm{K\_CLD}(4)=\big(K_1 X_{\mathrm{HSO_3^-}}+K_2 X_{\mathrm{SO_3^{2-}}}\big)F_{\mathrm{SO_2}}\,X_{\mathrm{SO_2,g}}\,P\,\mathrm{LWC}\,RT\cdot\mathrm{FC}
+$$
+
+$$
+\mathrm{K\_CLD}(5)=K_{\mathrm{HMS}}\,\frac{K_{w1}}{[\mathrm{H^+}]}\times0.7\cdot\mathrm{FC},
+\qquad
+\mathrm{K\_CLD}(6)=\frac{K_{\mathrm{HMS2}}\,\Delta_{\mathrm{OH}}\,[\mathrm{OH}]_{\text{gas}}\times0.7\cdot\mathrm{FC}}{[\mathrm{SO_2}]}
+$$
+
+（K_CLD(6) 的 [OH(aq)] 由 $\Delta_{\mathrm{OH}}\times$ 气相 [OH] 近似；
+÷[SO₂] 是"方程加回 SO₂ 反应物"的补偿折算，Fortran 要求
+[SO₂] > MINDAT。K_CLD(5) 的 $K_{w1}$ = 水解离相关常数，实施时从
+Fortran 原文核对。）
+
+**pH 的来历是唯一的深水区**：SET_SO2/GET_HPLUS 那 ~1500 行（含 7 对
+$k$/$dk$ 解离函数和牛顿迭代）只是为在线解 $[\mathrm{H^+}]$。本设计将
+pH 场景化（§6.4），整段绕开。
+
+---
+
+## 4. 归纳结论
+
+41 个 Fortran 代码单元收敛成 **4 个 kernel + 1 个 γ 模板 + 2 张常数表**：
+
+| 单元 | 数量 | 归纳为 | 状态 |
+|---|---|---|---|
+| `Ars_L1k` / `CloudHet` / `kIIR1Ltd` | — | 既有 kernel | ✅ 已在 GeosHetRates.jl |
+| `Gam_*_Cld/Aer` 六子程序 | ~30 处调用 | Schwartz-γ 求值器（1 个函数 + 常数行） | 新增（~60 行） |
+| 常数 γ 平流层/冰通道 | ~8 | 常数表 + 既有 resistor；对流层盒子面积=0 → 结构性零 | 配置 |
+| K_MT 6 行 | — | 常数 γ + 既有 kernel 组合 | 零新物理 |
+| K_CLD 6 行 | — | 封闭代数块（共享前置 + 6 条式子） | 新增（~80 行） |
+
+### 4.1 统一 RHS 公式原则（2026-10-31 与用户确认：tick 解析 γ，不解析 k_j）
+
+**uptake 型行（halide、K_MT 及未来族）的 RHS 全部同形**：
+
+$$
+k_j \;=\; \sum_{\phi}\mathrm{Ars\_L1k}\big(A_\phi,\,r_\phi,\,\gamma_{j,\phi},\,\mu_j\big)\cdot\mathrm{branch}_{j,\phi}\;+\;\mathrm{CloudHet}\big(\ldots,\gamma_{j,\text{liq}},\gamma_{j,\text{ice}},\ldots\big)
+$$
+
+- $\gamma$ 光滑（常数、$e^{a/T}$、$T^2$）→ 内联符号式（既有 smooth 行先例）；
+  分支（Schwartz 模板、pH clamp）→ tick 解析成命名参数
+  `het_gamma_{j}_{phase}`（默认 0）+ `het_branch_{j}_{phase}`
+- **kIIR1Ltd 守卫折进 tick 的 γ 计算**：寿命下限 $k_I\le10^3$ s⁻¹ 等价于
+  γ 上限（Ars_L1k 对 γ 单调）
+  $\gamma_{\max}=\frac{2.749\times10^{-4}\mu}{T\,(A/10^{3}-r/D_g)}$，
+  取 $\gamma_{\text{eff}}=\min(\gamma,\gamma_{\max})$——tick 分辨率下精确
+  等价，RHS 零分支零守卫；educt 贫乏守卫由场景 `educt_conc ≥ 1` 保证
+
+相对 $k_j$ 方案的收益：γ 有物理身份（文献可比、可做敏感性旋钮）；只冻结
+γ，$T$/NUMDEN 在电阻器里保持实时（tick 内温度漂移仍被 RHS 跟踪）；
+recompute 测试升级为逐量钉死（直接对拍 `Gam_*` 输出）；参数量同量级
+（每行 1–3 个）。
+
+**K_CLD 行没有 γ**（水相反应器不是表面摄取，不硬造等效 γ）——同一原则
+换载体：tick 解析**共享物理中间量**（$X_{\mathrm{SO_2,g}},F_{\mathrm{SO_2}},
+X_{\mathrm{HSO_3^-}},X_{\mathrm{SO_3^{2-}}},X_{\mathrm{H_2O_2,g}},
+X_{\mathrm{O_3,g}}$ 等）为命名参数（Symbolics 名字同一性：一次 mint、
+6 行共享），RHS 保留 §3.3 乘积公式本身（给定参数后全光滑）。
+
+**既有 62 行不 retrofit**（branchy 行已按 $k_j$ 落地、被测试钉死）；新三族
+从 γ 式起步，两种形态在 `symbolic_rate` 共存，统一 retrofit 留作后续
+机械工作。
+
+---
+
+## 5. 三分类法：【行】/【环】/【态】
+
+判据（三条问题）：
+
+1. **换一行反应，这个数变吗？** 变 →【行】（Fortran `PARAMETER ::`
+   与字面量；物种元数据 $\mu$、HENRY 表条目也算）
+2. **换一个格子/时刻，这个数变吗？** 变 →【环】（Fortran `H%xxx`
+   HetState 字段）
+3. **它是气体物种浓度吗？** →【态】（Fortran `C(ind_xxx)`；mass action
+   自动乘，**绝不进参数**）
+
+【温】是【环】的特例（$T$）：光滑依赖（$e^{a/T}$ 型）可留 RHS 内联，
+带 clamp/分支的随 tick 解析——沿用既有 smooth/branchy 分类。
+
+**HetScenario 新增字段清单**（约 15 个，一次加齐三族共用）：
+
+| 用途 | 字段 | 服务的族 |
+|---|---|---|
+| 液相离子 | `Cl⁻_SSA/Cld`, `Br⁻_SSA/Cld`, `H⁺_SSA/Cld/lCl`（mol/L） | halide |
+| 硫液相 | `HSO3_aq`, `SO3_aq`, `TSO3_aq` | halide（+K_CLD 前置派生） |
+| 冰面 | `θ_HCl`, `θ_HBr`, `θ_HNO3` | halide |
+| 海盐气溶胶 | `aClArea/aClRadi`（酸性 SSA）、bin11/12 面积半径 | halide、K_MT |
+| 云 | LWC、FC、（CldFr/aLiq/aIce/rLiq/rIce 已有） | K_CLD |
+| 金属 | `MnII`, `FeIII` | K_CLD |
+| 库浓度 | SALAAL/SALCAL（环境化 2026-10-31：strip 双侧 + **复用 `educt_conc`**，非初值非新字段）、26 个 strip educt | K_MT、halide |
+| 既有 | NUMDEN、ClearFr、xArea/xRadi（+SLA/IIC 下标） | 全部 |
+
+---
+
+## 6. 转换方法（逐族实施）
+
+### 6.0 通用四件套（照 gc-het-uptake 先例）
+
+1. **Python 表**：`parsers/rate_registry/` 新增手写查找表（`het_uptake.py`
+   UPTAKE_TABLE 模式），替换 `_make_vararg_extractor` 占位，物理常数进
+   `het-params`
+2. **Julia kernel + struct**：GeosHetRates.jl 新族 struct + handler +
+   `symbolic_rate`/`_row_plan`（`rx::ReactionData` 必须显式类型——
+   歧义教训）
+3. **freeze 解封**：`DROPPED_CLASSES` 移除该族，census 钉新值
+4. **测试**：Python ref（`tests/test_het_*_params.py`，从 Fortran 体
+   重算）+ Julia 镜像 ref（`test_geos_het_rates.jl`）+ 零扰动回归
+   （全默认 0 场景 → 结构性零扰动 ≤ 既有噪声底 1.66e-12 mol/m³）
+
+### 6.1 P1：K_MT（6 行）——打通第二族全链路
+
+- 表：每行 4 个数（γ ∈ {0.11, 0.07, 0.5}、bin ∈ {11, 12}、gate 类型、
+  ÷O₃ 标志）+ 气体 $\mu$
+- kernel：**零新物理**——γ 是行常数 → **全符号式电阻器**（场景 bin
+  面积/半径参数，§4.1 统一公式）；tick 仅解析 `kIIR1Ltd` fold
+  （§4.1 γ 上限守卫）、÷[O₃] 折算与 gate `[SALAAL]>0.1 ∧ [O₃]>1e10`
+- 场景：bin11/12 面积半径 + **SALAAL/SALCAL 环境化**（§3.2：strip 双侧
+  ——rows 1/4 需产物侧 strip 新机器，复用 `educt_conc` 字段，非初值）
+- 风险最小（复用度 ~100%，唯一新增是产物侧 strip），先交付以验证链路
+- 预期：碱度按场景处方维持（默认 0 → gate 关 → 行结构性零）；想要
+  老化/耗竭行为，场景给时间函数 SALAAL(t) 衰减曲线即可（§3.2）
+
+**实施记录（2026-10-31 完成，与上述计划一致）**：
+
+- Python 表 `parsers/rate_registry/het_k_mt.py`（6 行：γ/bin/SALAAL·SALCAL
+  配对/÷O₃ 标志/气体 μ）；`tests/test_het_k_mt_params.py` 83 例含
+  `gas_cap`/`educt_cap`/`o3_gate_off`/`educt_gate_off`/`gas_zero` 五个
+  边界态；writer het-params 改为恒 block style（freeze 的
+  `second-order:` 行匹配依赖它——flow style 曾把 16 次 strip 漏成 10）
+- Julia：`GeosKMT` struct + `symbolic_rate`（γ_eff 电阻器 + ÷O₃ 的
+  `k_{j}_o3inv` 参数折叠）+ `_row_plan` + handler；driver
+  `het_type = Union{GeosHetUptake,GeosKMT}`（`isa` 接受 Union，BoxCore
+  零改动）
+- **两处 IEEE 语义修正**（Fortran 直接除法，1/0.0=Inf）：
+  `kiir1_ltd` 的 `_safe_div(1/kIEduct, 0.0)`=0 会**误触 educt 寿命
+  下限**（零气态 → Fortran lifeB=Inf → 两下限皆假 → kII=kI/cE）；
+  K_MT 的 `gas_zero` 态暴露了它。改为直接除法后 Julia 1/0.0=Inf 与
+  Fortran 一致（Python ref 同款 `math.inf` 模拟）
+- rows 1/4 产物侧 strip 落地：`drop_minus_educt` 符号化 token 重排，
+  `- SALAAL/- SALCAL` 碱度返还 token 与 educt 一起离开方程
+- 测试位置：`julia/test_geos_het_rates.jl` K_MT 块（转写对拍 42、
+  γ 路径对拍 42、cap/gate 钉值 19、默认零扰动 12、fixture 分解不变式、
+  全 freeze census 68 行）；fixture `julia/het_k_mt_fixture.yaml`
+  （10 物种 stage，注意 `load_mechanism` 需要顶层 `species:` 段）
+
+### 6.2 P2：halide（41 行）
+
+- 表：41 行 × {γ 模板 ID, $\alpha$, $D_l$, Henry(H₀,ΔH 或常数),
+  通道系数 $a_i$ 列表, pH-clamp 标志, branch 系数(0.1、Br₂_Yield、
+  0.85/0.15), 相组合标志, $\mu$, educt 名}
+- kernel：Schwartz-γ 求值器（§1.2 一个公式）+ 既有三个 kernel 的组合；
+  **tick 解析 `het_gamma_{j}_{phase}` + `het_branch_{j}_{phase}` 参数
+  （含 §4.1 γ 上限守卫），RHS 保持统一电阻器公式**（§4.1）
+- 26 行 educt-strip：复用 `strip_second_order_educts`（freeze 脚本
+  泛化：educt 集合从 uptake 表扩到 halide 表）；HOCl/HOBr+SO₂ 双通道行
+  加 duplicate 标记
+- **平流层分支不实现**：stratBox gate 默认关（对流层盒子），
+  SLA/IIC 面积缺省 0 → 结构性零；行保留，后续需要时打开
+- HSO3/SO3 环境字段由 §3.3 前置链派生（与 P3 共享，可先给常数场景值）
+
+### 6.3 P3：K_CLD（6 行）
+
+**公式摆位（2026-10-31 与用户确认的设计决策）：RHS 零公式，整条链在
+tick 层解析。**
+
+| 层 | 放什么 |
+|---|---|
+| Scenario | 只放原始量：$T,P,\mathrm{LWC},\mathrm{FC},[\mathrm{H^+}],\mathrm{Mn},\mathrm{Fe}$（不含任何机制） |
+| Tick 层（每 60 s） | §1.5 前置链算一次 → 解析**共享物理中间量**（$X_{\mathrm{SO_2,g}},F_{\mathrm{SO_2}},X_{\mathrm{HSO_3^-}},\ldots$）为命名参数（§4.1：一次 mint、6 行共享）；被 6 行 + halide SO₂ 通道共享 |
+| RHS | §3.3 六条乘积公式**本身**（对共享参数光滑）× mass action——无 γ（水相反应器不是表面摄取，不硬造） |
+
+依据：(i) 与既有 branchy/reactive-γ 模式同性质（guard/clamp + pH 分支
++ 共享前置）；(ii) GEOS-Chem 本身是 ZOH，其 chemistry step（20–30 min）
+比我们的 60 s tick 粗一个量级——tick 预计算**比源模型更准**，无精度
+代价。链中两处状态依赖（SIV→$[\mathrm{HSO_3^-}]_{\mathrm{aq}}$ 线性于
+$[\mathrm{SO_2}]$、K_CLD(6) 的 $\div[\mathrm{SO_2}]$）按 K_MT 的
+`kIIR1Ltd` 先例用 tick 时刻浓度折算。
+
+- **pH 场景化**（推荐，待批）：$[\mathrm{H^+}]$、LWC、FC、Mn、Fe 是
+  HetScenario 输入；备选 (a) 在线 pH（转 SET_SO2 迭代）暂不做——公式链
+  封闭后，在线解出的也只是 pH 一个数，场景化与 option-B 哲学一致
+- 表：het-params 只留 `index`（系数全是族内字面量，kernel 内嵌）
+- 派生量 HSO3_aq/SO3_aq 同时喂 halide 的 SO₂ 通道（§1.5 耦合）
+- 交付后 freeze 达到 **1080 行全量，零 drop**
+
+### 6.4 测试与回归（每批）
+
+- Python：新表逐行 ref 重算（Fortran 体 → 期望 het-params → 求值器
+  对拍）；registry 计数测试更新
+- Julia：镜像 ref（对拍 Fortran 函数值，覆盖 6 γ 变体 + branch 特例 +
+  kIIR1Ltd 寿命保护）；分解不变式（表达式 vs `geos_het_k`）；零扰动
+  回归（`cmp_zero_perturbation.py` 扩键）
+- 4-day 盒子重跑：K_MT 后看 SO₄/SALAAL 账目；halide 后看 Br/Cl 循环
+  （BrCl/Cl₂/IBr 激活）；K_CLD 后看 HMS/SO₄；图 + `--linear` 伴图
+
+---
+
+## 7. 待决问题
+
+1. ~~K_CLD pH 场景化~~ → **已决（2026-10-31 用户批准）：场景化**（§6.3
+   推荐方案），P3 实施
+2. ~~SALAAL/SALCAL 库初值~~ → **已决（2026-10-31 用户拍板）：环境化**，
+   非 X_INIT——strip 双侧（rows 1/4 产物侧 strip 是唯一新机器）+ 复用
+   `educt_conc` 字段；代数恰好精确（mass action 相消）、零扰动自动保持、
+   老化用时间函数场景，详见 §3.2
+3. 平流层分支延后（gate 关、行保留）——默认如此，可异议
+4. Python `custom_rates` stub 不补（runtime 权威在 Julia）——沿既定决策
