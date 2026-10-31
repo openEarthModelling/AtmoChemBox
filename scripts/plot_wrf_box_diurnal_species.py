@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Figure: four-day diurnal box runs — one panel per species, 30 mechanisms overlaid with two reference traces on top: MCM v3.3.1 isoprene and GEOS-Chem v14.5 fullchem (both TUV-x hosted).
+"""Figure: four-day diurnal box runs — one panel per species, 30 mechanisms overlaid with three reference traces on top: MCM v3.3.1 isoprene, GEOS-Chem v14.5 fullchem gas-only, and the same GEOS-Chem run with its 62 gc-het-uptake rows (all TUV-x hosted).
 
 Figure contract:
 1. Core conclusion: with realistic day/night photolysis (TUV-x driven by pvlib
@@ -84,6 +84,23 @@ MCM_LABEL = "MCM v3.3.1 isoprene (TUV-x hosted)"
 # resolves through the crosswalk (HCHO -> CH2O, HONO -> HNO2, CH3OH -> MOH).
 GC_MECH = "geoschem_fullchem_tuvx"
 GC_LABEL = "GEOS-Chem v14.5 fullchem (TUV-x hosted)"
+# The 33rd trace: the SAME GEOS-Chem run + the 62 gc-het-uptake rows
+# (prescribed time-interpolated scenario, commits a5350d3..a693084) —
+# dotted black.  Same freeze and species set as the gas-only reference,
+# so its names resolve through the gas-only crosswalk rows (aliased
+# below); the box states come from the het run's own CSV.
+GC_HET_MECH = "geoschem_fullchem_het"
+GC_HET_FNAME = "box_states_diurnal_het.csv"
+GC_HET_LABEL = "GEOS-Chem v14.5 + het uptake (62 rows)"
+# (mechanism, box-states file, linestyle, legend label) — reference
+# overlays drawn above every family band: MCM dashed, GEOS-Chem gas-only
+# dash-dot, GEOS-Chem + het dotted (the achromatic-linestyle grammar;
+# the solid black family proxies are MOZART).
+REFS = [(MCM_MECH, "box_states_diurnal.csv", "--", MCM_LABEL),
+        (GC_MECH, "box_states_diurnal.csv", "-.", GC_LABEL),
+        (GC_HET_MECH, GC_HET_FNAME, ":", GC_HET_LABEL)]
+XWALK_ALIAS = {GC_HET_MECH: GC_MECH}   # crosswalk rows live under the
+                                       # gas-only mechanism name
 AXIS_FLOOR = 1e-2           # molec/cm3: below this the signal is solver noise;
                             # clipping (not masking) keeps every curve CONNECTED
                             # along the floor — night NO renders as a flat
@@ -175,13 +192,14 @@ def _smooth_log(vals, k=SMOOTH_K):
     return out
 
 
-def species_series(panel, mech, linear=False):
+def species_series(panel, mech, linear=False, fname="box_states_diurnal.csv"):
     """(t, values) of `panel` for one mechanism, or None if it has no such species."""
-    got = states_for(mech)
+    got = states_for(mech, fname)
     if got is None:
         return None
     t, data = got
-    token = XWALK.get((mech, PANEL_CONCEPT.get(panel, panel)))
+    token = XWALK.get((XWALK_ALIAS.get(mech, mech),
+                       PANEL_CONCEPT.get(panel, panel)))
     if token is None or token not in data:
         return None
     if linear:   # clip solver undershoot only; night trace renders as zero
@@ -249,15 +267,16 @@ def main():
             if hi / lo < 30.0:             # a sub-decade span packs the minor ticks
                 ax.minorticks_off()        # against the edges — drop them
         # Reference curves, drawn AFTER the family loop so they ride on top
-        # of every band: MCM dashed, GEOS-Chem dash-dot — both black, the
-        # achromatic-linestyle grammar for hosted references (the solid
-        # black family proxies are MOZART). The axes belong to the 30 WRF
-        # conversions alone — the references adapt to them: np.clip to the
-        # ylim keeps every drawn vertex inside the axes (out-of-range
-        # vertices fail the collision auditor even where the renderer would
-        # hide them).
-        for ref_mech, ls in ((MCM_MECH, "--"), (GC_MECH, "-.")):
-            ref = species_series(panel, ref_mech, linear=args.linear)
+        # of every band (REFS: MCM dashed, GEOS-Chem gas-only dash-dot,
+        # GEOS-Chem + het dotted — all black, the achromatic-linestyle
+        # grammar for hosted references; the solid black family proxies are
+        # MOZART). The axes belong to the 30 WRF conversions alone — the
+        # references adapt to them: np.clip to the ylim keeps every drawn
+        # vertex inside the axes (out-of-range vertices fail the collision
+        # auditor even where the renderer would hide them).
+        for ref_mech, ref_fname, ls, _label in REFS:
+            ref = species_series(panel, ref_mech, linear=args.linear,
+                                 fname=ref_fname)
             if ref is None:
                 print(f"[warn] {panel}: reference trace missing "
                       f"(no {ref_mech} run or crosswalk row)")
@@ -277,19 +296,19 @@ def main():
     for ax in axes[:, 0]:
         ax.set_ylabel("Concentration (molec cm$^{-3}$)")
 
-    # one legend entry per family (colour proxy line, member count in the label)
+    # one legend entry per family (colour proxy line, member count in the
+    # label) ...plus the three reference overlays built from REFS: dashed
+    # (MCM), dash-dot (GEOS-Chem gas-only), dotted (GEOS-Chem + het) — all
+    # lw=1.2 black; the solid black family proxies (MOZART) keep their
+    # glyph, so all four line grammars stay distinct in the legend while
+    # the references ride above the members. Nine entries fit as 3 x 3.
     proxies = [plt.Line2D([], [], color=color, lw=1.2)
                for _, color, _ in FAMILIES]
     labels = [f"{fam} ({len(m)})" for fam, _, m in FAMILIES]
-    # ...plus the two reference overlays: dashed (MCM) and dash-dot
-    # (GEOS-Chem) lw=1.2 black — the solid black family proxies (MOZART)
-    # keep their glyph, so all three stay distinct in the legend while the
-    # references ride above the members. Eight entries fit as 4+4.
-    proxies.append(plt.Line2D([], [], color="black", ls="--", lw=1.2))
-    labels.append(MCM_LABEL)
-    proxies.append(plt.Line2D([], [], color="black", ls="-.", lw=1.2))
-    labels.append(GC_LABEL)
-    fig.legend(proxies, labels, ncol=4, loc="lower center", bbox_to_anchor=(0.5, -0.012),
+    proxies += [plt.Line2D([], [], color="black", ls=ls, lw=1.2)
+                for _, _, ls, _ in REFS]
+    labels += [label for _, _, _, label in REFS]
+    fig.legend(proxies, labels, ncol=3, loc="lower center", bbox_to_anchor=(0.5, -0.012),
                fontsize=6.5, handlelength=1.3, columnspacing=1.0, labelspacing=0.35)
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.135,
