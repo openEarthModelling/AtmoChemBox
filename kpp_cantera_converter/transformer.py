@@ -8,6 +8,7 @@ import re
 import logging
 
 from .context import ConversionContext
+from .equation import Equation
 from .parsers.fortran_reader import FortranReader
 from .parsers.kpp_extractor import KPPInlineExtractor
 from .parsers.mcm_ro2 import build_ro2_efficiencies, extract_ro2_species
@@ -575,41 +576,37 @@ class KPPtoCanteraDictTransformer:
             is_multi_channel = len(rate_configs) > 1
 
             for j, rate_config in enumerate(rate_configs):
-                current_equation_str = equation_str_cantera
                 current_label = label
                 if is_multi_channel:
                     current_label = f"{label} (Channel {j+1})"
                 
-                # Apply species modifiers (catalysts/third bodies)
+                # Apply species modifiers (catalysts/third bodies), bath-M
+                # promotion, falloff markers, and the RO2 pseudo-third-body
+                # fold, structurally: the Equation value object replaces the
+                # former split('=>')/append string surgery, and the M
+                # membership checks are term lookups instead of substring
+                # guesses (' M ' could not tell AM2 from M).
                 rc_copy = rate_config.copy()
+                eq = Equation.parse(equation_str_cantera)
+
                 if 'modifiers' in rc_copy:
-                    rc_copy['modifiers'] = rate_config['modifiers'].copy() 
-                    lhs, rhs = current_equation_str.split('=>')
-                    lhs = lhs.strip(); rhs = rhs.strip()
+                    rc_copy['modifiers'] = rate_config['modifiers'].copy()
                     for species, coeff in rc_copy['modifiers'].items():
-                        mod_str = f" + {species}"
-                        if coeff != 1.0: mod_str = f" + {coeff} {species}"
-                        lhs += mod_str; rhs += mod_str
-                    current_equation_str = f"{lhs} => {rhs}"
+                        eq.add_species_both_sides(species, coeff)
                     del rc_copy['modifiers']
 
                 # Explicitly add 'M' for three-body or falloff reactions if missing
                 needs_m = False
                 if rc_copy.get('type') == 'three-body' and 'efficiencies' not in rc_copy: needs_m = True
                 if 'efficiencies' in rc_copy: needs_m = True; rc_copy['type'] = 'three-body'
-                
-                if needs_m:
-                     if ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
-                         lhs, rhs = current_equation_str.split('=>')
-                         lhs = lhs.strip() + " + M"; rhs = rhs.strip() + " + M"
-                         current_equation_str = f"{lhs} => {rhs}"
+
+                if needs_m and not eq.has_species('M'):
+                    eq.add_species_both_sides('M')
 
                 if rc_copy.get('type') in ['falloff', 'troe', 'simplified-troe']:
-                    if '(+M)' not in current_equation_str and '(+ M)' not in current_equation_str and ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
-                         lhs, rhs = current_equation_str.split('=>')
-                         lhs = lhs.strip() + " (+M)"; rhs = rhs.strip() + " (+M)"
-                         current_equation_str = f"{lhs} => {rhs}"
-                    
+                    if not eq.has_falloff_m() and not eq.has_species('M'):
+                        eq.add_falloff_m()
+
                     if rc_copy['type'] in ['troe', 'simplified-troe']: rc_copy['type'] = 'falloff'
                     if rc_copy.get('subtype') == 'Lindemann':
                         rc_copy['type'] = 'falloff'
@@ -617,15 +614,15 @@ class KPPtoCanteraDictTransformer:
 
                 # Handle RO2-specific pseudo-third-body logic
                 if rc_copy.get('is_ro2_reaction'):
-                    if ' M ' not in current_equation_str and not current_equation_str.strip().endswith(' M'):
-                         lhs, rhs = current_equation_str.split('=>')
-                         lhs = lhs.strip() + " + M"; rhs = rhs.strip() + " + M"
-                         current_equation_str = f"{lhs} => {rhs}"
+                    if not eq.has_species('M'):
+                        eq.add_species_both_sides('M')
                     rc_copy['type'] = 'three-body'
                     rc_copy['efficiencies'] = self.non_ro2_efficiencies
                     rc_copy['default-efficiency'] = 0.0
                     rc_copy.pop('order', None)  # Let Cantera auto-detect for three-body
                     del rc_copy['is_ro2_reaction']
+
+                current_equation_str = eq.render()
 
                 # Ensure negative A factors are at the top level for Cantera
                 negative_A_flag = False
