@@ -15,15 +15,15 @@ replacement of `_parse_terms` whose species-name regex gains `_` for WRF names l
 ```
 WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/wrf_chem_v4.8.0/<name>.yaml
                                                               |
-        scripts/tuv_photolysis.py (TUV-x via musica) -> julia/photolysis_j.csv
+        scripts/tuv_photolysis.py (TUV-x via musica) -> julia_runner/photolysis_j.csv
                                                               |
-                              julia/wrf_box.jl  <-------------+
+                              julia_runner/wrf_box.jl  <-------------+
                         (load_mechanism + WrfRates handlers, Rodas5P box run)
 ```
 
 ```
 python scripts/tuv_photolysis.py                 # TUV-x J table (SZA 30°, July ESD)
-julia --project=<ChemMechSim> julia/wrf_box.jl <mech> [days] [solver]
+julia --project=<ChemMechSim> julia_runner/wrf_box.jl <mech> [days] [solver]
 python scripts/plot_wrf_box.py                   # six-panel figure + QA artifacts
 ```
 
@@ -33,7 +33,7 @@ environment is incomplete).
 ## Photolysis forcing: provenance and figure
 
 Every J table ships with a **solar sidecar** written at generation time —
-`julia/photolysis_solar.csv` (frozen) / `julia/photolysis_solar_diurnal.csv`
+`julia_runner/photolysis_solar.csv` (frozen) / `julia_runner/photolysis_solar_diurnal.csv`
 (diurnal), schema `t_s,apparent_zenith_deg,earth_sun_distance_au` — persisting
 the pvlib solar geometry that actually drove TUV-x. Downstream figures read
 the sidecar instead of recomputing pvlib, so they show exactly the inputs that
@@ -77,15 +77,15 @@ distinct (l, m, n) classes resolved in tiers:
 
 ```
 python scripts/mcm_tuvx_photolysis.py        # byte-reproducible (fixed order, repr floats, no timestamps)
-srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
+srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia_runner/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
 ```
 
 Measured: lowering 30.4 s (peak 1.35 GiB), solve 157.8 s — Rodas5P, no fbdf
 fallback needed. States: 577-row
-`julia/output/data/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
+`julia_runner/output/data/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
 assignment — (l, m, n), reaction count, tier, channel, scale, method, noon
 ratio, max relative residual — is pinned in
-`julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv` (written with the
+`julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv` (written with the
 mechanism; the 170/24/114 coverage above recomputes from it).
 
 Figures (each ships its `--linear` companion):
@@ -95,7 +95,7 @@ Figures (each ships its `--linear` companion):
   since the GEOS-Chem freeze the same figure also carries the 32nd
   dash-dot reference (see the next section).
 - fig ②: `python scripts/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
-  against the MCM reference + `julia/output/figs/figure_mcm_vs_wrf_bias.csv`
+  against the MCM reference + `julia_runner/output/figs/figure_mcm_vs_wrf_bias.csv`
   (30 mechanisms × 15 concepts = 450 rows; 24 blanks where the crosswalk has
   no mapping).
 
@@ -125,7 +125,7 @@ geometry as the thirty WRF runs.
 
 ```
 python scripts/geoschem_tuvx_photolysis.py     # byte-reproducible freeze
-srun -c 4 --mem=8G julia --project=<ChemMechSim> julia/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
+srun -c 4 --mem=8G julia --project=<ChemMechSim> julia_runner/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
 python scripts/audit_geoschem_n_ledger.py      # nitrogen-conservation gate
 ```
 
@@ -143,7 +143,7 @@ Figures (each ships its `--linear` companion):
   family-coloured mechanisms.
 - fig ②: `python scripts/plot_gc_vs_wrf.py` — per-concept daylight ratio
   grid against the GEOS-Chem reference +
-  `julia/output/figs/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
+  `julia_runner/output/figs/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
   crosswalk blanks). Headline daylight means: CO 0.99–1.11 (tightest),
   O3 0.58–1.18, OH 0.40–0.98 (all at-or-below GC), ISOP 1.9–6.5 — the WRF
   lumps keep isoprene much longer than GC's near-explicit oxidation.
@@ -235,7 +235,7 @@ no Julia runtime yet):
 
 ```
 srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> \
-  julia/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal [zero|het]
+  julia_runner/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal [zero|het]
 ```
 
 `zero` = the zero-perturbation regression (key species ≤2.2e-4 vs the gas
@@ -252,7 +252,7 @@ fixed-T/fixed-P kinetic convention; Gap 3 will source aerosol water/pH/
 halides from the state.
 
 ```
-srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/test_geos_het_rates.jl
+srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia_runner/test_geos_het_rates.jl
 ```
 
 The test recomputes all 30 uptake functions against independent re-transcriptions
@@ -348,7 +348,7 @@ Fortran bodies, YAML handler wiring, default-efficiency overrides, symbolic
 lowering + simulation. Run:
 
 ```
-julia --project=<ChemMechSim> julia/test_wrf_rate_types.jl
+julia --project=<ChemMechSim> julia_runner/test_wrf_rate_types.jl
 ```
 
 `test_geos_rates.jl` — the GEOS-Chem gas-phase 6-class taxonomy recomputed

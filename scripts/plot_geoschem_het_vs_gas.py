@@ -60,12 +60,12 @@ mol/m3 -> molec/cm3 conversion from scripts/plot_wrf_box_diurnal_species.py
 (its states_for takes the CSV file name as a parameter).  Only the
 two-trace comparison layout is specific to these figures.
 
-Input:  julia/output/data/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
-        julia/output/data/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
-        julia/photolysis_solar_diurnal_geoschem.csv (night bands)
-Output: julia/output/figs/figure_geoschem_het_vs_gas.{pdf,svg,png}
-        julia/output/figs/figure_geoschem_halide_cycle.{pdf,svg,png}
-        julia/output/figs/figure_geoschem_aqueous_siv.{pdf,svg,png}
+Input:  julia_runner/output/data/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
+        julia_runner/output/data/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
+        julia_runner/photolysis_solar_diurnal_geoschem.csv (night bands)
+Output: julia_runner/output/figs/figure_geoschem_het_vs_gas.{pdf,svg,png}
+        julia_runner/output/figs/figure_geoschem_halide_cycle.{pdf,svg,png}
+        julia_runner/output/figs/figure_geoschem_aqueous_siv.{pdf,svg,png}
         (+ QA artifacts for all three).
 
 Companion: `--linear` re-renders ALL figures with LINEAR y axes
@@ -92,13 +92,13 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 from plot_photolysis_diurnal import load_solar, night_bands
 from plot_wrf_box_diurnal_species import states_for
 
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
 GAS_MECH = "geoschem_fullchem_tuvx"
 HET_MECH = "geoschem_fullchem_het"
 HET_FNAME = "box_states_diurnal_het.csv"
-SOLAR = os.path.join(HERE, "..", "julia", "photolysis_solar_diurnal_geoschem.csv")
+SOLAR = os.path.join(HERE, "..", "julia_runner", "photolysis_solar_diurnal_geoschem.csv")
 DAYS = 4.0                     # must match the box driver horizon
 
 # 12 species in story order: HOx chemistry (row 1), NOy reservoirs (row 2),

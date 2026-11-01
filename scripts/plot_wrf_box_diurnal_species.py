@@ -18,16 +18,16 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
-Every panel resolves its species per mechanism through julia/species_crosswalk.csv
+Every panel resolves its species per mechanism through julia_runner/species_crosswalk.csv
 (the generated single-source-of-truth alias table): RACM hydroxyl is HO, mozart
 formaldehyde CH2O and cb05's form, and the isoprene PARENT is the family column
 (RACM ISO — ISOP in racm.spc is its peroxy adduct and must not be conflated —
 CRI C5H8, SAPRC ISOPRENE). Regenerate the CSV with
 scripts/gen_species_crosswalk.py after re-converting the mechanisms.
 
-Input: julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
+Input: julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
-Output: julia/output/figs/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
+Output: julia_runner/output/figs/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
 
 Companion: `--linear` re-renders the same grid with LINEAR y axes
 (figure_wrf_box_diurnal_species_linear.*). The two views are complementary —
@@ -51,8 +51,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
 
 # (family label, Okabe-Ito colour, members) — 30 mechanisms in six lumping
@@ -113,7 +113,7 @@ SMOOTH_K = 3                # centred moving-average window (samples) in log10
                             # residual sampling corners on the rendered line
 PANELS = ["O3", "NO", "NO2", "OH", "HO2", "HCHO", "H2O2", "PAN", "ISOP"]
 
-# Panels resolve per mechanism through julia/species_crosswalk.csv — the single
+# Panels resolve per mechanism through julia_runner/species_crosswalk.csv — the single
 # source of truth for species aliases (RACM hydroxyl HO, mozart CH2O / cb05
 # form for formaldehyde, the isoprene PARENT column: RACM ISO, CRI C5H8,
 # SAPRC ISOPRENE; RACM's ISOP is the peroxy adduct, never the parent).
@@ -121,7 +121,7 @@ PANEL_CONCEPT = {"ISOP": "ISOP_PARENT"}   # every other panel == its concept
 
 
 def _load_crosswalk():
-    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

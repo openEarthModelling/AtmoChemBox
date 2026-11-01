@@ -7,12 +7,12 @@
 # ALL mechanisms, per the plan's global constraints) and writes the state CSV
 # in the wrf_box.jl format.  tests/test_boxcore_julia.py runs this for cbm4
 # diurnal days=0.5 and compares the first 73 rows (t=0..43200 s) against the
-# frozen driver CSV at julia/output/data/cbm4/box_states_diurnal.csv.
+# frozen driver CSV at julia_runner/output/data/cbm4/box_states_diurnal.csv.
 #
 # xinit comes from the DRIVER's built-in X_INIT literals (by including
 # wrf_box.jl — its driver block is guarded by @__FILE__, so the include only
 # defines the constants and BoxCore).  The frozen reference was produced from
-# these literals; julia/xinit_defaults.json carries .12e extractions that sit
+# these literals; julia_runner/xinit_defaults.json carries .12e extractions that sit
 # <= 1 ulp off them, and that 1 ulp amplifies to ~1e-7 (bulk) / ~1e-4 (trace
 # radicals) over 12 h of stiff diurnal chemistry — far past the 1e-9 fidelity
 # bar.  Fidelity isolates the BoxCore refactor, so it feeds the reference
@@ -23,7 +23,7 @@
 
 using Printf
 
-const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
+const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
 # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)

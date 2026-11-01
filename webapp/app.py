@@ -140,7 +140,7 @@ def mech_family(name: str) -> str:
 
 #: Mechanism YAMLs in ``MECH_DIR`` the app does NOT offer.  The gc-het-uptake
 #: freeze (``geoschem_fullchem_het``, 2026-10-31) is a box-suite artifact for
-#: ``julia/het_box.jl``: lowering it needs the het handler layer
+#: ``julia_runner/het_box.jl``: lowering it needs the het handler layer
 #: (``geos_het_handlers``/``GeosHetUptake``) the webapp worker does not load
 #: yet — the app lists exactly what the worker can lower.
 #: ``mcm_isoprene_converted_v2`` (2026-11-01) is the mcm chain's conversion

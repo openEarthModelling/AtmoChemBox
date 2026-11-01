@@ -4,7 +4,7 @@
 Two modes, ONE output schema (CSV):
 
   frozen   python scripts/tuv_photolysis.py [--sza-deg 30] [--esd-au 1.014]
-           [--out julia/photolysis_j.csv]
+           [--out julia_runner/photolysis_j.csv]
            One TUV-x snapshot (defaults: SZA 30 deg = mid-latitude summer noon,
            Earth-Sun distance 1.014 AU = July). Writes exactly ONE table row
            with t_s = 0.
@@ -20,11 +20,11 @@ Two modes, ONE output schema (CSV):
             GEOS-Chem fullchem v14.5.0 PHOTOL(N) channels mapped onto tuv_5_4
             reactions by scripts/geoschem_tuvx_mapping.py (3 tiers, GC j2j
             referenced; per-channel scale x J).  Writes
-            julia/photolysis_j_diurnal_geoschem.csv (+ _solar_ sidecar) and
-            the audit CSV under julia/output/data/geoschem_fullchem_tuvx/.  The
+            julia_runner/photolysis_j_diurnal_geoschem.csv (+ _solar_ sidecar) and
+            the audit CSV under julia_runner/output/data/geoschem_fullchem_tuvx/.  The
             frozen suite outputs above are untouched by this mode.
 
-CSV schema (shared with julia/wrf_box.jl — one parser serves both modes, a
+CSV schema (shared with julia_runner/wrf_box.jl — one parser serves both modes, a
 frozen table is simply a single-row diurnal table):
 
     t_s,<channel 1>,...,<channel N>     # channels sorted alphabetically
@@ -237,7 +237,7 @@ def run_diurnal(args) -> None:
         solar_rows.append((t_s, sza, esd_i))
         print(f"  {ts:%m-%d %H:%M}  sza={sza:6.2f}  J_no2={row['Pj_no2']:.3e}")
 
-    out = os.path.abspath(os.path.join(HERE, "..", "julia", "photolysis_j_diurnal.csv"))
+    out = os.path.abspath(os.path.join(HERE, "..", "julia_runner", "photolysis_j_diurnal.csv"))
     write_table(out, rows)
     print(f"wrote {out} ({len(rows)} rows x {len(CHANNEL_MAP)} channels, "
           f"{args.days} days from {args.start} UTC, lat {args.lat} lon {args.lon}, "
@@ -320,7 +320,7 @@ def run_geoschem(args) -> None:
         solar_rows.append((t_s, sza, esd_i))
         print(f"  {ts:%m-%d %H:%M}  sza={sza:6.2f}  J_no2={row['Pj_no2']:.3e}")
 
-    outdir = os.path.abspath(os.path.join(HERE, "..", "julia"))
+    outdir = os.path.abspath(os.path.join(HERE, "..", "julia_runner"))
     out = os.path.join(outdir, "photolysis_j_diurnal_geoschem.csv")
     write_table_channels(out, rows, gmap.channel_names())
     print(f"wrote {out} ({len(rows)} rows x {len(gmap.GC_TUVX_MAP)} channels, "
@@ -353,19 +353,19 @@ def parse_args(argv=None):
         description="Generate TUV-x photolysis J tables for the WRF box driver "
                     "(CSV; frozen = single-row table, --diurnal = hourly grid). "
                     "See the module docstring for the channel-mapping provenance.")
-    ap.add_argument("--out", default=os.path.join(HERE, "..", "julia", "photolysis_j.csv"),
-                    help="frozen-mode output CSV (default: julia/photolysis_j.csv)")
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "julia_runner", "photolysis_j.csv"),
+                    help="frozen-mode output CSV (default: julia_runner/photolysis_j.csv)")
     ap.add_argument("--sza-deg", type=float, default=30.0,
                     help="solar zenith angle in degrees (30 = mid-latitude summer noon)")
     ap.add_argument("--esd-au", type=float, default=1.014,
                     help="Earth-Sun distance in astronomical units (July)")
     ap.add_argument("--diurnal", action="store_true",
                     help="generate an hourly J table over multiple days using pvlib "
-                         "solar positions (writes julia/photolysis_j_diurnal.csv)")
+                         "solar positions (writes julia_runner/photolysis_j_diurnal.csv)")
     ap.add_argument("--geoschem", action="store_true",
                     help="diurnal J table for the GEOS-Chem fullchem PHOTOL(N) "
                          "channels mapped onto tuv_5_4 (writes "
-                         "julia/photolysis_j_diurnal_geoschem.csv + audit; "
+                         "julia_runner/photolysis_j_diurnal_geoschem.csv + audit; "
                          "see scripts/geoschem_tuvx_mapping.py)")
     ap.add_argument("--lat", type=float, default=40.0,
                     help="site latitude in degrees (diurnal mode)")

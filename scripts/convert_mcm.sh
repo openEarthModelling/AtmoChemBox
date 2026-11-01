@@ -11,7 +11,7 @@
 #           -> mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml
 #   step 2  python3 scripts/mcm_tuvx_photolysis.py
 #           -> mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml
-#            + julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
+#            + julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
 #
 # GATING (differs from the WRF/geoschem byte-gates on purpose): the
 # converter's emitted bytes are PYTHONHASHSEED-dependent (efficiencies
@@ -33,7 +33,7 @@ cd "$(dirname "$0")/.."
 SRC="origin_mechanisms/mcm_v3.3.1"
 MID="mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml"
 FINAL="mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml"
-AUDIT="julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv"
+AUDIT="julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv"
 # pinned historical sample the frozen chain was built from (kept read-only)
 LEGACY_MID="examples/mcm/mcm_isoprene_converted_v2.yaml"
 

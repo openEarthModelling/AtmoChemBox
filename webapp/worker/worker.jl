@@ -5,7 +5,7 @@
 # Speaks the Task-3 JSONL stdio protocol; webapp/worker/protocol.py is the
 # Python client and the wire contract.  One command per stdin line, one event
 # per stdout line, EVERY line flushed.  All solving logic lives in
-# julia/BoxCore.jl (load+lower, build_u0, jtable, solve, CSV) — this file
+# julia_runner/BoxCore.jl (load+lower, build_u0, jtable, solve, CSV) — this file
 # owns only the protocol, the LRU of lowered systems, and logging discipline:
 # stdout carries events EXCLUSIVELY (a stray println corrupts the pipe);
 # diagnostics go to stderr, which the Python side appends to worker.log.
@@ -39,7 +39,7 @@ using OrdinaryDiffEq   # not pay package-load latency
 using YAML
 using Printf
 
-const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
+const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
 # Family layout: mechanisms/<family>/<mech>.yaml (stems are unique repo-wide,

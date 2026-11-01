@@ -57,7 +57,7 @@ _FYRNO3_C1 = 3.0e-4          # GC_RO2NO_A1: methyl-nitrate yield (Flocke 1998)
 _ONE_MINUS_FYRNO3_C1 = 1.0 - _FYRNO3_C1
 
 # ---------------------------------------------------------------------------
-# Arrhenius-limit / Troe1 conventions (mirror julia/WrfRates.jl WrfArrLimit
+# Arrhenius-limit / Troe1 conventions (mirror julia_runner/WrfRates.jl WrfArrLimit
 # and WrfTroeFc so the Julia port can reuse the same evaluators):
 #
 #   limit(T)  = A * (T/Tref)^b * exp(-Ea/T)          Tref = 300 unless given

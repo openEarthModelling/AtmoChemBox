@@ -106,7 +106,7 @@
 # RSTARG/100; FOUR_RGASLATM_T pairs with HSTAR in mol/m³/atm (RGASLATM in
 # L·atm/(mol·K) + the 1e-3 L→m³ fold in the Fortran).
 #
-# Tests: julia/test_geos_het_rates.jl — every function recomputed at sampled
+# Tests: julia_runner/test_geos_het_rates.jl — every function recomputed at sampled
 # environmental states against independent Julia transcriptions of the
 # Fortran bodies (27 uptake functions at 4 states; the 33 halide functions
 # at 7 states, including the kernel-γ functions the Python suite defers

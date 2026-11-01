@@ -28,7 +28,7 @@
 # Run (from the repository root, ~1-2 min first-load):
 #   srun -c 4 --mem=16G julia --threads 4 \
 #     --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
-#     julia/test_wrf_rates_pins.jl
+#     julia_runner/test_wrf_rates_pins.jl
 
 using Test
 using ChemMechSim

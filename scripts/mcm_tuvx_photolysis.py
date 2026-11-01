@@ -7,7 +7,7 @@ written there by the MCM repro chain)
 and rewrites its 308 `zenith-angle-photolysis` rows — each carrying the MCM
 solar-zenith parameterization J = l*cos(Z)^m*exp(-n/cos(Z)) — as
 `wrf-photolysis` rows that draw their J from the WRF box driver's TUV-x table
-(julia/photolysis_j_diurnal.csv, 42 channels). The 615 species, the phases,
+(julia_runner/photolysis_j_diurnal.csv, 42 channels). The 615 species, the phases,
 and all 1673 non-photolysis reactions pass through byte-for-byte (ruamel
 round-trip with writer.py's dumper settings).
 
@@ -39,7 +39,7 @@ The 308 rows collapse to 48 distinct (l, m, n) classes resolved in tiers:
 Outputs (byte-reproducible: fixed class ordering, repr-precision floats,
 no timestamps):
   mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml     additional hosted mechanism
-  julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
+  julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
       class_l,class_m,class_n,count,tier,channel,scale,method,
       noon_ratio,max_rel_resid — one row per class, sorted by count desc
       then l. noon_ratio = J_lmn/J_ch at the minimum-zenith node (raw,
@@ -64,13 +64,13 @@ REPO = os.path.abspath(os.path.join(HERE, os.pardir))
 SOURCE_YAML = os.path.join(
     REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_converted_v2.yaml"
 )
-J_TABLE_CSV = os.path.join(REPO, "julia", "photolysis_j_diurnal.csv")
-SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia", "photolysis_solar_diurnal.csv")
+J_TABLE_CSV = os.path.join(REPO, "julia_runner", "photolysis_j_diurnal.csv")
+SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia_runner", "photolysis_solar_diurnal.csv")
 OUT_YAML = os.path.join(
     REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml"
 )
 AUDIT_CSV = os.path.join(
-    REPO, "julia", "output", "data", "mcm_isoprene_tuvx",
+    REPO, "julia_runner", "output", "data", "mcm_isoprene_tuvx",
     "photolysis_mapping_audit.csv"
 )
 

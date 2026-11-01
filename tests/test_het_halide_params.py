@@ -45,7 +45,7 @@ from test_het_uptake_params import (
 MW = HET_MW
 
 # Physical constants (fullchem_RateLawFuncs.F90 commonIncludeVars /
-# GeosUtil; values as pinned in julia/GeosHetRates.jl — EIGHT_RSTARG_T is SI,
+# GeosUtil; values as pinned in julia_runner/GeosHetRates.jl — EIGHT_RSTARG_T is SI,
 # FOUR_R_T pairs with H_X in M/bar so R is L·bar/(mol·K))
 RSTARG = 8.31446            # J/(mol·K)
 R_LBAR = RSTARG / 100.0     # L·bar/(mol·K)

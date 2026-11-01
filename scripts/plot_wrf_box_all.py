@@ -14,9 +14,9 @@ Species-name resolution is case-insensitive with per-family aliases: OH/HO,
 HCHO/CH2O/FORM (MOZART uses CH2O, cb05 lowercase form), ISOP/ISOPRENE/ISO/C5H8
 (RACM ISO, CRI C5H8, SAPRC ISOPRENE, cb05 lowercase isop).
 
-Input: julia/output/data/<mech>/box_states.csv (2-day frozen-noon trajectories,
+Input: julia_runner/output/data/<mech>/box_states.csv (2-day frozen-noon trajectories,
 concentrations in mol/m3, time in s).
-Output: julia/output/figs/figure_wrf_box_all.{pdf,svg,png} + QA artifacts.
+Output: julia_runner/output/figs/figure_wrf_box_all.{pdf,svg,png} + QA artifacts.
 Companion: `--linear` re-renders the same grid with LINEAR y axes
 (figure_wrf_box_all_linear.*) — log shows the dynamic range across nine
 species (radical troughs stay readable), linear shows the absolute O3/HCHO
@@ -37,8 +37,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
 
 # (mech, short title), family-grouped into 5 rows of 6
@@ -61,7 +61,7 @@ MECHS = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 # (label, crosswalk concept, color); the concept resolves per mechanism via
-# julia/species_crosswalk.csv (single source of truth for species aliases —
+# julia_runner/species_crosswalk.csv (single source of truth for species aliases —
 # RACM hydroxyl HO, mozart formaldehyde CH2O, cb05 form, the family-specific
 # isoprene PARENT: RACM ISO / CRI C5H8 / SAPRC ISOPRENE; RACM's ISOP is the
 # peroxy adduct and must not be plotted as the parent).
@@ -80,7 +80,7 @@ SPECIES = [
 
 def _load_crosswalk():
     """{(mech, concept): lower-case species token} from the generated CSV."""
-    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

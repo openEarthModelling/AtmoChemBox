@@ -15,9 +15,9 @@ Figure contract (see the internal figure contract):
 4. Backend: Python / matplotlib (saved user preference).
 5. Export: 183 mm double-column width, 7 pt text floor, PDF (audit) + SVG + PNG.
 
-Input: julia/output/data/<mech>/box_states.csv (per-mechanism state trajectories,
+Input: julia_runner/output/data/<mech>/box_states.csv (per-mechanism state trajectories,
 concentrations in mol/m3, time in s).
-Output: julia/output/figs/figure_wrf_box.{pdf,svg,png} + QA artifacts.
+Output: julia_runner/output/figs/figure_wrf_box.{pdf,svg,png} + QA artifacts.
 """
 
 import csv
@@ -32,8 +32,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
 MECHS = [
     ("nmhc9", "NMHC9 (matched-MPIC)"),

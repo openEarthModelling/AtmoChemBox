@@ -4,7 +4,7 @@ A :class:`Scenario` is the user-facing simulation request (one per batch;
 every mechanism in the batch runs the same scenario).  X_INIT expansion
 turns concept-level initial conditions (``ISOP_PARENT``, ``NO``, …) into
 per-mechanism species mole fractions via the crosswalk, layered on the
-frozen per-mechanism defaults extracted from ``julia/wrf_box.jl``.
+frozen per-mechanism defaults extracted from ``julia_runner/wrf_box.jl``.
 
 All X_INIT values are mole fractions (PPB = 1e-9, PPM = 1e-6); the worker
 converts them to concentrations with ``C_AIR = P0/(R_GAS·T)``.

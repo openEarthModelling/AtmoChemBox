@@ -1,20 +1,20 @@
-# julia/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
-# families hosted by julia/GeosHetRates.jl, against the REAL fullchem
-# conversion rows: gc-het-uptake (julia/geos_het_uptake_fixture.yaml: the 62
+# julia_runner/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
+# families hosted by julia_runner/GeosHetRates.jl, against the REAL fullchem
+# conversion rows: gc-het-uptake (julia_runner/geos_het_uptake_fixture.yaml: the 62
 # rows, with the option-B second-order rewrite — the 10 educt reactants
 # became prescribed HetScenario.educt_conc values, and geos_het_k returns
-# s⁻¹ for every row), gc-het-sulfate-seasalt/K_MT (julia/het_k_mt_fixture.yaml
+# s⁻¹ for every row), gc-het-sulfate-seasalt/K_MT (julia_runner/het_k_mt_fixture.yaml
 # + the full freeze), gc-het-halide-uptake (P2, 2026-10-31: the 41 rows
-# of the full freeze + julia/het_halide_fixture.yaml), and gc-het-aqueous/
-# K_CLD (P3, 2026-10-31: the 6 rows of the full freeze + julia/
+# of the full freeze + julia_runner/het_halide_fixture.yaml), and gc-het-aqueous/
+# K_CLD (P3, 2026-10-31: the 6 rows of the full freeze + julia_runner/
 # het_k_cld_fixture.yaml — fullchem_SulfurChemFuncs.F90 AQCHEM_SO2).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
 #        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
-#        julia/test_geos_het_rates.jl
+#        julia_runner/test_geos_het_rates.jl
 #
-# Independence contract (mirrors julia/test_geos_rates.jl): every reference
+# Independence contract (mirrors julia_runner/test_geos_rates.jl): every reference
 # formula below is a transcription of the ORIGINAL FORTRAN —
 # origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (function bodies) and
 # rateLawUtilFuncs.F90 (Ars_L1k :77 / kIIR1Ltd :98 / CloudHet :142 /

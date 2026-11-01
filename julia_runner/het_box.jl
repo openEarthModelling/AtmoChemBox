@@ -1,7 +1,7 @@
 # GEOS-Chem fullchem HETEROGENEOUS-uptake box driver (self-contained; lives in
 # the kpp-cantera-converter_geoschem repository).
 #
-#   julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
+#   julia --project=<ChemMechSim> julia_runner/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
 #
 # <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
@@ -166,7 +166,7 @@ scenario_fun(base::HetScenario, suncos) =
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0

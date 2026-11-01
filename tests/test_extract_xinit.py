@@ -1,7 +1,7 @@
 """Tests for scripts/extract_xinit_defaults.py — X_INIT externalization.
 
 extract() re-derives the per-mechanism initial-condition tables from
-julia/wrf_box.jl (32 mechanisms); the committed julia/xinit_defaults.json
+julia_runner/wrf_box.jl (32 mechanisms); the committed julia_runner/xinit_defaults.json
 artifact is its flat-JSON serialization.  Species keys keep the case each
 mechanism's spc file uses (cb05_* are lowercase) — quoting in the JSON is
 what keeps keys like "no" from being read as booleans by YAML 1.1 loaders.
@@ -17,9 +17,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 extract_xinit = importlib.import_module("extract_xinit_defaults")
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-with open(os.path.join(REPO, "julia", "wrf_box.jl"), encoding="utf-8") as f:
+with open(os.path.join(REPO, "julia_runner", "wrf_box.jl"), encoding="utf-8") as f:
     WRF_BOX_SRC = f.read()
-ARTIFACT = os.path.join(REPO, "julia", "xinit_defaults.json")
+ARTIFACT = os.path.join(REPO, "julia_runner", "xinit_defaults.json")
 
 
 def _xinit():

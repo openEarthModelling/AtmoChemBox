@@ -16,7 +16,7 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment QA.
 
 No pvlib: the drivers are read from the persisted sidecar
-julia/photolysis_solar_diurnal.csv (written by scripts/tuv_photolysis.py at
+julia_runner/photolysis_solar_diurnal.csv (written by scripts/tuv_photolysis.py at
 generation time), so the figure shows exactly the values that drove TUV-x —
 never a recomputation. Night bands interpolate the sidecar zenith onto a
 5-min grid and cut at 90 deg, matching the driver scenario
@@ -27,8 +27,8 @@ WRF spellings of the same TUV-x reaction (identical columns, overlaid); the
 effectively-off channels Pj_n2o (~3e-25 s-1) and Pj_fmcl (pinned to zero,
 no TUV-x channel) ride the log floor in the envelope panel.
 
-Input:  julia/photolysis_j_diurnal.csv, julia/photolysis_solar_diurnal.csv
-Output: julia/output/figs/figure_photolysis_diurnal.{pdf,svg,png} + QA artifacts.
+Input:  julia_runner/photolysis_j_diurnal.csv, julia_runner/photolysis_solar_diurnal.csv
+Output: julia_runner/output/figs/figure_photolysis_diurnal.{pdf,svg,png} + QA artifacts.
 
 Companion: `--linear` re-renders the J panels with LINEAR y axes
 (figure_photolysis_diurnal_linear.*) — log shows the dynamic range, linear
@@ -49,11 +49,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
-JTABLE = os.path.join(HERE, "..", "julia", "photolysis_j_diurnal.csv")
-STABLE = os.path.join(HERE, "..", "julia", "photolysis_solar_diurnal.csv")
+JTABLE = os.path.join(HERE, "..", "julia_runner", "photolysis_j_diurnal.csv")
+STABLE = os.path.join(HERE, "..", "julia_runner", "photolysis_solar_diurnal.csv")
 
 DAYS = 4.0                     # must match the table generation scenario
 FINE_STEP = 60.0               # s — the driver's photolysis callback grid

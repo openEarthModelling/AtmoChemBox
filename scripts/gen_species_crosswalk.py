@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Generate julia/species_crosswalk.csv — concept-keyed species resolution.
+"""Generate julia_runner/species_crosswalk.csv — concept-keyed species resolution.
 
 Mechanism species names are NEVER renamed across the 30 WRF conversions
 (Batch8 decision D); the crosswalk is the single analysis-side table mapping
@@ -27,7 +27,7 @@ import ruamel.yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MECH_DIR = os.path.join(HERE, "..", "mechanisms")
-OUT = os.path.join(HERE, "..", "julia", "species_crosswalk.csv")
+OUT = os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")
 
 # ordered candidate names per concept; first present in the mechanism wins
 CONCEPTS = [

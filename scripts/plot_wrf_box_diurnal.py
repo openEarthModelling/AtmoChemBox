@@ -13,9 +13,9 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
-Input: julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
+Input: julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
-Output: julia/output/figs/figure_wrf_box_diurnal.{pdf,svg,png} + QA artifacts.
+Output: julia_runner/output/figs/figure_wrf_box_diurnal.{pdf,svg,png} + QA artifacts.
 """
 
 import argparse
@@ -32,8 +32,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
 MECHS = [
     ("nmhc9", "NMHC9 (matched-MPIC)"),
@@ -45,7 +45,7 @@ MECHS = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 # Shared species set with visible diurnal structure; each label resolves per
-# mechanism through julia/species_crosswalk.csv (RACM hydroxyl is HO, cb05
+# mechanism through julia_runner/species_crosswalk.csv (RACM hydroxyl is HO, cb05
 # formaldehyde form, the isoprene PARENT is the family column — RACM ISO,
 # SAPRC ISOPRENE — never RACM's ISOP peroxy adduct).
 SPECIES = [
@@ -65,7 +65,7 @@ ISOP_COLOR = "#7f5539"
 def _load_crosswalk():
     """{(mech, concept): species name} from the generated CSV (YAML case —
     the box CSV header keeps the mechanism's own species casing)."""
-    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
         return {(mech, concept): species
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

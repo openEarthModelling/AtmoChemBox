@@ -11,7 +11,7 @@ Figure contract:
    formic acid, the isoprene parent itself) spread by family, exactly where
    mechanism design philosophies diverge.
 2. Evidence chain: each panel = one concept resolved per mechanism through
-   julia/species_crosswalk.csv; the 30 curves are the six lumping families
+   julia_runner/species_crosswalk.csv; the 30 curves are the six lumping families
    (one Okabe-Ito colour each, same convention as the species figure), the
    black dashed line at ratio 1 IS the MCM reference, and the companion CSV
    (figure_mcm_vs_wrf_bias.csv) quotes each panel's daylight mean bias.
@@ -28,11 +28,11 @@ the masked series natively, so night renders as honest voids, never bridged.
 The mask additionally drops points where MCM itself is below 1e-3 x its
 4-day max (reference below its own noise floor -> ratio undefined).
 
-Input:  julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
+Input:  julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
         30 WRF mechanisms + mcm_isoprene_tuvx as the reference denominator;
-        julia/photolysis_solar_diurnal.csv for the night bands.
-Output: julia/output/figs/figure_mcm_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
-        + julia/output/figs/figure_mcm_vs_wrf_bias.csv (30 x 15 rows: mechanism,
+        julia_runner/photolysis_solar_diurnal.csv for the night bands.
+Output: julia_runner/output/figs/figure_mcm_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
+        + julia_runner/output/figs/figure_mcm_vs_wrf_bias.csv (30 x 15 rows: mechanism,
         concept, day_mean_ratio, bias_pct — mean of the UN-clipped masked
         ratio over its unmasked daylight save-points).
 
@@ -55,10 +55,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
-STABLE = os.path.join(HERE, "..", "julia", "photolysis_solar_diurnal.csv")
+STABLE = os.path.join(HERE, "..", "julia_runner", "photolysis_solar_diurnal.csv")
 BIAS_CSV = os.path.join(FIGS, "figure_mcm_vs_wrf_bias.csv")
 
 # (family label, Okabe-Ito colour, members) — copied from the species figure
@@ -93,7 +93,7 @@ BIAS_HEADER = ["mechanism", "concept", "day_mean_ratio", "bias_pct"]
 
 
 def _load_crosswalk():
-    with open(os.path.join(HERE, "..", "julia", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

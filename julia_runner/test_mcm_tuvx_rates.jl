@@ -6,7 +6,7 @@
 #
 #   srun -c 4 --mem=8G julia --threads 4 \
 #     --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
-#     julia/test_mcm_tuvx_rates.jl
+#     julia_runner/test_mcm_tuvx_rates.jl
 
 using Test
 using ChemMechSim

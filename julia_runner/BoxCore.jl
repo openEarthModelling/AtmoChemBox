@@ -1,4 +1,4 @@
-# BoxCore.jl — the reusable box-model core shared by julia/wrf_box.jl (the CLI
+# BoxCore.jl — the reusable box-model core shared by julia_runner/wrf_box.jl (the CLI
 # driver) and the MechBox persistent worker (webapp/worker/worker.jl).
 #
 # Extracted from wrf_box.jl (2026-10-29): mechanism load + lowering, initial
@@ -7,7 +7,7 @@
 # the semantics here are exactly the driver's today; the driver keeps CLI
 # parsing, OUTDIR, the handler-module include choice (GeosRates for geoschem,
 # WrfRates otherwise), the crosswalk staleness check, prints, and X_INIT (with
-# the julia/xinit_defaults.json override).  This module never prints (worker
+# the julia_runner/xinit_defaults.json override).  This module never prints (worker
 # context): diagnostics go to the caller; errors throw.
 #
 #     include("BoxCore.jl"); using .BoxCore

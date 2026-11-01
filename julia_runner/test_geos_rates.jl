@@ -1,13 +1,13 @@
-# julia/test_geos_rates.jl — golden tests for the six GEOS-Chem custom-rate
-# classes hosted by julia/GeosRates.jl (mechanism geoschem_fullchem_tuvx).
+# julia_runner/test_geos_rates.jl — golden tests for the six GEOS-Chem custom-rate
+# classes hosted by julia_runner/GeosRates.jl (mechanism geoschem_fullchem_tuvx).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
 #        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
-#        julia/test_geos_rates.jl
+#        julia_runner/test_geos_rates.jl
 #
-# Independence contract (mirrors julia/test_wrf_rate_types.jl and
-# julia/test_mcm_tuvx_rates.jl): every reference formula below is a
+# Independence contract (mirrors julia_runner/test_wrf_rate_types.jl and
+# julia_runner/test_mcm_tuvx_rates.jl): every reference formula below is a
 # transcription of the ORIGINAL FORTRAN —
 # origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN, H2O)
 # — written from the Fortran source, never by calling GeosRates.  Two layers:

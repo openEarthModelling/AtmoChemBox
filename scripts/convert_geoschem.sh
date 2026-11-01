@@ -25,8 +25,8 @@ ORIGIN="origin_mechanisms/geoschem_14.5.0"
 GAS_EQN="$ORIGIN/fullchem_gas.eqn"
 HET_YAML="mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml"
 TUVX_YAML="mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml"
-TUVX_CSVS=(julia/photolysis_j_geoschem.csv julia/photolysis_solar_geoschem.csv
-           julia/photolysis_j_diurnal_geoschem.csv julia/photolysis_solar_diurnal_geoschem.csv)
+TUVX_CSVS=(julia_runner/photolysis_j_geoschem.csv julia_runner/photolysis_solar_geoschem.csv
+           julia_runner/photolysis_j_diurnal_geoschem.csv julia_runner/photolysis_solar_diurnal_geoschem.csv)
 
 tmp="$(mktemp /tmp/convert_geoschem.XXXXXX.eqn)"
 log="$(mktemp /tmp/convert_geoschem.XXXXXX.log)"

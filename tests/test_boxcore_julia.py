@@ -1,17 +1,17 @@
-"""Slow fidelity test: julia/BoxCore.jl reproduces the frozen cbm4 diurnal CSV.
+"""Slow fidelity test: julia_runner/BoxCore.jl reproduces the frozen cbm4 diurnal CSV.
 
 Task 5 extracted the wrf_box.jl driver core into BoxCore (shared with Task 6's
 persistent worker).  The acceptance bar is fidelity against the frozen driver
 output: tests/julia/boxcore_fidelity.jl solves cbm4 diurnal days=0.5 through
 BoxCore alone (GeosRates superset handlers), and this test compares the CSV
 against the frozen reference.  The harness deliberately feeds the DRIVER's
-X_INIT literals, NOT julia/xinit_defaults.json — the JSON extractions sit
+X_INIT literals, NOT julia_runner/xinit_defaults.json — the JSON extractions sit
 <= 1 ulp off the literals and amplify far past the 1e-9 bar through the stiff
 diurnal solve (the inline note at the comparison says why); do not "fix" the
 harness to use the JSON.  The JSON path itself is covered by the
 artifact-roundtrip test in the default loop (tests/test_extract_xinit.py).
 
-The reference lives in the MAIN checkout only (julia/output/ is untracked,
+The reference lives in the MAIN checkout only (julia_runner/output/ is untracked,
 frozen committed figure data — read-only comparison is its one permitted use).
 From a worktree the main root is the dirname of `git rev-parse
 --git-common-dir`.  If the file is absent the test SKIPS naming the path.
@@ -58,10 +58,10 @@ def _read_box_csv(path):
 @pytest.mark.slow
 def test_boxcore_matches_frozen_cbm4_diurnal(tmp_path):
     frozen = os.path.join(
-        _main_checkout_root(), "julia", "output", "data", "cbm4", "box_states_diurnal.csv"
+        _main_checkout_root(), "julia_runner", "output", "data", "cbm4", "box_states_diurnal.csv"
     )
     if not os.path.isfile(frozen):
-        pytest.skip(f"frozen reference CSV not found (untracked julia/output/data/ box data): {frozen}")
+        pytest.skip(f"frozen reference CSV not found (untracked julia_runner/output/data/ box data): {frozen}")
 
     out_csv = tmp_path / "boxcore_cbm4_diurnal.csv"
     cmd = [
@@ -88,7 +88,7 @@ def test_boxcore_matches_frozen_cbm4_diurnal(tmp_path):
     # rel_tol 1e-9 model (never == on floats).  The harness feeds the frozen
     # run's exact u0 (the driver's X_INIT literals), so this comparison is
     # expected to be clean — it exists to catch semantic drift in the BoxCore
-    # extraction.  (The julia/xinit_defaults.json values sit <= 1 ulp off
+    # extraction.  (The julia_runner/xinit_defaults.json values sit <= 1 ulp off
     # those literals and amplify to ~1e-7..1e-4 through the stiff diurnal
     # solve — far past 1e-9 — which is why the harness does not use them.)
     got = rows_new[:N_ROWS]
