@@ -12,7 +12,7 @@ Two INDEPENDENT implementations must agree at sampled environmental states:
 
 Functions whose gamma comes from a kernel (gam-no3, gam-o3-br, epox) or the
 N2O5_InorgOrg coating channel are exercised in the Julia kernel test
-(julia_runner/test_geos_het_rates.jl); here they are covered for table shape only.
+(julia_runner/test/test_geos_het_rates.jl); here they are covered for table shape only.
 """
 
 import math

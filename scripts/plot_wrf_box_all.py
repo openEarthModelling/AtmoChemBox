@@ -61,7 +61,7 @@ MECHS = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 # (label, crosswalk concept, color); the concept resolves per mechanism via
-# julia_runner/species_crosswalk.csv (single source of truth for species aliases —
+# julia_runner/data/species_crosswalk.csv (single source of truth for species aliases —
 # RACM hydroxyl HO, mozart formaldehyde CH2O, cb05 form, the family-specific
 # isoprene PARENT: RACM ISO / CRI C5H8 / SAPRC ISOPRENE; RACM's ISOP is the
 # peroxy adduct and must not be plotted as the parent).
@@ -80,7 +80,7 @@ SPECIES = [
 
 def _load_crosswalk():
     """{(mech, concept): lower-case species token} from the generated CSV."""
-    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "data", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

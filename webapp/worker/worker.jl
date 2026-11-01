@@ -5,7 +5,7 @@
 # Speaks the Task-3 JSONL stdio protocol; webapp/worker/protocol.py is the
 # Python client and the wire contract.  One command per stdin line, one event
 # per stdout line, EVERY line flushed.  All solving logic lives in
-# julia_runner/BoxCore.jl (load+lower, build_u0, jtable, solve, CSV) — this file
+# julia_runner/src/BoxCore.jl (load+lower, build_u0, jtable, solve, CSV) — this file
 # owns only the protocol, the LRU of lowered systems, and logging discipline:
 # stdout carries events EXCLUSIVELY (a stray println corrupts the pipe);
 # diagnostics go to stderr, which the Python side appends to worker.log.
@@ -56,10 +56,10 @@ end
 # classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
 # mechanism.  Never also include WrfRates.jl in this session (a second copy
 # would re-apply its _parse_terms method replacement as a distinct module).
-include(joinpath(JULIA_DIR, "GeosRates.jl"))
+include(joinpath(JULIA_DIR, "src", "GeosRates.jl"))
 using .GeosRates
 
-include(joinpath(JULIA_DIR, "BoxCore.jl"))
+include(joinpath(JULIA_DIR, "src", "BoxCore.jl"))
 using .BoxCore
 
 # wrf_box.jl scenario constants (R_GAS not from a units library on purpose:
@@ -199,7 +199,7 @@ function handle_run(cmd::Dict)
     isempty(dropped) ||
         @warn "xinit keys matching no species dropped" mech = mech keys = dropped
 
-    jt = load_jtable(JULIA_DIR, mode, mech)
+    jt = load_jtable(joinpath(JULIA_DIR, "data"), mode, mech)
     t_end = days * 86400.0
     progress_cb = t -> jline(Dict("type" => "progress", "run_id" => run_id,
                                   "t_s" => t, "t_end_s" => t_end))

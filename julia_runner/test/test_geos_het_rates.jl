@@ -28,9 +28,9 @@
 # Tolerance rtol 1e-9 (same as the Python suite): the fixture YAML round-trips
 # the table's exact doubles, so the only slack is transcription-level.
 
-include(joinpath(@__DIR__, "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates          # hosts WrfRates; the freeze census testset needs it
-include(joinpath(@__DIR__, "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
 using .GeosHetRates
 using ChemMechSim
 using Test
@@ -40,7 +40,7 @@ using Test
 const MTK = ChemMechSim.ModelingToolkit
 const getname = MTK.getname
 
-const SRC = joinpath(@__DIR__, "geos_het_uptake_fixture.yaml")
+const SRC = joinpath(@__DIR__, "..", "fixtures", "geos_het_uptake_fixture.yaml")
 
 println("loading ", basename(SRC), " ...")
 const MECH = load_mechanism(SRC; rate_type_handlers = geos_het_handlers())
@@ -774,11 +774,11 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
 # kernels themselves are pinned by the testsets above — this testset pins
 # the WIRING: setp writes, c-dict assembly, callback cadence, and the
 # end-to-end symbolic_rate lowering through a real solve).
-include(joinpath(@__DIR__, "BoxCore.jl"))
+include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
 
 @testset "driver wiring: 60 s het callback → analytic decay" begin
-    fx = joinpath(@__DIR__, "het_analytic_fixture.yaml")
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_analytic_fixture.yaml")
     lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
                         photo_type = Int,        # no photo rows in the fixture
                         het_type = GeosHetUptake)
@@ -1085,7 +1085,7 @@ end
 end
 
 @testset "K_MT: fixture loader + decomposition invariant" begin
-    fx = joinpath(@__DIR__, "het_k_mt_fixture.yaml")
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_k_mt_fixture.yaml")
     lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
                         het_type = GeosKMT)
@@ -1294,7 +1294,7 @@ end
 end
 
 @testset "K_CLD: fixture loader + decomposition invariant (6 rows)" begin
-    fx = joinpath(@__DIR__, "het_k_cld_fixture.yaml")
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_k_cld_fixture.yaml")
     lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
                         het_type = GeosKCld)
@@ -2033,7 +2033,7 @@ const HALIDE_REFS = Dict{String,Any}(
 )
 
 println("loading full freeze (halide rows) ...")
-const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "..", "mechanisms",
+const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "..", "..", "mechanisms",
                                             "geoschem_14.5.0",
                                             "geoschem_fullchem_het.yaml");
                                    rate_type_handlers =
@@ -2123,7 +2123,7 @@ end
 end
 
 @testset "halide: fixture loader + decomposition invariant (5 rows)" begin
-    fx = joinpath(@__DIR__, "het_halide_fixture.yaml")
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_halide_fixture.yaml")
     lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
                         het_type = GeosHetUptake)

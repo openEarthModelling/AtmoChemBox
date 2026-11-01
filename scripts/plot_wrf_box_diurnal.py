@@ -45,7 +45,7 @@ MECHS = [
 ]
 NA = 6.02214076e17          # mol/m3 -> molec/cm3
 # Shared species set with visible diurnal structure; each label resolves per
-# mechanism through julia_runner/species_crosswalk.csv (RACM hydroxyl is HO, cb05
+# mechanism through julia_runner/data/species_crosswalk.csv (RACM hydroxyl is HO, cb05
 # formaldehyde form, the isoprene PARENT is the family column — RACM ISO,
 # SAPRC ISOPRENE — never RACM's ISOP peroxy adduct).
 SPECIES = [
@@ -65,7 +65,7 @@ ISOP_COLOR = "#7f5539"
 def _load_crosswalk():
     """{(mech, concept): species name} from the generated CSV (YAML case —
     the box CSV header keeps the mechanism's own species casing)."""
-    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "data", "species_crosswalk.csv")) as f:
         return {(mech, concept): species
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

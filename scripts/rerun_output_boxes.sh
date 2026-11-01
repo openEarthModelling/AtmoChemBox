@@ -3,13 +3,13 @@
 # family layout mechanisms/<family>/<mech>.yaml (post-restructure rerun;
 # data/figs split 2026-11-01).
 #
-# Discovered invocation templates (julia_runner/README.md + julia_runner/wrf_box.jl /
-# julia_runner/het_box.jl docstrings + docs/summary.md batch history):
-#   WRF 30:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/wrf_box.jl <mech> 2 rodas5p frozen
-#   WRF 30:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/wrf_box.jl <mech> 4 rodas5p diurnal
-#   GC gas:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
-#   MCM:     srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
-#   GC het:  srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal zero|het
+# Discovered invocation templates (julia_runner/README.md + julia_runner/drivers/wrf_box.jl /
+# julia_runner/drivers/het_box.jl docstrings + docs/summary.md batch history):
+#   WRF 30:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/drivers/wrf_box.jl <mech> 2 rodas5p frozen
+#   WRF 30:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/drivers/wrf_box.jl <mech> 4 rodas5p diurnal
+#   GC gas:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/drivers/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
+#   MCM:     srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
+#   GC het:  srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal zero|het
 # The frozen 2-day runs are REQUIRED alongside the task's diurnal runs:
 # scripts/plot_wrf_box.py (6 mechs) and plot_wrf_box_all.py (30 mechs) read
 # julia_runner/output/data/<mech>/box_states.csv, which only the frozen mode writes
@@ -93,14 +93,14 @@ run_wrf_mech() {
     local mech=$1 d
     d="$OUT_DATA/$mech"; mkdir -p "$d"
     if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
-            julia_runner/wrf_box.jl "$mech" 2 rodas5p frozen \
+            julia_runner/drivers/wrf_box.jl "$mech" 2 rodas5p frozen \
             > "$d/run.log" 2>&1; then
         echo "$mech" >> "$REC/wrf_frozen.ok"
     else
         echo "$mech (log: julia_runner/output/data/$mech/run.log)" >> "$REC/wrf_frozen.failed"
     fi
     if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
-            julia_runner/wrf_box.jl "$mech" 4 rodas5p diurnal \
+            julia_runner/drivers/wrf_box.jl "$mech" 4 rodas5p diurnal \
             > "$d/run_diurnal.log" 2>&1; then
         echo "$mech" >> "$REC/wrf_diurnal.ok"
     else
@@ -141,7 +141,7 @@ log "PHASE B done: frozen $n_fr_ok OK / $n_fr_bad FAILED; diurnal $n_du_ok OK / 
 mkdir -p "$OUT_DATA/geoschem_fullchem_tuvx"
 log "PHASE C: geoschem_fullchem_tuvx diurnal starting"
 if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
-        julia_runner/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal \
+        julia_runner/drivers/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal \
         > "$OUT_DATA/geoschem_fullchem_tuvx/run_diurnal.log" 2>&1; then
     echo "geoschem_fullchem_tuvx diurnal" >> "$REC/phase_c.ok"
     log "PHASE C: geoschem_fullchem_tuvx diurnal OK"
@@ -157,7 +157,7 @@ for scen in zero het; do
     mkdir -p "$OUT_DATA/geoschem_fullchem_het"
     log "PHASE C: geoschem_fullchem_het diurnal $scen starting"
     if srun -c 8 --mem=16G "$JULIA" --threads 8 --project="$CMS" \
-            julia_runner/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal "$scen" \
+            julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal "$scen" \
             > "$OUT_DATA/geoschem_fullchem_het/run_diurnal_$scen.log" 2>&1; then
         echo "geoschem_fullchem_het diurnal $scen" >> "$REC/phase_c.ok"
         log "PHASE C: geoschem_fullchem_het diurnal $scen OK"
@@ -171,7 +171,7 @@ done
 mkdir -p "$OUT_DATA/mcm_isoprene_tuvx"
 log "PHASE C: mcm_isoprene_tuvx diurnal starting"
 if srun -c 8 --mem=16G "$JULIA" --threads 8 --project="$CMS" \
-        julia_runner/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal \
+        julia_runner/drivers/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal \
         > "$OUT_DATA/mcm_isoprene_tuvx/run_diurnal.log" 2>&1; then
     echo "mcm_isoprene_tuvx diurnal" >> "$REC/phase_c.ok"
     log "PHASE C: mcm_isoprene_tuvx diurnal OK"

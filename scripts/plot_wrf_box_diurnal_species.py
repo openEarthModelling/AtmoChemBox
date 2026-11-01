@@ -18,7 +18,7 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
-Every panel resolves its species per mechanism through julia_runner/species_crosswalk.csv
+Every panel resolves its species per mechanism through julia_runner/data/species_crosswalk.csv
 (the generated single-source-of-truth alias table): RACM hydroxyl is HO, mozart
 formaldehyde CH2O and cb05's form, and the isoprene PARENT is the family column
 (RACM ISO — ISOP in racm.spc is its peroxy adduct and must not be conflated —
@@ -113,7 +113,7 @@ SMOOTH_K = 3                # centred moving-average window (samples) in log10
                             # residual sampling corners on the rendered line
 PANELS = ["O3", "NO", "NO2", "OH", "HO2", "HCHO", "H2O2", "PAN", "ISOP"]
 
-# Panels resolve per mechanism through julia_runner/species_crosswalk.csv — the single
+# Panels resolve per mechanism through julia_runner/data/species_crosswalk.csv — the single
 # source of truth for species aliases (RACM hydroxyl HO, mozart CH2O / cb05
 # form for formaldehyde, the isoprene PARENT column: RACM ISO, CRI C5H8,
 # SAPRC ISOPRENE; RACM's ISOP is the peroxy adduct, never the parent).
@@ -121,7 +121,7 @@ PANEL_CONCEPT = {"ISOP": "ISOP_PARENT"}   # every other panel == its concept
 
 
 def _load_crosswalk():
-    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "data", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

@@ -1,8 +1,8 @@
 """Tests for webapp.scenario + webapp.config — Scenario model, crosswalk
 concept expansion, and env-overridable app constants.
 
-All expansion tests run against the real ``julia_runner/species_crosswalk.csv`` and
-``julia_runner/xinit_defaults.json`` (Task 1 artifacts).  Values coming out of the
+All expansion tests run against the real ``julia_runner/data/species_crosswalk.csv`` and
+``julia_runner/data/xinit_defaults.json`` (Task 1 artifacts).  Values coming out of the
 defaults JSON are compared with ``pytest.approx`` — the artifact stores
 ``.12e``-formatted floats that may sit 1 ulp from a recomputed product —
 while values the Scenario itself carries (3e-9 overrides) compare exactly.

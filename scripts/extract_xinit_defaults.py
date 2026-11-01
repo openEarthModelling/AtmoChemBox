@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the X_INIT initial-condition defaults from julia_runner/wrf_box.jl.
+"""Extract the X_INIT initial-condition defaults from julia_runner/drivers/wrf_box.jl.
 
 The box driver hardcodes per-mechanism mole-fraction tables in its X_INIT
 block; the MechBox webapp needs the same defaults as data, so this script
@@ -11,7 +11,7 @@ webapp.jsonflat.dumps — one line, every float with a decimal dot — so the
 same file is parseable by json.loads (webapp) and YAML.load (Julia worker):
 
   python3 scripts/extract_xinit_defaults.py \
-      --src julia_runner/wrf_box.jl --out julia_runner/xinit_defaults.json
+      --src julia_runner/drivers/wrf_box.jl --out julia_runner/data/xinit_defaults.json
 
 Re-run whenever wrf_box.jl's X_INIT block changes.
 """
@@ -189,9 +189,9 @@ def main(argv=None):
         description="Extract X_INIT defaults from wrf_box.jl into flat JSON "
                     "(single line, dot floats — parseable by json.loads and "
                     "YAML.load).")
-    ap.add_argument("--src", default=os.path.join(REPO, "julia_runner", "wrf_box.jl"),
+    ap.add_argument("--src", default=os.path.join(REPO, "julia_runner", "drivers", "wrf_box.jl"),
                     help="wrf_box.jl source (default: %(default)s)")
-    ap.add_argument("--out", default=os.path.join(REPO, "julia_runner", "xinit_defaults.json"),
+    ap.add_argument("--out", default=os.path.join(REPO, "julia_runner", "data", "xinit_defaults.json"),
                     help="flat-JSON output (default: %(default)s)")
     args = ap.parse_args(argv)
 

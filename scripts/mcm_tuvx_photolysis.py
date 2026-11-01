@@ -7,7 +7,7 @@ written there by the MCM repro chain)
 and rewrites its 308 `zenith-angle-photolysis` rows — each carrying the MCM
 solar-zenith parameterization J = l*cos(Z)^m*exp(-n/cos(Z)) — as
 `wrf-photolysis` rows that draw their J from the WRF box driver's TUV-x table
-(julia_runner/photolysis_j_diurnal.csv, 42 channels). The 615 species, the phases,
+(julia_runner/data/photolysis_j_diurnal.csv, 42 channels). The 615 species, the phases,
 and all 1673 non-photolysis reactions pass through byte-for-byte (ruamel
 round-trip with writer.py's dumper settings).
 
@@ -64,8 +64,8 @@ REPO = os.path.abspath(os.path.join(HERE, os.pardir))
 SOURCE_YAML = os.path.join(
     REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_converted_v2.yaml"
 )
-J_TABLE_CSV = os.path.join(REPO, "julia_runner", "photolysis_j_diurnal.csv")
-SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia_runner", "photolysis_solar_diurnal.csv")
+J_TABLE_CSV = os.path.join(REPO, "julia_runner", "data", "photolysis_j_diurnal.csv")
+SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia_runner", "data", "photolysis_solar_diurnal.csv")
 OUT_YAML = os.path.join(
     REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml"
 )

@@ -11,7 +11,7 @@ Figure contract:
    formic acid, the isoprene parent itself) spread by family, exactly where
    mechanism design philosophies diverge.
 2. Evidence chain: each panel = one concept resolved per mechanism through
-   julia_runner/species_crosswalk.csv; the 30 curves are the six lumping families
+   julia_runner/data/species_crosswalk.csv; the 30 curves are the six lumping families
    (one Okabe-Ito colour each, same convention as the species figure), the
    black dashed line at ratio 1 IS the MCM reference, and the companion CSV
    (figure_mcm_vs_wrf_bias.csv) quotes each panel's daylight mean bias.
@@ -30,7 +30,7 @@ The mask additionally drops points where MCM itself is below 1e-3 x its
 
 Input:  julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
         30 WRF mechanisms + mcm_isoprene_tuvx as the reference denominator;
-        julia_runner/photolysis_solar_diurnal.csv for the night bands.
+        julia_runner/data/photolysis_solar_diurnal.csv for the night bands.
 Output: julia_runner/output/figs/figure_mcm_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
         + julia_runner/output/figs/figure_mcm_vs_wrf_bias.csv (30 x 15 rows: mechanism,
         concept, day_mean_ratio, bias_pct — mean of the UN-clipped masked
@@ -58,7 +58,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
 FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
 os.makedirs(FIGS, exist_ok=True)
-STABLE = os.path.join(HERE, "..", "julia_runner", "photolysis_solar_diurnal.csv")
+STABLE = os.path.join(HERE, "..", "julia_runner", "data", "photolysis_solar_diurnal.csv")
 BIAS_CSV = os.path.join(FIGS, "figure_mcm_vs_wrf_bias.csv")
 
 # (family label, Okabe-Ito colour, members) — copied from the species figure
@@ -93,7 +93,7 @@ BIAS_HEADER = ["mechanism", "concept", "day_mean_ratio", "bias_pct"]
 
 
 def _load_crosswalk():
-    with open(os.path.join(HERE, "..", "julia_runner", "species_crosswalk.csv")) as f:
+    with open(os.path.join(HERE, "..", "julia_runner", "data", "species_crosswalk.csv")) as f:
         return {(mech, concept): species.lower()
                 for concept, mech, species in csv.reader(f)
                 if concept != "concept"}

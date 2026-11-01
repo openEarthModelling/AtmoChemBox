@@ -58,11 +58,11 @@ const R_GAS = 8.31446      # J/(mol·K)
 const C_AIR = P0 / (R_GAS * T0)   # total air [mol/m³] ≈ 40.9
 const PPB   = 1.0e-9
 
-include(joinpath(@__DIR__, "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates
-include(joinpath(@__DIR__, "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
 using .GeosHetRates
-include(joinpath(@__DIR__, "BoxCore.jl"))
+include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
 
 # het rate handlers: gas superset (gc-* + wrf-photolysis) + the two het laws
@@ -178,7 +178,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
     # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
     function mech_yaml(name::AbstractString)
-        base = joinpath(@__DIR__, "..", "mechanisms")
+        base = joinpath(@__DIR__, "..", "..", "mechanisms")
         for d in readdir(base)
             p = joinpath(base, d, name * ".yaml")
             isfile(p) && return p
@@ -186,7 +186,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         error("het_box: no mechanism $name.yaml under any mechanisms/<family>/")
     end
     const SRC = mech_yaml(MECH_NAME)
-    const OUTDIR = joinpath(@__DIR__, "output", "data", MECH_NAME)  # data/figs split
+    const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
     println("loading ", basename(SRC), " ...")
@@ -200,7 +200,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
             length(mech.species), length(mech.reactions), length(lb.hets))
     @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
 
-    jt = load_jtable(@__DIR__, MODE, MECH_NAME)
+    jt = load_jtable(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
     if MODE == "frozen"
         @printf("  %d photolysis reactions set from the frozen TUV-x table\n", length(lb.photos))
     else
@@ -216,7 +216,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         "NO2" => 2.0e-9, "H2O2" => 1.0e-9, "HNO3" => 5.0e-10,
         "ISOP" => 2.0 * PPB, "CH2O" => 1.0 * PPB, "MOH" => 1.0 * PPB,
         "HCOOH" => 0.2 * PPB)
-    xinit_json = joinpath(@__DIR__, "xinit_defaults.json")
+    xinit_json = joinpath(@__DIR__, "..", "data", "xinit_defaults.json")
     if isfile(xinit_json)
         jdoc = YAML.load(read(xinit_json, String))
         key = haskey(jdoc, MECH_NAME) ? MECH_NAME : "geoschem_fullchem_tuvx"
@@ -246,7 +246,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # frozen table's SUNCOS (noon, zenith 30°) instead of the literal 0.5.
     scenario = if SCEN == "het"
         base_scen = prescribed_scenario()
-        suncos = load_solar(@__DIR__, MODE, MECH_NAME)
+        suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
         MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             with_overrides(base_scen; SUNCOS = suncos(0.0))
     else

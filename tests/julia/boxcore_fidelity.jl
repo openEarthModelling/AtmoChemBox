@@ -12,7 +12,7 @@
 # xinit comes from the DRIVER's built-in X_INIT literals (by including
 # wrf_box.jl — its driver block is guarded by @__FILE__, so the include only
 # defines the constants and BoxCore).  The frozen reference was produced from
-# these literals; julia_runner/xinit_defaults.json carries .12e extractions that sit
+# these literals; julia_runner/data/xinit_defaults.json carries .12e extractions that sit
 # <= 1 ulp off them, and that 1 ulp amplifies to ~1e-7 (bulk) / ~1e-4 (trace
 # radicals) over 12 h of stiff diurnal chemistry — far past the 1e-9 fidelity
 # bar.  Fidelity isolates the BoxCore refactor, so it feeds the reference
@@ -38,13 +38,13 @@ end
 # GeosRates is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
 # wrf_box.jl geoschem path.  Never also include WrfRates.jl separately.
-include(joinpath(JULIA_DIR, "GeosRates.jl"))
+include(joinpath(JULIA_DIR, "src", "GeosRates.jl"))
 using .GeosRates
 
 # wrf_box.jl brings BoxCore (its own include) plus the scenario constants and
 # the X_INIT literals; the CLI driver block below them is @__FILE__-guarded
 # and does not run.
-include(joinpath(JULIA_DIR, "wrf_box.jl"))
+include(joinpath(JULIA_DIR, "drivers", "wrf_box.jl"))
 using .BoxCore
 
 function main()

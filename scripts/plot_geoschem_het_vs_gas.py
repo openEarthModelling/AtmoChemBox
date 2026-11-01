@@ -62,7 +62,7 @@ two-trace comparison layout is specific to these figures.
 
 Input:  julia_runner/output/data/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
         julia_runner/output/data/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
-        julia_runner/photolysis_solar_diurnal_geoschem.csv (night bands)
+        julia_runner/data/photolysis_solar_diurnal_geoschem.csv (night bands)
 Output: julia_runner/output/figs/figure_geoschem_het_vs_gas.{pdf,svg,png}
         julia_runner/output/figs/figure_geoschem_halide_cycle.{pdf,svg,png}
         julia_runner/output/figs/figure_geoschem_aqueous_siv.{pdf,svg,png}
@@ -98,7 +98,7 @@ os.makedirs(FIGS, exist_ok=True)
 GAS_MECH = "geoschem_fullchem_tuvx"
 HET_MECH = "geoschem_fullchem_het"
 HET_FNAME = "box_states_diurnal_het.csv"
-SOLAR = os.path.join(HERE, "..", "julia_runner", "photolysis_solar_diurnal_geoschem.csv")
+SOLAR = os.path.join(HERE, "..", "julia_runner", "data", "photolysis_solar_diurnal_geoschem.csv")
 DAYS = 4.0                     # must match the box driver horizon
 
 # 12 species in story order: HOx chemistry (row 1), NOy reservoirs (row 2),

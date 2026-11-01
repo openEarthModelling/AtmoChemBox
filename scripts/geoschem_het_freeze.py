@@ -14,7 +14,7 @@ FILTERED to the heterogeneous families the Julia runtime covers:
 
   kept    gc-het-uptake (62 rows) + gc-het-sulfate-seasalt (6 K_MT rows)
           + gc-het-halide-uptake (41 rows) + gc-het-aqueous (6 K_CLD rows,
-          P3 2026-10-31) — julia_runner/GeosHetRates.jl (GeosHetUptake + GeosKMT
+          P3 2026-10-31) — julia_runner/src/GeosHetRates.jl (GeosHetUptake + GeosKMT
           + GeosKCld; the halide rows reuse GeosHetUptake via the
           state-second-order/tail extensions)
   dropped none — every heterogeneous family with fullchem.eqn rows now
@@ -178,7 +178,7 @@ def drop_unsupported_het(yaml_text: str) -> tuple[str, Counter]:
 def strip_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, int]:
     """Option B (2026-10-31): the second-order educt (SALACL, HCl, H2O,
     SALAAL, …) leaves the EQUATION and becomes a prescribed scenario
-    concentration (HetScenario.educt_conc in julia_runner/GeosHetRates.jl) —
+    concentration (HetScenario.educt_conc in julia_runner/src/GeosHetRates.jl) —
     GEOS-Chem's own box semantics, where the aerosol/halide reservoir is
     external to the gas-phase ODE, never a debited reactant (a
     kept-but-prescribed educt would drain the tracer below zero from its
@@ -193,7 +193,7 @@ def strip_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, i
     order:`` match below cannot hit the ``state-second-order:`` line, and
     the returned state count pins that.  Gas rows are untouched.  `ind` is
     the indent of the reaction-list ``-`` (2 under a ``reactions:`` key, 0
-    at top level — the julia_runner/geos_het_uptake_fixture.yaml case)."""
+    at top level — the julia_runner/fixtures/geos_het_uptake_fixture.yaml case)."""
     pad, fld = " " * ind, " " * (ind + 2)
     lines = yaml_text.splitlines(keepends=True)
     out: list[str] = []

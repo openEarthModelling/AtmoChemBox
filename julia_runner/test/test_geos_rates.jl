@@ -32,7 +32,7 @@
 # — and (ii) the GC_PAN_abab T = 200 K column where the physical k itself is
 # ~5e-14 s^-1.  Everything else compares at strict relative 1e-12.
 
-include(joinpath(@__DIR__, "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates
 using ChemMechSim
 using YAML
@@ -40,9 +40,9 @@ using Test
 
 # wrf_box.jl top-level definitions (scenario constants + X_INIT); its driver
 # block is @__FILE__-guarded so include() defines X_INIT and nothing else.
-include(joinpath(@__DIR__, "wrf_box.jl"))
+include(joinpath(@__DIR__, "..", "drivers", "wrf_box.jl"))
 
-const SRC   = joinpath(@__DIR__, "..", "mechanisms", "geoschem_14.5.0", "geoschem_fullchem_tuvx.yaml")
+const SRC   = joinpath(@__DIR__, "..", "..", "mechanisms", "geoschem_14.5.0", "geoschem_fullchem_tuvx.yaml")
 const XCONV = 6.02214076e17          # N_A/1e6: k_CGS·X^(order-1) -> SI (m3/mol/s)
 const M_CGS = 2.46e19                # bath [M], molec/cm3
 const TS        = (200.0, 250.0, 298.15, 320.0)
@@ -628,7 +628,7 @@ end
 @testset "photolysis tables (the _geoschem set selected by wrf_box.jl)" begin
     for (fname, nrows) in (("photolysis_j_geoschem.csv", 1),
                            ("photolysis_j_diurnal_geoschem.csv", 96))
-        plines = filter(!isempty, readlines(joinpath(@__DIR__, fname)))
+        plines = filter(!isempty, readlines(joinpath(@__DIR__, "..", "data", fname)))
         @test length(plines) - 1 == nrows
         header = String.(strip.(split(replace(first(plines), "t_s," => ""), ",")))
         pchans = Set(header)
@@ -680,7 +680,7 @@ end
 end
 
 @testset "species_crosswalk.csv rows for geoschem_fullchem_tuvx resolve" begin
-    xwfile = joinpath(@__DIR__, "species_crosswalk.csv")
+    xwfile = joinpath(@__DIR__, "..", "data", "species_crosswalk.csv")
     n = 0
     for (i, ln) in enumerate(eachline(xwfile))
         (i == 1 || isempty(strip(ln))) && continue

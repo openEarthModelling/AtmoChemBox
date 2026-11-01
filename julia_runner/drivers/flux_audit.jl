@@ -18,7 +18,7 @@
 using ChemMechSim
 using Printf
 
-include(joinpath(@__DIR__, "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
 using .WrfRates
 
 const NA = 6.02214076e17
@@ -373,7 +373,7 @@ function main(argv)
     t0h, t1h = length(argv) >= 5 ? (parse(Float64, argv[4]), parse(Float64, argv[5])) : (-Inf, Inf)
 
     # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
-    src = let base = joinpath(@__DIR__, "..", "mechanisms")
+    src = let base = joinpath(@__DIR__, "..", "..", "mechanisms")
         hit = joinpath(base, mech_name * ".yaml")
         if !isfile(hit)
             for d in readdir(base)
@@ -387,7 +387,7 @@ function main(argv)
     mech = ChemMechSim.load_mechanism(src;
                                       rate_type_handlers = wrf_rate_handlers())
     jpath = occursin("diurnal", csv) ? "photolysis_j_diurnal.csv" : "photolysis_j.csv"
-    jtimes, jtable = load_jtable(joinpath(@__DIR__, jpath))
+    jtimes, jtable = load_jtable(joinpath(@__DIR__, "..", "data", jpath))
     id2name = Dict{Any,String}()
     for sp in mech.species
         id2name[getfield(sp, :id)] = String(sp.name)

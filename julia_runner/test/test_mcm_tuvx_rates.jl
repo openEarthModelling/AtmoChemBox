@@ -11,7 +11,7 @@
 using Test
 using ChemMechSim
 
-include(joinpath(@__DIR__, "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
 using .WrfRates
 
 @testset "TunnelingArrhenius: MCM 1580 CISOPAO2 => C5HPALD1 + HO2 pinned" begin
@@ -32,7 +32,7 @@ using .WrfRates
     @test wrf_k(kin, 250.0) ≈ 4.07e9 * exp(-8591.0 / 250.0) * exp(1.0e8 / 250.0^3) rtol = 1e-12
 end
 
-const MCM_YAML = joinpath(@__DIR__, "..", "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml")
+const MCM_YAML = joinpath(@__DIR__, "..", "..", "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml")
 isfile(MCM_YAML) || error("missing $MCM_YAML — regenerate: python scripts/mcm_tuvx_photolysis.py")
 const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_rate_handlers())
 
@@ -61,7 +61,7 @@ const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_rate_handlers())
     # species_crosswalk.csv row naming this mech must resolve to a real species.
     names = Set(String(sp.name) for sp in MECH.species)
     n_xw = 0
-    for (i, ln) in enumerate(eachline(joinpath(@__DIR__, "species_crosswalk.csv")))
+    for (i, ln) in enumerate(eachline(joinpath(@__DIR__, "..", "data", "species_crosswalk.csv")))
         (i == 1 || isempty(strip(ln))) && continue    # header / blank
         concept, m, sp = String.(strip.(split(ln, ",")))
         if m == "mcm_isoprene_tuvx"
@@ -78,7 +78,7 @@ const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_rate_handlers())
 end
 
 @testset "every WrfPhotolysis channel exists in the diurnal TUV-x table" begin
-    plines = filter(!isempty, readlines(joinpath(@__DIR__, "photolysis_j_diurnal.csv")))
+    plines = filter(!isempty, readlines(joinpath(@__DIR__, "..", "data", "photolysis_j_diurnal.csv")))
     header = String.(strip.(split(replace(first(plines), "t_s," => ""), ",")))
     pchans = Set(header)
     println("diurnal table: ", length(pchans), " channels")
