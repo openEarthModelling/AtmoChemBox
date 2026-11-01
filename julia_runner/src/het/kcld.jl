@@ -217,6 +217,7 @@ function _gate_on(gate::String, sc::HetScenario)
     gate == "troposphere"  && return !sc.stratBox
     gate == "stratosphere" && return sc.stratBox
     gate == "rh>=35"       && return sc.RELHUM >= CRITRH
+    gate == "rh>=50"       && return sc.RELHUM >= RH_50
     error("geos_het_rates: unknown gate \"", gate, "\"")
 end
 

@@ -8,6 +8,7 @@ const _SURF_IDX = Dict{String,Int}(s => i for (i, s) in enumerate(HET_SURFACES))
 const HET_MIN_LIFE = 1.0e-3               # s (rateLawUtilFuncs.F90:30)
 const HET_MIN_RATE = 1.0e3                # 1/HET_MIN_LIFE
 const CRITRH       = 35.0                 # % (fullchem_RateLawFuncs.F90:62)
+const RH_50        = 50.0                 # % RH_50_PERCENT (14.8.0 :64) — SO2uptkby*
 const CON_ATM_BAR  = 1.0 / 1.01325        # bar/atm (:65)
 const INV_T298     = 1.0 / 298.15         # 1/K (:68)
 const RSTARG       = 8.31446              # J/(mol·K) — EIGHT_RSTARG_T (SI)
@@ -157,6 +158,22 @@ Base.@kwdef struct HetScenario
     P_atm::Float64 = 1.0                  # total pressure [atm] (AQCHEM_SO2's P)
     MnII::Float64  = 0.0                  # dissolved Mn(II) [mol/L]
     FeIII::Float64 = 0.0                  # dissolved Fe(III) [mol/L]
+    # ——— P4 14.8.0 fields (2026-11-01; the SO2 multiphase inputs) —————————
+    # the SO2uptkby* uptake γ's (SUL+ORC aerosol, gated rh>=50 — a scenario
+    # owns their derivation: γ_SO2_TMI reads the transition-metal budget,
+    # the oxidant γ's their aerosol-water chemistry; defaults 0 → the ars
+    # γ guard gives structural zeros, the layerless box stays ZP)
+    gamma_SO2_TMI::Float64   = 0.0
+    gamma_SO2_H2O2::Float64  = 0.0
+    gamma_SO2_O3::Float64    = 0.0
+    gamma_SO2_NO2::Float64   = 0.0
+    gamma_SO2_CH2O::Float64  = 0.0
+    # the two so2-mp scenario params (SetHetState's AEROSOL channel,
+    # 14.8.0 HetStateFuncs :717-731 — NO 0.7 cloud scavenging and AEROSOL H⁺,
+    # unlike the K_CLD(5) cloud twin; a scenario derives them, the law is
+    # pure passthrough; defaults 0 → structural zero)
+    KaqHMS::Float64  = 0.0    # [1/s]           HMS acid decomposition (HMSDecomp)
+    KaqHMS2::Float64 = 0.0    # [cm³/molec/s]   HMS + OH (HMSOxidation)
     # prescribed second-order educt concentrations [molec/cm³] (option B,
     # 2026-10-31): the educt species (H2O, SALACL, HCl, …) LEFT the uptake
     # equations at freeze time — GEOS-Chem's box semantics, where the
