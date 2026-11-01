@@ -566,6 +566,11 @@ X_{\mathrm{O_3,g}}$ 等）为命名参数（Symbolics 名字同一性：一次 m
   耗竭（K_MT 主导）。图：`figure_geoschem_het_vs_gas`（12 物种）重测
   契约 + 新图 `figure_geoschem_halide_cycle`（8 物种），各带 `--linear`
   伴图（`scripts/plot_geoschem_het_vs_gas.py`）
+  **更正（2026-11-01）**：本条盒子数值在 ODE 单位折叠修复（§6.3 ★）
+  **之前**测得——15 条 state-second-order 行与 K_MT div-o3 行当时以
+  原始 CGS k 进 ODE（order-2 通道慢 ~X=6.02e17 倍）。零扰动数字不受
+  影响（参数 0），order-1/prescribed 主导的定性故事（radical 压制、
+  HNO3 耗竭、卤素循环起振的物种集）保持；幅度以 §6.3 修复后重测为准
 
 ### 6.3 P3：K_CLD（6 行）
 
@@ -591,6 +596,95 @@ $[\mathrm{SO_2}]$、K_CLD(6) 的 $\div[\mathrm{SO_2}]$）按 K_MT 的
 - 表：het-params 只留 `index`（系数全是族内字面量，kernel 内嵌）
 - 派生量 HSO3_aq/SO3_aq 同时喂 halide 的 SO₂ 通道（§1.5 耦合）
 - 交付后 freeze 达到 **1080 行全量，零 drop**
+
+**实施记录（2026-10-31/11-01 完成，与计划的偏差见 ★）**：
+
+- 转换器侧**零改动**：`_extract_k_cld` 的扁平 schema（`type:
+  gc-het-aqueous` + 顶层 `index`，无 het-params 块）本来就是全族形状
+  ——P3 全部工作在运行时与验证
+- freeze 解封：`DROPPED_CLASSES = ()`（P1/P2 期 K_CLD 是被 drop 的唯一
+  类）；1080 = 965 gas + 62 uptake + 6 K_MT + 41 halide + 6 K_CLD；
+  **零 strip**（6 行方程全原生的 2/2/1/2/1/3——SO₂/H₂O₂/O₃/CH₂O/HMS/OH
+  都是气相 tracer，没有可剥的气溶胶 educt）；duplicate 92→94：K_MT(1)
+  与 K_CLD(2) 共享 `SO2 + O3 => SO4`（S(IV) 氧化的海盐碱性与云内两条
+  平行物理通道，writer 正确双标）；物种 357 不变；md5
+  46df628e822d75c995bfd5ba7a6b5dba 字节可复现
+- Julia 运行时 `GeosKCld`：无 γ、无电阻子——**RHS 保留 §3.3 六条乘积
+  公式本身**，对 ~29 个共享 tick 解析参数（KH2O2/Ks1/FHCH2O2/HCSO2/
+  XH2O2g/XSO2g/XSO2aq/XHSO3/XSO3/FHCSO2/KO0/KO1/KO2/HCO3/XO3g/metcat/
+  KHCHO1/KHCHO2/KHMS/KHMS2/Kw1/Hinv/HCHCHO/XCH2Og/P/LWC/RT/FC/CNVFAC）；
+  `needs_T = false`（整条链含 T 的因子全部随中间量下 tick——halide
+  state-second-order 先例；纯 K_CLD 系统无 T 参数，被 fixture 钉住）；
+  Symbolics 名字恒等 → 一次 mint 6 行共享（29 个旋钮 + row-6 行内
+  `k_{j}_so2inv` = 30 mint 名）；gate 关 → `_kcl_chain` 返回 `nothing`
+  → 全参数 0 → 乘积 RHS 折叠结构性零（gate 只能零解析中间量，不能零
+  原始输入：RHS 除法里 H=0 参数是 Inf → NaN——这是链整体下 tick 的
+  根本理由，也是 RHS/环境分界线的判据：不连续或场景锁定的量必须
+  跟中间量走 tick 层）
+- 入口 gate（SET_SO2 :1069 + H⁺>0 除法守卫）：CldFr > 1e-4 ∧
+  SO2·CNVFAC⁻¹ > 1e-20（v/v）∧ T > 258 ∧ LWC > 1e-20，LWC 是
+  **云内**水含量（网格 LWC/FC）；CNVFAC = 1/NUMDEN
+- row-6 ÷[SO₂] 补偿（SDE 2023-10-21）：方程除以 [SO₂] 使通量与 SO₂
+  浓度无关；`k_{j}_so2inv` = 1/[SO₂] 每 tick 刷新，gate 关时刷新为 0
+  （避免 0·Inf），fixture 分解不变式覆盖
+- ★两处 doc-vs-Fortran 差异（转录以 Fortran 为准，双语测试同值）：
+  KaqH2O2 用**纯 HCSO2**（不是 FHCSO2）；KaqHCHO 携带 HCHO 的 Henry
+  因子 P·HCHCHO·XHCHOg。另 R = 0.08205 是 AQCHEM_SO2 自己的 :3272
+  参数（≠ 模块 RGASLATM = 8.206e-2——第 5 位不同，破坏位对位）
+- 测试：Julia `test_geos_het_rates.jl` K_CLD 块——独立转录重算 66
+  （6 行 × 11 态，含 5 个 gate 态）、gate 边界 + pH 方向钉 47（H×10 →
+  row 5 k×1/10；pH 4→6 时 O₃ 通道 HSO₃⁻→SO₃²⁻ 翻转 >100×，Hoffmann
+  pH 开关；S(IV) 三电离配分和恒 1）、fixture 分解不变式 102（6 行 ×
+  11 态，worst rel 3.7e-16，无 T 系统、30 参数全默认 0）、全 freeze
+  census 1080（GeosKCld 计数 6）；全套 2218/2218 绿。Python
+  `tests/test_het_aqueous_params.py` 79 例（跨语言同态对拍，
+  `rel=1e-12, abs=0.0`——pytest.approx abs 空洞教训）；全套 1036 绿
+- driver `julia/het_box.jl`：`het_type = Union{GeosHetUptake,GeosKMT,
+  GeosKCld}`；场景加 LWC（3e-7 m³/m³ 云内，FC 0.05 → 网格 ~0.015
+  g/m³）/P_atm/MnII/FeIII（云 H⁺ 复用 phCloud、云量复用 CldFr）；
+  **SO₂ 播种**：het 模式 X_INIT 注入 0.4 ppb（气相冻结的 X_INIT 无
+  SO₂，入口 gate 的 v/v 下限使 S(IV) 链在无源时永不激活；zero 模式
+  不播——零扰动比较精确）
+- ★**ODE 单位折叠缺失（P3 的 SO₂ 播种暴露，P1 起就存在）**：ChemMechSim
+  以 mol/m³ 降低 ODE 且 `_mass_action` 是纯乘积 ∏c^ν，所以任何乘
+  order-N mass action 的 CGS 行常数必须带因子 **ODE_X^(N-1)**，
+  ODE_X = 6.02214076e17（气相 GeosRates 律在 load 时经 convert_afactor
+  做的同一折叠；BoxCore `solve_run` 文档明确把折叠划给律——但 P1/P2
+  从未实现）。order-1 行豁免（k_CGS 数值上 ≡ k_SI）——这就是为什么
+  62 uptake 行、prescribed 行、K_CLD(3)/(5) 一直正确。受影响行：K_MT
+  div-o3 rows 1/4、15 条 halide state-second-order 行（k_K2 路径，
+  ×X）、K_CLD 1/2/4（×X）与 6（order 3，×X²）。**为什么所有测试都
+  漏掉**：转录/重算测试两侧都是纯 CGS（`geos_het_k` 是 Fortran 参考，
+  本就不该动）；分解不变式比较 表达式×plan vs `geos_het_k`——两侧
+  同错则相消。**实证诊断链**（三探针）：probe3 证 symbolic_rate×init
+  与 `geos_het_k` 比值 1.000（表达式/参数自洽——问题不在 mint 也不
+  在 plan）；解出的轨迹早期 SO₂ 损失频率 3.878e-6 s⁻¹ 恰 = K_CLD(3)
+  金属通道（3.77e-6，order-1，无需折叠，活的）+ OH 气相小项，而全
+  通道开通应为 ~4.2e-5 s⁻¹——order-2 通道在盒子里 X-dead。**修复**
+  （2026-11-01）：折叠以字面量进 `symbolic_rate` 的三处 mint（K_MT
+  div-o3、uptake state_second_order 的 k_K2、GeosKCld 按 want 阶
+  ×X/×X²）；plan 侧不可能折——共享链参数跨不同阶的行服务（同一
+  `het_NUMDEN` 同时喂 order-1 与 order-2 行）；`geos_het_k` 保持纯
+  CGS；三个 fixture 分解不变式的 ref 侧乘同一因子（K_MT rows 1/4、
+  halide 4 state 行、K_CLD 1/2/4/6）。**影响面**：P2 记录的盒子数值
+  （halide 循环幅度、K_MT O₃ 通道）在修复前整体偏低 ~X 倍——§6.2 的
+  数字以修复后重测为准（见下条验证记录）
+- 验证（折叠修复后重跑 4 天盒子，2026-11-01）：全套 Julia 测试
+  2218/2218 绿（分解不变式 worst rel 仍 ~1e-16——折叠精确）；**零扰动
+  2.178e-04 / 23 物种**，与 P2 基线逐位一致（参数 0 → 0×X 仍 0，折叠
+  对零模式结构性不可见）；早期 SO₂ 损失频率 **1.89e-4 s⁻¹**（τ ~1.5 h，
+  全通道开通：H₂O₂ 酸通道 ~2.1e-5 + 金属 3.8e-6 + row-6 OH 水相通道
+  （k₆·O₃·OH 乘积）+ K_MT 海盐 O₃ 通道；修复前 3.88e-6 = 仅 order-1
+  金属 + OH 气相）；**硫账本精确闭合**：SO₄ 5.56e9 + SO4s 4.29e9
+  （K_MT 分支的海盐硫酸盐）+ HMS 1.50e5 + PSO4AQ 7.1e4 = 9.851e9 =
+  0.4 ppb 播种量，SO₂ ~2 h 耗尽（H₂O₂ 初始 2.5× 过量，端点 4.7e10
+  未耗尽——酸通道不缺氧化剂）；**卤素循环 regime 修正**：气相家族
+  每物种 1e-3–5e-2 ppt 快速循环（BrNO₃ 水解与 HOBr+HBr→Br₂ 腿全速，
+  BrNO₃ 峰 6e-3 ppt @30 h 后库平衡），积累转移到气溶胶库产物
+  BrSALA/BrSALC/SALACL（端点各 0.02–0.08 ppt）；主图 O₃ 端点
+  **−38.8 %**（前折叠 −29 %——快通道喂进了汇），OH ~100×、HO2 43×、
+  N2O5 ~3e9×、HNO3 ~5e5×（5 个量级耗竭保持）；三图全部重渲染（各带
+  `--linear` 伴图，契约文字同步更新）
 
 ### 6.4 测试与回归（每批）
 
