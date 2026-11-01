@@ -63,9 +63,9 @@ two-trace comparison layout is specific to these figures.
 Input:  julia_runner/output/data/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
         julia_runner/output/data/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
         julia_runner/data/photolysis_solar_diurnal_geoschem.csv (night bands)
-Output: julia_runner/output/figs/figure_geoschem_het_vs_gas.{pdf,svg,png}
-        julia_runner/output/figs/figure_geoschem_halide_cycle.{pdf,svg,png}
-        julia_runner/output/figs/figure_geoschem_aqueous_siv.{pdf,svg,png}
+Output: julia_runner/output/figs/png/figure_geoschem_het_vs_gas.png (svg/pdf + QA artifacts in figs/artifacts/)
+        julia_runner/output/figs/png/figure_geoschem_halide_cycle.png (svg/pdf + QA artifacts in figs/artifacts/)
+        julia_runner/output/figs/png/figure_geoschem_aqueous_siv.png (svg/pdf + QA artifacts in figs/artifacts/)
         (+ QA artifacts for all three).
 
 Companion: `--linear` re-renders ALL figures with LINEAR y axes
@@ -93,8 +93,11 @@ from plot_photolysis_diurnal import load_solar, night_bands
 from plot_wrf_box_diurnal_species import states_for
 
 DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
-os.makedirs(FIGS, exist_ok=True)
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # root: png/ + artifacts/
+PNGS = os.path.join(FIGS, "png")        # raster figures (deliverable images)
+ARTS = os.path.join(FIGS, "artifacts")  # svg/pdf + alignment QA + bias CSVs
+os.makedirs(PNGS, exist_ok=True)
+os.makedirs(ARTS, exist_ok=True)
 GAS_MECH = "geoschem_fullchem_tuvx"
 HET_MECH = "geoschem_fullchem_het"
 HET_FNAME = "box_states_diurnal_het.csv"
@@ -214,7 +217,8 @@ def finish_figure(fig, axes, stem, labels, bottom, hspace):
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
-    fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
+    fig.savefig(os.path.join(PNGS, os.path.basename(stem) + ".png"),
+                dpi=600, bbox_inches="tight")
     print("wrote", stem + ".{pdf,svg,png}")
 
 
@@ -251,7 +255,7 @@ def main():
                    "prescribed scenario)"]
     fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
     draw_grid(axes, PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_het_vs_gas"
+    finish_figure(fig, axes, os.path.join(ARTS, "figure_geoschem_het_vs_gas"
                                           + suffix),
                   core_labels, bottom=0.135, hspace=0.42)
     plt.close(fig)
@@ -264,7 +268,7 @@ def main():
                      "prescribed scenario)"]
     fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
     draw_grid(axes, HALIDE_PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_halide_cycle"
+    finish_figure(fig, axes, os.path.join(ARTS, "figure_geoschem_halide_cycle"
                                           + suffix),
                   halide_labels, bottom=0.19, hspace=0.48)
     plt.close(fig)
@@ -277,7 +281,7 @@ def main():
                       "LWC 0.3 g/m3, cloud pH 4)"]
     fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
     draw_grid(axes, AQUEOUS_PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_aqueous_siv"
+    finish_figure(fig, axes, os.path.join(ARTS, "figure_geoschem_aqueous_siv"
                                           + suffix),
                   aqueous_labels, bottom=0.19, hspace=0.48)
     plt.close(fig)

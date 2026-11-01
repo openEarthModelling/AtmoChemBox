@@ -31,8 +31,8 @@ The mask additionally drops points where MCM itself is below 1e-3 x its
 Input:  julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
         30 WRF mechanisms + mcm_isoprene_tuvx as the reference denominator;
         julia_runner/data/photolysis_solar_diurnal.csv for the night bands.
-Output: julia_runner/output/figs/figure_mcm_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
-        + julia_runner/output/figs/figure_mcm_vs_wrf_bias.csv (30 x 15 rows: mechanism,
+Output: julia_runner/output/figs/png/figure_mcm_vs_wrf{,_linear}.png (svg/pdf + QA artifacts in figs/artifacts/)
+        + julia_runner/output/figs/artifacts/figure_mcm_vs_wrf_bias.csv (30 x 15 rows: mechanism,
         concept, day_mean_ratio, bias_pct — mean of the UN-clipped masked
         ratio over its unmasked daylight save-points).
 
@@ -56,10 +56,13 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
-os.makedirs(FIGS, exist_ok=True)
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # root: png/ + artifacts/
+PNGS = os.path.join(FIGS, "png")        # raster figures (deliverable images)
+ARTS = os.path.join(FIGS, "artifacts")  # svg/pdf + alignment QA + bias CSVs
+os.makedirs(PNGS, exist_ok=True)
+os.makedirs(ARTS, exist_ok=True)
 STABLE = os.path.join(HERE, "..", "julia_runner", "data", "photolysis_solar_diurnal.csv")
-BIAS_CSV = os.path.join(FIGS, "figure_mcm_vs_wrf_bias.csv")
+BIAS_CSV = os.path.join(ARTS, "figure_mcm_vs_wrf_bias.csv")
 
 # (family label, Okabe-Ito colour, members) — copied from the species figure
 # (not imported: these standalone scripts stay independently runnable) so the
@@ -306,7 +309,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.965, bottom=0.085,
                         wspace=0.30, hspace=0.42)
-    stem = os.path.join(FIGS, "figure_mcm_vs_wrf"
+    stem = os.path.join(ARTS, "figure_mcm_vs_wrf"
                         + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
@@ -314,7 +317,8 @@ def main():
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
-    fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
+    fig.savefig(os.path.join(PNGS, os.path.basename(stem) + ".png"),
+                dpi=600, bbox_inches="tight")
 
     # bias CSV — variant-independent, so both renders write the same table
     with open(BIAS_CSV, "w", newline="") as f:

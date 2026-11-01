@@ -27,7 +27,7 @@ scripts/gen_species_crosswalk.py after re-converting the mechanisms.
 
 Input: julia_runner/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
-Output: julia_runner/output/figs/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
+Output: julia_runner/output/figs/png/figure_wrf_box_diurnal_species.png (svg/pdf + QA artifacts in figs/artifacts/)
 
 Companion: `--linear` re-renders the same grid with LINEAR y axes
 (figure_wrf_box_diurnal_species_linear.*). The two views are complementary —
@@ -52,8 +52,11 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "julia_runner", "output", "data")   # per-mech box_states*.csv
-FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # figures + QA artifacts
-os.makedirs(FIGS, exist_ok=True)
+FIGS = os.path.join(HERE, "..", "julia_runner", "output", "figs")   # root: png/ + artifacts/
+PNGS = os.path.join(FIGS, "png")        # raster figures (deliverable images)
+ARTS = os.path.join(FIGS, "artifacts")  # svg/pdf + alignment QA + bias CSVs
+os.makedirs(PNGS, exist_ok=True)
+os.makedirs(ARTS, exist_ok=True)
 
 # (family label, Okabe-Ito colour, members) — 30 mechanisms in six lumping
 # families; the family colour is the primary encoding, member curves shade the
@@ -315,7 +318,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.135,
                         wspace=0.26, hspace=0.42)
-    stem = os.path.join(FIGS, "figure_wrf_box_diurnal_species"
+    stem = os.path.join(ARTS, "figure_wrf_box_diurnal_species"
                         + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
@@ -323,7 +326,8 @@ def main():
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
-    fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")
+    fig.savefig(os.path.join(PNGS, os.path.basename(stem) + ".png"),
+                dpi=600, bbox_inches="tight")
     print("wrote", stem + ".{pdf,svg,png}")
 
 
