@@ -1,5 +1,5 @@
 # julia_runner/test_geos_rates.jl — golden tests for the six GEOS-Chem custom-rate
-# classes hosted by julia_runner/GeosRates.jl (mechanism geoschem_fullchem_tuvx).
+# classes hosted by julia_runner/src/GeosRates.jl (mechanism geoschem_fullchem_tuvx).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \

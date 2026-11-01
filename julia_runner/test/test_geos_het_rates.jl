@@ -1,5 +1,5 @@
 # julia_runner/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
-# families hosted by julia_runner/GeosHetRates.jl, against the REAL fullchem
+# families hosted by julia_runner/src/GeosHetRates.jl, against the REAL fullchem
 # conversion rows: gc-het-uptake (julia_runner/geos_het_uptake_fixture.yaml: the 62
 # rows, with the option-B second-order rewrite — the 10 educt reactants
 # became prescribed HetScenario.educt_conc values, and geos_het_k returns

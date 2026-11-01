@@ -1,8 +1,8 @@
 # flux_audit.jl — per-reaction production/loss ranking + d[X]/dt calibration.
 #
-#   ranking     julia --project=<CMS> julia_runner/flux_audit.jl <mech> <csv> <T1,T2> [t0_h t1_h]
-#   calibrate   julia --project=<CMS> julia_runner/flux_audit.jl --calibrate <mech> <csv> <T1,T2> [t0_h t1_h]
-#   selfcheck   julia --project=<CMS> julia_runner/flux_audit.jl --selfcheck
+#   ranking     julia --project=<CMS> julia_runner/drivers/flux_audit.jl <mech> <csv> <T1,T2> [t0_h t1_h]
+#   calibrate   julia --project=<CMS> julia_runner/drivers/flux_audit.jl --calibrate <mech> <csv> <T1,T2> [t0_h t1_h]
+#   selfcheck   julia --project=<CMS> julia_runner/drivers/flux_audit.jl --selfcheck
 #
 # ranking    — top production/consumption rows per target species.
 # calibrate  — compare the audited net rate P−L against the trajectory's

@@ -1,7 +1,7 @@
 # WRF-Chem converted-mechanism box model driver (self-contained; lives in the
 # kpp-cantera-converter_geoschem repository).
 #
-#   julia --project=<ChemMechSim> julia_runner/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]
+#   julia --project=<ChemMechSim> julia_runner/drivers/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]
 #
 # <mech-name> selects mechanisms/<name>.yaml — converted from the WRF-Chem KPP
 # sources by this repository's converter (parsers/rate_registry/wrf.py) and loaded
@@ -18,7 +18,7 @@
 #             variation.
 #
 # Since 2026-10-30 the reusable core (load+lower, u0 build, photolysis table,
-# the solve in both modes, CSV export) lives in julia_runner/BoxCore.jl and is shared
+# the solve in both modes, CSV export) lives in julia_runner/src/BoxCore.jl and is shared
 # with the MechBox webapp worker; this driver keeps CLI parsing, output
 # layout, the handler-module include choice, the crosswalk staleness check,
 # prints, and X_INIT — whose per-mechanism entries are overridden by
@@ -289,7 +289,7 @@ using .BoxCore
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
