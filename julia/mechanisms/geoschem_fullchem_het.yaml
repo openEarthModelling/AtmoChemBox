@@ -6,15 +6,18 @@ description: |
   Photolysis rates should be adjusted in the simulation code.
   geoschem_fullchem_het (box-suite mechanism): geoschem_fullchem_tuvx
   plus the 62 gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT
-  rows and the 41 gc-het-halide-uptake rows.  Source KPP:
+  rows, the 41 gc-het-halide-uptake rows and the 6 gc-het-aqueous
+  K_CLD rows.  Source KPP:
   fullchem.eqn (FULL mechanism, not the gas-only extract) +
   fullchem_RateLawFuncs.F90; photolysis hosted on the same
-  168-channel TUV-x table (same 177 rows as the gas freeze).  The
-  other 6 heterogeneous rows (gc-het-aqueous) are DROPPED at freeze
-  time — no Julia runtime for them yet.  The 109 kept rows carry
+  168-channel TUV-x table (same 177 rows as the gas freeze).  Every
+  heterogeneous family with fullchem.eqn rows ships (no drops,
+  2026-10-31 P3).  The 115 kept rows carry
   per-row het-params (hand-authored tables: UPTAKE_TABLE in
   parsers/rate_registry/het_uptake.py, K_MT_TABLE in het_k_mt.py,
-  HALIDE_TABLE in het_halide.py) and lower through the law's
+  HALIDE_TABLE in het_halide.py; the K_CLD rows carry index only —
+  the family's physics is literals in the GeosKCld kernel) and lower
+  through the law's
   symbolic_rate extension (ars_l1k resistor in the RHS over named
   default-0 scenario parameters, refreshed per step by the law's
   layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 42
@@ -1139,6 +1142,7 @@ reactions:
 # Original Rate Expression: K_MT(1)
 # Expanded Rate Expression: K_MT_1
   - equation: SO2 + O3 => SO4
+    duplicate: true
     order: 2
     type: gc-het-sulfate-seasalt
     het-params:
@@ -1224,6 +1228,51 @@ reactions:
 # R7: SO2 + H2O2 = SO4
 # Original Rate Expression: K_CLD(1)
 # Expanded Rate Expression: K_CLD_1
+  - equation: SO2 + H2O2 => SO4
+    order: 2
+    type: gc-het-aqueous
+    index: 1.0000e+00
+# R8: SO2 + O3 = SO4
+# Original Rate Expression: K_CLD(2)
+# Expanded Rate Expression: K_CLD_2
+  - equation: SO2 + O3 => SO4
+    duplicate: true
+    order: 2
+    type: gc-het-aqueous
+    index: 2.0000e+00
+# R9: SO2 = SO4
+# Original Rate Expression: K_CLD(3)
+# Expanded Rate Expression: K_CLD_3
+  - equation: SO2 => SO4
+    order: 1
+    type: gc-het-aqueous
+    index: 3.0000e+00
+# R10: CH2O + SO2 = HMS
+# Original Rate Expression: K_CLD(4)
+# Expanded Rate Expression: K_CLD_4
+# Reference: Sep 2021; Moch2020; MSL
+  - equation: CH2O + SO2 => HMS
+    order: 2
+    type: gc-het-aqueous
+    index: 4.0000e+00
+# R11: HMS = SO2 + CH2O
+# Original Rate Expression: K_CLD(5)
+# Expanded Rate Expression: K_CLD_5
+# Reference: Sep 2021; Moch2020; MSL
+  - equation: HMS => SO2 + CH2O
+    order: 1
+    type: gc-het-aqueous
+    index: 5.0000e+00
+# R12: HMS + OH + SO2 = 2 SO4 + CH2O + 2 PSO4AQ
+# Original Rate Expression: K_CLD(6)
+# Expanded Rate Expression: K_CLD_6
+  - equation: HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4AQ
+    order: 3
+    type: gc-het-aqueous
+    index: 6.0000e+00
+# R13: O3 + NO = NO2 + O2
+# Original Rate Expression: GCARR_ac(3.00d-12, -1500.0d0)
+# Expanded Rate Expression: GCARR_AC(3.0e-12, -1500.0)
   - equation: O3 + NO => NO2 + O2
     order: 2
     rate-constant:

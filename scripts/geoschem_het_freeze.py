@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """GEOS-Chem fullchem het freeze: the gas-only freeze plus the 62
-gc-het-uptake rows, the 6 K_MT gc-het-sulfate-seasalt rows and the 41
-gc-het-halide-uptake rows (box-suite mechanism "geoschem_fullchem_het").
+gc-het-uptake rows, the 6 K_MT gc-het-sulfate-seasalt rows, the 41
+gc-het-halide-uptake rows and the 6 gc-het-aqueous K_CLD rows (box-suite
+mechanism "geoschem_fullchem_het").
 
 Same conversion path as scripts/geoschem_tuvx_photolysis.py (in-process,
 ``--engine chemmechsim`` dialect — see that script) but fed the FULL
@@ -12,17 +13,17 @@ rows and tables — the mechanism shares the ``_geoschem`` suffix set), then
 FILTERED to the heterogeneous families the Julia runtime covers:
 
   kept    gc-het-uptake (62 rows) + gc-het-sulfate-seasalt (6 K_MT rows)
-          + gc-het-halide-uptake (41 rows) — julia/GeosHetRates.jl
-          (GeosHetUptake + GeosKMT; the halide rows reuse GeosHetUptake
-          via the state-second-order/tail extensions)
-  dropped gc-het-aqueous (6) — no Julia runtime yet; their rows would
-          fail load_mechanism (no handler).  Dropped at freeze time, not
-          in the converter: the converter stays complete, the freeze
-          ships what runs.  (gc-het-n2o5 / gc-het-iepox standalone
+          + gc-het-halide-uptake (41 rows) + gc-het-aqueous (6 K_CLD rows,
+          P3 2026-10-31) — julia/GeosHetRates.jl (GeosHetUptake + GeosKMT
+          + GeosKCld; the halide rows reuse GeosHetUptake via the
+          state-second-order/tail extensions)
+  dropped none — every heterogeneous family with fullchem.eqn rows now
+          has a Julia runtime.  (gc-het-n2o5 / gc-het-iepox standalone
           families have zero fullchem.eqn rows — their physics lives
-          inside gc-het-uptake terms via the hand-authored UPTAKE_TABLE.)
+          inside gc-het-uptake terms via the hand-authored UPTAKE_TABLE.
+          DROPPED_CLASSES stays as the mechanism for any future family.)
 
-The 109 kept rows lower through the law's own symbolic_rate extension
+The 115 kept rows lower through the law's own symbolic_rate extension
 (direction A step 2): the ars_l1k resistor lives in the RHS over named
 default-0 scenario parameters, refreshed on a 60 s grid by the law's layer
 (GeosHetRates.geos_het_layer).  The second-order rows are REWRITTEN at
@@ -72,34 +73,39 @@ OUT_YAML = os.path.join(REPO, "julia", "mechanisms", "geoschem_fullchem_het.yaml
 
 # Heterogeneous families WITHOUT a Julia runtime — dropped at freeze time.
 # (gc-het-sulfate-seasalt joined the kept set 2026-10-31: GeosKMT;
-#  gc-het-halide-uptake joined 2026-10-31: the GeosHetUptake P2 extensions.)
-DROPPED_CLASSES = ("gc-het-aqueous",)
+#  gc-het-halide-uptake joined 2026-10-31: the GeosHetUptake P2 extensions;
+#  gc-het-aqueous joined 2026-10-31: GeosKCld, P3 — the list is now empty.)
+DROPPED_CLASSES = ()
 
 # Pinned freeze census (mismatch = hard error).  Gas rows are the gas-only
 # freeze's counts (965 = 652 arrhenius + 1 three-body + 177 photo + 135
 # custom); het adds the 62 uptake rows + the 6 K_MT sulfate-seasalt rows +
-# the 41 halide rows (custom total 135+109) — all reference species already
-# in the gas freeze's set (the full fullchem.eqn species declarations match
-# the gas-only extract's).
+# the 41 halide rows + the 6 K_CLD aqueous rows (custom total 135+115) —
+# all reference species already in the gas freeze's set (the full
+# fullchem.eqn species declarations match the gas-only extract's).
 EXPECTED = {
-    "reactions": 1074,
+    "reactions": 1080,
     "arrhenius": 652,
     "three-body": 1,
     "falloff": 0,
     "wrf-photolysis": 177,
-    "custom": 244,
+    "custom": 250,
     "custom_breakdown": {
-        "gc-arr-mobius": 10, "gc-het-halide-uptake": 41,
+        "gc-arr-mobius": 10, "gc-het-aqueous": 6,
+        "gc-het-halide-uptake": 41,
         "gc-het-sulfate-seasalt": 6, "gc-het-uptake": 62,
         "gc-ho2ho2": 1, "gc-jpl": 13, "gc-rational-M": 14,
         "gc-troe-branch": 95, "gc-tunneling-plus": 2,
     },
     "species": 357,             # SAME set as the gas freeze
     "negative-A": 16,
-    "duplicate": 92,            # gas 52 + SO2 dual channels x4 + 36 strip
+    "duplicate": 94,            # gas 52 + SO2 dual channels x4 + 36 strip
                                 # collisions (educt-only differences: the
                                 # SSA/SSC rows of one gas species collapse
-                                # to the same post-strip equation)
+                                # to the same post-strip equation) + the
+                                # K_MT(1)/K_CLD(2) pair — the alkaline
+                                # sea-salt and in-cloud O3 channels of
+                                # S(IV) oxidation share SO2 + O3 => SO4
     "second_order_stripped": 42,   # option-B rewrite: educt left the equation
                                     # (10 uptake + 6 K_MT + 26 halide rows)
 }
@@ -107,15 +113,18 @@ EXPECTED = {
 PROVENANCE = (
     "  geoschem_fullchem_het (box-suite mechanism): geoschem_fullchem_tuvx\n"
     "  plus the 62 gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT\n"
-    "  rows and the 41 gc-het-halide-uptake rows.  Source KPP:\n"
+    "  rows, the 41 gc-het-halide-uptake rows and the 6 gc-het-aqueous\n"
+    "  K_CLD rows.  Source KPP:\n"
     "  fullchem.eqn (FULL mechanism, not the gas-only extract) +\n"
     "  fullchem_RateLawFuncs.F90; photolysis hosted on the same\n"
-    "  168-channel TUV-x table (same 177 rows as the gas freeze).  The\n"
-    "  other 6 heterogeneous rows (gc-het-aqueous) are DROPPED at freeze\n"
-    "  time — no Julia runtime for them yet.  The 109 kept rows carry\n"
+    "  168-channel TUV-x table (same 177 rows as the gas freeze).  Every\n"
+    "  heterogeneous family with fullchem.eqn rows ships (no drops,\n"
+    "  2026-10-31 P3).  The 115 kept rows carry\n"
     "  per-row het-params (hand-authored tables: UPTAKE_TABLE in\n"
     "  parsers/rate_registry/het_uptake.py, K_MT_TABLE in het_k_mt.py,\n"
-    "  HALIDE_TABLE in het_halide.py) and lower through the law's\n"
+    "  HALIDE_TABLE in het_halide.py; the K_CLD rows carry index only —\n"
+    "  the family's physics is literals in the GeosKCld kernel) and lower\n"
+    "  through the law's\n"
     "  symbolic_rate extension (ars_l1k resistor in the RHS over named\n"
     "  default-0 scenario parameters, refreshed per step by the law's\n"
     "  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 42\n"
@@ -316,7 +325,7 @@ def _check(c: dict, dropped: Counter, n_stripped: int, n_state: int) -> None:
              + c["wrf-photolysis"] + c["custom"])
     if total != c["reactions"]:
         problems.append(f"type sum {total} != reaction count {c['reactions']}")
-    if dropped != Counter({"gc-het-aqueous": 6}):
+    if dropped != Counter():
         problems.append(f"dropped families: {dict(dropped)}")
     if n_stripped != EXPECTED["second_order_stripped"]:
         problems.append(f"second-order strips: got {n_stripped}, pinned "
@@ -349,10 +358,10 @@ def generate() -> None:
     _check(c, dropped, n_stripped, n_state)
     print(f"wrote {OUT_YAML}")
     print(f"  reactions {c['reactions']} = gas 965 + uptake 62 + K_MT 6 + "
-          f"halide 41 (42 aerosol-educt strips, 15 gas-educt rows keep "
-          f"their educt, {n_flagged} strip-collision rows duplicate-"
-          f"flagged); species {c['species']}; duplicate {c['duplicate']}; "
-          f"negative-A {c['negative-A']}")
+          f"halide 41 + K_CLD 6 (42 aerosol-educt strips, 15 gas-educt "
+          f"rows keep their educt, {n_flagged} strip-collision rows "
+          f"duplicate-flagged); species {c['species']}; "
+          f"duplicate {c['duplicate']}; negative-A {c['negative-A']}")
     print(f"  photo tiers {dict(tiers)}; dropped {dict(dropped)}")
     print(f"  md5 {_md5(OUT_YAML)}")
 
