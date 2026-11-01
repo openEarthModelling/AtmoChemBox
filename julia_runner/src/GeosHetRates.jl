@@ -8,13 +8,17 @@
 #     mech = load_mechanism("fullchem_het.yaml";
 #                           rate_type_handlers = geos_het_handlers())
 #
-# Families: `gc-het-uptake` (62 rows) + `gc-het-sulfate-seasalt` (GeosKMT,
-# 6 K_MT rows) + `gc-het-halide-uptake` (41 rows, P2 2026-10-31 — same
-# GeosHetUptake struct via the state-second-order/tail/branch extensions,
-# so the driver's het_type is unchanged) + `gc-het-aqueous` (GeosKCld, 6
-# K_CLD rows, P3 2026-10-31 — in-cloud S(IV) chemistry; no γ, the RHS
-# keeps the AQCHEM_SO2 product formulas over ~29 shared tick-resolved
-# parameters).
+# Families: `gc-het-uptake` (62 rows; 14.8.0 P4 adds the 5 SO2uptkby* rows —
+# state-second-order educt-limiting kIIR1Ltd, γ refs to scenario fields,
+# gate rh>=50) + `gc-het-sulfate-seasalt` (GeosKMT, 6 K_MT rows) +
+# `gc-het-halide-uptake` (41 rows, P2 2026-10-31 — same GeosHetUptake struct
+# via the state-second-order/tail/branch extensions) + `gc-het-aqueous`
+# (GeosKCld, 6 K_CLD rows, P3 2026-10-31 — in-cloud S(IV) chemistry; no γ,
+# the RHS keeps the AQCHEM_SO2 product formulas over ~29 shared
+# tick-resolved parameters) + `gc-het-so2-mp` (GeosSo2MP, 2 HMS rows, P4
+# 2026-11-01 — pure KaqHMS/KaqHMS2 scenario-param passthrough) +
+# `gc-het-cloud-mdl` (GeosCloudMDL, the K_MDL row, P4 — Cloud_CH2O_MDL's
+# closed form: CH2O → methanediol in-cloud condensation).
 #
 # == Schema contract =========================================================
 # The YAML `het-params` section is produced by the converter's hand-authored
@@ -42,18 +46,34 @@
 #           McDuffie 2018 reactor: k_tmp·(1−y·Y_ClNO2) [hno3] or k_tmp·y·Y_ClNO2
 #           [clno2], k_tmp = Ars_L1k(ClearFr·SA, Rp, gamma, srMw).
 #   gates           : "troposphere" (0 if stratBox) | "stratosphere" (0 unless
-#                     stratBox) | "rh>=35" (0 unless RELHUM ≥ CRITRH)
+#                     stratBox) | "rh>=35" (0 unless RELHUM ≥ CRITRH) |
+#                     "rh>=50" (0 unless RELHUM ≥ RH_50 — P4, SO2uptkby*)
 #   second-order    : educt species name — the Fortran wraps the 1st-order k in
 #                     kIIR1Ltd(C(gas), C(educt), k) (HET_MIN_LIFE 1e-3 s floor).
 #                     PRESCRIBED educt (option B): stripped from the equation
 #                     at freeze time, its concentration read from
 #                     HetScenario.educt_conc (row order 1).
-#   state-second-order (halide, P2): the educt stays a STATE reactant (gas
-#                     species — a real tracer, not a reservoir); row order 2,
-#                     RHS = k_{j}_K2·[gas]·[educt] with k_K2 = kIIR1Ltd refreshed
-#                     per tick from the STATE educt concentration.
+#   state-second-order (halide P2 / uptake P4): the educt stays a STATE
+#                     reactant (gas species — a real tracer, not a reservoir);
+#                     row order 2, RHS = k_{j}_K2·[gas]·[educt] with k_K2 =
+#                     kIIR1Ltd refreshed per tick from the STATE educt
+#                     concentration.
+#   kii-limiting    (P4): "mw-species" (default — the halide convention,
+#                     C(mw_species) the limiting arg of the fold) | "educt"
+#                     (14.8.0's SO2uptkby* rows INVERT it: RateLawFuncs
+#                     :1237/:1262/:1287/:1312 call kIIR1Ltd(C(educt), C(SO2), k)
+#                     — educt limiting, SO2 abundant).
 #   tail            (halide, P2): "HSO3m"|"SO3mm" — the HOCl SO2 rows multiply
 #                     the folded k by the scenario fraction AFTER kIIR1Ltd.
+#
+# Two 14.8.0 families are FLAT (no het-params block, mirroring gc-het-aqueous):
+#   gc-het-so2-mp   : top-level `function` (HMSDecomp|HMSOxidation) + `kparam`
+#                     (KaqHMS|KaqHMS2) — the law is pure scenario-param
+#                     passthrough (the Fortran bodies read H%KaqHMS/H%KaqHMS2
+#                     verbatim); SetHetState's AEROSOL channel derives the
+#                     params scenario-side.
+#   gc-het-cloud-mdl: `type` only — K_MDL, every coefficient a literal in the
+#                     Cloud_CH2O_MDL kernel (SulfurChemFuncs :3793-3857).
 #
 # Gamma forms ({"const": v} | {"T": [A,b]} | {"T2": [A,b0,b1,b2]} |
 # {"Tlin": [a,b]} | {"Tlin-nomax": [a,b]} (no max(·,0) clamp — BrNO3's
@@ -120,7 +140,8 @@ using DynamicQuantities: @u_str
 using ModelingToolkit: getname, unknowns, setp
 using SciMLBase: DiscreteCallback
 
-export GeosHetUptake, GeosKMT, GeosKCld, HetScenario, GammaSpec, geos_het_handlers,
+export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
+       GammaSpec, geos_het_handlers,
        geos_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
        gam_epox, n2o5_inorgorg, kiir1_ltd,
        gam_clno2, gam_clno3_aer, gam_clno3_ice, gam_hobr_aer, gam_hobr_cld,
@@ -138,6 +159,7 @@ include("het/terms.jl")      # GammaSpec/eval_gamma, branch grammar, term struct
 include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
 include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
 include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
+include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
 include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
 include("het/layer.jl")      # geos_het_c_species + the refresh layer
 

@@ -187,7 +187,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                          rate_handlers = het_box_handlers(),
                                          photo_type = WrfPhotolysis,
                                          het_type = Union{GeosHetUptake,GeosKMT,
-                                                          GeosKCld})
+                                                          GeosKCld,GeosSo2MP,
+                                                          GeosCloudMDL})
     mech = lb.mech
     @printf("  %d species, %d reactions (%d het rows)\n",
             length(mech.species), length(mech.reactions), length(lb.hets))

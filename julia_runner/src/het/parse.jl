@@ -128,7 +128,11 @@ const _FLOAT_FIELDS = Set{Symbol}(Symbol.((
     "H_conc_SSA", "H_conc_SSC", "HSO3_aq", "SO3_aq", "TSO3_aq",
     "HSO3m", "SO3mm", "Br_over_Cl_Cld", "Br_over_Cl_SSA", "Br_over_Cl_SSC",
     "frac_Cl_CldA", "frac_Cl_CldC", "frac_Cl_CldG", "frac_SALACL",
-    "frac_HSO3_aq", "frac_SO3_aq", "HCl_theta", "HBr_theta", "HNO3_theta")))
+    "frac_HSO3_aq", "frac_SO3_aq", "HCl_theta", "HBr_theta", "HNO3_theta",
+    # P4 (14.8.0): the SO2uptkby* γ refs (gamma: {ref: gamma_SO2_*} — the
+    # scenario owns their derivation; SUL+ORC aerosol, gated rh>=50)
+    "gamma_SO2_TMI", "gamma_SO2_H2O2", "gamma_SO2_O3", "gamma_SO2_NO2",
+    "gamma_SO2_CH2O")))
 const _BOOL_FIELDS = Set{Symbol}(Symbol.((
     "SSA_is_Acid", "SSC_is_Acid", "SSA_is_Alk", "SSC_is_Alk")))
 
@@ -254,13 +258,18 @@ end
 """
     geos_het_handlers() -> Dict{String,Function}
 
-Handler for the converter's `gc-het-uptake` reaction type, for
-`load_mechanism(path; rate_type_handlers = geos_het_handlers())`.  Parses the
-row's `het-params` (mw/mw-species/terms/gates/second-order) with loud
-validation, returning a `GeosHetUptake` law.  All parameters stay CGS (the
-units block's molec/cm³ convention); `second-order` names the PRESCRIBED
-educt (a HetScenario.educt_conc key) — after the option-B freeze every row
-is order 1, the uptaking gas its only reactant.
+Handlers for the converter's heterogeneous reaction types, for
+`load_mechanism(path; rate_type_handlers = geos_het_handlers())`:
+`gc-het-uptake` (→ `GeosHetUptake`; het-params mw/mw-species/terms/gates +
+the educt flavors — `second-order` names the PRESCRIBED educt of an
+option-B-stripped order-1 row, `state-second-order` the kept state educt of
+an order-2 row, `kii-limiting` which gas limits the kIIR1Ltd fold — P4's
+SO2uptkby* rows invert the default), `gc-het-halide-uptake` (same law, the
+Schwartz-γ templates + branch grammar), `gc-het-sulfate-seasalt` (→
+`GeosKMT`), `gc-het-aqueous` (→ `GeosKCld`, FLAT index), `gc-het-so2-mp`
+(→ `GeosSo2MP`, FLAT function + kparam, 14.8.0) and `gc-het-cloud-mdl` (→
+`GeosCloudMDL`, FLAT type only, 14.8.0).  All parameters stay CGS (the
+units block's molec/cm³ convention).
 """
 function geos_het_handlers()
     D = Dict{String,Function}()
@@ -269,7 +278,12 @@ function geos_het_handlers()
         haskey(rxn, "het-params") ||
             error("geos_het_rates: \"", eq, "\": gc-het-uptake row has no het-params")
         hp = rxn["het-params"]
-        allowed = ("function", "mw", "mw-species", "terms", "gates", "second-order")
+        # P4 (14.8.0) adds state-second-order + kii-limiting: the SO2uptkby*
+        # rows keep their OXIDANT educt as a state reactant (SO2 + H2O2 => …)
+        # — a prescribed H2O2 would drain the tracer, same reasoning as the
+        # halide gas-educt split (option B)
+        allowed = ("function", "mw", "mw-species", "terms", "gates", "second-order",
+                   "state-second-order", "kii-limiting")
         extra = sort!(setdiff!(String.(collect(keys(hp))), collect(allowed)))
         isempty(extra) || error("geos_het_rates: \"", eq, "\": het-params carry ",
                                 "unknown key(s): ", join(extra, ", "))
@@ -282,16 +296,50 @@ function geos_het_handlers()
         terms = HetTerm[_parse_term(t, eq) for t in hp["terms"]]
         gates = String.(get(hp, "gates", String[]))
         for g in gates
-            g in ("troposphere", "stratosphere", "rh>=35") ||
+            g in ("troposphere", "stratosphere", "rh>=35", "rh>=50") ||
                 error("geos_het_rates: \"", eq, "\": unknown gate \"", g, "\"")
         end
+        second_order = haskey(hp, "second-order") ?
+                       String(hp["second-order"]) : nothing
+        state_second_order = haskey(hp, "state-second-order") ?
+                             String(hp["state-second-order"]) : nothing
+        second_order === nothing || state_second_order === nothing || error(
+            "geos_het_rates: \"", eq, "\": row carries BOTH second-order and ",
+            "state-second-order — one educt flavor per row")
+        # kii-limiting (P4): which concentration limits the kIIR1Ltd fold.
+        # The halide/default convention passes the mw_species gas as the
+        # limiting arg; 14.8.0's SO2uptkby* rows INVERT it (RateLawFuncs
+        # :1237/:1262/:1287/:1312 call kIIR1Ltd(C(ind_EDUCT), C(ind_SO2), k)
+        # — educt limiting, SO2 abundant), so the key rides their rows
+        kii_limiting = :mw_species
+        if haskey(hp, "kii-limiting")
+            ks = String(hp["kii-limiting"])
+            ks in ("mw-species", "educt") || error(
+                "geos_het_rates: \"", eq, "\": kii-limiting must be ",
+                "mw-species|educt, got \"", ks, "\"")
+            state_second_order !== nothing || error(
+                "geos_het_rates: \"", eq, "\": kii-limiting rides a ",
+                "state-second-order row (it selects the fold's limiting gas)")
+            kii_limiting = Symbol(ks)
+        end
         order = sum(values(reactants))
-        order == 1 || error("geos_het_rates: \"", eq, "\": gc-het-uptake rows ",
-                            "are order 1 after the option-B freeze (educts are ",
-                            "prescribed scenario concentrations, not reactants); ",
-                            "got ", order)
-        second_order = haskey(hp, "second-order") ? String(hp["second-order"]) : nothing
-        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order)
+        if state_second_order !== nothing
+            haskey(name_to_id, state_second_order) &&
+                haskey(reactants, name_to_id[state_second_order]) || error(
+                "geos_het_rates: \"", eq, "\": state-second-order educt \"",
+                state_second_order, "\" is not a reactant of the equation")
+            order == 2 || error(
+                "geos_het_rates: \"", eq, "\": state-second-order rows keep ",
+                "their educt — order 2 (mw-species + educt as state ",
+                "reactants); got ", order)
+        else
+            order == 1 || error("geos_het_rates: \"", eq, "\": gc-het-uptake rows ",
+                                "are order 1 after the option-B freeze (educts are ",
+                                "prescribed scenario concentrations, not reactants); ",
+                                "got ", order)
+        end
+        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order,
+                             state_second_order, :none, kii_limiting)
     end
     D["gc-het-halide-uptake"] = function (rxn, reactants, name_to_id, ctx)
         # same law, halide schema (het_halide.py HALIDE_TABLE): the Schwartz-γ
@@ -425,6 +473,50 @@ function geos_het_handlers()
             "is ", want, " (native equations — SO2+H2O2 / SO2+O3 / SO2 / ",
             "CH2O+SO2 / HMS / HMS+OH+SO2); got ", order)
         return GeosKCld("K_CLD", index)
+    end
+    D["gc-het-so2-mp"] = function (rxn, reactants, name_to_id, ctx)
+        # 14.8.0 (P4): the SO2 multiphase HMS rows — FLAT like gc-het-aqueous
+        # (top-level `function` + `kparam`, NO het-params); the law is pure
+        # scenario-param passthrough (H%KaqHMS / H%KaqHMS2, RateLawFuncs
+        # :1174-1193) so there is nothing else to carry
+        eq = String(rxn["equation"])
+        haskey(rxn, "het-params") && error(
+            "geos_het_rates: \"", eq, "\": gc-het-so2-mp rows carry no ",
+            "het-params (function + kparam only — schema drift, check the ",
+            "converter)")
+        fname = String(rxn["function"])
+        kparam = String(rxn["kparam"])
+        if fname == "HMSDecomp"
+            want, ksym = 1, "KaqHMS"
+        elseif fname == "HMSOxidation"
+            want, ksym = 3, "KaqHMS2"
+        else
+            error("geos_het_rates: \"", eq, "\": gc-het-so2-mp function must ",
+                  "be HMSDecomp|HMSOxidation, got \"", fname, "\"")
+        end
+        kparam == ksym || error(
+            "geos_het_rates: \"", eq, "\": ", fname, " pairs with kparam ",
+            ksym, " (SetHetState's multiphase channel), got \"", kparam, "\"")
+        order = sum(values(reactants))
+        order == want || error(
+            "geos_het_rates: \"", eq, "\": ", fname, " equation order is ",
+            want, " (HMS => SO2 + CH2O + LHMSMP / HMS + OH + SO2 => …); got ",
+            order)
+        return GeosSo2MP(fname, Symbol(kparam))
+    end
+    D["gc-het-cloud-mdl"] = function (rxn, reactants, name_to_id, ctx)
+        # 14.8.0 (P4): K_MDL — CH2O's in-cloud conversion to methanediol,
+        # the one BARE-name het rate; FLAT, `type` only (every coefficient
+        # is a literal in the Cloud_CH2O_MDL kernel)
+        eq = String(rxn["equation"])
+        haskey(rxn, "het-params") && error(
+            "geos_het_rates: \"", eq, "\": gc-het-cloud-mdl rows carry no ",
+            "het-params (type only — schema drift, check the converter)")
+        order = sum(values(reactants))
+        order == 1 || error(
+            "geos_het_rates: \"", eq, "\": K_MDL is order 1 (CH2O => MDL); ",
+            "got ", order)
+        return GeosCloudMDL("K_MDL")
     end
     return D
 end

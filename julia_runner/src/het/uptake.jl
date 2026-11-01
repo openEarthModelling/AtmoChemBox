@@ -4,23 +4,29 @@
 
 """
     GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
-                  state_second_order, tail)
+                  state_second_order, tail [, kii_limiting])
 
 The `gc-het-uptake` AND `gc-het-halide-uptake` kinetics law (P2 reuses the
-struct — the driver's het_type is unchanged): parsed het-params + the schema
-evaluator.  Lowers through its own `ChemMechSim.symbolic_rate` extension
-(direction A step 2 — the six gc-* gas-law seam in GeosRates.jl): the
-rate-law expression lives IN the RHS over named default-0 scenario
-parameters that the law's refresh layer (`geos_het_layer`) writes on a dt
-grid from a `HetScenario` + concentrations.  `second_order` is the PRESCRIBED
-educt's scenario-dict key (`nothing` on order-1 rows; option B — the educt
-left the equation at freeze time, its concentration comes from
-HetScenario.educt_conc).  `state_second_order` (P2, halide gas-educt rows)
-names an educt that STAYS a state reactant (H2O/HCl/HBr/SO2 — a real tracer,
-not a reservoir): row order 2, RHS = k_{j}_K2·[gas]·[educt] with the
-kIIR1Ltd fold refreshed per tick from the STATE educt concentration.  `tail`
-(:none or :HSO3m/:SO3mm) multiplies the folded k by the scenario fraction
-AFTER kIIR1Ltd (the HOCl SO2 rows).
+struct — the driver's het_type is unchanged; P4's 5 SO2uptkby* rows ride it
+too): parsed het-params + the schema evaluator.  Lowers through its own
+`ChemMechSim.symbolic_rate` extension (direction A step 2 — the six gc-*
+gas-law seam in GeosRates.jl): the rate-law expression lives IN the RHS over
+named default-0 scenario parameters that the law's refresh layer
+(`geos_het_layer`) writes on a dt grid from a `HetScenario` + concentrations.
+`second_order` is the PRESCRIBED educt's scenario-dict key (`nothing` on
+order-1 rows; option B — the educt left the equation at freeze time, its
+concentration comes from HetScenario.educt_conc).  `state_second_order`
+(P2, halide gas-educt rows) names an educt that STAYS a state reactant
+(H2O/HCl/HBr/SO2 — a real tracer, not a reservoir): row order 2, RHS =
+k_{j}_K2·[gas]·[educt] with the kIIR1Ltd fold refreshed per tick from the
+STATE educt concentration.  `tail` (:none or :HSO3m/:SO3mm) multiplies the
+folded k by the scenario fraction AFTER kIIR1Ltd (the HOCl SO2 rows).
+`kii_limiting` (P4, :mw_species default) selects the kIIR1Ltd argument order
+on state-second-order rows: the halide rows call
+`kiir1_ltd(c[mw_species], c[educt], k1)` (the uptaking gas LIMITS), while
+the 14.8.0 SO2uptkby* rows invert it — the Fortran calls
+`kIIR1Ltd(C(ind_EDUCT), C(ind_SO2), k)` (:1237/:1262/:1287/:1312): the OXIDANT
+educt limits and SO2 (the mw_species) is the abundant side.
 """
 struct GeosHetUptake <: AbstractKinetics
     function_name::String
@@ -31,11 +37,17 @@ struct GeosHetUptake <: AbstractKinetics
     second_order::Union{String,Nothing}
     state_second_order::Union{String,Nothing}
     tail::Symbol
+    kii_limiting::Symbol
 end
 
 GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order) =
     GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
-                  nothing, :none)
+                  nothing, :none, :mw_species)
+
+GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+              state_second_order, tail) =
+    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+                  state_second_order, tail, :mw_species)
 
 # The resistor reads √T → the box's T parameter must exist (ctx.T).
 ChemMechSim.needs_T(::GeosHetUptake) = true
@@ -138,10 +150,11 @@ Direction A step 2: the rate law INSIDE the RHS.  Three row classes:
   Its guards read the STATE gas concentration, which varies within a step,
   so they cannot enter the RHS.
 * `state-second-order` rows (P2, halide gas educts — order 2, educt a state
-  reactant): `k_{j}_K2 · [k_{j}_tail] · mass_action(gas, educt)` — the
-  kIIR1Ltd fold resolves per tick from the STATE educt concentration; the
-  tail (HOCl SO2 rows) multiplies the fold's result, after kIIR1Ltd exactly
-  as in the Fortran.
+  reactant; P4's SO2uptkby* order-2 rows ride the same branch): `k_{j}_K2 ·
+  [k_{j}_tail] · mass_action(gas, educt)` — the kIIR1Ltd fold resolves per
+  tick from the STATE educt concentration (argument order by
+  `kin.kii_limiting`); the tail (HOCl SO2 rows) multiplies the fold's
+  result, after kIIR1Ltd exactly as in the Fortran.
 
 Every minted parameter defaults 0 → a layerless box is structurally
 zero-perturbation.  Only the order-1 (uptake) path reads ctx.T — the inline
@@ -333,7 +346,11 @@ The BARE second-order constant of a `state-second-order` row: row gates +
 surface terms + the kIIR1Ltd fold, WITHOUT the tail.  `geos_het_k` multiplies
 the tail back on top (full-k Fortran-ref semantics); the refresh plan lowers
 this bare value into `k_{j}_K2` so the RHS's own `k_{j}_tail` factor counts
-the θ fraction exactly once.
+the θ fraction exactly once.  The kIIR1Ltd argument order follows
+`kin.kii_limiting`: :mw_species (halide) passes (mw_species, educt) — the
+uptaking gas limits; :educt (P4 SO2uptkby*) passes (educt, mw_species) —
+the oxidant educt limits, SO2 abundant (the Fortran's own order at
+:1237/:1262/:1287/:1312).
 """
 function _state_kii(kin::GeosHetUptake, sc::HetScenario, c)
     _gates_on(kin, sc) || return 0.0
@@ -341,6 +358,9 @@ function _state_kii(kin::GeosHetUptake, sc::HetScenario, c)
     for t in kin.terms
         k1 += _term_k(t, sc, c, kin.mw)
     end
-    return kiir1_ltd(get(c, kin.mw_species, 0.0),
-                     get(c, kin.state_second_order, 0.0), k1)
+    cg = kin.kii_limiting === :educt ? get(c, kin.state_second_order, 0.0) :
+                                     get(c, kin.mw_species, 0.0)
+    ce = kin.kii_limiting === :educt ? get(c, kin.mw_species, 0.0) :
+                                     get(c, kin.state_second_order, 0.0)
+    return kiir1_ltd(cg, ce, k1)
 end

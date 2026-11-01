@@ -9,16 +9,27 @@ the N2O5 reactor reads NIT/SALACL + NITs/SALCCL; every second-order row
 reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too); the P2
 `state-second-order` rows additionally read their gas educt (H2O/HCl/HBr/
 SO2 — kept as state reactants, so kII's educt-side lifetime floor follows
-the tracer).  The PRESCRIBED educts (option B) are scenario values, NOT
-state reads.  Derived from the loaded laws — no name guessing;
+the tracer; P4's SO2uptkby* rows the same, educt-limiting fold).  The
+PRESCRIBED educts (option B) are scenario values, NOT state reads.
+P4: GeosCloudMDL reads CH2O + MDL (the SafeDiv yield ratio — no
+mw_species-style uptake); GeosSo2MP reads NOTHING (pure scenario-param
+passthrough).  Derived from the loaded laws — no name guessing;
 absent-from-state names are simply missing from c (the kernels' own
 get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
 function geos_het_c_species(hets)
     names = String["O3", "NIT", "SALACL", "NITs", "SALCCL"]
     for h in hets
-        # GeosKCld has no mw_species — its state reads are SO2 only (the
-        # entry gate's v/v floor and row 6's ÷[SO2] compensation)
-        h.kin isa GeosKCld ? push!(names, "SO2") : push!(names, h.kin.mw_species)
+        if h.kin isa GeosKCld
+            # no mw_species — its state reads are SO2 only (the entry gate's
+            # v/v floor and row 6's ÷[SO2] compensation)
+            push!(names, "SO2")
+        elseif h.kin isa GeosCloudMDL
+            append!(names, ("MDL", "CH2O"))
+        elseif h.kin isa GeosSo2MP
+            # pure passthrough — no state reads
+        else
+            push!(names, h.kin.mw_species)
+        end
         if h.kin isa GeosHetUptake && h.kin.state_second_order !== nothing
             push!(names, h.kin.state_second_order)
         end
@@ -30,8 +41,10 @@ end
 
 The gc-het refresh layer, owned by the LAW module (any driver can host it;
 the mechanism + a scenario is all it needs).  From a lowered box carrying
-GeosHetUptake / GeosKMT / GeosKCld rows (BoxCore.load_and_lower(...;
-het_type = Union{GeosHetUptake,GeosKMT,GeosKCld})) and a scenario — a
+GeosHetUptake / GeosKMT / GeosKCld / GeosSo2MP / GeosCloudMDL rows
+(BoxCore.load_and_lower(...;
+het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,GeosSo2MP,GeosCloudMDL}))
+and a scenario — a
 `HetScenario` (constant) or a
 Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
 per tick) — builds the whole zero-order-hold protocol over the parameters
@@ -56,7 +69,8 @@ T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
 function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     isempty(lb.hets) &&
         error("geos_het_layer: no gc-het rows in the lowered box — load ",
-              "with het_type = Union{GeosHetUptake,GeosKMT,GeosKCld}")
+              "with het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,",
+              "GeosSo2MP,GeosCloudMDL}")
     scen_at = scenario isa Function ? scenario : (_ -> scenario)
     sys = lb.sys
     cspecies = geos_het_c_species(lb.hets)
