@@ -13,6 +13,7 @@ deviations) lives in each family's `NOTES.md` — this index only cross-referenc
 | family dir | upstream | verification |
 |---|---|---|
 | `geoschem_14.5.0/` | GEOS-Chem fullchem (GitHub) | `geoschem_14.5.0/NOTES.md` + `geoschem_14.5.0/README.md` |
+| `geoschem_14.8.0/` | GEOS-Chem fullchem 14.8.0 (GitHub tag) | `geoschem_14.8.0/NOTES.md` |
 | `wrf_chem_v4.8.0/` | WRF-Chem mechanisms (GitHub) | `wrf_chem_v4.8.0/NOTES.md` |
 | `mcm_v3.3.1/` | Master Chemical Mechanism (website export) | `mcm_v3.3.1/NOTES.md` |
 
@@ -50,6 +51,35 @@ Also vendored, not wired into any conversion row: `species_database.yml`
 (Fortran reference sources for the heterogeneous families), and `atoms.kpp`
 (KPP distribution, https://github.com/KineticPreProcessor/KPP — vendored for
 completeness only; see the NOTES.md warning before ever wiring it in).
+
+---
+
+## GEOS-Chem fullchem — `origin_mechanisms/geoschem_14.8.0/`
+
+Upstream repo: https://github.com/geoschem/geos-chem. All 10 files fetched
+2026-11-01 via the GitHub contents API at ref **tag 14.8.0** (tag commit
+`a4551f9442`, published 2026-09-15) — byte-identical to the tag by
+construction; same manifest as `geoschem_14.5.0/` (9 files from
+`KPP/fullchem/` + `run/shared/species_database.yml`), plus `atoms.kpp`
+byte-copied from the 14.5.0 set (KPP distribution file). Conversion-impact
+assessment (upstream deltas 14.5.0 → 14.8.0, the 8 new het functions):
+`geoschem_14.8.0/NOTES.md`.
+
+| mechanism | origin files (relative to repo root) | upstream source | copied | md5 status | conversion command | output YAML |
+|---|---|---|---|---|---|---|
+| fullchem | `origin_mechanisms/geoschem_14.8.0/fullchem.eqn` (+ rate laws `fullchem_RateLawFuncs.F90`, `fullchem_SulfurChemFuncs.F90`, `fullchem_HetStateFuncs.F90`; upstream root `fullchem.kpp` also vendored) | geoschem/geos-chem `KPP/fullchem/`, tag 14.8.0 (`a4551f9442`) | 2026-11-01 | tag-exact by construction (contents-API fetch at ref) | `bash scripts/convert_geoschem.sh geoschem_14.8.0` (step 2: `scripts/geoschem_het_freeze.py`, self-gated) | `mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` (1089 rows: gas 966 + het 123; webapp-hidden) |
+| fullchem_gas | `origin_mechanisms/geoschem_14.8.0/fullchem_gas.kpp` + `fullchem_gas.eqn` (both **DERIVED in-repo** from `fullchem.eqn` by `scripts/extract_gas_phase.py --family geoschem_14.8.0`; no upstream counterpart) | derived from geoschem/geos-chem `KPP/fullchem/fullchem.eqn` | 2026-11-01 | derived; extract is byte-gated against the committed copy by the script itself | `bash scripts/convert_geoschem.sh geoschem_14.8.0` (step 1 gates the extract, step 3 backup-gates `scripts/geoschem_tuvx_photolysis.py`) | `mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml` (966 rows) |
+
+Output pins (2026-11-01, first freeze):
+`mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` md5 `d4e66ca02a6f6e4f82ca2592546a600b`;
+`mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml` md5 `e691d952f93b22e0d2f5243d8b051c8b`.
+Het census vs the 14.5.0 freeze (1080): +9 = 8 het (5 `SO2uptkby*` uptake +
+`HMSDecomp`/`HMSOxidation` so2-mp + `K_MDL` cloud-mdl) + 1 gas
+(`MDL + OH = HCOOH + HO2`); species 357 → 363; state-second-order 15 → 19.
+Julia runtime: `julia_runner/src/het/so2mp.jl` (`GeosSo2MP`/`GeosCloudMDL`)
++ the `kii-limiting` uptake extension — tests
+`julia_runner/test/test_geos_het_rates.jl` (P4 block) and fixture
+`julia_runner/fixtures/het_so2mp_fixture.yaml`.
 
 ---
 
@@ -128,11 +158,14 @@ when that intermediate is absent (bootstrap/pinned-install path).
 
 ## Output census and gating
 
-- `mechanisms/` holds **34 YAMLs = 32 webapp-visible + 2 hidden**, one per
-  family subdir (`geoschem_14.5.0/` 2, `wrf_chem_v4.8.0/` 30, `mcm_v3.3.1/` 2;
+- `mechanisms/` holds **36 YAMLs = 32 webapp-visible + 4 hidden**, one per
+  family subdir (`geoschem_14.5.0/` 2, `geoschem_14.8.0/` 2,
+  `wrf_chem_v4.8.0/` 30, `mcm_v3.3.1/` 2;
   `webapp/app.py::WEBAPP_HIDDEN_MECHS` = `geoschem_fullchem_het`,
-  `mcm_isoprene_converted_v2` — the webapp worker cannot lower either;
-  no stray top-level YAMLs);
+  `geoschem_fullchem_het_1480`, `geoschem_fullchem_tuvx_1480`,
+  `mcm_isoprene_converted_v2` — the webapp worker cannot lower the het
+  freezes and the 1480 pair is pending crosswalk/X_INIT coverage for its 6
+  new species; no stray top-level YAMLs);
   the census is pinned by `tests/test_scenario.py`.
 - Gate semantics per family script:
   - `convert_wrf_chem.sh` — pure byte gate (`cmp`) per mechanism; drift exits 1.

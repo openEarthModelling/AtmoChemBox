@@ -689,7 +689,57 @@ $[\mathrm{SO_2}]$、K_CLD(6) 的 $\div[\mathrm{SO_2}]$）按 K_MT 的
   N2O5 ~3e9×、HNO3 ~5e5×（5 个量级耗竭保持）；三图全部重渲染（各带
   `--linear` 伴图，契约文字同步更新）
 
-### 6.4 测试与回归（每批）
+### 6.4 P4：14.8.0 SO₂ 多相（8 行，2026-11-01）
+
+**上游增量**（14.5.0 → 14.8.0，评估见
+`origin_mechanisms/geoschem_14.8.0/NOTES.md`）：5 行
+`SO2uptkby{H2O2,O3,TMIO2,NO2,CH2O}(State_Het)` + 2 行
+`HMSDecomp`/`HMSOxidation(State_Het)` + 1 行裸名 `CH2O = MDL : K_MDL`
+（云中甲醛→二醇缩合，Nguyen et al. 2023 S21/S24/S25）。freeze 账目
+1080 → **1089**（966 gas + 123 het）。三支完全复用既有机器：
+
+| 支 | 类型 | 降阶形态 |
+|---|---|---|
+| SO2uptkby*×5 | `gc-het-uptake`（既有 struct + 新 `kii-limiting` 字段） | γ 引用（`gamma_SO2_*` 场景场，SUL+ORC 面积）+ 新 gate `rh>=50`（`RH_50_PERCENT=50`，RateLawFuncs :64）；TMIO2 order 1（裸电阻器）；其余 4 行 order 2——**educt 留在方程**（`state-second-order`，同 P2 气相-educt 分支），`k_{j}_K2` 每 tick 折算 kIIR1Ltd |
+| HMSDecomp / HMSOxidation | `gc-het-so2-mp`（新，FLAT：`function`+`kparam`） | **纯场景参数直通**（Fortran 体就是 `k = H%KaqHMS[2]`，:1174-1193）：RHS = `k_{j}_khms` × ODE 折算（order 3 → ×X²；order 1 免）× mass action；推导在场景侧（SetHetState AEROSOL 通道 :717-731——**无 ×0.7、用 AEROSOL H⁺**，与 K_CLD(5) 云孪生不可互换，1/0.7 比值测试钉死） |
+| K_MDL | `gc-het-cloud-mdl`（新，FLAT：`type`） | `Cloud_CH2O_MDL` 闭式（SulfurChemFuncs :3793-3857）：LWC 门控产率 Y、SafeDiv MDL/(CH2O+MDL) 比值、S24 `max(0,·)` 截断、FC/TAUC 折算（FC 双重进入，非线性 ∝）；一个默认 0 的 `k_{j}_kmdl` × mass action |
+
+**★kii-limiting 反转**（本批唯一的新语义，Fortran :1237/:1262/:1287/:1312）：
+SO2 行调用 `kIIR1Ltd(C(ind_EDUCT), C(ind_SO2), k)` —— **educt 是限制
+（gas 侧）参量、SO2 充裕**，与 halide 行的 `(mw_species, educt)` 次序相反。
+`GeosHetUptake` 增第 9 字段 `kii_limiting::Symbol`（默认 `:mw_species`，
+6/8 参构造器向后兼容），`_state_kii` 按其选 (cg, ce)。测试在
+educt_limiting 态（H2O2=1e9、SO2=8e9）钉**恰好 8×**：正确序 k1/8e9，
+halide 序 k1/1e9。
+
+**实施记录（2026-11-01 完成）**：
+
+- 新 shard `julia_runner/src/het/so2mp.jl`（GeosSo2MP + GeosCloudMDL，
+  均 `needs_T = false`——T 只进 tick 层；唯一 T 进 RHS 的行是 TMIO2 的
+  内联电阻器 √T）；`parse.jl` 三个入口（uptake 增键 `state-second-order`
+  /`kii-limiting`/gate `rh>=50` + 两个 FLAT handler，漂移即报错）；
+  `layer.jl` c-物种（GeosCloudMDL 读 MDL+CH2O；GeosSo2MP 不读态）；
+  `common.jl` 7 个场景场（γ_SO2_*×5 默认 0 → γ 守卫结构性零、层失盒
+  保 ZP；KaqHMS/KaqHMS2 默认 0）+ `RH_50`；`het_box.jl` het_type 联合类型
+- **顺带修复的潜伏 bug**：`kernels.jl:63` 曾重定义 `_safe_div`（b==0
+  简化版）悄悄覆盖 `common.jl` 的 Fortran 指数守卫版（stage-b 拆分前
+  即如此，Julia 后定义胜出）——两版仅在无采样态触及的 |ediff| 极端
+  处不同，全量测试值等价；删除重定义，保 Fortran SafeDiv
+- 记录性偏差：Fortran 在单体 SET_SO2 入口门内算 K_MDL（:1078 门到
+  :1579 闭，调用点 :1404）——Julia 保纯闭式（与冻结 Python 契约
+  `eval_k_mdl` 一致），SO₂/阈值耦合归场景（LWC=0 → Y=0 → 结构零）
+- 测试（`test_geos_het_rates.jl` P4 块，219 检查全绿）：SetHetState 推导
+  契约（aerosol = cloud/0.7 @ rtol 1e-12）；K_MDL 11 态重算 + 门边/截断；
+  SO2uptkby 5 行 × 7 态 + 8× 反转钉；fixture
+  `het_so2mp_fixture.yaml`（8 行逐字取自 1480 freeze）分解不变式
+  8 行 × 8 态 **rel err 0.0**、16 参数普查（het 旋钮全默认 0，T 是盒
+  T 默认 300 K——GREEN 首跑的两个测试侧笔误：状态 C 覆盖须 merge 过
+  `_SO2UPTK_C`（外层 merge 会整个替换），iszero 循环须跳过 T）；1480
+  普查 1089 = 966 + 67 uptake + 6 K_MT + 41 halide + 6 K_CLD + 2 so2-mp
+  + 1 cloud-mdl（state-second-order 15→19，kii-limiting:educt ×4）
+- Python 契约镜像：`tests/test_het_so2_mp_params.py`（35 通过，先冻结）
+
+### 6.5 测试与回归（每批）
 
 - Python：新表逐行 ref 重算（Fortran 体 → 期望 het-params → 求值器
   对拍）；registry 计数测试更新

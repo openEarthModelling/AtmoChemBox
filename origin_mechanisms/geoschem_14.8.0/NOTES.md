@@ -51,3 +51,33 @@ WRF/MCM families untouched.
 Pre-existing (NOT a 14.8.0 regression): the CLI `.kpp` path chokes on any
 `#MINVERSION x.y.z` line (grammar has no rule for it) — irrelevant to the
 frozen pipeline, which converts the 2-line gas wrapper or the raw `.eqn`.
+
+## Status: COMPLETE (2026-11-01)
+
+All five work items above are done; the 14.8.0 family is fully wired:
+
+1. ✅ extract: `K_MDL` in `HETEROGENEOUS_PATTERNS` + `--family` (commit
+   a478352); 14.8.0 extracts pinned at 946 gas / 121 het rows.
+2. ✅ registry: the 8 functions registered (commit 3f63b6b) —
+   `SO2uptkby*` ride `gc-het-uptake` (γ refs `gamma_SO2_*`, gate `rh>=50`,
+   `state-second-order` + `kii-limiting: educt` on the 4 order-2 rows,
+   TMIO2 order 1), `HMSDecomp`/`HMSOxidation` ride the FLAT
+   `gc-het-so2-mp` (`kparam: KaqHMS|KaqHMS2`), `K_MDL` rides the FLAT
+   `gc-het-cloud-mdl`.  Python contract: `tests/test_het_so2_mp_params.py`.
+3. ✅ freeze scripts parameterized (commit 63e45bd); first 14.8.0 freezes
+   committed (34253a8): het 1089 / tuvx 966 rows, byte-gated via
+   `bash scripts/convert_geoschem.sh geoschem_14.8.0`.
+4. ✅ Julia runtime (P4, commits 423f94e..9249462):
+   `julia_runner/src/het/so2mp.jl` (`GeosSo2MP` pure passthrough with the
+   order-3 ODE_X² fold; `GeosCloudMDL` = the `Cloud_CH2O_MDL` closed form
+   over scenario FC/LWC/T + state MDL/CH2O), the `kii_limiting` field on
+   `GeosHetUptake` (the SO2uptkby* rows INVERT the kIIR1Ltd argument
+   order — Fortran :1237/:1262/:1287/:1312), `rh>=50` gate, 7 new
+   `HetScenario` fields, parser handlers + `het_box.jl` wiring.
+5. ✅ tests: the P4 block in `julia_runner/test/test_geos_het_rates.jl`
+   (219 checks green — recomputes vs Fortran transcriptions, the exact-8×
+   kii-limiting inversion pin, fixture decomposition 8 rows × 8 states at
+   rel err 0.0, the 14.8.0 census 1089) + the Python contract suite.
+
+Index row + output pins: `origin_mechanisms/README.md` §"GEOS-Chem
+fullchem — geoschem_14.8.0".
