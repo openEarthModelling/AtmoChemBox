@@ -10,8 +10,8 @@ TESTS_DIR = Path(__file__).resolve().parent
 CONVERTER_ROOT = TESTS_DIR.parent                       # kpp-cantera-converter_geoschem
 REPOS_DIR = CONVERTER_ROOT.parent                       # REPOS
 CANTERA_SIM_DIR = REPOS_DIR / "cantera-simulator"
-FIXCIT_SRC = CONVERTER_ROOT / "examples" / "fixcit" / "src"
-MECH_PATH = CONVERTER_ROOT / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
+FIXCIT_SRC = CONVERTER_ROOT / "cantera_runner" / "examples" / "fixcit" / "src"
+MECH_PATH = CONVERTER_ROOT / "cantera_runner" / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
 
 sys.path.insert(0, str(FIXCIT_SRC))
 import reaction_flux_graph as rfg  # noqa: E402
@@ -196,7 +196,7 @@ def test_replay_avg_rop_smoke(tmp_path):
 
 def test_build_scheme_end_to_end(tmp_path):
     """build_scheme on the real all-species run produces the expected files."""
-    results = CONVERTER_ROOT / "examples" / "fixcit" / "results" / "sim_isoprene_constrained_nodil_allspec"
+    results = CONVERTER_ROOT / "cantera_runner" / "examples" / "fixcit" / "results" / "sim_isoprene_constrained_nodil_allspec"
     csv_path = results / "all_species_concentrations.csv"
     if not csv_path.exists():
         import pytest

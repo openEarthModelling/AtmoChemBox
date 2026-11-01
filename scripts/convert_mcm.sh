@@ -35,7 +35,7 @@ MID="mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml"
 FINAL="mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml"
 AUDIT="julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv"
 # pinned historical sample the frozen chain was built from (kept read-only)
-LEGACY_MID="examples/mcm/mcm_isoprene_converted_v2.yaml"
+LEGACY_MID="cantera_runner/examples/mcm/mcm_isoprene_converted_v2.yaml"
 
 tmp="$(mktemp /tmp/convert_mcm.XXXXXX.yaml)"
 bak_final="$(mktemp /tmp/convert_mcm.XXXXXX.yaml)"

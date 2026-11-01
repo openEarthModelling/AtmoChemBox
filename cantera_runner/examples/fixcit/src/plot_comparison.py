@@ -10,8 +10,8 @@ import sys
 import argparse
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT))
+RUNNER_DIR = Path(__file__).resolve().parents[3]  # = cantera_runner (cantera_sim/custom_rates)
+sys.path.insert(0, str(RUNNER_DIR))
 
 import numpy as np
 import pandas as pd

@@ -6,8 +6,8 @@ Importing the module is safe: main() runs only under ``if __name__ == "__main__"
 import sys
 from pathlib import Path
 
-# fixcit_simulate.py lives in examples/fixcit/src/; add it to sys.path.
-_FIXCIT_SRC = Path(__file__).resolve().parents[1] / "examples" / "fixcit" / "src"
+# fixcit_simulate.py lives in cantera_runner/examples/fixcit/src/; add it to sys.path.
+_FIXCIT_SRC = Path(__file__).resolve().parents[1] / "cantera_runner" / "examples" / "fixcit" / "src"
 if str(_FIXCIT_SRC) not in sys.path:
     sys.path.insert(0, str(_FIXCIT_SRC))
 

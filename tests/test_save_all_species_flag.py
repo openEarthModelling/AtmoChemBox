@@ -3,7 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "examples" / "fixcit" / "src" / "fixcit_simulate.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "cantera_runner" / "examples" / "fixcit" / "src" / "fixcit_simulate.py"
 
 
 def test_save_all_species_flag_in_help():

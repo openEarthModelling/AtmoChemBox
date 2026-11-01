@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 SRC_DIR = Path(__file__).resolve().parent
-REPOS_DIR = SRC_DIR.parents[3]
-CONVERTER_DIR = REPOS_DIR / "kpp-cantera-converter_geoschem"
+REPOS_DIR = SRC_DIR.parents[4]
+CONVERTER_DIR = REPOS_DIR / "kpp-cantera-converter_geoschem" / "cantera_runner"
 CANTERA_SIM_DIR = REPOS_DIR / "cantera-simulator"
 
 import cantera as ct

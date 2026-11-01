@@ -19,7 +19,7 @@ from analytical import chapman_o3_ss
 # `custom_rates` package (which registers the `sun-power-photolysis` rate type)
 # resolve exactly as they do for `python cantera_sim.py` run from repo root.
 HERE = Path(__file__).resolve().parent            # examples/small_strato
-REPO_ROOT = HERE.parents[1]                        # kpp-cantera-converter_geoschem
+REPO_ROOT = HERE.parents[1]                        # cantera_runner (cantera_sim + custom_rates)
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 

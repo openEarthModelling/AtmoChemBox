@@ -149,7 +149,7 @@ def test_config_defaults():
             assert cfg.MECH_DIR.is_dir()
             # 32 webapp-visible + two hidden: the gc-het-uptake freeze and
             # the mcm_isoprene conversion INTERMEDIATE (pinned bytes, installed
-            # once from examples/mcm — convert_mcm.sh gates but never installs
+            # once from cantera_runner/examples/mcm — convert_mcm.sh gates but never installs
             # over them at HEAD; app.WEBAPP_HIDDEN_MECHS — the worker can't
             # lower either). rglob: YAMLs live one per family subdir
             # (mechanisms/<family>/<mech>.yaml), no stray top-level YAMLs.
