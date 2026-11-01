@@ -13,7 +13,7 @@ class TestCommentPreservation:
 
     @pytest.fixture
     def fullchem_path(self):
-        p = Path(__file__).parent.parent / 'examples' / 'geoschem_fullchem' / 'fullchem.eqn'
+        p = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
         if not p.exists():
             pytest.skip("fullchem.eqn not available")
         return p

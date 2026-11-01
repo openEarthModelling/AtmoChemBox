@@ -10,7 +10,7 @@ taxonomy:
 plus ``GC_RO2HO2_aca`` folded to native Arrhenius.
 
 Expected values are recomputed independently from the Fortran bodies in
-``examples/geoschem_fullchem/fullchem_RateLawFuncs.F90`` at sampled (T, M)
+``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90`` at sampled (T, M)
 states (the ``test_wrf_rate_registry.py`` style).  The evaluators below
 implement the schema documented in ``parsers/rate_registry/CLAUDE.md``
 ("Consolidated custom-rate schema") — the same contract ``julia/GeosRates.jl``

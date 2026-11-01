@@ -73,7 +73,7 @@
 
 **发射面重叠仅 2 类，且 Julia 已实现**：现注册表发射的 6 类新分类中，`gc-ho2ho2`（1 行）与 `gc-tunneling-plus`（2 行）恰有同名 Python 类（schema 键一致），其余 4 类（gc-troe-branch 95 / gc-jpl 13 / gc-rational-M 14 / gc-arr-mobius 10）**从来只有 Julia 实现**（`julia/GeosRates.jl`，含 GcHo2ho2/GcTunnelingPlus 结构体与 YAML 加载分发，:690-696）。删除 Python 副本 = 语义完全不变（Julia 是唯一运行时）。14 类中另外 12 类的 type 字符串已无任何现行发射路径。
 
-**YAML 审计**：全库只有 3 个 YAML 含 `type: gc-`。`julia/mechanisms/geoschem_fullchem_tuvx.yaml`（现行，135 行全部为 6 类新分类，无旧类型串）；`examples/geoschem_fullchem/output/fullchem.yaml` + `fullchem_gas.yaml`（**过期重冻结前产物**，引用全部 12 个已退役类型串 + 旧 falloff 行，全库无任何东西加载它们——对账测试是在 tmp/ 里现转换的）。→ 这两个过期 YAML 列入 §4B 删除；顺带 `geoschem_sim.yaml`/`geoschem_sim_fixed.yaml` 指向不存在的路径（现在就是坏的）。
+**YAML 审计**：全库只有 3 个 YAML 含 `type: gc-`。`julia/mechanisms/geoschem_fullchem_tuvx.yaml`（现行，135 行全部为 6 类新分类，无旧类型串；2026-11-01 起该文件位于 `mechanisms/geoschem_fullchem_tuvx.yaml`）；`examples/geoschem_fullchem/output/fullchem.yaml` + `fullchem_gas.yaml`（**过期重冻结前产物**，引用全部 12 个已退役类型串 + 旧 falloff 行，全库无任何东西加载它们——对账测试是在 tmp/ 里现转换的）。→ 这两个过期 YAML 列入 §4B 删除；顺带 `geoschem_sim.yaml`/`geoschem_sim_fixed.yaml` 指向不存在的路径（现在就是坏的）。
 
 **`custom-geoschem` 占位的裁决：建议保留**。它不是旧类映射，而是"未注册 Fortran 函数"的注册表回退通道（`rate_solver.py:353-362`、`:439-455` → `transformer.py:747-759` → `writer.py:433-446` 发 `A=0` + `geoschem-function/args` 元数据）。全部 32 份冻结 YAML 中出现 **0 次**——现行机制零依赖，但它是未来 GEOS-Chem v14.6+ 新函数的可见安全网（宁可 A=0+具名元数据，不可静默漏行）。与旧类删除正交。
 
@@ -138,3 +138,5 @@
 验证：每步 `pytest tests/` 469 全绿；GEOS-Chem fullchem 与 WRF cbm4 删除前后重生成**字节一致**（生成器行为零变化，无需重冻结）。`custom-geoschem` 占位保留（32 份冻结 YAML 零依赖，作为未来未注册函数的可见安全网）。
 
 P2–P5 重构（FalloffDetector 哨兵回退、Equation 数据类、dialect 显式传参、入口统一/空气常数/精度默认）**未执行**——按共识仅列方案，留待后续单独立项。
+
+> **2026-11-01 结构重组追记**：本报告为 2026-10-29 时点记录。§4B/§4C 及正文出现的 `examples/geoschem_fullchem/` 路径当日已随上游源整体迁移——12 份源文件现馆藏在 `origin_mechanisms/geoschem_14.5.0/`（逐文件 md5 溯源见该目录 NOTES.md），`examples/geoschem_fullchem/` 目录已不存在；`julia/mechanisms/` 同日整体迁至顶层 `mechanisms/`（字节不变）。

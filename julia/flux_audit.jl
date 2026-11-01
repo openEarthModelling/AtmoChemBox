@@ -372,7 +372,7 @@ function main(argv)
     targets = String.(split(String(argv[3]), ","))
     t0h, t1h = length(argv) >= 5 ? (parse(Float64, argv[4]), parse(Float64, argv[5])) : (-Inf, Inf)
 
-    mech = ChemMechSim.load_mechanism(joinpath(@__DIR__, "mechanisms", mech_name * ".yaml");
+    mech = ChemMechSim.load_mechanism(joinpath(@__DIR__, "..", "mechanisms", mech_name * ".yaml");
                                       rate_type_handlers = wrf_rate_handlers())
     jpath = occursin("diurnal", csv) ? "photolysis_j_diurnal.csv" : "photolysis_j.csv"
     jtimes, jtable = load_jtable(joinpath(@__DIR__, jpath))

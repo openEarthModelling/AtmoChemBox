@@ -165,7 +165,7 @@ class TestCLIWiring:
             monkeypatch.setattr(
                 sys, "argv",
                 ["kpp_cantera_converter.py",
-                 "examples/geoschem_fullchem/fullchem_gas.kpp",
+                 "origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp",
                  "-o", str(out[engine]), "--engine", engine])
             cli.main()
         text = {e: out[e].read_text() for e in out}

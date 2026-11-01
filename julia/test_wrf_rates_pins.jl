@@ -41,7 +41,7 @@ const CTX = ChemMechSim._UnitCtx(0.01, 8.314, 6.02214076e23) # WRF file units bl
 const HANDLERS = wrf_rate_handlers()
 
 mech = ChemMechSim.load_mechanism(
-    joinpath(@__DIR__, "mechanisms", "mozart_mosaic_4bin.yaml");
+    joinpath(@__DIR__, "..", "mechanisms", "mozart_mosaic_4bin.yaml");
     rate_type_handlers = HANDLERS)
 name_to_id = Dict(String(sp.name) => getfield(sp, :id) for sp in mech.species)
 sid(name) = name_to_id[name]

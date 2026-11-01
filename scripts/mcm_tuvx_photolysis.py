@@ -2,7 +2,8 @@
 """MCM v3.3.1 isoprene photolysis hosted on the WRF TUV-x J table (mapping
 generator).
 
-Reads examples/mcm/mcm_isoprene_converted_v2.yaml (read-only; NEVER modified)
+Reads mechanisms/mcm_isoprene_converted_v2.yaml (read-only; NEVER modified;
+written there by the MCM repro chain)
 and rewrites its 308 `zenith-angle-photolysis` rows — each carrying the MCM
 solar-zenith parameterization J = l*cos(Z)^m*exp(-n/cos(Z)) — as
 `wrf-photolysis` rows that draw their J from the WRF box driver's TUV-x table
@@ -37,7 +38,7 @@ The 308 rows collapse to 48 distinct (l, m, n) classes resolved in tiers:
 
 Outputs (byte-reproducible: fixed class ordering, repr-precision floats,
 no timestamps):
-  julia/mechanisms/mcm_isoprene_tuvx.yaml   additional hosted mechanism
+  mechanisms/mcm_isoprene_tuvx.yaml         additional hosted mechanism
   julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
       class_l,class_m,class_n,count,tier,channel,scale,method,
       noon_ratio,max_rel_resid — one row per class, sorted by count desc
@@ -60,10 +61,10 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, os.pardir))
 
-SOURCE_YAML = os.path.join(REPO, "examples", "mcm", "mcm_isoprene_converted_v2.yaml")
+SOURCE_YAML = os.path.join(REPO, "mechanisms", "mcm_isoprene_converted_v2.yaml")
 J_TABLE_CSV = os.path.join(REPO, "julia", "photolysis_j_diurnal.csv")
 SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia", "photolysis_solar_diurnal.csv")
-OUT_YAML = os.path.join(REPO, "julia", "mechanisms", "mcm_isoprene_tuvx.yaml")
+OUT_YAML = os.path.join(REPO, "mechanisms", "mcm_isoprene_tuvx.yaml")
 AUDIT_CSV = os.path.join(
     REPO, "julia", "output", "mcm_isoprene_tuvx", "photolysis_mapping_audit.csv"
 )

@@ -7,7 +7,7 @@ Two INDEPENDENT implementations must agree at sampled environmental states:
      (GeosHetRates.jl) will implement; keeping it in the test file makes
      the contract executable.
   2. the Fortran reference — direct transcription of the KPP function
-     bodies in examples/geoschem_fullchem/fullchem_RateLawFuncs.F90
+     bodies in origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90
      (rateLawUtilFuncs.F90 for Ars_L1k/kIIR1Ltd/CloudHet).
 
 Functions whose gamma comes from a kernel (gam-no3, gam-o3-br, epox) or the
@@ -425,7 +425,7 @@ class TestTableCompleteness:
     def test_eqn_sr_mw_species_covered(self):
         """Every SR_MW(ind_X) call site in fullchem.eqn is in HET_MW."""
         import re
-        eqn = open("examples/geoschem_fullchem/fullchem.eqn").read()
+        eqn = open("origin_mechanisms/geoschem_14.5.0/fullchem.eqn").read()
         species = set(re.findall(r"SR_MW\(ind_([A-Za-z0-9_]+)\)", eqn))
         missing = species - set(HET_MW)
         assert not missing, f"species missing from HET_MW: {sorted(missing)}"

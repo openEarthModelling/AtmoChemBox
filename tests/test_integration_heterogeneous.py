@@ -21,7 +21,7 @@ def test_fullchem_eqn_produces_valid_yaml_with_het_reactions():
     from lark import Lark
 
     # Stage 1: Aggregate -- fullchem.eqn is standalone (no includes)
-    eqn_path = Path("examples/geoschem_fullchem/fullchem.eqn")
+    eqn_path = Path("origin_mechanisms/geoschem_14.5.0/fullchem.eqn")
     kpp_content, species_comments, reaction_comments = aggregate_kpp_files(str(eqn_path), encoding="utf-8")
 
     # Stage 2: Parse
@@ -91,7 +91,7 @@ def test_fullchem_gas_kpp_still_works():
     from kpp_cantera_converter.writer import CanteraYamlWriter
     from lark import Lark
 
-    gas_path = Path("examples/geoschem_fullchem/fullchem_gas.kpp")
+    gas_path = Path("origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp")
     if not gas_path.exists():
         pytest.skip("fullchem_gas.kpp not found")
 

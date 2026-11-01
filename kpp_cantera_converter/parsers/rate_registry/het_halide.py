@@ -9,7 +9,7 @@ YAML ``het-params`` section.  The runtime (Julia GeosHetRates.jl, the SAME
 ``GeosHetUptake`` law as gc-het-uptake — one law, two YAML classes) evaluates
 the schema; it never sees the Fortran.
 
-Ground truth: ``examples/geoschem_fullchem/fullchem_RateLawFuncs.F90`` —
+Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90`` —
 BrNO3 :803-862, Gam_ClNO2 :868 + sites :916-1089, Gam_ClNO3_Aer/Ice :1095/:1135
 + sites :1172-1417, Br2_Yield :1490, Gam_HOBr_Aer/Cld/Ice :1505/:1553/:1607 +
 sites :1633-2066, Gam_HOCl_Cld/Aer :2072/:2119 + sites :2156-2364,

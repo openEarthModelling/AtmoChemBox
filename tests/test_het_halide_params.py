@@ -7,7 +7,7 @@ Same two-implementation contract as test_het_uptake_params.py:
      state-second-order fold + tail) against a synthetic state dict.  This is
      the contract the Julia runtime (GeosHetRates.jl) implements for P2.
   2. the Fortran reference — direct transcription of the 33 halide bodies in
-     examples/geoschem_fullchem/fullchem_RateLawFuncs.F90 (:803-2542).
+     origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (:803-2542).
 
 The shared kernels (Ars_L1k / kIIR1Ltd / CloudHet) are imported from the
 uptake test; the 8 gamma templates are transcribed here (plain-float

@@ -9,7 +9,7 @@
 # Independence contract (mirrors julia/test_wrf_rate_types.jl and
 # julia/test_mcm_tuvx_rates.jl): every reference formula below is a
 # transcription of the ORIGINAL FORTRAN —
-# examples/geoschem_fullchem/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN, H2O)
+# origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN, H2O)
 # — written from the Fortran source, never by calling GeosRates.  Two layers:
 #
 #   * sweep    — every gc-* row of the frozen YAML, read as raw YAML dicts
@@ -42,7 +42,7 @@ using Test
 # block is @__FILE__-guarded so include() defines X_INIT and nothing else.
 include(joinpath(@__DIR__, "wrf_box.jl"))
 
-const SRC   = joinpath(@__DIR__, "mechanisms", "geoschem_fullchem_tuvx.yaml")
+const SRC   = joinpath(@__DIR__, "..", "mechanisms", "geoschem_fullchem_tuvx.yaml")
 const XCONV = 6.02214076e17          # N_A/1e6: k_CGS·X^(order-1) -> SI (m3/mol/s)
 const M_CGS = 2.46e19                # bath [M], molec/cm3
 const TS        = (200.0, 250.0, 298.15, 320.0)
@@ -105,7 +105,7 @@ end
 
 # ============================================================================
 # Reference implementations — verbatim transcriptions of
-# examples/geoschem_fullchem/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN,
+# origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN,
 # H2O).  NOTHING below calls GeosRates.
 # ============================================================================
 
@@ -436,7 +436,7 @@ end
 
 # ============================================================================
 # 3. KPP-literal anchors — registry extraction end-to-end
-#    (literal arguments hand-copied from examples/geoschem_fullchem/
+#    (literal arguments hand-copied from origin_mechanisms/geoschem_14.5.0/
 #     fullchem_gas.eqn, cited by line; k compared in CGS -> SI by row order)
 # ============================================================================
 

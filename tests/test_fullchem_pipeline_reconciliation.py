@@ -1,6 +1,6 @@
 """Row-level reconciliation: fullchem.eqn source rows vs pipeline-emitted reactions.
 
-The gas-phase extractor (``examples/geoschem_fullchem/extract_gas_phase.py``, tested
+The gas-phase extractor (``scripts/extract_gas_phase.py``, tested
 in ``test_extract_gas_phase.py``) classifies the 1058 equation ROWS of
 ``fullchem.eqn`` into 945 gas / 113 heterogeneous by rate-law substring patterns.
 The conversion pipeline, run on the same file, emits 1080 REACTIONS.  This module
@@ -66,8 +66,8 @@ from collections import Counter, defaultdict
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-FULLCHEM_EQN = REPO_ROOT / "examples" / "geoschem_fullchem" / "fullchem.eqn"
-GAS_KPP = REPO_ROOT / "examples" / "geoschem_fullchem" / "fullchem_gas.kpp"
+FULLCHEM_EQN = REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0" / "fullchem.eqn"
+GAS_KPP = REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0" / "fullchem_gas.kpp"
 CONVERTER = REPO_ROOT / "kpp_cantera_converter.py"
 
 HETEROGENEOUS_PATTERNS = [
@@ -362,7 +362,7 @@ def test_gas_only_run_reconciliation(gas_run):
     reactions, species = gas_run
     rows = parse_eqn_rows(FULLCHEM_EQN)
     gas_rows = [r for r in rows if not r["extractor_het"]]
-    gas_file_rows = parse_eqn_rows(REPO_ROOT / "examples" / "geoschem_fullchem" / "fullchem_gas.eqn")
+    gas_file_rows = parse_eqn_rows(REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0" / "fullchem_gas.eqn")
     # the extractor output carries exactly the extractor-gas rows
     assert Counter(r["key"] for r in gas_file_rows) == Counter(r["key"] for r in gas_rows)
 

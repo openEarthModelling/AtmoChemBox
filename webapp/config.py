@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-MECH_DIR = REPO_ROOT / "julia" / "mechanisms"
+MECH_DIR = REPO_ROOT / "mechanisms"
 CROSSWALK_CSV = REPO_ROOT / "julia" / "species_crosswalk.csv"
 XINIT_DEFAULTS_JSON = REPO_ROOT / "julia" / "xinit_defaults.json"
 WORKER_SCRIPT = REPO_ROOT / "webapp" / "worker" / "worker.jl"

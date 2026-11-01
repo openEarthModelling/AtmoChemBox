@@ -21,7 +21,11 @@ Run 0D chemical kinetics simulations using converted Cantera mechanisms:
 python cantera_sim.py --config examples/small_strato/small_strato_sim.yaml
 ```
 
+## Mechanism sources and outputs
+- `origin_mechanisms/`: vendored upstream KPP sources, one directory per family (`geoschem_14.5.0/`, `wrf_chem_v4.8.0/`, `mcm_v3.3.1/`), with full provenance in each family's `NOTES.md`. The conversion source-of-truth index (origin file → upstream URL/tag → conversion command → output YAML) is `origin_mechanisms/README.md`.
+- `mechanisms/`: converted Cantera-format YAML mechanisms (one per mechanism; formerly `julia/mechanisms/`).
+
 ## Examples
 - `examples/small_strato`: A simple stratospheric model (conversion + simulation).
-- `examples/mcm`: Master Chemical Mechanism (MCM) example.
-- `examples/geoschem_fullchem`: GEOS-Chem full chemistry mechanism.
+- `examples/mcm`: Master Chemical Mechanism (MCM) converted-output variants and repro configs (the KPP sources are vendored under `origin_mechanisms/mcm_v3.3.1/`).
+- `examples/fixcit`: FIXCIT chamber study reproduction (Brune et al. 2024).

@@ -3,7 +3,7 @@
 #
 #   julia --project=<ChemMechSim> julia/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]
 #
-# <mech-name> selects julia/mechanisms/<name>.yaml — converted from the WRF-Chem KPP
+# <mech-name> selects mechanisms/<name>.yaml — converted from the WRF-Chem KPP
 # sources by this repository's converter (parsers/rate_registry/wrf.py) and loaded
 # through load_mechanism's rate_type_handlers with the WrfRates module (this folder).
 #
@@ -297,7 +297,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
     const MODE = length(ARGS) >= 4 ? ARGS[4] : "frozen"
     MODE in ("frozen", "diurnal") || error("wrf_box: mode must be frozen|diurnal, got '$MODE'")
-    const SRC = joinpath(@__DIR__, "mechanisms", MECH_NAME * ".yaml")
+    const SRC = joinpath(@__DIR__, "..", "mechanisms", MECH_NAME * ".yaml")
     isfile(SRC) || error("wrf_box: no converted mechanism at $SRC")
     const OUTDIR = joinpath(@__DIR__, "output", MECH_NAME)
     mkpath(OUTDIR)

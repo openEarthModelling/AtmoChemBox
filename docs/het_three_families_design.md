@@ -609,6 +609,9 @@ $[\mathrm{SO_2}]$、K_CLD(6) 的 $\div[\mathrm{SO_2}]$）按 K_MT 的
   与 K_CLD(2) 共享 `SO2 + O3 => SO4`（S(IV) 氧化的海盐碱性与云内两条
   平行物理通道，writer 正确双标）；物种 357 不变；md5
   46df628e822d75c995bfd5ba7a6b5dba 字节可复现
+  （2026-11-01 origin_mechanisms 重构后重冻结为
+  989fcfdb12398463395c69c776ea486a，唯一差异是内嵌 `Source KPP:`
+  provenance 头的路径行——见 `origin_mechanisms/README.md` output pins）
 - Julia 运行时 `GeosKCld`：无 γ、无电阻子——**RHS 保留 §3.3 六条乘积
   公式本身**，对 ~29 个共享 tick 解析参数（KH2O2/Ks1/FHCH2O2/HCSO2/
   XH2O2g/XSO2g/XSO2aq/XHSO3/XSO3/FHCSO2/KO0/KO1/KO2/HCO3/XO3g/metcat/

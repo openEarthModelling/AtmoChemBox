@@ -3,8 +3,8 @@
 # referenced), with the option-B rewrite applied (the 10 second-order rows
 # lost their educt reactant — scripts/geoschem_het_freeze.py::
 # strip_second_order_educts with ind=0). Regenerate: python3
-# kpp_cantera_converter.py examples/geoschem_fullchem/fullchem.eqn -o
-# <tmp>.yaml -f examples/geoschem_fullchem/fullchem_RateLawFuncs.F90
+# kpp_cantera_converter.py origin_mechanisms/geoschem_14.5.0/fullchem.eqn -o
+# <tmp>.yaml -f origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90
 # (input is fullchem.eqn, NOT the .kpp root: the root's `#MINVERSION 3.2.0`
 # carries two dots and does not lex), then filter reactions to
 # type == gc-het-uptake and apply the strip pass.

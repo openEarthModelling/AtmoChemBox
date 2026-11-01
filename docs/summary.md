@@ -3,6 +3,13 @@
 更新：2026-10-26（批量转换收官：30/30 全部完成，终态见 §7、批次日志见 §8）。仓库：
 `kpp-cantera-converter_geoschem`（分支 `main`）。
 
+> **路径迁移注记（2026-11-01，本文为历史台账，正文未改写）**：文中所有
+> `julia/mechanisms/<m>.yaml` 现位于 `mechanisms/<m>.yaml`（目录整体 git mv，字节不变）；
+> WRF 机制源已从外部 `wrf-chem-kpp/` checkout 馆藏进仓库
+> `origin_mechanisms/wrf_chem_v4.8.0/<m>/`（与上游 WRF tag v4.8.0 逐字节一致，见该目录
+> NOTES.md）。逐机制转换索引（源 → 命令 → 输出）见 `origin_mechanisms/README.md`；
+> 现行重生成命令为 `bash scripts/convert_wrf_chem.sh`（字节门控）。
+
 ## 1. 状态总览
 
 30 个 WRF-Chem KPP 机制（`/home/zhangfan/Project/PAPER/wrf-chem-kpp/chem/KPP/`）已全部完成
@@ -29,7 +36,7 @@ WRF .def ──wrf_preprocess.py（方言预处理，自动门控）──► KP
         ──parsers/（fortran_reader / kpp_extractor / function_call_parser / rate_solver）
         ──parsers/rate_registry/wrf.py（~40 个 WRF 速率函数，coef 折算）
         ──transformer.py（M→AIR 改名、物种名大小写归一、NaN-A→0）
-        ──writer.py ──► julia/mechanisms/<name>.yaml（Cantera 格式）
+        ──writer.py ──► mechanisms/<name>.yaml（Cantera 格式；2026-11-01 起自 julia/mechanisms/ 迁入）
                                 │
    scripts/tuv_photolysis.py（musica→TUV-x；--diurnal 由 pvlib 太阳位置驱动）
                                 ▼
@@ -118,6 +125,11 @@ aq 尖峰期的求解器噪声通道——三者均为机制级研究课题，�
 # 转换（.def 为入口）
 python3 kpp_cantera_converter.py wrf-chem-kpp路径/<mech>/<mech>.def -o julia/mechanisms/<mech>.yaml
 
+# 2026-11-01 起的等价命令（源已馆藏在仓库内；冻结口径补 `--no-species-thermo --engine chemmechsim`）：
+python3 kpp_cantera_converter.py origin_mechanisms/wrf_chem_v4.8.0/<mech>/<mech>.def \
+    -o mechanisms/<mech>.yaml --no-species-thermo --engine chemmechsim
+# 一键重生成 30 个（字节门控）：bash scripts/convert_wrf_chem.sh
+
 # 光解表（冻结快照 / 多日逐时）
 python3 scripts/tuv_photolysis.py
 python3 scripts/tuv_photolysis.py --diurnal          # pvlib 驱动，写 photolysis_j_diurnal.csv
@@ -148,7 +160,8 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 ## 7. 机制转换终态（2026-10-26：30/30 全部转换完成）
 
-> **30/30 已全部完成转换并提交**（`julia/mechanisms/` 下 30 个 YAML 一一核对在位）。逐机制
+> **30/30 已全部完成转换并提交**（`julia/mechanisms/` 下 30 个 YAML 一一核对在位；该目录
+> 2026-11-01 起为 `mechanisms/`）。逐机制
 > 状态与 §8 批次日志指针如下。盒式/定标口径见 §8 序与 §8 Batch5 判定（frozen-noon 烟雾盒 +
 > O3 中位比 ~1.000 定标，**不是机制验证**）。总账：**30/30 跑通烟雾盒**（Batch6 补齐最后
 > 8 个孪生/同族机制 + cbm4 修复达标）；16/30 留有批次日志内的 O3 定标记录（全部恰 1.000，
@@ -298,14 +311,15 @@ ALK1/ALK2→C2H6(5.0)/C3H8(2.0)（总量守恒），racm 悬空 MEOH 键删除�
 
 - **判定**：8 机制全部完成端到端转换并跑通 frozen-noon 盒式（cri_mosaic_4bin_aq 由验收阶段以数据侧修复后重跑补齐）。可定标的 5/8 机制主导奇氧行 O3 的 H2 中位比全部恰 1.000，批次通过（以烟雾测试口径）；CRI 三件套定标被审计器缺口挡住（非机制/求解器问题），O3 比率未建立。H1 再次排除：五机制 NO/NO2/HO2 的 H1 审计净额爆至 1e19–1e59 molec cm⁻³ s⁻¹，与 Batch1–3 一致。定标 `--calibrate <m> <csv> O3,NO,NO2,HO2` 全程 48 h（srun -c 2 --mem=16G，日志 julia/output/<m>/audit_calibrate.log），五机制 exit 0。
 - **CRI 三件套定标缺口（审计器侧，留 orchestration 层修）**：flux_audit.jl:113 的 row_flux 对 `type: falloff`（ChemMechSim 原生 TroeFalloff——转换器 FalloffDetector 的产物，CRI 族恰 2 行/机制）无求值分支，逐字报 `ERROR: LoadError: flux_audit: no evaluator for TroeFalloff` 即退；其余类型（wrf-troe-fc×26、three-body×99–100、wrf-photolysis×104、arrhenius）均有求值器，故盒式积分正常。修复候选：row_flux 增补 TroeFalloff 分支（k0[M]/(1+k0[M]/kINF)×F(T) 形式）。本批未动任何代码。
-- **pj_ch2or 通道大小写（Batch3 cbm4 同病的 CRI 版；数据侧绕过，代码未动）**：CRI 族 eqn 混用 `j(Pj_ch2or)` 与 9.64 缩放的 `j(pj_ch2or)`，转换器保真保留，wrf_box.jl:310 的 `haskey(pcol, ch)` 大小写敏感。本批 remediation 全为数据侧：① julia/mechanisms/crimech.yaml 一行 `name: pj_ch2or`→`Pj_ch2or`（**在树、未提交**，留 orchestration 层采纳/回退/以转换器侧归一替代）；② 未跟踪的 photolysis_j.csv / photolysis_j_diurnal.csv 追加别名双列（两拼写照同值，宜随后续修复归并）；③ cri_mosaic_4bin_aq 首跑 `wrf_box: no TUV-x J value for channels: pj_ch2or`（wrf_box.jl:310），别名在位后验收期重跑通过。永久修法候选：驱动器大小写不敏感查找 / wrf_preprocess.py 通道归一 / scripts/tuv_photolysis.py 双拼写输出。
+- **pj_ch2or 通道大小写（Batch3 cbm4 同病的 CRI 版；数据侧绕过，代码未动）**：CRI 族 eqn 混用 `j(Pj_ch2or)` 与 9.64 缩放的 `j(pj_ch2or)`，转换器保真保留，wrf_box.jl:310 的 `haskey(pcol, ch)` 大小写敏感。本批 remediation 全为数据侧：① julia/mechanisms/crimech.yaml（现 `mechanisms/crimech.yaml`）一行 `name: pj_ch2or`→`Pj_ch2or`（**在树、未提交**，留 orchestration 层采纳/回退/以转换器侧归一替代）；② 未跟踪的 photolysis_j.csv / photolysis_j_diurnal.csv 追加别名双列（两拼写照同值，宜随后续修复归并）；③ cri_mosaic_4bin_aq 首跑 `wrf_box: no TUV-x J value for channels: pj_ch2or`（wrf_box.jl:310），别名在位后验收期重跑通过。永久修法候选：驱动器大小写不敏感查找 / wrf_preprocess.py 通道归一 / scripts/tuv_photolysis.py 双拼写输出。
 - **>5× 警告（仅记录在案，按批次口径不做修复，H2 逐字）**：① saprc99 ho2 = 30.785（审计净 -1.296e4 vs 轨迹 +1.409e2 molec cm⁻³ s⁻¹，符号翻转）；② saprc99_mosaic_8bin_vbs2_aq no2 = 21.357（2.751e5 vs 2.932e3）、ho2 = 336.026（7.418e4 vs 2.014e2）；③ t1_mozcart ho2 = -293.193（3.289e5 vs -1.075e3，符号翻转）。观察性解读（非结论）：与 Batch2/3 同病——净速率是 NO↔NO2/N2O5/PAN 与 HO2↔RO2/NO/NO3 巨型快循环相消后的残差，端点均值×冻结 298 K 重算对残差敏感；同机制 NO/NO2 行本身仍在 0.76–1.79。**frozen-noon 盒式运行只是场景烟雾测试，不构成机制验证**。
 - **零速率行/占位行口径（按批次要求明示）**：各机制 wrf-photolysis 行（23–104 行/机制）的 J 值来自冻结 TUV-x 场景表——是场景输入（WRF 宿主光解模块不在 KPP checkout 内），不是机制缺陷。**t1_mozcart 的 13 行 A=0 占位**（usr_HO2_aer / usr_N2O5_aer / usr_NO2_aer / usr_NO3_aer / usr_HONITR_aer / usr_ISOPNIT_aer×2 / usr_NC4CH2OH_aer / usr_NC4CHO_aer / usr_NTERPOOH_aer / usr_ONITR_aer / usr_TERPNIT_aer / usr_GLYOXAL_aer——非均相气溶胶摄取族）：宿主气溶胶场（aer_srf_area/aer_diam）不在气相 KPP checkout 内，转换器固化为 k=0 并把原表达式留在行注释中作为出处——**其速率是场景输入，不是机制缺陷**（radm2 rc_n2o5 同例），冻结纯气相盒中正确地零通量。saprc99（3 行：`M => M` R2O2 载体、ETOH/C3H8+OH）与 saprc99_mosaic_8bin_vbs2_aq（11 行：`M => DEN + M` 载体、ETOH/C3H8+OH、8 行 PCG→PSD2 载体）的 A=0 行是**源保真**——WRF .eqn 本就写 `0.0` / `ARR(0.0,...)`（催化剂簿记行与上游被机制作者置零的通道），非转换缺陷；CRI 三件套的 `Troe: {A: 0.0,...}` 是 F 曲线 α=0（F≡1 的 Lindemann 退化），不是速率行。另：saprc99_mosaic_8bin_vbs2_aq 的 M_eff_* 载体列恒 0（隐藏催化剂代数载体，u0 显式清零后无幻影注入）；racm_soa_vbs(_het) 的 CVBSOA1–4 全程 0——气相 .eqn 本无 CVBSOA 生成反应（SOA 生成在宿主气溶胶模块），仅 3 行 HO 级联 CVBSOA4→3→2→1，非转换丢失；racm_soa_vbs_het 轨迹与 racm_soa_vbs 逐列全同——非均相项在纯气相冻结盒（无气溶胶场景输入）中不产生通量，本次未被锻炼，其转换正确性由注册表单测覆盖。
 - **其他显著警告**：① racm_soa_vbs 转换期 8 条 'Unknown GEOS-Chem rate function'（EXP×6、k45、k57）落 SymPy 分析后全部归类成功（无害）；② RACM 双机制自由基名 HO（汇总表直读 HO 1.11e7、HO2 5.74e8，1e5–1e9 带内）；其余机制名 OH（6.1–12e6，带内）；③ racm 双机制与 t1_mozcart 的 ISOP 残值 ±1e-8 及以下 = 零初值/全耗尽求解噪声（t1_mozcart 初值 4.93e10 于 24 h 内耗尽）；④ t1_mozcart O3 24 h 峰 1.03e12、终值 7.30e11（1e11–1e13 带内；lowering 期 '1 mechanism species eliminated by structural simplification' 为驱动器常规提示）；⑤ crimech/cri_mosaic_4bin_aq 首跑失败日志已被重跑覆盖，失败原文以批次 JSON 归档；⑥ sacct 在本集群禁用，盒式成功由 retcode 断言（wrf_box.jl:419）+ states written 终行 + 零错误行推断；⑦ 定标比率是观察性诊断，不是机制验证。
 
 ### Batch5（2026-10-26 晚，收官批）— Pj_* 通道归一 / CRI 定标补齐 / racm_soa_vbs 族终版 / cbm4 复跑
 
-收官批把总数推到 **30/30 全部转换完成并提交**（`julia/mechanisms/` 30 个 YAML 一一核对在位）：
+收官批把总数推到 **30/30 全部转换完成并提交**（`julia/mechanisms/` 30 个 YAML 一一核对在位；
+该目录 2026-11-01 起为 `mechanisms/`）：
 光解通道大小写在转换器侧归一为 Pj_*、CRI 三件套定标补齐、racm_soa_vbs 族终版重转并复跑定标、
 cbm4 重转后复跑（失败，根因确诊，见下）。执行窗口 21:17–21:37，严格单 srun 串行（任一时刻
 队内仅本人一个作业）；收官曾因 node01 被外部长期作业（非本项目）占满可调度内存而中断，恢复
@@ -343,10 +357,11 @@ cbm4 重转后复跑（失败，根因确诊，见下）。执行窗口 21:17–
   `chem/KPP/kpp/kpp-2.1/util/UserRateLaws.f90:17` 为 `ARR2 = A0*EXP(B0/TEMP)`，而
   `WRF_conform/WRFUserRateLaws.f90:21` 为 `ARR2 = A0*EXP(-B0/TEMP)`。`wrf.py` 的
   `_extract_arr2`（`kpp_cantera_converter/parsers/rate_registry/wrf.py:69-71`）只实现了
-  WRF_conform 约定（Ea=+B），但 `wrf-chem-kpp/.../mechanisms/cbm4/cbm4.eqn` 是 stock 方言
+  WRF_conform 约定（Ea=+B），但 `wrf-chem-kpp/.../mechanisms/cbm4/cbm4.eqn`（现馆藏
+  `origin_mechanisms/wrf_chem_v4.8.0/cbm4/cbm4.eqn`）是 stock 方言
   撰写的：18 行 ARR2 带负 B（最重为 PAN 热解 `ARR2(9.4e16,-14000)`（cbm4.eqn:52）、N2O5
   -10897、PNA -10121、ROR -8000、NO+O3 -1370 等），全部以负 Ea 落进
-  `julia/mechanisms/cbm4.yaml`（已核对恰 18 行负 Ea、最深 -14000），运行时算成
+  `julia/mechanisms/cbm4.yaml`（现 `mechanisms/cbm4.yaml`；已核对恰 18 行负 Ea、最深 -14000），运行时算成
   exp(+|Ea|/T)（k 高达 ~4e26 s⁻¹），rodas5p 在 t=1.76 s 步长塌缩中止。`/tmp/cbm4_diag/`
   诊断（仅 /tmp，未触碰任何跟踪文件）：只翻转这 18 行 Ea 符号（翻前逐一核对 Ea==B）后，
   同一盒式脚本稳定积分到 48 h（求解 5.6 s）并写 states；但符号修正后的化学仍把 O3 消灭

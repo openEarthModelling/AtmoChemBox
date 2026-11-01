@@ -32,7 +32,7 @@ The parameter schemas are documented in ``parsers/rate_registry/CLAUDE.md``
 ("Consolidated custom-rate schema") — that section is the contract for the
 Julia port.  Units are CGS (cm, molec, s) with Ea in Kelvin (KPP R=1).
 
-Ground truth: ``examples/geoschem_fullchem/fullchem_RateLawFuncs.F90``.
+Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90``.
 """
 
 import math

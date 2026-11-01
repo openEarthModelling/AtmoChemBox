@@ -16,7 +16,7 @@
 #
 # Independence contract (mirrors julia/test_geos_rates.jl): every reference
 # formula below is a transcription of the ORIGINAL FORTRAN —
-# examples/geoschem_fullchem/fullchem_RateLawFuncs.F90 (function bodies) and
+# origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (function bodies) and
 # rateLawUtilFuncs.F90 (Ars_L1k :77 / kIIR1Ltd :98 / CloudHet :142 /
 # SafeDiv :459 / ReactoDiff_Corr :434) — written from the Fortran source,
 # never by calling GeosHetRates.  The 20 schema-level cases mirror
@@ -767,7 +767,7 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
 # The law module's refresh layer (GeosHetRates.geos_het_layer) applied
 # through BoxCore's `het_layer` kwarg on a 2-row mini mechanism: rows R781
 # (HO2 => H2O) and R789 (N2O5 => ClNO2 + HNO3, second-order SALACL folded
-# into k_K1 by option B) from julia/mechanisms/geoschem_fullchem_het.yaml.
+# into k_K1 by option B) from mechanisms/geoschem_fullchem_het.yaml.
 # The 60 s callback refreshes the minted scenario parameters from
 # (HetScenario, concentrations); the check is the analytic decay the
 # zero-order-hold grid implies, computed with the SAME geos_het_k (the
@@ -1362,7 +1362,7 @@ end
 
 # ═════════════════════════════════════════════════════════════════════════════
 # P2 (2026-10-31) — gc-het-halide-uptake: the 33 functions / 41 rows of the
-# full freeze (julia/mechanisms/geoschem_fullchem_het.yaml), loaded through
+# full freeze (mechanisms/geoschem_fullchem_het.yaml), loaded through
 # the merged handler table.  References transcribed INDEPENDENTLY from
 # fullchem_RateLawFuncs.F90 :803-2542, mirroring tests/test_het_halide_params.py
 # (same 8 Schwartz-γ template kernels, same 7 sampled states).
@@ -2033,7 +2033,7 @@ const HALIDE_REFS = Dict{String,Any}(
 )
 
 println("loading full freeze (halide rows) ...")
-const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "mechanisms",
+const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "..", "mechanisms",
                                             "geoschem_fullchem_het.yaml");
                                    rate_type_handlers =
                                        merge(geos_rate_handlers(),

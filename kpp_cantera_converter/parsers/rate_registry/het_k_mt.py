@@ -8,7 +8,7 @@ Everything ships in the YAML ``het-params``; the runtime (Julia
 GeosHetRates.jl, struct ``GeosKMT``) evaluates the schema and never sees the
 Fortran.
 
-Ground truth: ``examples/geoschem_fullchem/fullchem_SulfurChemFuncs.F90``
+Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_SulfurChemFuncs.F90``
 (the 6 K_MT blocks), ``rateLawUtilFuncs.F90`` (Ars_L1k :77, kIIR1Ltd :98),
 ``fullchem.eqn`` :487-:492 (the rows), ``fullchem_HetStateFuncs.F90`` :127
 (the HET_SURFACES index order — SSA = 11, SSC = 12, the SAME bins the

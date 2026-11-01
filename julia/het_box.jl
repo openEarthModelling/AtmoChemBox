@@ -3,7 +3,7 @@
 #
 #   julia --project=<ChemMechSim> julia/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
 #
-# <mech-name> selects julia/mechanisms/<name>.yaml — the het freeze
+# <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
 # gc-het-sulfate-seasalt + 41 gc-het-halide-uptake + 6 gc-het-aqueous
 # K_CLD rows, scripts/geoschem_het_freeze.py).  Photolysis identical to
@@ -176,7 +176,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
-    const SRC = joinpath(@__DIR__, "mechanisms", MECH_NAME * ".yaml")
+    const SRC = joinpath(@__DIR__, "..", "mechanisms", MECH_NAME * ".yaml")
     isfile(SRC) || error("het_box: no converted mechanism at $SRC")
     const OUTDIR = joinpath(@__DIR__, "output", MECH_NAME)
     mkpath(OUTDIR)

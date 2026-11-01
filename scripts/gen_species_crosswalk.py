@@ -13,7 +13,7 @@ per family: RACM/RADM2 name the parent ISO (their ISOP is the peroxy adduct —
 parent and adduct must not be conflated), CRI uses C5H8, SAPRC ISOPRENE.
 A concept a mechanism genuinely lacks gets no row.
 
-Run after regenerating julia/mechanisms/*.yaml (stale rows are the failure
+Run after regenerating mechanisms/*.yaml (stale rows are the failure
 mode the box driver's startup check catches):
 
   python3 scripts/gen_species_crosswalk.py
@@ -26,7 +26,7 @@ import sys
 import ruamel.yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MECH_DIR = os.path.join(HERE, "..", "julia", "mechanisms")
+MECH_DIR = os.path.join(HERE, "..", "mechanisms")
 OUT = os.path.join(HERE, "..", "julia", "species_crosswalk.csv")
 
 # ordered candidate names per concept; first present in the mechanism wins

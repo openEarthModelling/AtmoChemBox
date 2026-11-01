@@ -147,9 +147,12 @@ def test_config_defaults():
             cfg = _reload_config()
             assert cfg.REPO_ROOT == Path(__file__).resolve().parents[1]
             assert cfg.MECH_DIR.is_dir()
-            # 32 webapp-visible + the hidden gc-het-uptake freeze
-            # (app.WEBAPP_HIDDEN_MECHS — the worker can't lower it yet)
-            assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 33
+            # 32 webapp-visible + two hidden: the gc-het-uptake freeze and
+            # the mcm_isoprene conversion INTERMEDIATE (pinned bytes, installed
+            # once from examples/mcm — convert_mcm.sh gates but never installs
+            # over them at HEAD; app.WEBAPP_HIDDEN_MECHS — the worker can't
+            # lower either)
+            assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 34
             assert cfg.CROSSWALK_CSV.is_file()
             assert cfg.XINIT_DEFAULTS_JSON.is_file()
             assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"

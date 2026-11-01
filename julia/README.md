@@ -13,7 +13,7 @@ replacement of `_parse_terms` whose species-name regex gains `_` for WRF names l
 ## Pipeline
 
 ```
-WRF-Chem KPP (.def) --converter + wrf_preprocess-->  julia/mechanisms/<name>.yaml
+WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/<name>.yaml
                                                               |
         scripts/tuv_photolysis.py (TUV-x via musica) -> julia/photolysis_j.csv
                                                               |
@@ -111,7 +111,7 @@ Pj_no3o = NO2 + O(3P) and Pj_no3o2 = NO + O2 (corrected during review).
 
 GEOS-Chem v14.5.0 fullchem gas-phase (357 species / 965 reactions) as the
 32nd mechanism — the operational-scale reference next to MCM's near-explicit
-one. Source: `examples/geoschem_fullchem/fullchem_gas.kpp` (gas-only
+one. Source: `origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp` (gas-only
 extract), converted through the standard pipeline in the **chemmechsim
 engine dialect** (`--engine chemmechsim`: species-on-both-sides rows stay
 verbatim — ChemMechSim's rate law runs over reactant coefficients and its

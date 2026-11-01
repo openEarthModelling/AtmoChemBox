@@ -23,11 +23,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Converted Cantera chamber mechanism (the one used by fixcit_simulate.py default).
 CHAMBER_YAML = REPO_ROOT / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
 
-# MCM source extracts (input to the converter).
+# MCM source extracts (input to the converter). Vendored upstream sources
+# moved to origin_mechanisms/ on 2026-11-01 (examples/mcm/ now holds only
+# converted outputs and configs).
 MCM_EQN_SOURCES = [
-    REPO_ROOT / "examples" / "mcm" / "mcm_isoprene.eqn",
-    REPO_ROOT / "examples" / "mcm" / "mcm_full.eqn",
-    REPO_ROOT / "examples" / "mcm" / "mcm_export_0530.eqn",
+    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_isoprene.eqn",
+    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_full.eqn",
+    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_export_0530.eqn",
 ]
 
 # The standalone Assaf reactant patterns. We match CH3O2 / C2H5O2 as REACTANTS

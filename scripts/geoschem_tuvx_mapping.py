@@ -2,7 +2,7 @@
 
 Companion module for ``tuv_photolysis.py --geoschem`` and for the phase-2
 freeze script (``scripts/geoschem_tuvx_photolysis.py``).  It maps each of the
-168 unique photolysis channels of ``examples/geoschem_fullchem/fullchem_gas.eqn``
+168 unique photolysis channels of ``origin_mechanisms/geoschem_14.5.0/fullchem_gas.eqn``
 onto ONE of the 109 photolysis reactions of the stock TUV-x ``tuv_5_4``
 config — no TUV-x config edits, no new cross-section files.
 
@@ -70,7 +70,9 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-EQN_PATH = os.path.join(REPO, "examples", "geoschem_fullchem", "fullchem_gas.eqn")
+EQN_PATH = os.path.join(
+    REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem_gas.eqn"
+)
 J2J_PATH = "/data/GEOSChem/ExtData/CHEM_INPUTS/CLOUD_J/v2025-01/FJX_j2j.dat"
 FJX_SPEC_PATH = "/data/GEOSChem/ExtData/CHEM_INPUTS/FAST_JX/v2021-10/FJX_spec.dat"
 

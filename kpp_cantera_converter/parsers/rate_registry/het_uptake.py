@@ -8,7 +8,7 @@ by hand, into this table.  The extractor merges mechanism-specific literals
 ``het-params`` section.  The runtime (Julia GeosHetRates.jl) evaluates the
 schema — it never sees the Fortran.
 
-Ground truth: ``examples/geoschem_fullchem/fullchem_RateLawFuncs.F90`` (all 27
+Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90`` (all 27
 bodies), ``rateLawUtilFuncs.F90`` (Ars_L1k :77, kIIR1Ltd :98, CloudHet :142),
 ``fullchem.eqn`` het block (call sites, :1694-1794).
 

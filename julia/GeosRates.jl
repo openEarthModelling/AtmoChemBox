@@ -4,7 +4,7 @@
 # repository; loads into any unmodified ChemMechSim via
 #
 #     include("GeosRates.jl"); using .GeosRates
-#     mech = load_mechanism("mechanisms/geoschem_fullchem_tuvx.yaml";
+#     mech = load_mechanism("../mechanisms/geoschem_fullchem_tuvx.yaml";
 #                           rate_type_handlers = geos_rate_handlers())
 #
 # == Module dependency choice ==============================================
@@ -63,7 +63,7 @@
 #     stage-3 golden tests (canonical m-mol-s units, same structs the YAML
 #     handlers build).
 #
-# Fortran ground truth: examples/geoschem_fullchem/fullchem_RateLawFuncs.F90
+# Fortran ground truth: origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90
 # (GC_ISO*, GC_EPO_a, GC_PAN_*, GC_NIT/GC_ALK, GC_HO2HO2_acac, GC_TBRANCH_1,
 # GC_DMSOH_acac, GC_GLYXNO3_ac, GC_GLYCOH_*, GC_HACOH_*, GC_RO2NO_A2/B2_aca,
 # GCJPLEQ_acabab, GCJPLPR_aa/aba/abab/abcabc, GCJPLAC_ababac, TUNPLUS_abcde).

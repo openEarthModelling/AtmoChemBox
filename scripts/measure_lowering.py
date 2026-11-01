@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mechs",
-        help="comma-separated mechanism subset (default: all in julia/mechanisms)",
+        help="comma-separated mechanism subset (default: all in mechanisms/)",
     )
     parser.add_argument(
         "--out",

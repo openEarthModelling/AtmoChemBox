@@ -143,7 +143,10 @@ def mech_family(name: str) -> str:
 #: ``julia/het_box.jl``: lowering it needs the het handler layer
 #: (``geos_het_handlers``/``GeosHetUptake``) the webapp worker does not load
 #: yet — the app lists exactly what the worker can lower.
-WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het",)
+#: ``mcm_isoprene_converted_v2`` (2026-11-01) is the mcm chain's conversion
+#: intermediate — an input to ``scripts/mcm_tuvx_photolysis.py``, not a
+#: box mechanism the worker offers.
+WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2")
 
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:

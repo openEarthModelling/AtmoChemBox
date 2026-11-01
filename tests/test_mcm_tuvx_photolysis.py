@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 mcm_tuvx = importlib.import_module("mcm_tuvx_photolysis")
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-SOURCE_YAML = os.path.join(REPO, "examples", "mcm", "mcm_isoprene_converted_v2.yaml")
+SOURCE_YAML = os.path.join(REPO, "mechanisms", "mcm_isoprene_converted_v2.yaml")
 J_TABLE_CSV = os.path.join(REPO, "julia", "photolysis_j_diurnal.csv")
 
 PHOTO_TYPE = "zenith-angle-photolysis"

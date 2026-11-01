@@ -40,6 +40,7 @@ using YAML
 using Printf
 
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
+const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
 # GeosRates is the superset host (the WRF handler surface + the six gc-*
 # classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
@@ -83,7 +84,7 @@ function lower_cached(mech::String)
         push!(BOX_ORDER, mech)                 # refresh recency
         return BOXES[mech], true, 0.0
     end
-    src = joinpath(JULIA_DIR, "mechanisms", mech * ".yaml")
+    src = joinpath(MECH_DIR, mech * ".yaml")
     isfile(src) || error("worker: no converted mechanism at $src")
     t_low = @elapsed lb = load_and_lower(src;
                                          rate_handlers = geos_rate_handlers(),

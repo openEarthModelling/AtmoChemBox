@@ -101,7 +101,7 @@ class TestExtractReactionComments:
     def test_fullchem_eqn_scale(self):
         """Test that extraction works on actual fullchem.eqn scale (>1000 comments)."""
         from pathlib import Path
-        eqn_path = Path(__file__).parent.parent / 'examples' / 'geoschem_fullchem' / 'fullchem.eqn'
+        eqn_path = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
         if not eqn_path.exists():
             pytest.skip("fullchem.eqn not available")
         text = eqn_path.read_text()

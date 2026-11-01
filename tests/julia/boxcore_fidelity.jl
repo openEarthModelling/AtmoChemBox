@@ -24,6 +24,7 @@
 using Printf
 
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
+const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
 # GeosRates is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
@@ -45,7 +46,7 @@ function main()
     days = parse(Float64, ARGS[3])
     mode = "diurnal"           # fidelity reference is the diurnal CSV
 
-    src = joinpath(JULIA_DIR, "mechanisms", mech_name * ".yaml")
+    src = joinpath(MECH_DIR, mech_name * ".yaml")
     isfile(src) || error("boxcore_fidelity: no converted mechanism at $src")
 
     println("loading ", basename(src), " ...")

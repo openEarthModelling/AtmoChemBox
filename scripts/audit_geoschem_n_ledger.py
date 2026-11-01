@@ -51,7 +51,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, os.pardir))
-DEFAULT_DB = os.path.join(REPO, "examples", "geoschem_fullchem",
+DEFAULT_DB = os.path.join(REPO, "origin_mechanisms", "geoschem_14.5.0",
                           "species_database.yml")
 DEFAULT_BOX = os.path.join(REPO, "julia", "output", "geoschem_fullchem_tuvx",
                            "box_states_diurnal.csv")

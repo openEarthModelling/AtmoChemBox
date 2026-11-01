@@ -17,7 +17,7 @@ import re
 import pytest
 from pathlib import Path
 
-FULLCHEM_EQN = Path("examples/geoschem_fullchem/fullchem.eqn")
+FULLCHEM_EQN = Path("origin_mechanisms/geoschem_14.5.0/fullchem.eqn")
 
 # Patterns that indicate non-gas-phase reactions (cloud/aerosol/sulfur)
 HETEROGENEOUS_PATTERNS = [
@@ -116,7 +116,7 @@ def test_identify_heterogeneous_reactions():
 
 def test_extract_script_exists():
     """The extraction script file exists and is importable."""
-    script_path = Path("examples/geoschem_fullchem/extract_gas_phase.py")
+    script_path = Path("scripts/extract_gas_phase.py")
     assert script_path.exists(), f"Script not found: {script_path}"
 
 
@@ -126,8 +126,8 @@ def test_extract_script_runs():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
-    input_file = "examples/geoschem_fullchem/fullchem.eqn"
+    script = "scripts/extract_gas_phase.py"
+    input_file = "origin_mechanisms/geoschem_14.5.0/fullchem.eqn"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
@@ -190,8 +190,8 @@ def test_no_orphan_continuation_lines():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
-    input_file = "examples/geoschem_fullchem/fullchem.eqn"
+    script = "scripts/extract_gas_phase.py"
+    input_file = "origin_mechanisms/geoschem_14.5.0/fullchem.eqn"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
@@ -239,8 +239,8 @@ def test_output_preserves_defvar_and_deffix():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
-    input_file = "examples/geoschem_fullchem/fullchem.eqn"
+    script = "scripts/extract_gas_phase.py"
+    input_file = "origin_mechanisms/geoschem_14.5.0/fullchem.eqn"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
@@ -267,8 +267,8 @@ def test_kpp_wrapper_file_generated():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
-    input_file = "examples/geoschem_fullchem/fullchem.eqn"
+    script = "scripts/extract_gas_phase.py"
+    input_file = "origin_mechanisms/geoschem_14.5.0/fullchem.eqn"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
@@ -298,7 +298,7 @@ def test_cli_interface():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
+    script = "scripts/extract_gas_phase.py"
 
     # Test --help
     result = subprocess.run(
@@ -313,7 +313,7 @@ def test_cli_interface():
         output_file = os.path.join(tmpdir, "test_output.eqn")
         result = subprocess.run(
             ["python", script,
-             "--input", "examples/geoschem_fullchem/fullchem.eqn",
+             "--input", "origin_mechanisms/geoschem_14.5.0/fullchem.eqn",
              "--output", output_file],
             capture_output=True, text=True,
         )
@@ -327,8 +327,8 @@ def test_heterogeneous_patterns_not_in_output():
     import tempfile
     import os
 
-    script = "examples/geoschem_fullchem/extract_gas_phase.py"
-    input_file = "examples/geoschem_fullchem/fullchem.eqn"
+    script = "scripts/extract_gas_phase.py"
+    input_file = "origin_mechanisms/geoschem_14.5.0/fullchem.eqn"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_file = os.path.join(tmpdir, "fullchem_gas.eqn")

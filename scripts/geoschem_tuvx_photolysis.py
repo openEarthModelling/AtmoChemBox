@@ -10,7 +10,7 @@ arrhenius-0 placeholder plus ``photolysis-index: N``, into a hosted
 ``wrf-photolysis`` row whose J the box driver draws from the TUV-x table
 column named by :data:`geoschem_tuvx_mapping.GC_TUVX_MAP`
 (channels = [{name: Pj_*, scale: <mapping scale>}], no cap) — exactly the
-hosting pattern of ``julia/mechanisms/mcm_isoprene_tuvx.yaml``, except the
+hosting pattern of ``mechanisms/mcm_isoprene_tuvx.yaml``, except the
 columns are the 168 Pj_* channels of the geoschem table.
 
 The rewrite operates on the writer's emitted YAML TEXT, not on a ruamel
@@ -30,7 +30,7 @@ three-body that the frozen file does not have).
 Outputs (byte-reproducible: no timestamps, fixed ordering, repr-precision
 floats; run twice and md5compare):
 
-  julia/mechanisms/geoschem_fullchem_tuvx.yaml     hosted mechanism (NEW file;
+  mechanisms/geoschem_fullchem_tuvx.yaml           hosted mechanism (NEW file;
                                                    provenance in the description)
   julia/photolysis_j_geoschem.csv                  frozen 1-row TUV-x table
                                                    (SZA 30 deg, ESD 1.014 AU,
@@ -67,8 +67,10 @@ sys.path.insert(0, HERE)      # tuv_photolysis, geoschem_tuvx_mapping
 import geoschem_tuvx_mapping as gmap          # noqa: E402
 import tuv_photolysis as tp                   # noqa: E402
 
-SOURCE_KPP = os.path.join(REPO, "examples", "geoschem_fullchem", "fullchem_gas.kpp")
-OUT_YAML = os.path.join(REPO, "julia", "mechanisms", "geoschem_fullchem_tuvx.yaml")
+SOURCE_KPP = os.path.join(
+    REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem_gas.kpp"
+)
+OUT_YAML = os.path.join(REPO, "mechanisms", "geoschem_fullchem_tuvx.yaml")
 J_FROZEN = os.path.join(REPO, "julia", "photolysis_j_geoschem.csv")
 SOLAR_FROZEN = os.path.join(REPO, "julia", "photolysis_solar_geoschem.csv")
 J_DIURNAL = os.path.join(REPO, "julia", "photolysis_j_diurnal_geoschem.csv")
@@ -130,7 +132,8 @@ DESC_ANCHOR = "  Photolysis rates should be adjusted in the simulation code.\n"
 PROVENANCE = (
     "  geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0\n"
     "  gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.\n"
-    "  Source KPP: examples/geoschem_fullchem/fullchem_gas.kpp (gas-only extract).\n"
+    "  Source KPP: origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp (gas-only\n"
+    "  extract).\n"
     "  Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;\n"
     "  j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are\n"
     "  wrf-photolysis rows drawing J from table columns Pj_* (scale x J, no cap):\n"

@@ -45,7 +45,7 @@ Byte-reproducible like the gas freeze (no timestamps, fixed ordering,
 repr-precision floats; run twice and md5).
 
 Outputs:
-  julia/mechanisms/geoschem_fullchem_het.yaml     hosted+filtered mechanism
+  mechanisms/geoschem_fullchem_het.yaml           hosted+filtered mechanism
 
 Never touches the gas-only freeze or the TUV-x tables.
 """
@@ -65,11 +65,13 @@ sys.path.insert(0, HERE)      # geoschem_tuvx_photolysis
 
 import geoschem_tuvx_photolysis as gtp          # noqa: E402
 
-SOURCE_EQN = os.path.join(REPO, "examples", "geoschem_fullchem", "fullchem.eqn")
-SOURCE_F90 = os.path.join(
-    REPO, "examples", "geoschem_fullchem", "fullchem_RateLawFuncs.F90"
+SOURCE_EQN = os.path.join(
+    REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem.eqn"
 )
-OUT_YAML = os.path.join(REPO, "julia", "mechanisms", "geoschem_fullchem_het.yaml")
+SOURCE_F90 = os.path.join(
+    REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem_RateLawFuncs.F90"
+)
+OUT_YAML = os.path.join(REPO, "mechanisms", "geoschem_fullchem_het.yaml")
 
 # Heterogeneous families WITHOUT a Julia runtime — dropped at freeze time.
 # (gc-het-sulfate-seasalt joined the kept set 2026-10-31: GeosKMT;
