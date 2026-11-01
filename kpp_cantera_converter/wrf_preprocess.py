@@ -794,3 +794,61 @@ def wrf_preprocess(text: str) -> str:
         text = text.replace(f"\x00WRF_INLINE_{i}\x00", block)
 
     return text
+
+
+# --- WRF post-passes (run by the transformer on the parsed mechanism) --------
+
+_WRF_TAG_LABEL = re.compile(r"^(\d{1,4})(?::(\w+))?$")
+
+
+def wrf_reaction_identity(label: str, has_source_label: bool,
+                          index: int) -> tuple[str, str | None]:
+    """Batch8 reaction-id policy: source tag -> ``R<NNN>`` id + ``{N:TAG}`` note.
+
+    Source-numbered tags (``{24:011}`` statements, rewritten to ``<24:011>``
+    labels by the preprocess) become id ``R024`` (3-digit zero pad) with the
+    normalized tag carried as a note; angle labels (``<R2>``, cb05) pass
+    through verbatim; untagged rows fall back to sequential 3-digit ids
+    (``index`` is 0-based).  Returns ``(rxn_id, tag_note)``.
+    """
+    m = _WRF_TAG_LABEL.match(label) if has_source_label else None
+    if m:
+        rxn_id = f"R{int(m.group(1)):03d}"
+        tag_note = "{" + str(int(m.group(1))) \
+            + (f":{m.group(2)}" if m.group(2) else "") + "}"
+        return rxn_id, tag_note
+    if has_source_label:
+        return label, None
+    return f"R{index + 1:03d}", None
+
+
+def promote_bath_m_rows(reactions_list: list, species_list: list) -> None:
+    """Promote remaining bath-M rows to native three-body (mutates in place).
+
+    Batch8 AIR dereference: the fixed-air species M collides with Cantera's
+    third-body token, so rows still carrying M as a mass-action reactant
+    (bath usage -- carrier rows were rewritten to real O2/N2 by
+    ``_deref_air``) are promoted to native three-body form: the M tokens
+    become third-body markers backed by the standard carrier set
+    ([M]_eff = [N2]+[O2]+[H2O], every other species 0), which reproduces the
+    WRF integrator's k*prod[M_tokens] exactly.  ``order`` already counts the
+    M reactant.  Three-body/falloff/custom rows are excluded by type: their
+    M tokens were added by the transformer above or never existed.
+
+    After this pass M is a pure third-body token, not a species: it is
+    removed from *species_list* in place.
+    """
+    for rxn in reactions_list:
+        rc = rxn.get('rate-constant') or {}
+        eq = rxn.get('equation') or ''
+        if rc.get('type', 'arrhenius') != 'arrhenius':
+            continue
+        if not re.search(r"\bM\b", eq):
+            continue
+        _head, _, _tail = eq.partition('=>')
+        if not re.search(r"\bM\b", _tail):
+            rxn['equation'] = eq + ' + M'
+        rc['type'] = 'three-body'
+        rc['efficiencies'] = {'N2': 1.0, 'O2': 1.0, 'H2O': 1.0}
+        rc['default-efficiency'] = 0.0
+    species_list[:] = [s for s in species_list if s['name'] != 'M']

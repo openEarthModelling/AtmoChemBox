@@ -204,8 +204,19 @@ def main():
         console.print(f"[green]✔[/green] Aggregated KPP files")
 
         # --- Step 1b: WRF-Chem dialect preprocessing (no-op for GEOS-Chem/MCM) ---
-        from kpp_cantera_converter.wrf_preprocess import wrf_preprocess
-        kpp_content = wrf_preprocess(kpp_content)
+        from kpp_cantera_converter import wrf_preprocess as wp
+        kpp_content = wp.wrf_preprocess(kpp_content)
+
+        # Dialect context: built once here, handed to the transformer and
+        # writer explicitly (no mid-pipeline global discovery). The flag must
+        # be read through the module AFTER the call — `from ... import
+        # _wrf_active` would bind the pre-call False (the preprocess pass is
+        # what sets it).
+        from kpp_cantera_converter.context import ConversionContext
+        context = ConversionContext(
+            engine=config.get('engine', 'cantera'),
+            wrf_input=wp._wrf_active,
+        )
 
         if config.get('save_agg'):
             agg_path = Path(output_path).with_suffix('.agg.kpp')
@@ -231,7 +242,8 @@ def main():
         console.print("[bold]Analyzing reactions...[/bold]")
         transformer = KPPtoCanteraDictTransformer(
             root_dir='.', fortran_path=fortran_path,
-            parse_compositions=config.get('parse_compositions', False)
+            parse_compositions=config.get('parse_compositions', False),
+            context=context,
         )
         
         # We need to hook into the transformer's process method
@@ -264,7 +276,7 @@ def main():
         with console.status("[bold green]Generating Cantera YAML...", spinner="dots"):
             yaml_writer = CanteraYamlWriter(
                 emit_species_thermo=config.get('emit_species_thermo', True),
-                convert_catalysts=config.get('engine', 'cantera') != 'chemmechsim'
+                convert_catalysts=context.convert_catalysts
             )
             units_config = {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
             yaml_string = yaml_writer.to_yaml(cantera_dict, units=units_config)

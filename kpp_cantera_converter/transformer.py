@@ -2,16 +2,17 @@
 Transforms a KPP parse tree directly into a Python dictionary.
 This version relies on modular parsers.
 """
-import sys
 from lark import Tree, Token
 import os
-import hashlib
 import re
 import logging
 
+from .context import ConversionContext
 from .parsers.fortran_reader import FortranReader
 from .parsers.kpp_extractor import KPPInlineExtractor
+from .parsers.mcm_ro2 import build_ro2_efficiencies, extract_ro2_species
 from .parsers.rate_solver import RateEquationSolver
+from .wrf_preprocess import promote_bath_m_rows, wrf_reaction_identity
 
 logger = logging.getLogger(__name__)
 
@@ -56,16 +57,227 @@ def _promote_numden_rate(rate_str: str, rate_configs: list) -> list:
     return rate_configs
 
 
+# ---------------------------------------------------------------------------
+# Rate-config builders: solver channel dicts -> writer-expected dicts.
+#
+# One builder per solver output type; RATE_CONFIG_BUILDERS dispatches.  A
+# new solver type registers here instead of growing an if/elif chain.
+# Every builder shares the signature (info, order) -> dict.
+# ---------------------------------------------------------------------------
+
+def _arrhenius_limits(low: dict, high: dict) -> tuple[dict, dict]:
+    """Falloff/simplified-troe low/high limbs with negative-A flags."""
+    def limb(p):
+        d = {'A': float(p['A']), 'b': float(p['b']), 'Ea': float(p['Ea_R'])}
+        if p['A'] < 0:
+            d['negative-A'] = True
+        return d
+    return limb(low), limb(high)
+
+
+def _attach(config: dict, info: dict, *keys: str) -> dict:
+    """Copy optional pass-through keys from a solver result, when present.
+
+    Each builder passes exactly the keys its original if/elif branch
+    copied -- widening the set here would resurrect silently-dropped
+    flags as emitted chemistry.
+    """
+    for k in keys:
+        if k in info:
+            config[k] = info[k]
+    return config
+
+
+def _build_arrhenius_config(info: dict, order) -> dict:
+    # Standard Arrhenius and simple Three-Body (flagged via is_three_body)
+    rxn_type = 'three-body' if info.get('params', {}).get('is_three_body') else 'arrhenius'
+    A_val = float(info['params']['A'])
+    if A_val != A_val:
+        # SymPy nan from zero-rate placeholder steps (e.g. saprc's zero-rate
+        # MOSAIC PCG/OH steps): the chemically correct value is A = 0.
+        A_val = 0.0
+    config = {
+        'type': rxn_type,
+        'A': A_val,
+        'b': float(info['params']['b']),
+        'Ea': float(info['params']['Ea_R']),
+        'order': order
+    }
+    if A_val < 0 or info.get('negative-A'):
+        config['negative-A'] = True
+    _attach(config, info, 'modifiers')
+    if 'is_ro2_reaction' in info:
+        config['is_ro2_reaction'] = True
+    return config
+
+
+def _build_falloff_config(info: dict, order) -> dict:
+    low, high = _arrhenius_limits(info['params']['low'], info['params']['high'])
+    config = {
+        'type': 'falloff',
+        'low-P-rate-constant': low,
+        'high-P-rate-constant': high,
+        'order': order
+    }
+    if info['params'].get('troe_params'):
+        # Ensure Troe params are floats
+        tp = [float(x) for x in info['params']['troe_params']]
+        config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
+    else:
+        config['subtype'] = 'Lindemann'
+    return _attach(config, info, 'modifiers')
+
+
+def _build_simplified_troe_config(info: dict, order) -> dict:
+    low, high = _arrhenius_limits(info['params']['low'], info['params']['high'])
+    config = {
+        'type': 'simplified-troe',
+        'low-P-rate-constant': low,
+        'high-P-rate-constant': high,
+        'order': order
+    }
+    if info['params'].get('troe_params'):
+        tp = [float(x) for x in info['params']['troe_params']]
+        config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
+    return _attach(config, info, 'modifiers')
+
+
+def _build_three_body_config(info: dict, order) -> dict:
+    # Explicit Three-Body with efficiencies
+    config = {
+        'type': 'three-body',
+        'A': float(info['params']['A']),
+        'b': float(info['params']['b']),
+        'Ea': float(info['params']['Ea_R']),
+        'order': order
+    }
+    if config['A'] < 0 or info.get('negative-A'):
+        config['negative-A'] = True
+    return _attach(config, info, 'efficiencies', 'modifiers')
+
+
+def _build_zenith_config(info: dict, order) -> dict:
+    return {
+        'type': 'zenith-angle-photolysis',
+        'l': float(info['params']['l']),
+        'm': float(info['params']['m']),
+        'n': float(info['params']['n']),
+        'order': order
+    }
+
+
+def _build_sun_power_config(info: dict, order) -> dict:
+    return {
+        'type': 'sun-power-photolysis',
+        'C': float(info['params']['C']),
+        'n': float(info['params']['n']),
+        'order': order
+    }
+
+
+def _build_sigmoid_config(info: dict, order) -> dict:
+    return {
+        'type': 'sigmoid-branching',
+        'A': float(info['params']['A']),
+        'B': float(info['params'].get('Ea_R', 0.0)) * -1.0,
+        'C': float(info['params']['C']),
+        'D': float(info['params']['D']),
+        'is_complement': info['params']['is_complement'],
+        'order': order
+    }
+
+
+def _build_tunneling_config(info: dict, order) -> dict:
+    return {
+        'type': 'tunneling-arrhenius',
+        'A': float(info['params']['A']),
+        'b': float(info['params']['b']),
+        'Ea': float(info['params']['Ea']),
+        'C': float(info['params']['C']),
+        'order': order
+    }
+
+
+def _build_photo_config(info: dict, order) -> dict:
+    # GEOS-Chem photolysis: PHOTOL(N) -> photo type with index
+    return {
+        'type': 'photo',
+        'photolysis-index': info.get('params', {}).get('photolysis-index'),
+        'order': order,
+    }
+
+
+def _build_custom_rate_config(info: dict, order) -> dict:
+    # Cantera extensible-rate: pass through class name + named params
+    config = {
+        'type': 'custom-rate',
+        'rate_class': info.get('params', {}).get('class', '?'),
+        'order': order,
+    }
+    # Pass all named params from registry (a0, c0, branch, etc.)
+    for k, v in info.get('params', {}).items():
+        if k in ('cantera_type', 'class'):
+            continue
+        config[k] = v
+    return config
+
+
+def _build_custom_geoschem_config(info: dict, order) -> dict:
+    config = {
+        'type': 'custom-geoschem',
+        'function_name': info.get('params', {}).get('function_name', '?'),
+        'function_args': [float(a) for a in info.get('params', {}).get('args', [])],
+        'order': order,
+    }
+    sympy_expr = info.get('params', {}).get('sympy_expr', '')
+    if sympy_expr:
+        config['sympy_expr'] = sympy_expr
+    return config
+
+
+def _build_unrecognized_config(info: dict, order) -> dict:
+    # mcm-calculated / custom / photolysis fallbacks: emit as unrecognized
+    return {
+        'is_unrecognized': True,
+        'type': 'arrhenius',  # Fallback
+        'order': order
+    }
+
+
+RATE_CONFIG_BUILDERS = {
+    'arrhenius': _build_arrhenius_config,
+    'falloff': _build_falloff_config,
+    'simplified-troe': _build_simplified_troe_config,
+    'three-body': _build_three_body_config,
+    'zenith-angle-photolysis': _build_zenith_config,
+    'sun-power-photolysis': _build_sun_power_config,
+    'sigmoid-branching': _build_sigmoid_config,
+    'tunneling-arrhenius': _build_tunneling_config,
+    'photo': _build_photo_config,
+    'custom-rate': _build_custom_rate_config,
+    'custom-geoschem': _build_custom_geoschem_config,
+    'mcm-calculated': _build_unrecognized_config,
+    'custom': _build_unrecognized_config,
+    'photolysis': _build_unrecognized_config,
+}
+
+
 class KPPtoCanteraDictTransformer:
     """
     Parses a Lark Tree and generates a Python dictionary for YAML output.
     Uses dedicated Reader, Extractor and Solver components.
     """
 
-    def __init__(self, root_dir='.', fortran_path=None, parse_compositions=False):
+    def __init__(self, root_dir='.', fortran_path=None, parse_compositions=False,
+                 context: ConversionContext | None = None):
         self.root_dir = root_dir
         self.fortran_path = fortran_path
         self.parse_compositions = parse_compositions
+        # Dialect flags (engine / WRF input) travel explicitly when given;
+        # without a context the legacy wrf_preprocess global is consulted
+        # (see _is_wrf) so tests and embedders that drive the preprocess
+        # directly keep working.
+        self.context = context
 
         # Instantiate Components
         self.solver = RateEquationSolver()
@@ -76,6 +288,16 @@ class KPPtoCanteraDictTransformer:
         self.non_ro2_efficiencies = {}
         self.synthetic_rates_map = {} # Maps original rate strings to synthetic variable names
         self.unrecognized_reactions = []
+
+    def _is_wrf(self) -> bool:
+        """Whether this run's input was gated as WRF dialect."""
+        if self.context is not None:
+            return self.context.wrf_input
+        try:
+            from .wrf_preprocess import _wrf_active
+        except ImportError:
+            return False
+        return _wrf_active
 
     def process(self, tree: Tree, progress_callback=None, species_comments=None, reaction_comments=None) -> dict:
         """
@@ -142,37 +364,11 @@ class KPPtoCanteraDictTransformer:
         self._ensure_m_species(species_list) # Ensure third-body 'M' is defined
         species_list = sorted(species_list, key=lambda x: x['name'])
 
-        # Batch8 AIR dereference: the fixed-air species M collides with
-        # Cantera's third-body token, so rows still carrying M as a mass-action
-        # reactant (bath usage — carrier rows were rewritten to real O2/N2 by
-        # wrf_preprocess._deref_air) are promoted to native three-body form:
-        # the M tokens become third-body markers backed by the standard carrier
-        # set ([M]_eff = [N2]+[O2]+[H2O], every other species 0), which
-        # reproduces the WRF integrator's k*prod[M_tokens] exactly. `order`
-        # already counts the M reactant. Three-body/falloff/custom rows are
-        # excluded by type: their M tokens were added by the transformer above
-        # or never existed.
-        import re as _re
-        try:
-            from .wrf_preprocess import _wrf_active
-        except ImportError:
-            _wrf_active = False
-        if _wrf_active:
-            for rxn in reactions_list:
-                rc = rxn.get('rate-constant') or {}
-                eq = rxn.get('equation') or ''
-                if rc.get('type', 'arrhenius') != 'arrhenius':
-                    continue
-                if not _re.search(r"\bM\b", eq):
-                    continue
-                _head, _, _tail = eq.partition('=>')
-                if not _re.search(r"\bM\b", _tail):
-                    rxn['equation'] = eq + ' + M'
-                rc['type'] = 'three-body'
-                rc['efficiencies'] = {'N2': 1.0, 'O2': 1.0, 'H2O': 1.0}
-                rc['default-efficiency'] = 0.0
-            # M is now a pure third-body token, not a species
-            species_list[:] = [s for s in species_list if s['name'] != 'M']
+        # Batch8 AIR dereference post-pass (WRF dialect only): remaining
+        # bath-M rows become native three-body with the standard carrier
+        # set; M leaves the species list. See wrf_preprocess.promote_bath_m_rows.
+        if self._is_wrf():
+            promote_bath_m_rows(reactions_list, species_list)
 
         return {
             'species': species_list,
@@ -184,51 +380,7 @@ class KPPtoCanteraDictTransformer:
         Extracts RO2 species from #INLINE F90_RCONST blocks in the parse tree.
         In MCM, 'RO2' represents a sum of peroxy radicals, used in specific reaction rates.
         """
-        found_in_tree = False
-        for inline_node in tree.find_data('inline_code'):
-            name = ""
-            content = ""
-            for child in inline_node.children:
-                if hasattr(child, 'type') and child.type == 'CNAME':
-                    name = child.value
-                elif isinstance(child, Tree) and child.data == 'code_content':
-                    if child.children:
-                        content = child.children[0].value
-            
-            if name == 'F90_RCONST' and content:
-                # logger.debug("Found F90_RCONST block in parse tree. Extracting RO2...")
-                self._extract_ro2_from_string(content)
-                found_in_tree = True
-                break
-        
-        if not found_in_tree:
-            logger.info("RO2 definition not found in parse tree #INLINE blocks.")
-
-    def _extract_ro2_from_string(self, content):
-        """
-        Parses the Fortran code block to find the 'RO2 = ...' summation definition.
-        """
-        try:
-            match = re.search(r'RO2\s*=\s*(.+)', content, re.IGNORECASE)
-            if match:
-                lines = content.split('\n')
-                definition_str = ""
-                found = False
-                for line in lines:
-                    clean_line = line.split('!')[0].strip()
-                    if not clean_line: continue
-                    if not found:
-                        if re.match(r'^RO2\s*=', clean_line, re.IGNORECASE):
-                            found = True; definition_str += clean_line
-                    else:
-                        # Handle Fortran line continuation ('&')
-                        if definition_str.endswith('&'): definition_str = definition_str[:-1] + clean_line
-                        else: break
-                matches = re.findall(r'ind_([A-Z0-9_]+)', definition_str, re.IGNORECASE)
-                self.ro2_species = set(matches)
-                logger.debug(f"Found {len(self.ro2_species)} RO2 species.")
-        except Exception as e:
-            logger.warning(f"Failed to extract RO2: {e}")
+        self.ro2_species = extract_ro2_species(tree)
 
     def _build_ro2_map(self, species_list):
         """
@@ -236,16 +388,8 @@ class KPPtoCanteraDictTransformer:
         Species defined as RO2 get an efficiency of 1.0, others 0.0.
         This is used for reactions where the rate depends on the total RO2 concentration.
         """
-        if self.ro2_species:
-            all_species_names = {s['name'] for s in species_list}
-            ro2_interaction_map = {}
-            for name in all_species_names:
-                if name == 'M': continue
-                if name in self.ro2_species:
-                    ro2_interaction_map[name] = 1.0
-                else:
-                    ro2_interaction_map[name] = 0.0
-            self.non_ro2_efficiencies = ro2_interaction_map
+        self.non_ro2_efficiencies = build_ro2_efficiencies(
+            {s['name'] for s in species_list}, self.ro2_species)
 
     def _find_species(self, tree: Tree) -> list[dict]:
         """
@@ -342,20 +486,8 @@ class KPPtoCanteraDictTransformer:
             # verbatim; untagged WRF rows fall back to sequential ids.
             rxn_id = None
             tag_note = None
-            try:
-                from .wrf_preprocess import _wrf_active
-            except ImportError:
-                _wrf_active = False
-            if _wrf_active:
-                m = re.match(r'^(\d{1,4})(?::(\w+))?$', label if has_source_label else '')
-                if m:
-                    rxn_id = f"R{int(m.group(1)):03d}"
-                    tag_note = "{" + str(int(m.group(1))) \
-                        + (f":{m.group(2)}" if m.group(2) else "") + "}"
-                elif has_source_label:
-                    rxn_id = label
-                else:
-                    rxn_id = f"R{i+1:03d}"
+            if self._is_wrf():
+                rxn_id, tag_note = wrf_reaction_identity(label, has_source_label, i)
             
             if progress_callback:
                  progress_callback(i + 1, total_equations, f"Analyzing {label}")
@@ -578,193 +710,24 @@ class KPPtoCanteraDictTransformer:
         """
         Flattens and normalizes the rate configuration dictionaries from the solver
         into the structure expected by CanteraYamlWriter.
+
+        Dispatches through RATE_CONFIG_BUILDERS (one builder per solver
+        output type); pass-through keys the builders do not own (modifiers,
+        efficiencies, is_ro2_reaction) are attached here so every builder
+        stays focused on its own type's parameter shape.
         """
         if not info_list: return []
-        
+
         configs = []
         for info in info_list:
-            if info['type'] == 'arrhenius':
-                # Handle standard Arrhenius and simple Three-Body (flagged)
-                rxn_type = 'three-body' if info.get('params', {}).get('is_three_body') else 'arrhenius'
-                A_val = float(info['params']['A'])
-                if A_val != A_val:
-                    # SymPy nan from zero-rate placeholder steps (e.g. saprc's zero-rate
-                    # MOSAIC PCG/OH steps): the chemically correct value is A = 0.
-                    A_val = 0.0
-                config = {
-                    'type': rxn_type,
-                    'A': A_val,
-                    'b': float(info['params']['b']),
-                    'Ea': float(info['params']['Ea_R']),
-                    'order': order
-                }
-                if A_val < 0 or info.get('negative-A'):
-                    config['negative-A'] = True
-
-                if 'modifiers' in info: config['modifiers'] = info['modifiers']
-                if 'is_ro2_reaction' in info: config['is_ro2_reaction'] = True
-                configs.append(config)
-                
-            elif info['type'] == 'falloff':
-                low_A = float(info['params']['low']['A'])
-                high_A = float(info['params']['high']['A'])
-                
-                config = {
-                    'type': 'falloff',
-                    'low-P-rate-constant': {
-                        'A': low_A,
-                        'b': float(info['params']['low']['b']),
-                        'Ea': float(info['params']['low']['Ea_R'])
-                    },
-                    'high-P-rate-constant': {
-                        'A': high_A,
-                        'b': float(info['params']['high']['b']),
-                        'Ea': float(info['params']['high']['Ea_R'])
-                    },
-                    'order': order
-                }
-                if low_A < 0: config['low-P-rate-constant']['negative-A'] = True
-                if high_A < 0: config['high-P-rate-constant']['negative-A'] = True
-
-                if 'troe_params' in info['params'] and info['params']['troe_params']:
-                    # Ensure Troe params are floats
-                    tp = [float(x) for x in info['params']['troe_params']]
-                    config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
-                else:
-                    config['subtype'] = 'Lindemann'
-                    
-                if 'modifiers' in info: config['modifiers'] = info['modifiers']
-                configs.append(config)
-                
-            elif info['type'] == 'simplified-troe':
-                low_A = float(info['params']['low']['A'])
-                high_A = float(info['params']['high']['A'])
-                
-                config = {
-                    'type': 'simplified-troe',
-                    'low-P-rate-constant': {
-                        'A': low_A,
-                        'b': float(info['params']['low']['b']),
-                        'Ea': float(info['params']['low']['Ea_R'])
-                    },
-                    'high-P-rate-constant': {
-                        'A': high_A,
-                        'b': float(info['params']['high']['b']),
-                        'Ea': float(info['params']['high']['Ea_R'])
-                    },
-                    'order': order
-                }
-                if low_A < 0: config['low-P-rate-constant']['negative-A'] = True
-                if high_A < 0: config['high-P-rate-constant']['negative-A'] = True
-
-                if 'troe_params' in info['params']:
-                    tp = [float(x) for x in info['params']['troe_params']]
-                    config['Troe'] = {'A': tp[0], 'T3': tp[1], 'T1': tp[2], 'T2': tp[3]}
-                
-                if 'modifiers' in info: config['modifiers'] = info['modifiers']
-                configs.append(config)
-
-            elif info['type'] == 'three-body':
-                # Explicit Three-Body with efficiencies
-                A_val = float(info['params']['A'])
-                config = {
-                    'type': 'three-body',
-                    'A': A_val,
-                    'b': float(info['params']['b']),
-                    'Ea': float(info['params']['Ea_R']),
-                    'order': order
-                }
-                if A_val < 0 or info.get('negative-A'):
-                    config['negative-A'] = True
-
-                if 'efficiencies' in info: config['efficiencies'] = info['efficiencies']
-                if 'modifiers' in info: config['modifiers'] = info['modifiers']
-                configs.append(config)
-                
-            elif info['type'] == 'zenith-angle-photolysis':
-                configs.append({
-                    'type': 'zenith-angle-photolysis',
-                    'l': float(info['params']['l']),
-                    'm': float(info['params']['m']),
-                    'n': float(info['params']['n']),
-                    'order': order
-                })
-
-            elif info['type'] == 'sun-power-photolysis':
-                configs.append({
-                    'type': 'sun-power-photolysis',
-                    'C': float(info['params']['C']),
-                    'n': float(info['params']['n']),
-                    'order': order
-                })
-
-            elif info['type'] == 'sigmoid-branching':
-                configs.append({
-                    'type': 'sigmoid-branching',
-                    'A': float(info['params']['A']),
-                    'B': float(info['params'].get('Ea_R', 0.0)) * -1.0, 
-                    'C': float(info['params']['C']),
-                    'D': float(info['params']['D']),
-                    'is_complement': info['params']['is_complement'],
-                    'order': order
-                })
-                
-            elif info['type'] == 'tunneling-arrhenius':
-                configs.append({
-                    'type': 'tunneling-arrhenius',
-                    'A': float(info['params']['A']),
-                    'b': float(info['params']['b']),
-                    'Ea': float(info['params']['Ea']), 
-                    'C': float(info['params']['C']),
-                    'order': order
-                })
-                
-            elif info['type'] == 'photo':
-                # GEOS-Chem photolysis: PHOTOL(N) -> photo type with index
-                photo_index = info.get('params', {}).get('photolysis-index')
-                cfg = {
-                    'type': 'photo',
-                    'photolysis-index': photo_index,
-                    'order': order,
-                }
-                configs.append(cfg)
-
-            elif info['type'] == 'custom-rate':
-                # Cantera extensible-rate: pass through class name + named params
-                class_name = info.get('params', {}).get('class', '?')
-                config = {
-                    'type': 'custom-rate',
-                    'rate_class': class_name,
-                    'order': order,
-                }
-                # Pass all named params from registry (a0, c0, branch, etc.)
-                for k, v in info.get('params', {}).items():
-                    if k in ('cantera_type', 'class'):
-                        continue
-                    config[k] = v
-                configs.append(config)
-
-            elif info['type'] == 'custom-geoschem':
-                func_name = info.get('params', {}).get('function_name', '?')
-                func_args = info.get('params', {}).get('args', [])
-                sympy_expr = info.get('params', {}).get('sympy_expr', '')
-                config = {
-                    'type': 'custom-geoschem',
-                    'function_name': func_name,
-                    'function_args': [float(a) for a in func_args],
-                    'order': order,
-                }
-                if sympy_expr:
-                    config['sympy_expr'] = sympy_expr
-                configs.append(config)
-
-            elif info['type'] in ['mcm-calculated', 'custom', 'photolysis']:
-                 cfg = {
-                    'is_unrecognized': True,
-                    'type': 'arrhenius', # Fallback
-                    'order': order
-                 }
-                 configs.append(cfg)
+            builder = RATE_CONFIG_BUILDERS.get(info['type'])
+            if builder is None:
+                logger.warning(
+                    f"No rate-config builder for solver type {info['type']!r}; "
+                    f"emitting as unrecognized"
+                )
+                builder = _build_unrecognized_config
+            configs.append(builder(info, order))
 
         return configs
 

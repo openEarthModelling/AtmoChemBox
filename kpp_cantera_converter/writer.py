@@ -166,6 +166,95 @@ class CanteraYamlWriter:
             
         return yaml_str
 
+    def _convert_catalytic_row(self, r: dict) -> dict | None:
+        """Rewrite a true-catalyst row to a three-body row (cantera dialect).
+
+        Why this exists (cantera engine dialect only): species-on-both-sides
+        rows that are element-UNBALANCED (mozart_mosaic VBS SOA production
+        ``OH + TOLUENE => OH + TOLUENE + CVASOA4`` creates CVASOA4 ex nihilo)
+        fail Cantera's Reaction::checkBalance on load, and rows whose
+        ``orders`` name the both-sides species fail Reaction::validate.
+        Rewriting the catalyst to a three-body collider ``A + M => B + C + M``
+        with ``efficiencies {OH: 1.0}, default-efficiency: 0.0`` makes the row
+        loadable and keeps the rate's catalyst dependence. (Empirically
+        verified on cantera 3.2.0: for element-BALANCED rows the verbatim
+        form also loads and gives bit-identical rates — Cantera >= 3.0 does
+        NOT cancel both-sides species; they stay ordinary reactants.)
+        ChemMechSim never needs this (rate over reactant coefficients, ODE
+        via net products-minus-reactants), hence convert_catalysts=False.
+
+        Detection guards:
+        - A catalyst must appear with a POSITIVE coefficient on both sides.
+          KPP net-consumption rows put species on the product side with
+          negative coefficients (`A => B - 0.11 PAR`); those are net
+          consumption and must never trigger this conversion.
+        - It must appear with the SAME coefficient on both sides: the
+          conversion deletes the species wholesale, which preserves net
+          stoichiometry only for a true catalyst. Recycle rows
+          (`ICNOO + NO = 0.67 ICNOO + ... NO2 + ...`) regenerate the species
+          fractionally — deleting it would create/destroy atoms (0.33 N per
+          ICNOO event) and radical budget. Those keep the species on both
+          sides of the emitted equation, which both Cantera and ChemMechSim
+          parse natively.
+        - Two-catalyst VBS rows (mozart_mosaic `{S021} OH + TOLUENE = OH +
+          TOLUENE + CVASOA4`) reach here with both species valid: pick
+          deterministically — the first catalyst in the equation's own
+          reactant order. `common` is a set, so `list(common)[0]` was
+          hash-seed-random across processes and two runs of the same
+          mechanism emitted different YAML.
+
+        Returns a converted COPY of *r* (equation rewritten, type
+        three-body, efficiencies set, orders dropped, note appended), or
+        None when the row is not a convertible catalyst row.  The caller
+        only invokes this for plain-arrhenius rows under
+        ``self.convert_catalysts``.
+        """
+        lhs, rhs = r['equation'].split('=>')
+        reacs = parse_side(lhs)
+        prods = parse_side(rhs)
+        common = {nm for nm, c in reacs.items() if c > 0} & \
+                 {nm for nm, c in prods.items() if c > 0}
+        common = {nm for nm in common if abs(reacs[nm] - prods[nm]) < 1e-12}
+        if not common:
+            return None
+        catalyst = next((nm for nm in reacs if nm in common), None)
+        # Check if the catalyst is explicitly required in the rate order
+        if catalyst is None or 'orders' not in r or catalyst not in r['orders']:
+            return None
+
+        # Work on a copy (both levels): to_yaml may be called on the same
+        # cantera_dict twice (the --engine dialects invite it), and the
+        # mutations below must not leak back — a second,
+        # convert_catalysts=False pass would otherwise emit the verbatim
+        # equation still typed three-body with stale efficiencies. (The
+        # rate_const.pop('order') below is the same hazard.)
+        r = dict(r)
+        r['rate-constant'] = dict(r['rate-constant'])
+
+        def remove_species_from_side(side_str, sp):
+            p_dict = parse_side(side_str)
+            if sp in p_dict:
+                del p_dict[sp]
+            return format_side(p_dict)
+
+        new_lhs = remove_species_from_side(lhs, catalyst)
+        new_rhs = remove_species_from_side(rhs, catalyst)
+        new_lhs = new_lhs + " + M" if new_lhs else "M"
+        new_rhs = new_rhs + " + M" if new_rhs else "M"
+        r['equation'] = f"{new_lhs} => {new_rhs}"
+
+        # three-body type; catalyst=1.0, everything else 0.0; Cantera's
+        # third-body handling replaces the explicit order entry
+        r['rate-constant']['type'] = 'three-body'
+        r['rate-constant']['efficiencies'] = {catalyst: 1.0}
+        r['rate-constant']['default-efficiency'] = 0.0
+        if 'orders' in r:
+            del r['orders']
+
+        note = r.get('note', '')
+        r['note'] = note + f" [Converted to Three-Body to preserve catalyst {catalyst}]"
+        return r
+
     def _build_final_dict(self, cantera_dict: dict, units: dict = None) -> dict:
         """Assembles the final YAML structure, including headers, phase info, and reaction list."""
         
@@ -215,116 +304,21 @@ class CanteraYamlWriter:
                 }
 
         final_reactions = CommentedSeq()
-        
-        # --- Reaction Processing & Catalytic Fix ---
-        # Why this exists (cantera engine dialect only): species-on-both-sides
-        # rows that are element-UNBALANCED (mozart_mosaic VBS SOA production
-        # `OH + TOLUENE => OH + TOLUENE + CVASOA4` creates CVASOA4 ex nihilo)
-        # fail Cantera's Reaction::checkBalance on load, and rows whose
-        # `orders` name the both-sides species fail Reaction::validate.
-        # Rewriting the catalyst to a three-body collider `A + M => B + C + M`
-        # with `efficiencies {OH: 1.0}, default-efficiency: 0.0` makes the row
-        # loadable and keeps the rate's catalyst dependence. (Empirically
-        # verified on cantera 3.2.0: for element-BALANCED rows the verbatim
-        # form also loads and gives bit-identical rates — Cantera >= 3.0 does
-        # NOT cancel both-sides species; they stay ordinary reactants.)
-        # ChemMechSim never needs this (rate over reactant coefficients, ODE
-        # via net products-minus-reactants), hence convert_catalysts=False.
 
+        # --- Reaction Processing & Catalytic Fix ---
+        # True-catalyst rows are rewritten to three-body rows in the cantera
+        # engine dialect only; rationale and detection guards live in
+        # _convert_catalytic_row.
         for r in cantera_dict['reactions']:
             rxn = CommentedMap()
-            
-            is_catalytic_fix = False
-            catalyst_species = None
-            original_equation = r['equation']
-            rate_info = r['rate-constant']
-            r_type_check = rate_info.get('type', 'arrhenius')
-            
-            # Detect catalytic pattern only for simple Arrhenius reactions,
-            # and only in the cantera engine dialect
-            if self.convert_catalysts and r_type_check == 'arrhenius':
-                lhs, rhs = original_equation.split('=>')
 
-                reacs = parse_side(lhs)
-                prods = parse_side(rhs)
+            rate_info = r.get('rate-constant') or {}
+            if self.convert_catalysts and rate_info.get('type', 'arrhenius') == 'arrhenius':
+                converted = self._convert_catalytic_row(r)
+                if converted is not None:
+                    r = converted
 
-                # A catalyst must appear with a POSITIVE coefficient on both
-                # sides. KPP net-consumption rows put species on the product
-                # side with negative coefficients (`A => B - 0.11 PAR`); those
-                # are net consumption and must never trigger this conversion.
-                # It must also appear with the SAME coefficient on both sides:
-                # the conversion below deletes the species wholesale, which
-                # preserves net stoichiometry only for a true catalyst.
-                # Recycle rows (`ICNOO + NO = 0.67 ICNOO + ... NO2 + ...`,
-                # `MP + OH = 0.3 OH + 0.7 MO2 + ...`) regenerate the species
-                # fractionally — deleting it would create/destroy atoms
-                # (0.33 N per ICNOO event) and radical budget. Those keep the
-                # species on both sides of the emitted equation, which both
-                # Cantera and ChemMechSim parse natively.
-                common = {nm for nm, c in reacs.items() if c > 0} & \
-                    {nm for nm, c in prods.items() if c > 0}
-                common = {nm for nm in common
-                          if abs(reacs[nm] - prods[nm]) < 1e-12}
-                
-                if common:
-                    # Two-catalyst VBS rows (mozart_mosaic `{S021} OH + TOLUENE
-                    # = OH + TOLUENE + CVASOA4`) reach here with both species
-                    # valid: pick deterministically — the first catalyst in the
-                    # equation's own reactant order. `common` is a set, so
-                    # `list(common)[0]` was hash-seed-random across processes
-                    # and two runs of the same mechanism emitted different YAML.
-                    cand = next((nm for nm in reacs if nm in common), None)
-                    # Check if the catalyst is explicitly required in the rate order
-                    if cand is not None and 'orders' in r and cand in r['orders']:
-                        catalyst_species = cand
-                        is_catalytic_fix = True
-
-            if is_catalytic_fix and catalyst_species:
-                # Work on a copy (both levels): to_yaml may be called on the
-                # same cantera_dict twice (the --engine dialects invite it),
-                # and the mutations below must not leak back — a second,
-                # convert_catalysts=False pass would otherwise emit the
-                # verbatim equation still typed three-body with stale
-                # efficiencies. (The rate_const.pop('order') below is the
-                # same hazard.)
-                r = dict(r)
-                r['rate-constant'] = dict(r['rate-constant'])
-
-                # 1. Rewrite Equation: Remove catalyst, add M
-                def remove_species_from_side(side_str, sp):
-                    p_dict = parse_side(side_str)
-                    if sp in p_dict:
-                        del p_dict[sp]
-                    return format_side(p_dict)
-
-                new_lhs = remove_species_from_side(lhs, catalyst_species)
-                new_rhs = remove_species_from_side(rhs, catalyst_species)
-
-                if new_lhs: new_lhs += " + M"
-                else: new_lhs = "M"
-
-                if new_rhs: new_rhs += " + M"
-                else: new_rhs = "M"
-
-                rxn['equation'] = f"{new_lhs} => {new_rhs}"
-
-                # 2. Change Type to Three-Body
-                r['rate-constant']['type'] = 'three-body'
-
-                # 3. Set Efficiencies: Catalyst=1.0, Others=0.0
-                effs = {catalyst_species: 1.0}
-                r['rate-constant']['efficiencies'] = effs
-                r['rate-constant']['default-efficiency'] = 0.0
-                
-                # 4. Remove 'orders' since Three-Body handles M automatically
-                if 'orders' in r:
-                    del r['orders']
-                
-                note = r.get('note', '')
-                r['note'] = note + f" [Converted to Three-Body to preserve catalyst {catalyst_species}]"
-
-            else:
-                rxn['equation'] = r['equation']
+            rxn['equation'] = r['equation']
             
             # --- Copy Properties ---
             if r.get('id'): rxn['id'] = r['id']
