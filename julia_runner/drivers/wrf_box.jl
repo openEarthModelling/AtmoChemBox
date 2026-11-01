@@ -297,16 +297,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
     const MODE = length(ARGS) >= 4 ? ARGS[4] : "frozen"
     MODE in ("frozen", "diurnal") || error("wrf_box: mode must be frozen|diurnal, got '$MODE'")
-    # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
-    function mech_yaml(name::AbstractString)
-        base = joinpath(@__DIR__, "..", "..", "mechanisms")
-        for d in readdir(base)
-            p = joinpath(base, d, name * ".yaml")
-            isfile(p) && return p
-        end
-        error("wrf_box: no mechanism $name.yaml under any mechanisms/<family>/")
-    end
-    const SRC = mech_yaml(MECH_NAME)
+    # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
+    # scans the family dirs; stems unique repo-wide)
+    const SRC = find_mech_yaml(MECH_NAME)
     const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
@@ -393,19 +386,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # —— summary + export ————————————————————————————————————————————————
     # (from the BoxResult rows — same values the driver printed via sol
     # interpolation at those times: they are saved points of the solution)
-    sidx = Dict(name => i for (i, name) in enumerate(r.names))
-    conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
-    println("\n—— box summary (molec/cm³) ——")
-    watch = intersect(["O3", "NO", "NO2", "OH", "HO", "HO2", "ISOP", "HCHO", "H2O2", "PAN"],
-                      collect(keys(sidx)))
-    println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
-    t24 = min(86400.0, T_END)
-    for name in watch
-        v = [conc_to_molec(r.u[row, sidx[name]])
-             for row in (1, something(findfirst(>=(t24), r.t), lastindex(r.t)), lastindex(r.t))]
-        println(rpad(name, 10), rpad(@sprintf("%.3e", v[1]), 12),
-                rpad(@sprintf("%.3e", v[2]), 12), rpad(@sprintf("%.3e", v[3]), 12))
-    end
+    print_summary(r; watch = ["O3", "NO", "NO2", "OH", "HO", "HO2", "ISOP",
+                              "HCHO", "H2O2", "PAN"], t_end = T_END)
 
     csv = joinpath(OUTDIR, MODE == "diurnal" ? "box_states_diurnal.csv" : "box_states.csv")
     open(csv, "w") do io

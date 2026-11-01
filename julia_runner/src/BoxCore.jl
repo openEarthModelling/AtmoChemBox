@@ -7,13 +7,15 @@
 # the semantics here are exactly the driver's today; the driver keeps CLI
 # parsing, OUTDIR, the handler-module include choice (GeosRates for geoschem,
 # WrfRates otherwise), the crosswalk staleness check, prints, and X_INIT (with
-# the julia_runner/xinit_defaults.json override).  This module never prints (worker
-# context): diagnostics go to the caller; errors throw.
+# the julia_runner/xinit_defaults.json override).  This module never prints on
+# its own (worker context): diagnostics go to the caller; errors throw.  The
+# opt-in driver helpers (print_summary) and write_csv print only when called.
 #
 #     include("BoxCore.jl"); using .BoxCore
 #     lb  = load_and_lower(yaml; rate_handlers = geos_rate_handlers(),
 #                          photo_type = WrfPhotolysis)
-#     jt  = load_jtable(julia_dir, "diurnal", mech_name)
+#     yaml = find_mech_yaml(mech_name)                # mechanisms/<family>/<name>.yaml
+#     jt  = load_jtable(data_dir, "diurnal", mech_name)
 #     u0, dropped = build_u0(lb, xinit, c_air)         # xinit: mole fractions
 #     r   = solve_run(lb; u0 = u0, days = 2.0, temperature = 298.0,
 #                     solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
@@ -30,7 +32,23 @@ using SciMLBase
 using Printf
 
 export LoweredBox, BoxResult,
-       load_and_lower, build_u0, load_jtable, load_solar, solve_run, write_csv
+       load_and_lower, build_u0, load_jtable, load_solar, solve_run, write_csv,
+       find_mech_yaml, print_summary
+
+# —— mechanism resolution ————————————————————————————————————————————————————
+
+"""Resolve a bare mechanism name to `mechanisms/<family>/<name>.yaml` — the
+family dirs are scanned in readdir order (stems are unique repo-wide, pinned
+by tests/test_scenario.py's 34-YAML census).  The drivers' shared resolver
+(wrf_box.jl / het_box.jl each carried a copy of this loop until 2026-11-01)."""
+function find_mech_yaml(name::AbstractString;
+                        families_dir = joinpath(@__DIR__, "..", "..", "mechanisms"))
+    for d in readdir(families_dir)
+        p = joinpath(families_dir, d, name * ".yaml")
+        isfile(p) && return p
+    end
+    error("BoxCore: no mechanism $name.yaml under any mechanisms/<family>/")
+end
 
 # —— types ————————————————————————————————————————————————————————————————————
 
@@ -162,16 +180,17 @@ end
 # —— photolysis table ——————————————————————————————————————————————————————————
 
 """Load the TUV-x photolysis CSV for `mode` ("frozen" -> the single-row noon
-snapshot; "diurnal" -> the hourly multi-day table).  One CSV schema for both;
-mechanisms with their own TUV-x hosting (own channel universe) get a table
-suffix; every other mechanism shares the suite tables byte-identically."""
-function load_jtable(julia_dir, mode::String, mech_name::String)
+snapshot; "diurnal" -> the hourly multi-day table) from the runner's data dir
+(`julia_runner/data`).  One CSV schema for both; mechanisms with their own
+TUV-x hosting (own channel universe) get a table suffix; every other
+mechanism shares the suite tables byte-identically."""
+function load_jtable(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
                                    "geoschem_fullchem_het" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
-    pfile = joinpath(julia_dir,
+    pfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_j$(psuf).csv" :
                                         "photolysis_j_diurnal$(psuf).csv")
     isfile(pfile) ||
@@ -199,13 +218,13 @@ diurnal photolysis callback applies to J, so a scenario SUNCOS derived here
 shares the sun of the photolysis.  Single-node (frozen) tables give a
 constant.  `suncos = cos(apparent_zenith)` — night (zenith > 90°) is
 negative."""
-function load_solar(julia_dir, mode::String, mech_name::String)
+function load_solar(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
                                    "geoschem_fullchem_het" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
-    sfile = joinpath(julia_dir,
+    sfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_solar$(psuf).csv" :
                                         "photolysis_solar_diurnal$(psuf).csv")
     isfile(sfile) ||
@@ -388,6 +407,25 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
 end
 
 # —— export ————————————————————————————————————————————————————————————————————
+
+"""Print the driver summary table (molec/cm³ at t=0 / t=24h / t=end for the
+`watch` species present in `r.names`).  The exact block wrf_box.jl and
+het_box.jl each carried a copy of; stdout only — never called by the
+worker."""
+function print_summary(r::BoxResult; watch, t_end::Float64)
+    sidx = Dict(name => i for (i, name) in enumerate(r.names))
+    conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
+    println("\n—— box summary (molec/cm³) ——")
+    println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
+    for name in intersect(watch, collect(keys(sidx)))
+        v = [conc_to_molec(r.u[row, sidx[name]])
+             for row in (1, something(findfirst(>=(min(86400.0, t_end)), r.t),
+                                      lastindex(r.t)), lastindex(r.t))]
+        println(rpad(name, 10), rpad(@sprintf("%.3e", v[1]), 12),
+                rpad(@sprintf("%.3e", v[2]), 12), rpad(@sprintf("%.3e", v[3]), 12))
+    end
+    return nothing
+end
 
 """Write the state CSV in the wrf_box.jl format: header `t_s,<species...>` in
 `unknowns(sys)` order, then one row per saved time — `%.1f` seconds, `%.6e`

@@ -176,16 +176,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
-    # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
-    function mech_yaml(name::AbstractString)
-        base = joinpath(@__DIR__, "..", "..", "mechanisms")
-        for d in readdir(base)
-            p = joinpath(base, d, name * ".yaml")
-            isfile(p) && return p
-        end
-        error("het_box: no mechanism $name.yaml under any mechanisms/<family>/")
-    end
-    const SRC = mech_yaml(MECH_NAME)
+    # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
+    # scans the family dirs; stems unique repo-wide)
+    const SRC = find_mech_yaml(MECH_NAME)
     const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
@@ -274,20 +267,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                    het_layer = layer)
     @printf("  solved in %.1f s\n", t_sol)
 
-    sidx = Dict(name => i for (i, name) in enumerate(r.names))
-    conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
-    println("\n—— box summary (molec/cm³) ——")
-    watch = intersect(["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP", "CH2O",
-                       "H2O2", "HNO3", "N2O5", "SO2", "SO4", "HMS", "PSO4AQ"],
-                      collect(keys(sidx)))
-    println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
-    t24 = min(86400.0, T_END)
-    for name in watch
-        v = [conc_to_molec(r.u[row, sidx[name]])
-             for row in (1, something(findfirst(>=(t24), r.t), lastindex(r.t)), lastindex(r.t))]
-        println(rpad(name, 10), rpad(@sprintf("%.3e", v[1]), 12),
-                rpad(@sprintf("%.3e", v[2]), 12), rpad(@sprintf("%.3e", v[3]), 12))
-    end
+    print_summary(r; watch = ["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP",
+                              "CH2O", "H2O2", "HNO3", "N2O5", "SO2", "SO4",
+                              "HMS", "PSO4AQ"], t_end = T_END)
 
     suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
     csv = joinpath(OUTDIR, SCEN == "het" ? suffix * "_het.csv" : suffix * ".csv")
