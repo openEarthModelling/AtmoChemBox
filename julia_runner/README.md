@@ -10,6 +10,14 @@ three-body/falloff parsers with `default-efficiency` support, and a same-signatu
 replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
 `O1D_CB4`).
 
+Layout (2026-11-01 split): `src/` — the four modules (BoxCore.jl shared box core,
+GeosRates.jl superset host, GeosHetRates.jl het runtime, WrfRates.jl WRF extension);
+`drivers/` — wrf_box.jl / het_box.jl / flux_audit.jl; `test/` — the 5 golden suites
+(srun; see each file header); `fixtures/` — hand-authored het fixture YAMLs;
+`data/` — species_crosswalk.csv, xinit_defaults.json, photolysis tables;
+`output/` — run artifacts (data/ = box_states CSVs + logs, figs/ = figures + QA,
+both untracked).
+
 ## Pipeline
 
 ```
@@ -126,7 +134,7 @@ geometry as the thirty WRF runs.
 ```
 python scripts/geoschem_tuvx_photolysis.py     # byte-reproducible freeze
 srun -c 4 --mem=8G julia --project=<ChemMechSim> julia_runner/drivers/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
-python scripts/audit_geoschem_n_ledger.py      # nitrogen-conservation gate
+python tools/audit_geoschem_n_ledger.py      # nitrogen-conservation gate
 ```
 
 Measured: 4-day diurnal box 93.5 s. The N ledger gates the closed box at

@@ -8,7 +8,7 @@
 
 ## 1. 项目现状（一段话总结）
 
-三条机制线已冻结并产出论文资产：**GEOS-Chem fullchem v14.5.0**（965 反应 / 357 物种，第 32 个机制，含 TUV-x 光解映射与 N-ledger 审计）、**WRF-Chem 30 机制**（chemmechsim 方言，Batch8 重冻结，air 解引用到 N2/O2/H2O 载体集）、**MCM isoprene**（第 31 个）。气相速率按 **6 类 gc-\* 合并分类**（gc-troe-branch 95、gc-jpl 13、gc-rational-M 14、gc-arr-mobius 10、gc-ho2ho2 1、gc-tunneling-plus 2）仅由 **Julia（julia/GeosRates.jl → ChemMechSim.jl）** 实现并验证；异相 64 函数 / 6 个 gc-het-\* 家族的转换基础设施齐备。转换器本体 4 段管线（Aggregate → Parse → Transform → Write）+ 32 气相 / ~40 WRF / 64 异相注册表 + WRF 方言预处理层，测试 469 项全绿。
+三条机制线已冻结并产出论文资产：**GEOS-Chem fullchem v14.5.0**（965 反应 / 357 物种，第 32 个机制，含 TUV-x 光解映射与 N-ledger 审计）、**WRF-Chem 30 机制**（chemmechsim 方言，Batch8 重冻结，air 解引用到 N2/O2/H2O 载体集）、**MCM isoprene**（第 31 个）。气相速率按 **6 类 gc-\* 合并分类**（gc-troe-branch 95、gc-jpl 13、gc-rational-M 14、gc-arr-mobius 10、gc-ho2ho2 1、gc-tunneling-plus 2）仅由 **Julia（julia_runner/src/GeosRates.jl → ChemMechSim.jl）** 实现并验证；异相 64 函数 / 6 个 gc-het-\* 家族的转换基础设施齐备。转换器本体 4 段管线（Aggregate → Parse → Transform → Write）+ 32 气相 / ~40 WRF / 64 异相注册表 + WRF 方言预处理层，测试 469 项全绿。
 
 ## 2. 优雅的核心（先说好的）
 
@@ -29,7 +29,7 @@
 |---|---|---|
 | Python 旧 14 类 | `custom_rates/geoschem.py`（689 行） | 被 6 类合并分类取代，registry CLAUDE.md 自述 "frozen legacy, will not be updated" |
 | C++ 全套移植 | `cpp/custom_rates_cpp/`（35 文件）+ `cpp/cantera_sim_cpp/`（11 文件，完整 C++ 模拟器） | 2026-05 手写实验，**全库零引用**（无代码/测试/脚本/README/CLAUDE.md/CI 提及；设计文档只在被 gitignore 的 docs/superpowers/ 里） |
-| Julia | `julia/GeosRates.jl`（6 类合并分类） | **唯一验证过的运行时**（ChemMechSim.jl，论文盒子来源） |
+| Julia | `julia_runner/src/GeosRates.jl`（6 类合并分类） | **唯一验证过的运行时**（ChemMechSim.jl，论文盒子来源） |
 | Python 模拟器 | `cantera_sim/`（1407 行）+ 根 `cantera_sim.py`（CLI 壳） | 与伴生仓库 cantera-simulator 是**分叉**（5 模块中 3 个已漂移）；3 个测试 + fixcit/small_strato 管线仍在用 |
 
 **为什么是补丁**：graphify 的超边 "C++ sources built into the geoschem_rates static library" 直接暴露了三语言重复。速率物理的正确性以 Julia 为准，但 Python/C++ 副本仍在诱惑未来的维护者去"顺手修一下"——漂移不是风险，是既成事实（伴生仓库 custom_rates 已漂移）。
@@ -61,7 +61,7 @@
 
 ### 小项（顺手清单，不单列方案）
 
-`base.py:218-224` 不可达 fallback（所有注册项都有 extract_params）；`SunPowerPhotolysisDetector` 死分支（rate_detectors.py:220-223）；裸 `except:` ×≥4（rate_solver.py:555、writer.py:363、rate_detectors 多处）；`'PROD': 1.0` 与自动物种 `['O2','N2','H2O','M','PROD']` 隐式注入（transformer.py:293,376）；CLI `sys.path.append('.')`（:20）；`chamber_postprocess.py` 是 FIXCIT 专用工具却住在转换器包里（建议迁 examples/fixcit）；`examples/fixcit/src/reaction_flux_graph.py:271` 硬编码旧目录布局 `repos_dir/"cantera-simulator"`；`docs/superpowers/` 被 gitignore 却有 1 个文件被跟踪（不一致）。
+`base.py:218-224` 不可达 fallback（所有注册项都有 extract_params）；`SunPowerPhotolysisDetector` 死分支（rate_detectors.py:220-223）；裸 `except:` ×≥4（rate_solver.py:555、writer.py:363、rate_detectors 多处）；`'PROD': 1.0` 与自动物种 `['O2','N2','H2O','M','PROD']` 隐式注入（transformer.py:293,376）；CLI `sys.path.append('.')`（:20）；`chamber_postprocess.py` 是 FIXCIT 专用工具却住在转换器包里（建议迁 cantera_runner/examples/fixcit）；`cantera_runner/examples/fixcit/src/reaction_flux_graph.py:271` 硬编码旧目录布局 `repos_dir/"cantera-simulator"`；`docs/superpowers/` 被 gitignore 却有 1 个文件被跟踪（不一致）。
 
 ## 4. 删除清单（逐项附引用证据）
 
@@ -71,7 +71,7 @@
 
 **引用面 = 一行代码**。全库对 `custom_rates.geoschem` 的唯一 Python 入边是 `custom_rates/__init__.py:4` 的 `from .geoschem import *`（第 3 行 `from .generic import *` 保留）。零测试 import、零参数化引用（`tests/test_geoschem_rate_registry.py:17` 仅 docstring 提及"frozen legacy"，按 registry CLAUDE.md 设计上就不碰它们）。`cantera_sim/config.py:31` 的 `custom_rates_module='custom_rates'` 走包 `__init__` → 删掉那一行 import 后包仍可正常加载（generic + geoschem_heterogeneous 都在）。
 
-**发射面重叠仅 2 类，且 Julia 已实现**：现注册表发射的 6 类新分类中，`gc-ho2ho2`（1 行）与 `gc-tunneling-plus`（2 行）恰有同名 Python 类（schema 键一致），其余 4 类（gc-troe-branch 95 / gc-jpl 13 / gc-rational-M 14 / gc-arr-mobius 10）**从来只有 Julia 实现**（`julia/GeosRates.jl`，含 GcHo2ho2/GcTunnelingPlus 结构体与 YAML 加载分发，:690-696）。删除 Python 副本 = 语义完全不变（Julia 是唯一运行时）。14 类中另外 12 类的 type 字符串已无任何现行发射路径。
+**发射面重叠仅 2 类，且 Julia 已实现**：现注册表发射的 6 类新分类中，`gc-ho2ho2`（1 行）与 `gc-tunneling-plus`（2 行）恰有同名 Python 类（schema 键一致），其余 4 类（gc-troe-branch 95 / gc-jpl 13 / gc-rational-M 14 / gc-arr-mobius 10）**从来只有 Julia 实现**（`julia_runner/src/GeosRates.jl`，含 GcHo2ho2/GcTunnelingPlus 结构体与 YAML 加载分发，:690-696）。删除 Python 副本 = 语义完全不变（Julia 是唯一运行时）。14 类中另外 12 类的 type 字符串已无任何现行发射路径。
 
 **YAML 审计**：全库只有 3 个 YAML 含 `type: gc-`。`julia/mechanisms/geoschem_fullchem_tuvx.yaml`（现行，135 行全部为 6 类新分类，无旧类型串；2026-11-01 起该文件位于 `mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml`（同日再迁入家族子目录））；`examples/geoschem_fullchem/output/fullchem.yaml` + `fullchem_gas.yaml`（**过期重冻结前产物**，引用全部 12 个已退役类型串 + 旧 falloff 行，全库无任何东西加载它们——对账测试是在 tmp/ 里现转换的）。→ 这两个过期 YAML 列入 §4B 删除；顺带 `geoschem_sim.yaml`/`geoschem_sim_fixed.yaml` 指向不存在的路径（现在就是坏的）。
 
@@ -101,11 +101,11 @@
 | `summary.md`（603 行中文 WRF 台账） | 2 个文件引用它作为依据来源（scripts/census_negative_ea.py:4、tests/test_wrf_negative_ea_anchors.py:1"closes summary.md §7 flag ②"） | 工作台账；要么保留、要么迁 docs/ 并把两处引用改指新位置 |
 | `scripts/audit_batch8_shift.py` | 仅 summary.md 引用；一次性审计（89 处偏移已全部归因关闭） | 已完成任务，可删 |
 | `scripts/census_negative_ea.py` | 仅 summary.md 引用（§7 flag ② 的配套） | 台账配套工具，随 summary.md 一起裁决 |
-| `scripts/figure_qa/audit_figure_collisions.py`、`audit_pdf_text.py` | 仅 figure_qa/README.md 引用 | 图件 QA 工具，论文期建议保留 |
-| `examples/mcm/` 生成的 `*_converted*` / `*chamber*` YAML 变体 | 可再生转换产物混在输入目录 | 数据快照，建议随 §5 重冻结策略统一处理 |
+| `tools/figure_qa/audit_figure_collisions.py`、`audit_pdf_text.py` | 仅 figure_qa/README.md 引用 | 图件 QA 工具，论文期建议保留 |
+| `cantera_runner/examples/mcm/` 生成的 `*_converted*` / `*chamber*` YAML 变体 | 可再生转换产物混在输入目录 | 数据快照，建议随 §5 重冻结策略统一处理 |
 | `docs/superpowers/specs/2026-04-23-heterogeneous-conversion-design.md` | gitignore 与跟踪状态不一致（目录被忽略、此文件被跟踪）；内容与现行实现一致 | 保留（异相设计唯一在库文档）或修正 .gitignore 策略 |
 
-**明确保留**（引用清点证实载重）：`scripts/tuv_photolysis.py`（4 脚本 + 2 测试 + Julia 引用）、`figure_qa/audit_panel_alignment.py`（7 个绘图脚本 import）、全部绘图脚本（活跃论文图）、`examples/geoschem_fullchem/`（8 个测试文件的规范输入）、`examples/fixcit/`（4 测试覆盖）、`julia/`、`plot_wrf_box_all.py`（看似孤儿但与 HEAD 同日提交，是活跃论文图驱动）。
+**明确保留**（引用清点证实载重）：`scripts/tuv_photolysis.py`（4 脚本 + 2 测试 + Julia 引用）、`figure_qa/audit_panel_alignment.py`（7 个绘图脚本 import）、全部绘图脚本（活跃论文图）、`examples/geoschem_fullchem/`（8 个测试文件的规范输入）、`cantera_runner/examples/fixcit/`（4 测试覆盖）、`julia_runner/`、`plot_wrf_box_all.py`（看似孤儿但与 HEAD 同日提交，是活跃论文图驱动）。
 
 ## 5. 冻结债登记（"与时俱进"路线下，何时需要重冻结）
 
@@ -139,4 +139,4 @@
 
 P2–P5 重构（FalloffDetector 哨兵回退、Equation 数据类、dialect 显式传参、入口统一/空气常数/精度默认）**未执行**——按共识仅列方案，留待后续单独立项。
 
-> **2026-11-01 结构重组追记**：本报告为 2026-10-29 时点记录。§4B/§4C 及正文出现的 `examples/geoschem_fullchem/` 路径当日已随上游源整体迁移——12 份源文件现馆藏在 `origin_mechanisms/geoschem_14.5.0/`（逐文件 md5 溯源见该目录 NOTES.md），`examples/geoschem_fullchem/` 目录已不存在；`julia/mechanisms/` 同日整体迁至顶层 `mechanisms/`（字节不变）。
+> **2026-11-01 结构重组追记**：本报告为 2026-10-29 时点记录。§4B/§4C 及正文出现的 `examples/geoschem_fullchem/` 路径当日已随上游源整体迁移——12 份源文件现馆藏在 `origin_mechanisms/geoschem_14.5.0/`（逐文件 md5 溯源见该目录 NOTES.md），`examples/geoschem_fullchem/` 目录已不存在；`julia/mechanisms/` 同日整体迁至顶层 `mechanisms/`（字节不变）。同日晚间双运行器重组：`julia/` → `julia_runner/`（内分 src/drivers/test/fixtures/data），正文提及的 `julia/xxx.jl` 按此对照；`custom_rates/geoschem.py`、`cantera_sim/`、根 `cantera_sim.py`、`examples/` 现均位于 `cantera_runner/` 下（`custom_rates/geoschem.py` 本身已按 §4A 删除）；`scripts/plot_*.py` 等运行器侧工具移入 `tools/`。

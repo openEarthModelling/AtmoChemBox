@@ -10,6 +10,12 @@
 > 镜像；加载方以按名扫描家族目录解析，如 webapp/worker/worker.jl 的 mech_yaml()）；
 > 文中 `julia/output/<mech>/…` 的盒式轨迹现位于 `julia/output/data/<mech>/…`，
 > `julia/output/figure_*` 图件现位于 `julia/output/figs/`（数据/图分目录，同日）；
+> **同日晚间双运行器重组**：`julia/` → `julia_runner/` 并内分六目录
+> （`{Geos*,WrfRates,BoxCore}.jl` → `src/`，`{wrf_box,het_box,flux_audit}.jl` →
+> `drivers/`，`test_*.jl` → `test/`，fixture YAML → `fixtures/`，交叉表/初值
+> JSON/光解 CSV → `data/`，output/ 原位），文中 `julia/xxx.jl` 按此对照；
+> `scripts/plot_*.py` → `tools/`，`examples/` → `cantera_runner/examples/`，
+> `cantera_sim/`、`custom_rates/`、根 `cantera_sim.py` → `cantera_runner/` 下；
 > WRF 机制源已从外部 `wrf-chem-kpp/` checkout 馆藏进仓库
 > `origin_mechanisms/wrf_chem_v4.8.0/<m>/`（与上游 WRF tag v4.8.0 逐字节一致，见该目录
 > NOTES.md）。逐机制转换索引（源 → 命令 → 输出）见 `origin_mechanisms/README.md`；

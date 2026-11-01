@@ -33,7 +33,7 @@ visualization card with `→ card`.
 
 Memory guidance: each lowered mechanism costs ~1.4 GiB peak RSS, so pool x LRU
 roughly bounds worker memory; the measurement gate (Task 9) calibrates both —
-see `scripts/measure_lowering.py` and the runbook below. Env vars beat the
+see `tools/measure_lowering.py` and the runbook below. Env vars beat the
 `sizing.json` suggestion; the literals `{2, 8}` apply only when that file is
 absent or unparseable.
 
@@ -78,7 +78,7 @@ Pool/LRU defaults are set by the measurement gate, not by hand. Run the full
 32-mechanism lowering sweep and regenerate `webapp/defaults/sizing.json`:
 
 ```bash
-srun -c 2 --mem=8G python scripts/measure_lowering.py   # full sweep; see its --mechs flag for subsets
+srun -c 2 --mem=8G python tools/measure_lowering.py   # full sweep; see its --mechs flag for subsets
 ```
 
 Details: Task 9 in `docs/superpowers/plans/2026-10-29-mechbox-explorer.md`
