@@ -3,10 +3,12 @@ import sympy
 from sympy import symbols, exp, log, sqrt, cos, sin
 import logging
 from ..rate_detectors import (
-    ArrheniusDetector, ThreeBodyDetector, FalloffDetector, ExplicitThirdBodyDetector,
-    ZenithAnglePhotolysisDetector, TunnelingArrheniusDetector, MCMCalculatedDetector, SunPowerPhotolysisDetector,
-    SigmoidBranchingDetector
+    EXPRESSION_PREPASS_DETECTORS,
+    TERM_DETECTORS,
 )
+from .function_call_parser import FunctionCall, parse_rate_expression
+from .rate_registry import lookup_function
+from .rate_registry.heterogeneous import ALL_HET_FUNCTION_NAMES
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +33,6 @@ def _is_heterogeneous(rate_str: str) -> bool:
         return True
     if _RE_K_CLD.search(rate_str):
         return True
-    from .rate_registry.heterogeneous import ALL_HET_FUNCTION_NAMES
     for func_name in _RE_FUNC_NAME.findall(rate_str):
         if func_name in ALL_HET_FUNCTION_NAMES:
             return True
@@ -66,7 +67,15 @@ class RateEquationSolver:
         self.H2O = symbols('H2O', real=True, positive=True) # Water Vapor
         self.RO2 = symbols('RO2', real=True, positive=True) # Peroxy Radicals Sum
         self.SUN = symbols('SUN', real=True, positive=True) # Sunlight Intensity
-        
+
+        # Detector chains bound once to this solver's symbol environment.
+        # Dispatch order is the explicit contract from rate_detectors
+        # (TERM_DETECTORS / EXPRESSION_PREPASS_DETECTORS; see
+        # tests/test_detector_chain_order.py).
+        env = {'M': self.M, 'T': self.T, 'SUN': self.SUN}
+        self._prepass_detectors = [cls(env) for cls in EXPRESSION_PREPASS_DETECTORS]
+        self._term_detectors = [cls(env) for cls in TERM_DETECTORS]
+
         self._init_standard_env()
 
     def _init_standard_env(self):
@@ -174,7 +183,7 @@ class RateEquationSolver:
         var_name = var_name.upper()
         if var_name not in self.definitions:
             try: return sympy.sympify(var_name)
-            except: return symbols(var_name)
+            except Exception: return symbols(var_name)
         
         expr = self.definitions[var_name]
         
@@ -223,9 +232,6 @@ class RateEquationSolver:
             A list of channel dicts when resolved, ``None`` otherwise.
         """
         if _is_heterogeneous(rate_str):
-            from .function_call_parser import parse_rate_expression
-            from .rate_registry import lookup_function
-
             try:
                 parsed = parse_rate_expression(rate_str)
             except (ValueError, IndexError):
@@ -235,40 +241,14 @@ class RateEquationSolver:
 
             channels: list[dict] = []
             for call in parsed["calls"]:
-                numeric_args = [a for a in call.args if a is not None]
-                try:
-                    # raw_args carries SR_MW(ind_X) species names and
-                    # .TRUE./.FALSE. flags the uptake extractors merge
-                    result = lookup_function(
-                        call.name, numeric_args,
-                        raw_args=getattr(call, "raw_args", None))
-                except ValueError:
-                    logger.warning("Unknown heterogeneous rate function: %s", call.name)
+                resolved = self._resolve_call(call, heterogeneous=True)
+                if resolved is None:
                     return None
-
-                # Handle multi-channel (list return)
-                if isinstance(result, list):
-                    for ch in result:
-                        channels.append(self._normalize_geoschem_result(ch))
-                    continue
-
-                ct = result.get("cantera_type", "custom")
-                if ct == "custom-rate":
-                    params = {"class": result.get("class", call.name)}
-                    for k, v in result.items():
-                        if k in ("cantera_type", "class"):
-                            continue
-                        params[k] = v
-                    channels.append({"type": "custom-rate", "params": params})
-                else:
-                    channels.append(self._normalize_geoschem_result(result))
+                channels.extend(resolved)
 
             return channels if channels else None
 
         # --- Gas-phase path (existing logic) ---
-        from .function_call_parser import FunctionCall, parse_rate_expression
-        from .rate_registry import lookup_function
-
         try:
             parsed = parse_rate_expression(rate_str)
         except (ValueError, IndexError):
@@ -316,58 +296,81 @@ class RateEquationSolver:
         if parsed["type"] == "function_calls":
             channels: list[dict] = []
             for call in parsed["calls"]:
-                try:
-                    result = lookup_function(call.name, call.args,
-                                             raw_args=getattr(call, "raw_args", None),
-                                             coef=getattr(call, "coef", 1.0))
-                except ValueError:
-                    logger.warning(
-                        "Unknown GEOS-Chem rate function: %s — "
-                        "falling through to SymPy analysis",
-                        call.name,
-                    )
+                resolved = self._resolve_call(call)
+                if resolved is None:
                     return None
-
-                # Handle multi-channel (list return from extract_params)
-                if isinstance(result, list):
-                    for channel in result:
-                        channels.append(self._normalize_geoschem_result(channel))
-                    continue
-
-                ct = result.get("cantera_type", "custom")
-
-                if ct in ("arrhenius", "falloff", "three-body"):
-                    channels.append(self._normalize_geoschem_result(result))
-
-                elif ct == "custom-rate":
-                    # Extensible-rate class with named params for the writer
-                    params = {"class": result.get("class", call.name)}
-                    for k, v in result.items():
-                        if k in ("cantera_type", "class"):
-                            continue
-                        params[k] = v
-                    channels.append({"type": "custom-rate", "params": params})
-
-                elif ct == "custom" and "sympy_expr" in result:
-                    # Expand into SymPy and analyze with existing detectors
-                    channels.append(
-                        self._analyze_geoschem_custom(result)
-                    )
-
-                else:
-                    # Fallback for custom functions
-                    channels.append({
-                        "type": "custom-geoschem",
-                        "params": {
-                            "function_name": result.get("function_name", call.name),
-                            "args": result.get("args", []),
-                            "sympy_expr": "",
-                        },
-                    })
+                channels.extend(resolved)
 
             return channels if channels else None
 
         return None  # Unknown parse type
+
+    def _resolve_call(self, call, *, heterogeneous: bool = False) -> list[dict] | None:
+        """Resolve one parsed function call through the rate registry.
+
+        Shared by the heterogeneous and gas-phase paths of
+        resolve_geoschem_rate.  Returns the call's channel dicts (always at
+        least one), or ``None`` when the function is unknown so the caller
+        falls through to SymPy analysis.
+        """
+        if heterogeneous:
+            # raw_args carries SR_MW(ind_X) species names and .TRUE./.FALSE.
+            # flags the uptake extractors merge; non-numeric args are dropped
+            numeric_args = [a for a in call.args if a is not None]
+            try:
+                result = lookup_function(
+                    call.name, numeric_args,
+                    raw_args=getattr(call, "raw_args", None))
+            except ValueError:
+                logger.warning("Unknown heterogeneous rate function: %s", call.name)
+                return None
+        else:
+            try:
+                result = lookup_function(
+                    call.name, call.args,
+                    raw_args=getattr(call, "raw_args", None),
+                    coef=getattr(call, "coef", 1.0))
+            except ValueError:
+                logger.warning(
+                    "Unknown GEOS-Chem rate function: %s — "
+                    "falling through to SymPy analysis",
+                    call.name,
+                )
+                return None
+
+        # Multi-channel returns (list from extract_params, e.g. ARRPLUS_*):
+        # every channel goes through the normalizer verbatim -- the
+        # custom-rate/custom shaping below applies to single results only.
+        if isinstance(result, list):
+            return [self._normalize_geoschem_result(ch) for ch in result]
+
+        ct = result.get("cantera_type", "custom")
+
+        if ct == "custom-rate":
+            # Extensible-rate class with named params for the writer
+            params = {"class": result.get("class", call.name)}
+            for k, v in result.items():
+                if k in ("cantera_type", "class"):
+                    continue
+                params[k] = v
+            return [{"type": "custom-rate", "params": params}]
+
+        if heterogeneous or ct in ("arrhenius", "falloff", "three-body"):
+            return [self._normalize_geoschem_result(result)]
+
+        if ct == "custom" and "sympy_expr" in result:
+            # Expand into SymPy and analyze with existing detectors
+            return [self._analyze_geoschem_custom(result)]
+
+        # Fallback for custom functions
+        return [{
+            "type": "custom-geoschem",
+            "params": {
+                "function_name": result.get("function_name", call.name),
+                "args": result.get("args", []),
+                "sympy_expr": "",
+            },
+        }]
 
     # ------------------------------------------------------------------
     # Internal helpers for GEOS-Chem integration
@@ -516,12 +519,11 @@ class RateEquationSolver:
         Handles multi-term expressions (e.g., A + B) as separate reaction channels.
         """
         channels = []
-        env = {'M': self.M, 'T': self.T, 'SUN': self.SUN}
-        
+
         # 1. Complex Match (Explicit Third Body interactions)
         # Checks if the expression implies a specific collider interaction globally
-        if not expr.is_Mul: 
-            for detector in [ExplicitThirdBodyDetector(env)]:
+        if not expr.is_Mul:
+            for detector in self._prepass_detectors:
                 res = detector.detect(expr)
                 if res:
                     if 'implicit_reactants' in res:
@@ -556,22 +558,13 @@ class RateEquationSolver:
                             if is_ro2: modifiers['is_ro2_reaction'] = True
                             else: modifiers[str(sym)] = 1.0
                             cleaned_term = coeff
-                except: pass
+                except Exception: pass
             
-            # 3. Detect Rate Type for this term
-            detectors = [
-                ZenithAnglePhotolysisDetector(env),    # Photolysis (Zenith)
-                SunPowerPhotolysisDetector(env),       # Basic J-values
-                FalloffDetector(env),                  # Troe/Lindemann Falloff
-                ThreeBodyDetector(env),                # Standard Arrhenius + M
-                SigmoidBranchingDetector(env),         # Complex sigmoid branching
-                ArrheniusDetector(env),                # Standard Arrhenius
-                TunnelingArrheniusDetector(env),       # Cubic Arrhenius (Tunneling)
-                MCMCalculatedDetector(env)             # Catch-all for calculated values
-            ]
-            
+            # 3. Detect Rate Type for this term (chain order is the
+            # rate_detectors contract: photolysis -> M-dependent forms ->
+            # Arrhenius variants -> MCM catch-all)
             channel_result = None
-            for detector in detectors:
+            for detector in self._term_detectors:
                 res = detector.detect(cleaned_term)
                 if res:
                     channel_result = res

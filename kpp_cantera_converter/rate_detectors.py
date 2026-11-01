@@ -1,13 +1,28 @@
 import sympy
 from sympy import log, exp, simplify, limit, oo, symbols, Function, cos
+from typing import ClassVar
 
 class RateDetector:
-    """Base class for rate equation pattern detectors."""
+    """Base class for rate equation pattern detectors.
+
+    Dispatch-order contract: every detector in the per-term chain carries a
+    ``priority`` ClassVar; the chain runs first-match-wins in ascending
+    priority order (see ``TERM_DETECTORS`` at the bottom of this module).
+    The order is semantic, not stylistic -- ThreeBody/Falloff must see an
+    expression before ArrheniusDetector or M-dependent rates misclassify as
+    plain Arrhenius (converter CLAUDE.md Gotcha #1).  When adding a detector
+    to the chain, set its priority relative to its neighbours; the chain
+    test (tests/test_detector_chain_order.py) fails if the list order and
+    the priorities disagree.
+    """
+    #: lower = dispatched earlier; unset sorts after every explicit priority
+    priority: ClassVar[int] = 10**6
+
     def __init__(self, env):
         self.M = env.get('M')
         self.T = env.get('T')
         self.SUN = env.get('SUN')
-        
+
     def detect(self, expr):
         """
         Attempts to match the expression to a specific rate form.
@@ -16,6 +31,10 @@ class RateDetector:
         raise NotImplementedError
 
 class ArrheniusDetector(RateDetector):
+    # plain Arrhenius: must run AFTER the M-dependent forms (ThreeBody,
+    # Falloff) or they collapse to their M-less factor
+    priority: ClassVar[int] = 60
+
     """
     Detects standard Arrhenius form: k = A * T^b * exp(-Ea/RT)
     Steps:
@@ -75,6 +94,7 @@ class ArrheniusDetector(RateDetector):
             return None
 
 class ZenithAnglePhotolysisDetector(RateDetector):
+    priority: ClassVar[int] = 10
     """
     Detects Zenith Angle Photolysis form (originally MCM): J = l * (cos(zenith)**m) * exp(-n/cos(zenith))
     Uses mathematical analysis of log(J) similar to ArrheniusDetector.
@@ -124,6 +144,9 @@ class ZenithAnglePhotolysisDetector(RateDetector):
             return None
 
 class TunnelingArrheniusDetector(RateDetector):
+    # cubic Arrhenius with tunneling correction; after plain Arrhenius so
+    # the exact A*T^b*exp(-Ea/T) forms match their simpler class first
+    priority: ClassVar[int] = 70
     """
     Detects Cubic Arrhenius form (with Tunneling correction): k = A * exp(B/T) * exp(C/T^3)
     Corresponds to 'tunneling-arrhenius' type.
@@ -197,6 +220,7 @@ class TunnelingArrheniusDetector(RateDetector):
             return None
 
 class SunPowerPhotolysisDetector(RateDetector):
+    priority: ClassVar[int] = 20
     """
     Detects simple photolysis rates: k = C * SUN**n or k = C * SUN
     Maps to 'sun-power-photolysis' custom rate.
@@ -240,6 +264,9 @@ class SunPowerPhotolysisDetector(RateDetector):
             return None
 
 class MCMCalculatedDetector(RateDetector):
+    # catch-all: accepts anything, so it must be the LAST detector in the
+    # per-term chain -- everything after it would be dead code
+    priority: ClassVar[int] = 100
     """
     Fallback detector. Returns a 'calculated' type with the raw equation string.
     """
@@ -255,6 +282,7 @@ class MCMCalculatedDetector(RateDetector):
         }
 
 class SigmoidBranchingDetector(RateDetector):
+    priority: ClassVar[int] = 50
     """
     Detects Sigmoid Branching forms (Type 1 & 2) involving sigmoid-like temperature dependence.
     Type 1: k = k_arr * (1 / (1 + C * exp(D/T)))
@@ -341,6 +369,9 @@ class SigmoidBranchingDetector(RateDetector):
         return None
 
 class ThreeBodyDetector(RateDetector):
+    # plain Arrhenius * M; must run before ArrheniusDetector (which would
+    # match only the M-less factor) but after FalloffDetector
+    priority: ClassVar[int] = 40
     """
     Detects standard Three-Body reaction: k = [M] * k_arrhenius
     """
@@ -371,6 +402,9 @@ class ThreeBodyDetector(RateDetector):
         return None
 
 class FalloffDetector(RateDetector):
+    # M-limits (M->0, M->oo) classify Troe/Lindemann; must run before both
+    # ThreeBodyDetector and ArrheniusDetector see the expression
+    priority: ClassVar[int] = 30
     """
     Detects Falloff forms (Lindemann, Troe) by analyzing limits as M->0 and M->inf.
     """
@@ -570,10 +604,43 @@ class ExplicitThirdBodyDetector(RateDetector):
                 return None 
 
         implicit_reactant_names = [s.name for s in implicit_reactants]
-        
+
         return {
-            'type': 'three-body', 
+            'type': 'three-body',
             'params': ref_params['params'],
             'efficiencies': efficiencies,
             'implicit_reactants': implicit_reactant_names
         }
+
+
+# ---------------------------------------------------------------------------
+# Dispatch chains -- the explicit ordering contract
+# ---------------------------------------------------------------------------
+# RateEquationSolver binds these class tuples to its symbol environment and
+# walks them first-match-wins.  The list order below is authoritative AND
+# cross-checked against each class's ``priority`` (tests/
+# test_detector_chain_order.py fails if the two disagree), so inserting a
+# new detector forces a conscious ordering decision instead of relying on
+# list position alone.
+
+#: Run once on the WHOLE expression before term splitting: matches sums of
+#: per-collider terms (k*N2 + k*O2 + k*H2O) into one explicit third-body row.
+EXPRESSION_PREPASS_DETECTORS = (ExplicitThirdBodyDetector,)
+
+#: Run per additive term (reaction channel), ascending priority.  Photolysis
+#: forms first (SUN-dependent), then the M-dependent forms (Falloff before
+#: ThreeBody before Arrhenius -- the CLAUDE.md Gotcha #1 guard), closing
+#: with the MCMCalculated catch-all.
+TERM_DETECTORS = tuple(sorted(
+    (
+        ZenithAnglePhotolysisDetector,
+        SunPowerPhotolysisDetector,
+        FalloffDetector,
+        ThreeBodyDetector,
+        SigmoidBranchingDetector,
+        ArrheniusDetector,
+        TunnelingArrheniusDetector,
+        MCMCalculatedDetector,
+    ),
+    key=lambda cls: cls.priority,
+))
