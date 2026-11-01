@@ -13,12 +13,17 @@ pipeline can pass any arguments through without error.
 
 Families
 --------
-1. **gc-het-uptake** -- general heterogeneous uptake (27 functions)
+1. **gc-het-uptake** -- general heterogeneous uptake (27 + 5 functions;
+   the 5 ``SO2uptkby*`` additions are 14.8.0/Travis2025)
 2. **gc-het-halide-uptake** -- halide-specific heterogeneous uptake (33 functions)
 3. **gc-het-n2o5** -- N2O5 inorganic/organic aerosol uptake (1 function)
 4. **gc-het-iepox** -- IEPOX/glyoxal uptake on acidified aerosol (1 function)
 5. **gc-het-sulfate-seasalt** -- sulfate & sea-salt heterogeneous (K_MT, index param)
 6. **gc-het-aqueous** -- aqueous-phase cloud chemistry (K_CLD, index param)
+7. **gc-het-so2-mp** -- aerosol multiphase SO2/HMS, kparam passthrough
+   (14.8.0/Travis2025: HMSDecomp, HMSOxidation)
+8. **gc-het-cloud-mdl** -- cloud methanediol CH2O->MDL (14.8.0/Yang2025:
+   K_MDL, bare rate name, closed form in the Julia kernel)
 """
 
 from __future__ import annotations
@@ -61,6 +66,14 @@ _HET_UPTAKE_FUNCTIONS: frozenset[str] = frozenset({
     "MGLYuptk1stOrd",
     "IEPOXuptk1stOrd",
     "VOCuptk1stOrd",
+    # 14.8.0 (Travis2025): SO2 aerosol-multiphase uptake — the SUL+ORC
+    # resistor pair behind the rh>=50 gate; the 4 limited-educt variants
+    # carry state-second-order + kii-limiting in UPTAKE_TABLE
+    "SO2uptkbyTMIO2",
+    "SO2uptkbyH2O2",
+    "SO2uptkbyO3",
+    "SO2uptkbyNO2",
+    "SO2uptkbyCH2O",
 })
 
 _HET_HALIDE_FUNCTIONS: frozenset[str] = frozenset({
@@ -112,10 +125,26 @@ _HET_SINGLETON_FUNCTIONS: frozenset[str] = frozenset({
     "EpoxUptkGamma",
 })
 
+# 14.8.0 aerosol multiphase SO2/HMS chemistry (Travis2025) — pure
+# scenario-param passthrough (upstream computes KaqHMS/KaqHMS2 in SetStateHet
+# from pH/Fe/Mn/ionic-strength/T and hands them over as HetState fields).
+_SO2_MP_FUNCTIONS: frozenset[str] = frozenset({
+    "HMSDecomp",
+    "HMSOxidation",
+})
+
+# 14.8.0 cloud methanediol (Yang2025) — K_MDL is a BARE rate name in the
+# eqn (`CH2O = MDL : K_MDL;`, no call parens); its closed form lives in the
+# Julia kernel (Cloud_CH2O_MDL, fullchem_SulfurChemFuncs.F90:3793).
+_HET_CLOUD_MDL_FUNCTIONS: frozenset[str] = frozenset({
+    "K_MDL",
+})
+
 # Union of all heterogeneous function names — consumed by het_reaction_classifier
 # to avoid maintaining a duplicate list.
 ALL_HET_FUNCTION_NAMES: frozenset[str] = (
     _HET_UPTAKE_FUNCTIONS | _HET_HALIDE_FUNCTIONS | _HET_SINGLETON_FUNCTIONS
+    | _SO2_MP_FUNCTIONS | _HET_CLOUD_MDL_FUNCTIONS
 )
 
 
@@ -123,6 +152,32 @@ def _extract_k_cld(args: list[float]) -> dict:
     """K_CLD(index): aqueous-phase cloud chemistry rate."""
     index = args[0]
     return {"cantera_type": "custom-rate", "class": "gc-het-aqueous", "index": index}
+
+
+# Family 7 (14.8.0) lookup — function -> the HetState scenario field the row
+# constant passes through.  Order is NOT emitted (the transformer derives it
+# from the equation): HMSDecomp is order 1 (k = KaqHMS [1/s], no unit fold),
+# HMSOxidation order 3 (k = KaqHMS2 [cm6/molec2/s] — the runtime folds
+# ODE_X^(3-1) per the P3 unit-fold audit).
+_SO2_MP_TABLE: dict[str, str] = {
+    "HMSDecomp": "KaqHMS",
+    "HMSOxidation": "KaqHMS2",
+}
+
+
+def _extract_so2_mp(function_name: str) -> dict:
+    """HMS*(State_Het): kparam passthrough (flat schema, K_CLD precedent)."""
+    return {
+        "cantera_type": "custom-rate",
+        "class": "gc-het-so2-mp",
+        "function": function_name,
+        "kparam": _SO2_MP_TABLE[function_name],
+    }
+
+
+def _extract_k_mdl(args: list[float]) -> dict:
+    """K_MDL: cloud CH2O->MDL conversion (closed form in the Julia kernel)."""
+    return {"cantera_type": "custom-rate", "class": "gc-het-cloud-mdl"}
 
 
 def _make_vararg_extractor(class_name: str, function_name: str) -> GCRateFunction:
@@ -181,4 +236,24 @@ REGISTRY["K_CLD"] = GCRateFunction(
     arg_names=["index"],
     cantera_type="custom-rate",
     extract_params=_extract_k_cld,
+)
+
+# Family 7 (14.8.0): aerosol multiphase SO2/HMS -> gc-het-so2-mp.
+# FLAT schema (K_CLD precedent): function + kparam ride as top-level
+# reaction keys, no het-params block.
+for _name in _SO2_MP_FUNCTIONS:
+    REGISTRY[_name] = GCRateFunction(
+        name=_name,
+        arg_names=[],  # State_Het — physics is upstream's SetStateHet
+        cantera_type="custom-rate",
+        extract_params=lambda _args, _fn=_name: _extract_so2_mp(_fn),
+    )
+
+# Family 8 (14.8.0): cloud methanediol -> gc-het-cloud-mdl.
+# BARE-name rate (no call parens) — rate_solver synthesizes the call.
+REGISTRY["K_MDL"] = GCRateFunction(
+    name="K_MDL",
+    arg_names=[],
+    cantera_type="custom-rate",
+    extract_params=_extract_k_mdl,
 )

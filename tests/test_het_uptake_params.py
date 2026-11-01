@@ -108,6 +108,45 @@ def ref_ho2uptk(st):                                    # :1461
                for s in DUST + ["SUL", "BKC", "ORC", "SSA", "SSC"])
 
 
+def _so2_uptk(st, gamma_field):                          # 14.8.0 :1195-:1315
+    """The shared SO2uptkby* prologue: the SUL+ORC resistor pair behind the
+    rh>=50 gate (RH_50_PERCENT = 50), srMw = SR_MW(ind_SO2)."""
+    if st["RELHUM"] < 50.0:
+        return 0.0
+    sr = math.sqrt(MW["SO2"])
+    g = st[gamma_field]
+    return (ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], g, sr, st)
+            + ars_l1k_f(st["xArea"]["ORC"], st["xRadi"]["ORC"], g, sr, st))
+
+
+def ref_so2uptk_tmio2(st):                              # 14.8.0 :1195
+    return _so2_uptk(st, "gamma_SO2_TMI")
+
+
+def ref_so2uptk_h2o2(st):                               # 14.8.0 :1218
+    k = _so2_uptk(st, "gamma_SO2_H2O2")
+    return k if st["RELHUM"] < 50.0 else \
+        kiir1_ltd_f(st["C"]["H2O2"], st["C"]["SO2"], k)
+
+
+def ref_so2uptk_no2(st):                                # 14.8.0 :1242
+    k = _so2_uptk(st, "gamma_SO2_NO2")
+    return k if st["RELHUM"] < 50.0 else \
+        kiir1_ltd_f(st["C"]["NO2"], st["C"]["SO2"], k)
+
+
+def ref_so2uptk_o3(st):                                 # 14.8.0 :1267
+    k = _so2_uptk(st, "gamma_SO2_O3")
+    return k if st["RELHUM"] < 50.0 else \
+        kiir1_ltd_f(st["C"]["O3"], st["C"]["SO2"], k)
+
+
+def ref_so2uptk_ch2o(st):                               # 14.8.0 :1292
+    k = _so2_uptk(st, "gamma_SO2_CH2O")
+    return k if st["RELHUM"] < 50.0 else \
+        kiir1_ltd_f(st["C"]["CH2O"], st["C"]["SO2"], k)
+
+
 def ref_no2uptk(st):                                    # :2928
     sr = math.sqrt(MW["NO2"])
     k = sum(ars_l1k_f(st["xArea"][s], st["xRadi"][s], 1.0e-8, sr, st)
@@ -355,11 +394,22 @@ def eval_uptake(params, st):
             return 0.0
         if gate == "rh>=35" and st["RELHUM"] < 35.0:
             return 0.0
+        if gate == "rh>=50" and st["RELHUM"] < 50.0:
+            return 0.0
     sr_mw = math.sqrt(params["mw"])
     k = sum(eval_term(t, sr_mw, st) for t in params["terms"])
     if "second-order" in params:
         gas = params["mw-species"]
         k = kiir1_ltd_f(st["C"][gas], st["C"][params["second-order"]], k)
+    if "state-second-order" in params:
+        # kii-limiting names kIIR1Ltd's LIMITING first argument: the 14.8.0
+        # SO2uptkby* rows pass the co-reactant (SO2 is the abundant educt),
+        # the halide rows pass the mw-species
+        gas, educt = params["mw-species"], params["state-second-order"]
+        if params.get("kii-limiting") == "educt":
+            k = kiir1_ltd_f(st["C"][educt], st["C"][gas], k)
+        else:
+            k = kiir1_ltd_f(st["C"][gas], st["C"][educt], k)
     return k
 
 
@@ -383,6 +433,9 @@ def _base_state():
         "aClArea": 3.0e-8, "aClRadi": 1.2e-5,
         "aLiq": 1.0e-6, "aIce": 1.0e-7, "rLiq": 1.0e-3, "rIce": 5.0e-3,
         "gamma_HO2": 0.2,
+        "gamma_SO2_TMI": 0.05, "gamma_SO2_H2O2": 0.11,
+        "gamma_SO2_O3": 0.09, "gamma_SO2_NO2": 0.02,
+        "gamma_SO2_CH2O": 0.03,
         "KHETI_SLA": {1: 1.0e-4, 2: 5.0e-5, 6: 3.0e-5},
         "Cl_conc_SSA": 5.5, "Cl_conc_SSC": 5.5,
         "f_Acid_SSA": 0.3, "f_Acid_SSC": 0.4,
@@ -393,6 +446,9 @@ def _base_state():
             "H2O": 5.0e16, "HCl": 2.0e9, "SALACL": 4.0e8, "SALCCL": 3.0e8,
             "BrSALA": 1.0e6, "BrSALC": 2.0e6, "OH": 1.0e6, "N2O5": 1.0e9,
             "IONO2": 1.0e7,
+            # the SO2uptkby* kIIR1Ltd fold reads both reactants
+            "SO2": 4.0e10, "H2O2": 2.0e9, "O3": 7.0e11, "NO2": 5.0e10,
+            "CH2O": 1.0e10,
         },
     }
 
@@ -414,7 +470,7 @@ STATES = {
 # ══════════════════════════════════════════════════════════════════════
 
 class TestTableCompleteness:
-    def test_table_covers_all_27_uptake_functions(self):
+    def test_table_covers_all_32_uptake_functions(self):
         assert set(UPTAKE_TABLE) == set(_HET_UPTAKE_FUNCTIONS)
 
     def test_fixed_mw_species_exist(self):
@@ -463,6 +519,28 @@ class TestExtraction:
         r = lookup_function("N2O5uptkBySALACl", [])
         assert r["second-order"] == "SALACL"
         assert r["gates"] == ["troposphere"]
+
+    def test_so2_uptk_schema_keys(self):
+        """The 14.8.0 SO2uptkby* rows: rh>=50 gate, gamma refs, and the
+        state-second-order + kii-limiting pair on the 4 limited variants."""
+        r = lookup_function("SO2uptkbyTMIO2", [], raw_args=("State_Het",))
+        assert r["mw-species"] == "SO2"
+        assert r["mw"] == pytest.approx(64.04)
+        assert r["gates"] == ["rh>=50"]
+        assert r["terms"][0]["surfaces"] == ["SUL", "ORC"]
+        assert r["terms"][0]["gamma"] == {"ref": "gamma_SO2_TMI"}
+        assert "state-second-order" not in r
+        assert "kii-limiting" not in r
+        for fname, educt, gref in (
+                ("SO2uptkbyH2O2", "H2O2", "gamma_SO2_H2O2"),
+                ("SO2uptkbyO3", "O3", "gamma_SO2_O3"),
+                ("SO2uptkbyNO2", "NO2", "gamma_SO2_NO2"),
+                ("SO2uptkbyCH2O", "CH2O", "gamma_SO2_CH2O")):
+            r = lookup_function(fname, [], raw_args=("State_Het",))
+            assert r["state-second-order"] == educt, fname
+            assert r["kii-limiting"] == "educt", fname
+            assert r["terms"][0]["gamma"] == {"ref": gref}, fname
+            assert "second-order" not in r, fname
 
     def test_voc_gamma_from_raw_literal(self):
         r = lookup_function(
@@ -525,6 +603,13 @@ RECOMPUTE_CASES = [
      lambda st: ref_i_uptk_alksala("HOI", 0.01, st)),
     ("IuptkByAlkSALC1stOrd", ("SR_MW(ind_IONO2)", "0.01_dp", "State_Het"),
      lambda st: ref_i_uptk_alksalc("IONO2", 0.01, st)),
+    # 14.8.0 SO2uptkby* (Travis2025) — the rh>=50 gate exercises both edges
+    # across STATES (trop_night_dry 30 % / strat_nat 10 % off; 55/80 % on)
+    ("SO2uptkbyTMIO2", ("State_Het",), lambda st: ref_so2uptk_tmio2(st)),
+    ("SO2uptkbyH2O2", ("State_Het",), lambda st: ref_so2uptk_h2o2(st)),
+    ("SO2uptkbyO3", ("State_Het",), lambda st: ref_so2uptk_o3(st)),
+    ("SO2uptkbyNO2", ("State_Het",), lambda st: ref_so2uptk_no2(st)),
+    ("SO2uptkbyCH2O", ("State_Het",), lambda st: ref_so2uptk_ch2o(st)),
 ]
 
 
@@ -555,15 +640,17 @@ class TestEndToEndYaml:
 
     EQN = """
 #ATOMS
-H; O; N; C; Br;
+H; O; N; C; Br; S;
 #SPECIES
 HO2; H2O; N2O5; HNO3; HBr; BrSALA; LVOC; LVOCOA; HMML; SOAIE;
+SO2; H2O2; SO4; PSO4MP;
 #EQUATIONS
 HO2 = H2O :                    HO2uptk1stOrd( State_Het );
 N2O5 + H2O = 2.000HNO3 :       N2O5uptkByH2O( State_Het );
 HBr = BrSALA :                 HBrUptkBySALA( State_Het );
 LVOC = LVOCOA :                VOCuptk1stOrd( SR_MW(ind_LVOC), 1.0_dp, State_Het );
 HMML = 0.800SOAIE :            IEPOXuptk1stOrd( SR_MW(ind_HMML), .TRUE., State_Het );
+SO2 + H2O2 = SO4 + PSO4MP :    SO2uptkbyH2O2( State_Het );
 """
 
     def test_het_params_in_written_yaml(self, tmp_path):
@@ -607,3 +694,12 @@ HMML = 0.800SOAIE :            IEPOXuptk1stOrd( SR_MW(ind_HMML), .TRUE., State_H
         hbr = by_eq["HBr => BrSALA"]
         assert hbr["het-params"]["gates"] == ["troposphere"]
         assert hbr["het-params"]["terms"][0]["clear"] is True
+
+        so2 = by_eq["SO2 + H2O2 => SO4 + PSO4MP"]
+        assert so2["type"] == "gc-het-uptake"
+        hp = so2["het-params"]
+        assert hp["function"] == "SO2uptkbyH2O2"
+        assert hp["gates"] == ["rh>=50"]
+        assert hp["state-second-order"] == "H2O2"
+        assert hp["kii-limiting"] == "educt"
+        assert so2["order"] == 2  # gas educt stays in the equation

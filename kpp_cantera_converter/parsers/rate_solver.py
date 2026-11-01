@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _RE_K_MT = re.compile(r"\bK_MT\s*\(", re.IGNORECASE)
 _RE_K_CLD = re.compile(r"\bK_CLD\s*\(", re.IGNORECASE)
+# K_MDL (14.8.0 cloud methanediol) is a BARE rate name — the eqn row is
+# ``CH2O = MDL : K_MDL;`` with no call parentheses, so the regex must not
+# require them (unlike K_MT/K_CLD).
+_RE_K_MDL = re.compile(r"\bK_MDL\b", re.IGNORECASE)
 _RE_FUNC_NAME = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 # A bare-variable rate: one Fortran identifier with no call parentheses and
 # no numeric value (cb05_sorg_vbs_aq R198 ``rtdat_ae_so2``).
@@ -32,6 +36,8 @@ def _is_heterogeneous(rate_str: str) -> bool:
     if _RE_K_MT.search(rate_str):
         return True
     if _RE_K_CLD.search(rate_str):
+        return True
+    if _RE_K_MDL.search(rate_str):
         return True
     for func_name in _RE_FUNC_NAME.findall(rate_str):
         if func_name in ALL_HET_FUNCTION_NAMES:
@@ -235,7 +241,23 @@ class RateEquationSolver:
             try:
                 parsed = parse_rate_expression(rate_str)
             except (ValueError, IndexError):
-                return None
+                parsed = None
+            if parsed is None:
+                # A bare registered het name with no call parens — the 14.8.0
+                # cloud row ``CH2O = MDL : K_MDL;``.  Synthesize the call so
+                # the registry owns it; otherwise the name falls through to
+                # SymPy and gets minted as a pseudo-species on both equation
+                # sides (the corrupt fallback seen in the 14.8.0 assessment).
+                bare = rate_str.strip().rstrip(";").strip()
+                if _RE_BARE_NAME.fullmatch(bare) \
+                        and bare in ALL_HET_FUNCTION_NAMES:
+                    parsed = {
+                        "type": "function_calls",
+                        "calls": [FunctionCall(name=bare, args=[])],
+                        "operator": None,
+                    }
+                else:
+                    return None
             if parsed["type"] != "function_calls":
                 return None
 

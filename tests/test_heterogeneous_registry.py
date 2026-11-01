@@ -42,6 +42,13 @@ HET_UPTAKE_FUNCTIONS = [
     "MGLYuptk1stOrd",
     "IEPOXuptk1stOrd",
     "VOCuptk1stOrd",
+    # 14.8.0 (Travis2025): aerosol multiphase SO2 — the SUL/ORC resistor
+    # pair behind the rh>=50 gate; 4 of 5 carry the inverted kIIR1Ltd fold
+    "SO2uptkbyTMIO2",
+    "SO2uptkbyH2O2",
+    "SO2uptkbyO3",
+    "SO2uptkbyNO2",
+    "SO2uptkbyCH2O",
 ]
 
 HET_HALIDE_FUNCTIONS = [
@@ -80,10 +87,18 @@ HET_HALIDE_FUNCTIONS = [
     "IbrkdnByAcidSALCCl",
 ]
 
+# 14.8.0 (Travis2025): aerosol multiphase SO2/HMS — pure State_Het
+# scenario-param passthrough (k = H%KaqHMS / H%KaqHMS2)
+SO2_MP_FUNCTIONS = [
+    "HMSDecomp",
+    "HMSOxidation",
+]
+
 ALL_HETEROGENEOUS_FUNCTIONS = (
     HET_UPTAKE_FUNCTIONS
     + HET_HALIDE_FUNCTIONS
-    + ["N2O5_InorgOrg", "EpoxUptkGamma", "K_MT", "K_CLD"]
+    + SO2_MP_FUNCTIONS
+    + ["N2O5_InorgOrg", "EpoxUptkGamma", "K_MT", "K_CLD", "K_MDL"]
 )
 
 
@@ -101,7 +116,12 @@ class TestHetRegistryCompleteness:
             assert name in REGISTRY, f"{name} missing from REGISTRY"
 
     def test_special_functions_registered(self):
-        for name in ["N2O5_InorgOrg", "EpoxUptkGamma", "K_MT", "K_CLD"]:
+        for name in ["N2O5_InorgOrg", "EpoxUptkGamma", "K_MT", "K_CLD",
+                     "K_MDL"]:
+            assert name in REGISTRY, f"{name} missing from REGISTRY"
+
+    def test_so2_mp_functions_registered(self):
+        for name in SO2_MP_FUNCTIONS:
             assert name in REGISTRY, f"{name} missing from REGISTRY"
 
     def test_all_heterogeneous_are_custom_rate_type(self):
@@ -286,6 +306,56 @@ class TestKCLD:
         """K_CLD requires exactly 1 arg (index)."""
         with pytest.raises(ValueError, match="K_CLD"):
             lookup_function("K_CLD", [])
+
+
+# ── so2-mp (gc-het-so2-mp, 14.8.0) ────────────────────────────────
+
+class TestSo2MPFamily:
+    """HMSDecomp/HMSOxidation — flat kparam passthrough (K_CLD precedent:
+    function + kparam ride as top-level reaction keys, no het-params block).
+    Recompute-vs-Fortran tests live in test_het_so2_mp_params.py."""
+
+    @pytest.mark.parametrize("name, kparam", [
+        ("HMSDecomp", "KaqHMS"),
+        ("HMSOxidation", "KaqHMS2"),
+    ])
+    def test_schema(self, name, kparam):
+        result = lookup_function(name, [])
+        assert isinstance(result, dict)   # narrow the dict | list[dict] union
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-het-so2-mp"
+        assert result["function"] == name
+        assert result["kparam"] == kparam
+        assert set(result) == {"cantera_type", "class", "function", "kparam"}
+
+    @pytest.mark.parametrize("name", SO2_MP_FUNCTIONS)
+    def test_empty_arg_names(self, name):
+        """State_Het-only functions: no tunable parameters."""
+        assert REGISTRY[name].arg_names == []
+
+    def test_accepts_state_het_arg(self):
+        """The eqn calls pass State_Het; the extractor ignores args."""
+        result = lookup_function("HMSDecomp", ["State_Het"])
+        assert isinstance(result, dict)
+        assert result["kparam"] == "KaqHMS"
+
+
+# ── cloud-mdl (gc-het-cloud-mdl, 14.8.0) ──────────────────────────
+
+class TestCloudMDLFamily:
+    """K_MDL — the one BARE-name het rate (``CH2O = MDL : K_MDL;``, no call
+    parens); closed form lives in the Julia kernel (Cloud_CH2O_MDL
+    transcription, recompute tests in test_het_so2_mp_params.py)."""
+
+    def test_schema(self):
+        result = lookup_function("K_MDL", [])
+        assert isinstance(result, dict)   # narrow the dict | list[dict] union
+        assert result["cantera_type"] == "custom-rate"
+        assert result["class"] == "gc-het-cloud-mdl"
+        assert set(result) == {"cantera_type", "class"}
+
+    def test_empty_arg_names(self):
+        assert REGISTRY["K_MDL"].arg_names == []
 
 
 # ── Regression: gas-phase functions still work ─────────────────────

@@ -25,11 +25,24 @@ Per-function table entry:
   ``terms``      additive rate contributions (see below)
   ``gates``      function-level guards: ``"troposphere"`` (0 if stratBox),
                  ``"stratosphere"`` (0 unless stratBox), ``"rh>=35"``
-                 (0 unless RELHUM >= 35 = CRITRH)
+                 (0 unless RELHUM >= 35 = CRITRH), ``"rh>=50"`` (0 unless
+                 RELHUM >= 50 = RH_50_PERCENT — the 14.8.0 SO2uptkby* rows)
   ``second-order``  educt species name — the Fortran wraps the 1st-order k in
                  ``kIIR1Ltd(C(gas), C(educt), k)`` turning the KPP row into a
                  2nd-order rate (guards: concEduct < 1 -> 0; HET_MIN_LIFE
-                 1e-3 s floor).
+                 1e-3 s floor).  The educt is PRESCRIBED (option B): stripped
+                 from the equation at freeze, read from
+                 HetScenario.educt_conc.
+  ``state-second-order``  (P2/P4) gas-educt species name that STAYS a state
+                 reactant (order 2): the kIIR1Ltd fold refreshes per tick
+                 from the STATE educt concentration, row lowers as
+                 ``k_K2 · [gas] · [educt]``.
+  ``kii-limiting``   which species is kIIR1Ltd's LIMITING first argument:
+                 ``"mw-species"`` (default — the halide rows:
+                 ``kIIR1Ltd(C(mw), C(educt), k)``) or ``"educt"`` (the 14.8.0
+                 SO2uptkby* rows: ``kIIR1Ltd(C(educt), C(mw=SO2), k)`` — SO2
+                 is the abundant educt argument).  The floor caps divide by a
+                 different species, so the order is NOT interchangeable.
 
 Term forms:
 
@@ -92,7 +105,7 @@ HET_MW: dict[str, float] = {
     "OH": 17.01, "O3": 48.00, "HBr": 80.91, "IONO2": 188.91,
     "HI": 127.91, "HOI": 143.89, "I2O2": 285.80, "I2O3": 301.80,
     "I2O4": 317.80, "IONO": 172.91,
-    "GLYX": 58.04, "MGLY": 72.07, "PYAC": 88.07,
+    "GLYX": 58.04, "MGLY": 72.07, "PYAC": 88.07, "SO2": 64.04,
     "IEPOXA": 106.14, "IEPOXB": 106.14, "IEPOXD": 106.14,
     "HMML": 102.10, "ICHE": 116.13,
     "LVOC": 154.19, "MVKN": 149.12, "R4N2": 119.10,
@@ -384,6 +397,59 @@ UPTAKE_TABLE: dict[str, dict] = {
              "gamma": {"@raw": 1}},
         ],
     },
+
+    # SO2 aerosol-multiphase uptake (:1195-:1315, 14.8.0) — Travis2025.
+    # Every row: the SUL(8) + ORC(10) resistor pair behind the rh>=50 gate
+    # (RH_50_PERCENT = 50), srMw = SR_MW(ind_SO2), gamma a scenario
+    # parameter.  The 4 limited-educt variants then fold
+    # kIIR1Ltd(C(ind_educt), C(ind_SO2), k) — NOTE the inversion vs the
+    # halide rows: the LIMITING first argument is the co-reactant, SO2 is
+    # the abundant educt (kii-limiting: educt).  The co-reactants are real
+    # gas tracers -> state-second-order (order 2, educt kept in the
+    # equation); TMIO2 has no co-reactant (the {+O2} brace is a comment).
+    "SO2uptkbyTMIO2": {
+        "mw": "SO2",
+        "gates": ["rh>=50"],
+        "terms": [
+            {"surfaces": ["SUL", "ORC"], "gamma": {"ref": "gamma_SO2_TMI"}},
+        ],
+    },
+    "SO2uptkbyH2O2": {
+        "mw": "SO2",
+        "gates": ["rh>=50"],
+        "terms": [
+            {"surfaces": ["SUL", "ORC"], "gamma": {"ref": "gamma_SO2_H2O2"}},
+        ],
+        "state-second-order": "H2O2",
+        "kii-limiting": "educt",
+    },
+    "SO2uptkbyO3": {
+        "mw": "SO2",
+        "gates": ["rh>=50"],
+        "terms": [
+            {"surfaces": ["SUL", "ORC"], "gamma": {"ref": "gamma_SO2_O3"}},
+        ],
+        "state-second-order": "O3",
+        "kii-limiting": "educt",
+    },
+    "SO2uptkbyNO2": {
+        "mw": "SO2",
+        "gates": ["rh>=50"],
+        "terms": [
+            {"surfaces": ["SUL", "ORC"], "gamma": {"ref": "gamma_SO2_NO2"}},
+        ],
+        "state-second-order": "NO2",
+        "kii-limiting": "educt",
+    },
+    "SO2uptkbyCH2O": {
+        "mw": "SO2",
+        "gates": ["rh>=50"],
+        "terms": [
+            {"surfaces": ["SUL", "ORC"], "gamma": {"ref": "gamma_SO2_CH2O"}},
+        ],
+        "state-second-order": "CH2O",
+        "kii-limiting": "educt",
+    },
 }
 
 
@@ -474,7 +540,11 @@ def _make_uptake_extractor(function_name: str) -> GCRateFunction:
                         _resolve_gamma(term["cloud"][key], raw_args,
                                        function_name)
         params["terms"] = terms
-        for key in ("gates", "second-order"):
+        # order-2 row flavors ride as-is: "second-order" (option-B prescribed
+        # educt, stripped at freeze) / "state-second-order" (P2/P4 gas educt,
+        # kept in the equation) / "kii-limiting" (kIIR1Ltd's first argument)
+        for key in ("gates", "second-order", "state-second-order",
+                    "kii-limiting"):
             if key in spec:
                 params[key] = deepcopy(spec[key])
         return params
