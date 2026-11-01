@@ -1,37 +1,52 @@
 #!/usr/bin/env python
 """Figures: GEOS-Chem fullchem 4-day diurnal box — the SAME run with and
-without the 109 het rows (62 gc-het-uptake + 6 K_MT gc-het-sulfate-seasalt
-+ 41 gc-het-halide-uptake; Gap 2 driver wiring + direction A step 2
+without the 115 het rows (62 gc-het-uptake + 6 K_MT gc-het-sulfate-seasalt
++ 41 gc-het-halide-uptake + 6 gc-het-aqueous K_CLD; Gap 2 driver wiring +
+direction A step 2
 with option B: the rows lower through symbolic_rate with named default-0
 scenario parameters, the 42 second-order educts prescribed via
 HetScenario.educt_conc, the 15 halide rows keeping their GAS educt
-in-equation as state-second-order): gas-only freeze vs the het freeze
+in-equation as state-second-order; P3's K_CLD rows keep the six
+AQCHEM_SO2 product formulas in the RHS over shared tick-resolved chain
+params): gas-only freeze vs the het freeze
 driven by the prescribed time-interpolated scenario (polluted-urban
 aerosol, SUNCOS from the TUV-x solar sidecar, RELHUM 30-90 % diurnal
-crossing CRITRH=35; P2 adds the deliquesced sea-salt halide composition).
+crossing CRITRH=35; P2 adds the deliquesced sea-salt halide composition,
+P3 the in-cloud LWC/metals and the SO2 seed).
 
-Figure contract (re-measured 2026-10-31 after P2 added the 41 halide rows):
+Figure contract (re-measured 2026-11-01 after P3 added the 6 K_CLD rows AND
+the ODE unit-fold fix — order-2/3 het rows had run raw-CGS since P1, ~X=6e17
+too slow; all pre-fold box magnitudes were measured with those channels dead):
 1. Core conclusion (main figure, radical budget): heterogeneous uptake is
-   a radical-budget story in this scenario — HO2 (end 43x) and OH (100x)
-   suppressed, the isoprene-product cascade throttled with them (HNO2
-   0.07, MPAN ~0), N2O5 down ~1e6x (hydrolysis plus the NO collapse),
-   GLYX carrying the day-night gamma row's clean signature (flat nights,
-   daytime decline) — while O3 drops ~29 %.  The K_MT rows keep the HNO3
-   panel's P1 story: seasalt uptake (gamma=0.5, the family's largest)
-   depletes HNO3 by ~5 orders of magnitude, its NIT/NITs products
-   accumulating from zero — the coarse-nitrate sink GEOS-Chem expects.
+   a radical-budget story in this scenario — HO2 and OH suppressed, the
+   isoprene-product cascade throttled with them, N2O5 down orders of
+   magnitude (hydrolysis plus the NO collapse), GLYX carrying the day-night
+   gamma row's clean signature (flat nights, daytime decline) — while O3
+   drops ~39 % end-vs-end (8.5e11 vs 1.38e12; the fast halide/S(IV)
+   channels now feeding the sink — deeper than the pre-fold 29 %, which
+   ran with the order-2 channels dead).  The K_MT rows keep the HNO3
+   panel's P1 story:
+   seasalt uptake (gamma=0.5, the family's largest) depletes HNO3 by ~5
+   orders of magnitude, its NIT/NITs products accumulating from zero.
    Halide conclusion (second figure): the 41 halide rows switch the Br/Cl
-   cycle ON from zero seeding — BrNO3 peaks ~15 ppt, HOBr ~25, Br2 ~11,
-   HBr ~35 (the Br branch, fed by the prescribed BrSALA/BrSALC
-   reservoirs), the Cl branch smaller (ClNO3 ~1 ppt, HCl ~2) with the
-   interhalogen BrCl in between — every panel identically zero in the
-   gas-only run.  The HOCl+SO2 tail rows stay dormant in this scenario
-   (no SO2 source in X_INIT).
+   cycle ON from zero seeding — post-fold the gas family FAST-CYCLES at
+   1e-3–5e-2 ppt per species (BrNO3 hydrolysis and the HOBr+HBr → Br2 leg
+   at true speed: BrNO3 max 6e-3 ppt at ~30 h, then the reservoir
+   equilibrates), accumulation moving into the aerosol-reservoir products
+   (BrSALA/BrSALC/SALACL, end ~0.02–0.08 ppt each) — every gas panel
+   identically zero in the gas-only run.  (The pre-fold contract's 15–35
+   ppt halide peaks were the blocked-drain artifact of the missing unit
+   fold.)  Aqueous conclusion (third figure): the 6 K_CLD rows switch the
+   S(IV) chain ON from the 0.4 ppb SO2 seed — SO2 consumed within ~2 h
+   (tau ~1.5 h: H2O2 acid path dominant at cloud pH 4, metal + O3/OH
+   channels riding), the sulfur ledger closing EXACTLY: SO4 5.6e9 +
+   seasalt SO4s 4.3e9 (the K_MT branch) + HMS 1.5e5 + PSO4AQ 7e4 = seed
+   9.85e9 molec/cm3.
 2. Evidence chain: each panel = one species, two traces (gas-only vs het)
    from the identical 4-day TUV-x diurnal box; night bands mark the
    photolysis off-state the two runs share.
-3. Archetype: quantitative grids (4 x 3 core, 4 x 2 halide), log y,
-   night shading.
+3. Archetype: quantitative grids (4 x 3 core, 4 x 2 halide, 4 x 2 S(IV)),
+   log y, night shading.
 4. Backend: Python / matplotlib (saved preference). QA is vendored in-repo
    (scripts/figure_qa/) — no dependency outside this checkout.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
@@ -50,9 +65,10 @@ Input:  julia/output/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
         julia/photolysis_solar_diurnal_geoschem.csv (night bands)
 Output: julia/output/figure_geoschem_het_vs_gas.{pdf,svg,png}
         julia/output/figure_geoschem_halide_cycle.{pdf,svg,png}
-        (+ QA artifacts for both).
+        julia/output/figure_geoschem_aqueous_siv.{pdf,svg,png}
+        (+ QA artifacts for all three).
 
-Companion: `--linear` re-renders BOTH figures with LINEAR y axes
+Companion: `--linear` re-renders ALL figures with LINEAR y axes
 (figure_*_linear.*) — log shows the dynamic range (night radical collapse
 readable), linear the absolute magnitudes honestly.
 """
@@ -93,9 +109,17 @@ PANELS = ["OH", "HO2", "H2O2", "CH2O",
 # BrSALA/BrSALC reservoirs), the Cl branch + the interhalogen link (row 2).
 # All are identically zero in the gas-only run — the panels' whole point.
 # Cl2/Br/ClNO2/BrNO2 peak 1-2 orders below these (kept for the record, not
-# paneled); SO2/ICl/IBr stay exactly 0 in both runs (no source in X_INIT).
+# paneled); ICl/IBr stay exactly 0 in both runs (no source in X_INIT).
 HALIDE_PANELS = ["BrNO3", "HOBr", "Br2", "HBr",
                  "ClNO3", "HOCl", "HCl", "BrCl"]
+
+# 8 S(IV)/aqueous species (P3 figure): the K_CLD family's substrates
+# (row 1 — SO2 seeded only in the het run, its oxidants) and products
+# (row 2 — SO4/HMS/PSO4AQ accumulate from zero; OH is row 6's educt and
+# shows the family against the gas-phase radical background).  The gas-only
+# run's SO2/SO4/HMS/PSO4AQ are identically zero (no SO2 source in X_INIT).
+AQUEOUS_PANELS = ["SO2", "H2O2", "O3", "CH2O",
+                  "SO4", "HMS", "PSO4AQ", "OH"]
 
 # gas-only vs het: Okabe-Ito blue / vermillion (CVD-safe pair, validated)
 GAS_COLOR = "#0072B2"
@@ -221,7 +245,7 @@ def main():
 
     suffix = "_linear" if args.linear else ""
     core_labels = ["gas-only freeze (965 reactions)",
-                   "het (109 rows: 62 uptake + 6 K_MT + 41 halide, "
+                   "het (115 rows: 62 uptake + 6 K_MT + 41 halide + 6 K_CLD, "
                    "prescribed scenario)"]
     fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
     draw_grid(axes, PANELS, t, gas, het, bands, args.linear)
@@ -234,13 +258,26 @@ def main():
     # (every species identically zero in the gas-only run — say so in the
     # legend instead of leaving a flat floor trace unexplained).
     halide_labels = ["gas-only freeze (halide species identically zero)",
-                     "het (109 rows: 62 uptake + 6 K_MT + 41 halide, "
+                     "het (115 rows: 62 uptake + 6 K_MT + 41 halide + 6 K_CLD, "
                      "prescribed scenario)"]
     fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
     draw_grid(axes, HALIDE_PANELS, t, gas, het, bands, args.linear)
     finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_halide_cycle"
                                           + suffix),
                   halide_labels, bottom=0.19, hspace=0.48)
+    plt.close(fig)
+
+    # P3 companion: the S(IV) aqueous cycle the 6 K_CLD rows switch on —
+    # SO2 is seeded ONLY in the het run (0.4 ppb), so the gas-only run's
+    # S(IV) chain never starts (the SET_SO2 entry gate's SO2 floor).
+    aqueous_labels = ["gas-only freeze (no SO2 seed — S(IV) dormant)",
+                      "het (SO2 seeded 0.4 ppb, lightly-cloudy scenario "
+                      "LWC 0.3 g/m3, cloud pH 4)"]
+    fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
+    draw_grid(axes, AQUEOUS_PANELS, t, gas, het, bands, args.linear)
+    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_aqueous_siv"
+                                          + suffix),
+                  aqueous_labels, bottom=0.19, hspace=0.48)
     plt.close(fig)
 
 

@@ -5,23 +5,27 @@
 #
 # <mech-name> selects julia/mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
-# gc-het-sulfate-seasalt + 41 gc-het-halide-uptake rows,
-# scripts/geoschem_het_freeze.py).  Photolysis identical to wrf_box.jl
-# (TUV-x hosted); the difference is the het layer: the mechanism's 109 het
-# rows lower through the law's symbolic_rate
+# gc-het-sulfate-seasalt + 41 gc-het-halide-uptake + 6 gc-het-aqueous
+# K_CLD rows, scripts/geoschem_het_freeze.py).  Photolysis identical to
+# wrf_box.jl (TUV-x hosted); the difference is the het layer: the
+# mechanism's 115 het rows lower through the law's symbolic_rate
 # extension (ars_l1k resistor in the RHS over named default-0 scenario
 # parameters, option-B second-order folds included — prescribed educts on
 # the 36 aerosol rows, STATE educts kept in the equations on the 15 halide
 # gas rows; the K_MT rows resolve
 # an effective γ per tick with the kIIR1Ltd lifetime floors as the γ cap,
-# div-o3 rows folding 1/[O3]) refreshed on a 60 s grid by the law module's
+# div-o3 rows folding 1/[O3]; the K_CLD rows keep the six AQCHEM_SO2
+# product formulas in the RHS over ~29 shared tick-resolved chain params —
+# no γ, no resistor, the SET_SO2 entry gate resolves the chain to nothing
+# off-cloud) refreshed on a 60 s grid by the law module's
 # own layer (GeosHetRates.geos_het_layer) — this driver only builds the
 # layer and hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
 #   zero — NO scenario passed: het parameters keep their default 0 and the box
 #          is dynamically identical to the gas-only freeze (the documented
-#          zero-perturbation regression mode; species set is the same 357).
+#          zero-perturbation regression mode; species set is the same 357;
+#          SO2 stays unseeded — the S(IV) chain stays dormant).
 #   het  — the prescribed HetScenario below (Gap-2 wiring, step 3 adds time
 #          interpolation): mid-latitude polluted urban aerosol/cloud state,
 #          every field a documented literal, nothing diagnosed from the box
@@ -30,6 +34,10 @@
 #          photolysis table itself) and RELHUM on a diurnal shape crossing
 #          CRITRH=35 — the 26 rh>=35-gated rows shut off on dry afternoons;
 #          frozen runs hold the constant scenario with the frozen SUNCOS.
+#          het mode ALSO seeds SO2 (0.4 ppb) into X_INIT — the gas freeze's
+#          X_INIT carries no SO2, and without it the 6 K_CLD rows gate off
+#          at the SO2 v/v floor and the S(IV) chain never activates (zero
+#          mode stays unseeded so the ZP comparison is exact).
 #
 # ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
 # include both) + GeosHetRates.jl (het kernels/handler) are standalone
@@ -68,8 +76,10 @@ time-interpolated closure below.  P2 (2026-10-31) adds the halide
 composition proxies the 41 gc-het-halide-uptake rows read (deliquesced
 sea-salt halide molalities, aqueous H⁺ concentrations — NOT pH values, the
 `ph*` fields are [H⁺] in mol/L — Br/Cl ratios, cloud/film fractions, ice
-thetas); Gap 3 will source these and the remaining composition proxies
-from the box state."""
+thetas); P3 (2026-10-31) adds the AQCHEM_SO2 inputs (in-cloud LWC,
+pressure, transition-metal molalities — cloud H⁺ reuses phCloud, cloud
+fraction reuses CldFr); Gap 3 will source these and the remaining
+composition proxies from the box state."""
 function prescribed_scenario()
     return HetScenario(;
         T = T0,
@@ -120,6 +130,14 @@ function prescribed_scenario()
             "BrSALA" => 1.0e7, "BrSALC" => 1.0e7,
             "SALAAL" => 4.0e8, "SALCAL" => 1.0e9,
         ),
+        # —— P3 aqueous inputs (the AQCHEM_SO2 / K_CLD scenario) ————————————
+        # lightly-cloudy polluted box: 5 % cloud fraction carrying 0.3 g/m³
+        # IN-CLOUD liquid water (grid LWC ≈ 0.015 g/m³), trace transition
+        # metals.  CldFr 0.05 > 1e-4 and phCloud 1e-4 > 0 open the SET_SO2
+        # entry gate; SO2 comes from the het-mode X_INIT seeding.
+        LWC = 3.0e-7,               # m³ H₂O/m³ air (in-cloud)
+        P_atm = 1.0,
+        MnII = 1.0e-6, FeIII = 5.0e-6,   # mol/L
     )
 end
 
@@ -167,7 +185,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
     t_low = @elapsed lb = load_and_lower(SRC;
                                          rate_handlers = het_box_handlers(),
                                          photo_type = WrfPhotolysis,
-                                         het_type = Union{GeosHetUptake,GeosKMT})
+                                         het_type = Union{GeosHetUptake,GeosKMT,
+                                                          GeosKCld})
     mech = lb.mech
     @printf("  %d species, %d reactions (%d het rows)\n",
             length(mech.species), length(mech.reactions), length(lb.hets))
@@ -198,6 +217,15 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                          for (k, v) in jdoc[key])
             println("  X_INIT from ", basename(xinit_json), " [$key]")
         end
+    end
+    # SO2 seeding (P3): the gas freeze's X_INIT carries no SO2, so the S(IV)
+    # chain (K_CLD × 6, K_MT(1/4), the 4 SO2 halide rows) stays dormant —
+    # the entry gate's SO2 v/v floor 1e-20 kills it even with a live cloud.
+    # het mode seeds 0.4 ppb (urban-plume level) to show activation; zero
+    # mode stays unseeded so the ZP comparison is exact.
+    if SCEN == "het" && !haskey(xinit, "SO2")
+        xinit["SO2"] = 0.4 * PPB
+        println("  SO2 seeded at 0.40 ppb (S(IV) activation)")
     end
     u0, dropped = build_u0(lb, xinit, C_AIR)
     for k in dropped
@@ -242,7 +270,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
     conc_to_molec(x) = x * 6.02214076e17          # mol/m³ → molec/cm³
     println("\n—— box summary (molec/cm³) ——")
     watch = intersect(["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP", "CH2O",
-                       "H2O2", "HNO3", "N2O5"], collect(keys(sidx)))
+                       "H2O2", "HNO3", "N2O5", "SO2", "SO4", "HMS", "PSO4AQ"],
+                      collect(keys(sidx)))
     println(rpad("species", 10), rpad("t=0", 12), rpad("t=24h", 12), rpad("t=end", 12))
     t24 = min(86400.0, T_END)
     for name in watch
