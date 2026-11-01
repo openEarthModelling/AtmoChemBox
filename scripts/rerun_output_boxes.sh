@@ -54,6 +54,13 @@ cd "$REPO" || { echo "cannot cd $REPO" >&2; exit 1; }
 log "PHASE A: rm -rf julia/output && mkdir -p julia/output"
 rm -rf "$OUT"
 mkdir -p "$OUT" "$REC"
+# re-create the record files AFTER the wipe ($REC lives under $OUT, so the
+# initializations above were deleted with it; without them every `wc -l <
+# ….failed` redirect errors, the failure counts read as empty, and the
+# final verdict falls into COMPLETED WITH FAILURES even at zero failures)
+for r in wrf_frozen wrf_diurnal phase_c plots; do
+    : > "$REC/$r.ok"; : > "$REC/$r.failed"
+done
 log "PHASE A done"
 
 # ————————————————————————————————————————————————————————————————
@@ -212,7 +219,7 @@ log "PHASE D done: $n_pl_ok OK / $n_pl_bad FAILED"
     echo "WRF frozen 2-day boxes : $n_fr_ok OK, $n_fr_bad FAILED"
     echo "WRF diurnal 4-day boxes: $n_du_ok OK, $n_du_bad FAILED"
     echo "Phase C special boxes  : $(wc -l < "$REC/phase_c.ok") OK, $(wc -l < "$REC/phase_c.failed") FAILED"
-    echo "Plot runs (15 total)  : $n_pl_ok OK, $n_pl_bad FAILED"
+    echo "Plot runs              : $n_pl_ok OK, $n_pl_bad FAILED"
     echo
     echo "— OK lists —"
     echo "[wrf_frozen]";   cat "$REC/wrf_frozen.ok"
