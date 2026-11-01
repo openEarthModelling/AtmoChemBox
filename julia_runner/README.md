@@ -10,8 +10,14 @@ three-body/falloff parsers with `default-efficiency` support, and a same-signatu
 replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
 `O1D_CB4`).
 
-Layout (2026-11-01 split): `src/` — the four modules (BoxCore.jl shared box core,
-GeosRates.jl superset host, GeosHetRates.jl het runtime, WrfRates.jl WRF extension);
+Layout (2026-11-01 split, stage-b shards same day): `src/` — the four modules
+(BoxCore.jl shared box core — incl. `find_mech_yaml`/`print_summary`, the driver
+helpers; GeosRates.jl superset host; GeosHetRates.jl het runtime; WrfRates.jl WRF
+extension), each rate module a thin root (header contract + module + exports +
+include chain) over shard dirs: `geos/{laws,symbolic,parse}.jl`,
+`wrf/{laws,symbolic,parse}.jl`, `het/{common,kernels,gammas,terms,uptake,kmt,
+kcld,parse,layer}.jl` — byte-partition splits (the shards concatenated reproduce
+the pre-split single files exactly, so load behavior is unchanged by construction);
 `drivers/` — wrf_box.jl / het_box.jl / flux_audit.jl; `test/` — the 5 golden suites
 (srun; see each file header); `fixtures/` — hand-authored het fixture YAMLs;
 `data/` — species_crosswalk.csv, xinit_defaults.json, photolysis tables;
