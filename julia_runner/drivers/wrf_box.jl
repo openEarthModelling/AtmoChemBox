@@ -307,8 +307,11 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # repository); GeosRates HOSTS WrfRates internally (one handler table = the
     # WRF surface + the six gc-* classes) and re-exports WrfPhotolysis etc.
     # Never include both in one session — a second WrfRates copy would re-apply
-    # its _parse_terms method replacement with a distinct module.
-    const GC_HOSTED = MECH_NAME == "geoschem_fullchem_tuvx"
+    # its _parse_terms method replacement with a distinct module.  Any
+    # geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
+    # freezes go through het_box.jl) rides the gc-* host table — a stem-equality
+    # check here silently dropped the 14.8.0 freeze's 135 gc-* rows.
+    const GC_HOSTED = startswith(MECH_NAME, "geoschem_fullchem_")
     if GC_HOSTED
         include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
         using .GeosRates
@@ -361,15 +364,24 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # included; see its docstring).  Initial conditions come from the built-in
     # dicts, overridden per mechanism by the externalized Task 1 artifact when
     # present (YAML.load is valid — the floats carry decimal dots; values sit
-    # within 1 ulp of the literals above, never compared with ==).
-    xinit = haskey(X_INIT, MECH_NAME) && !isempty(X_INIT[MECH_NAME]) ? X_INIT[MECH_NAME] :
+    # within 1 ulp of the literals above, never compared with ==).  The
+    # geoschem gas freezes share one IC set — an unknown geoschem stem
+    # (geoschem_fullchem_tuvx_1480: same species set + the 6 new tracers,
+    # which seed at 0) falls back to the 14.5.0 entry instead of the generic
+    # ISOP-only default, matching het_box.jl (its runs must share ICs).
+    xinit_key = GC_HOSTED && !haskey(X_INIT, MECH_NAME) ?
+                "geoschem_fullchem_tuvx" : MECH_NAME
+    xinit = haskey(X_INIT, xinit_key) && !isempty(X_INIT[xinit_key]) ? X_INIT[xinit_key] :
             merge(X_INIT_COMMON, Dict{String,Float64}("ISOP" => 2.0 * PPB))
     xinit_json = joinpath(@__DIR__, "..", "data", "xinit_defaults.json")
     if isfile(xinit_json)
         jdoc = YAML.load(read(xinit_json, String))
-        if jdoc isa Dict && haskey(jdoc, MECH_NAME) && jdoc[MECH_NAME] isa Dict
-            xinit = Dict{String,Float64}(String(k) => Float64(v) for (k, v) in jdoc[MECH_NAME])
-            println("  X_INIT defaults overridden from ", basename(xinit_json))
+        key = GC_HOSTED && !haskey(jdoc, MECH_NAME) ?
+              "geoschem_fullchem_tuvx" : MECH_NAME
+        if jdoc isa Dict && haskey(jdoc, key) && jdoc[key] isa Dict
+            xinit = Dict{String,Float64}(String(k) => Float64(v) for (k, v) in jdoc[key])
+            println("  X_INIT defaults overridden from ", basename(xinit_json),
+                    " [$key]")
         end
     end
     u0, dropped = build_u0(lb, xinit, C_AIR)
