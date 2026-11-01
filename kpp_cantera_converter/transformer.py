@@ -245,6 +245,25 @@ def _build_unrecognized_config(info: dict, order) -> dict:
     }
 
 
+def _drop_calculated_config(info: dict, order):
+    """Freeze-semantics drop: ``calculated`` channels emit no output row.
+
+    MCMCalculatedDetector (the per-term catch-all) has emitted type
+    ``calculated`` since the initial commit, and the pre-Phase-B dispatch
+    chain had no branch for that key — every frozen mechanism was therefore
+    built with these channels dropped (mozart's R161/R162 MPAN equilibrium
+    pair; zero ``type: calculated`` rows across mechanisms/). Returning None
+    skips the channel in ``_transform_rate_configs``; a reaction whose
+    channels all drop emits no row at all.
+    """
+    logger.warning(
+        "Dropping 'calculated' channel (freeze semantics: unmatched by the "
+        "pre-Phase-B dispatch, absent from every frozen YAML): %s",
+        info.get('params', {}).get('equation', '<no equation>'),
+    )
+    return None
+
+
 RATE_CONFIG_BUILDERS = {
     'arrhenius': _build_arrhenius_config,
     'falloff': _build_falloff_config,
@@ -257,7 +276,7 @@ RATE_CONFIG_BUILDERS = {
     'photo': _build_photo_config,
     'custom-rate': _build_custom_rate_config,
     'custom-geoschem': _build_custom_geoschem_config,
-    'mcm-calculated': _build_unrecognized_config,
+    'calculated': _drop_calculated_config,
     'custom': _build_unrecognized_config,
     'photolysis': _build_unrecognized_config,
 }
@@ -724,7 +743,11 @@ class KPPtoCanteraDictTransformer:
                     f"emitting as unrecognized"
                 )
                 builder = _build_unrecognized_config
-            configs.append(builder(info, order))
+            config = builder(info, order)
+            if config is None:
+                # drop builder (freeze semantics, see _drop_calculated_config)
+                continue
+            configs.append(config)
 
         return configs
 
