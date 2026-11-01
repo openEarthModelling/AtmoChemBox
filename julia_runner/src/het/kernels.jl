@@ -60,7 +60,11 @@ end
 # Kernel 2 — CloudHet (rateLawUtilFuncs.F90:142)
 # ═════════════════════════════════════════════════════════════════════════════
 
-_safe_div(a::Float64, b::Float64, alt::Float64) = b == 0.0 ? alt : a / b
+# _safe_div lives in common.jl (the Fortran SafeDiv with the base-2
+# exponent-difference guards).  A simpler b == 0 redefinition here had been
+# silently CLOBBERING it since before the stage-b split (last definition
+# wins) — removed 2026-11-01; the two differ only at |ediff| extremes no
+# sampled state reaches (the full suite pins value equality).
 
 """
     cloud_het(sc, srMw, gamLiq, gamIce, brLiq, brIce) -> kHet [s⁻¹]
