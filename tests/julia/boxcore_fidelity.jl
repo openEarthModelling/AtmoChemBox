@@ -74,7 +74,7 @@ function main()
         @warn "xinit key '$k' matches no species in $mech_name — dropped"
     end
 
-    jt = BoxCore.load_jtable(JULIA_DIR, mode, mech_name)
+    jt = BoxCore.load_jtable(joinpath(JULIA_DIR, "data"), mode, mech_name)
     @printf("  %s table: %d steps x %d channels\n", mode, length(jt.ptimes),
             length(jt.pchans))
     println("solving ", days, " days with rodas5p (", mode, " photolysis) ...")
