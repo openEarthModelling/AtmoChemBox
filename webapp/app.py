@@ -145,8 +145,13 @@ def mech_family(name: str) -> str:
 #: yet — the app lists exactly what the worker can lower.
 #: ``mcm_isoprene_converted_v2`` (2026-11-01) is the mcm chain's conversion
 #: intermediate — an input to ``scripts/mcm_tuvx_photolysis.py``, not a
-#: box mechanism the worker offers.
-WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2")
+#: box mechanism the worker offers.  The two 14.8.0 freezes
+#: (geoschem_fullchem_{het,tuvx}_1480) are paper artifacts of the 14.8.0
+#: upgrade — not webapp-official until the crosswalk/X_INIT defaults
+#: cover the 6 new multiphase species.
+WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2",
+                       "geoschem_fullchem_het_1480",
+                       "geoschem_fullchem_tuvx_1480")
 
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:

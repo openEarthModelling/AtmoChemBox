@@ -188,7 +188,9 @@ function load_jtable(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
-                                   "geoschem_fullchem_het" => "_geoschem")
+                                   "geoschem_fullchem_het" => "_geoschem",
+                                   "geoschem_fullchem_tuvx_1480" => "_geoschem",
+                                   "geoschem_fullchem_het_1480" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
     pfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_j$(psuf).csv" :
@@ -222,7 +224,9 @@ function load_solar(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
-                                   "geoschem_fullchem_het" => "_geoschem")
+                                   "geoschem_fullchem_het" => "_geoschem",
+                                   "geoschem_fullchem_tuvx_1480" => "_geoschem",
+                                   "geoschem_fullchem_het_1480" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
     sfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_solar$(psuf).csv" :

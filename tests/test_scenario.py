@@ -147,14 +147,17 @@ def test_config_defaults():
             cfg = _reload_config()
             assert cfg.REPO_ROOT == Path(__file__).resolve().parents[1]
             assert cfg.MECH_DIR.is_dir()
-            # 32 webapp-visible + two hidden: the gc-het-uptake freeze and
+            # 32 webapp-visible + four hidden: the gc-het-uptake freeze and
             # the mcm_isoprene conversion INTERMEDIATE (pinned bytes, installed
             # once from cantera_runner/examples/mcm — convert_mcm.sh gates but never installs
             # over them at HEAD; app.WEBAPP_HIDDEN_MECHS — the worker can't
-            # lower either). rglob: YAMLs live one per family subdir
+            # lower either) plus the two 14.8.0 freezes (geoschem_fullchem_
+            # {het,tuvx}_1480 — paper artifacts of the 14.8.0 upgrade, not
+            # webapp-official: the crosswalk/X_INIT defaults don't cover the
+            # 6 new multiphase species). rglob: YAMLs live one per family subdir
             # (mechanisms/<family>/<mech>.yaml), no stray top-level YAMLs.
             assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 0
-            assert len(list(cfg.MECH_DIR.rglob("*.yaml"))) == 34
+            assert len(list(cfg.MECH_DIR.rglob("*.yaml"))) == 36
             assert cfg.CROSSWALK_CSV.is_file()
             assert cfg.XINIT_DEFAULTS_JSON.is_file()
             assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"
