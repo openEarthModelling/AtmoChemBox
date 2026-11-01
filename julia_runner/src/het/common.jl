@@ -1,0 +1,208 @@
+# —— surface bins (Fortran aerosol indices 1..14; rateLawUtilFuncs.F90) ————————
+const HET_SURFACES = ("DU1", "DU2", "DU3", "DU4", "DU5", "DU6", "DU7",
+                      "SUL", "BKC", "ORC", "SSA", "SSC", "SLA", "IIC")
+const ACL_IDX = 15                        # derived acidified fine sea-salt Cl surface
+const _SURF_IDX = Dict{String,Int}(s => i for (i, s) in enumerate(HET_SURFACES))
+
+# —— constants (PhysConstants / fullchem_RateLawFuncs.F90) ————————————————————
+const HET_MIN_LIFE = 1.0e-3               # s (rateLawUtilFuncs.F90:30)
+const HET_MIN_RATE = 1.0e3                # 1/HET_MIN_LIFE
+const CRITRH       = 35.0                 # % (fullchem_RateLawFuncs.F90:62)
+const CON_ATM_BAR  = 1.0 / 1.01325        # bar/atm (:65)
+const INV_T298     = 1.0 / 298.15         # 1/K (:68)
+const RSTARG       = 8.31446              # J/(mol·K) — EIGHT_RSTARG_T (SI)
+const RGASLATM     = 8.206e-2             # L·atm/(mol·K) — FOUR_RGASLATM_T
+const R_LBAR       = RSTARG / 100.0       # L·bar/(mol·K) — FOUR_R_T (H_X is M/bar)
+const AVO          = 6.022140857e23       # molec/mol
+
+# ChemMechSim lowers the ODE in mol/m³ and _mass_action is a pure product
+# ∏c^ν, so a CGS row constant multiplying an order-N mass action must carry
+# the factor ODE_X^(N-1) (the same per-order fold the gas-phase GeosRates
+# laws apply at load via convert_afactor; BoxCore's solve_run contract
+# assigns the fold to the law, not the driver).  Order-1 rows are exempt —
+# k_CGS ≡ k_SI numerically, which is why the prescribed-educt rows and the
+# uptake inline resistor never needed it.  geos_het_k stays pure CGS (the
+# Fortran reference); symbolic_rate owns the fold, so the fixture
+# decomposition tests scale their refs by the same factor.  Found 2026-11-01
+# (P3): the order-2/3 rows had run raw-CGS since P1 — invisible to every
+# CGS-vs-CGS test, exposed by the SO2-seeded box (order-2 S(IV) channels
+# X-dead, early SO2 loss = the order-1 metal path alone).
+const ODE_X        = 6.02214076e17        # (molec/cm³)/(mol/m³)
+
+# ═════════════════════════════════════════════════════════════════════════════
+# HetScenario — the environmental state (GEOS-Chem State_Het analog)
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""
+    HetScenario(; ...)
+
+Environmental state for all heterogeneous rates — the analog of GEOS-Chem's
+`State_Het` (fullchem_HetStateFuncs.F90).  Every field the schema can name:
+scalar drivers (T, NUMDEN, RELHUM, SUNCOS, stratBox, natSurface), cloud
+geometry (CldFr/ClearFr/aLiq/aIce/rLiq/rIce), the 14 surface bins
+(xArea/xRadi/xH2O/xVol, index order `HET_SURFACES`; ACL lives in aClArea/
+aClRadi/aClVol), sea-salt liquid water (AWATER_FINE/AWATER_COARSE, µg/m³),
+halide concentrations (mol/L), the direct-rate lookup KHETI_SLA (1..11),
+the HO2 uptake scenario parameter gamma_HO2, the P2 Schwartz-template inputs
+(H⁺ activities, aqueous S(IV), Br⁻/Cl⁻ ratios, in-cloud Cl branch shares,
+ice coverages), and the aerosol-composition inputs of the reactive-gamma
+kernels (OMOC ratios, H⁺ activity, molalities).
+"""
+Base.@kwdef struct HetScenario
+    T::Float64       = 298.15             # K
+    NUMDEN::Float64  = 2.46e19            # molec/cm³ (air)
+    RELHUM::Float64  = 50.0               # %
+    SUNCOS::Float64  = 0.5                # cos(zenith)
+    stratBox::Bool   = false
+    natSurface::Bool = false
+    # cloud
+    CldFr::Float64   = 0.2                # cloudy fraction [1]
+    ClearFr::Float64 = 0.8                # clear fraction [1]
+    aLiq::Float64    = 1.0e-6             # liquid cloud surface area [cm²/cm³]
+    aIce::Float64    = 1.0e-7             # ice cloud surface area [cm²/cm³]
+    rLiq::Float64    = 1.0e-3             # liquid effective radius [cm]
+    rIce::Float64    = 5.0e-3             # ice effective radius [cm]
+    # 14 aerosol surface bins (HET_SURFACES order)
+    xArea::Vector{Float64} = fill(1.0e-8, 14)   # cm²/cm³
+    xRadi::Vector{Float64} = fill(1.0e-5, 14)   # cm
+    xH2O::Vector{Float64}  = fill(1.0e-12, 14)  # liquid water volume [cm³/cm³]
+    xVol::Vector{Float64}  = fill(1.0e-12, 14)  # wet particle volume [cm³/cm³]
+    # derived acidified fine sea-salt surface (ACL)
+    aClArea::Float64 = 3.0e-8             # cm²/cm³
+    aClRadi::Float64 = 1.2e-5             # cm
+    aClVol::Float64  = 1.0e-12            # cm³/cm³
+    # sea-salt liquid water [µg/m³] (IsorropAeroH2O units: WaterC = AWATER/18e12/Vol
+    # gives mol/L aerosol) — fine (SSA) and coarse (SSC) bins, Gam_NO3 inputs
+    AWATER_FINE::Float64   = 2.0e-4
+    AWATER_COARSE::Float64 = 2.0e-4
+    # stratospheric liquid-aerosol direct-rate lookup KHETI_SLA(i), i = 1..11
+    # (enum extended 6 -> 11 with the halide rows, 2026-10-31: 1 N2O5+H2O,
+    # 2 N2O5+HCl, 3 ClNO3+H2O, 4 ClNO3+HCl, 5 ClNO3+HBr, 6 BrNO3+H2O,
+    # 7 BrNO3+HCl, 8 HOCl+HCl, 9 HOCl+HBr, 10 HOBr+HCl, 11 HOBr+HBr)
+    KHETI_SLA::Vector{Float64} = zeros(11)
+    # scenario parameters
+    gamma_HO2::Float64 = 0.2              # HO2 uptake coefficient [1]
+    # halide concentrations [mol/L] (Get_Halide_SsaConc/CldConc)
+    Cl_conc_SSA::Float64 = 5.5
+    Cl_conc_SSC::Float64 = 5.5
+    Br_conc_SSA::Float64 = 0.1
+    Br_conc_SSC::Float64 = 0.1
+    Br_conc_Cld::Float64 = 1.0e-3
+    Cl_conc_Cld::Float64 = 2.0e-3
+    # Br in-cloud branch ratios [0-1] (frac_Br_CldA/C/G)
+    frac_Br_CldA::Float64 = 0.2
+    frac_Br_CldC::Float64 = 0.2
+    frac_Br_CldG::Float64 = 0.6
+    # ——— P2 halide fields (2026-10-31; the Gam_* template inputs ————————
+    # defaults are documented placeholders mirroring the Python test suite's
+    # base state; a real scenario sets its own values)
+    # H+ inputs of the Schwartz templates [mol/L]: ph >= 2.0 zeroes the Cl⁻
+    # path of Gam_ClNO2 (the "pH" parameter is an H+ CONCENTRATION)
+    phCloud::Float64 = 1.0e-4
+    phSSA1::Float64 = 2.0e-4            # Gam_ClNO2 on ACL/SSA
+    phSSA2::Float64 = 3.0e-4            # Gam_ClNO2 on SSC
+    H_conc_lCl::Float64 = 5.0e-5        # cloud H+ (Gam_HOBr_Cld / Gam_HOCl_Cld)
+    H_conc_SSA::Float64 = 2.0e-4        # Gam_HOBr_Aer / Gam_HOCl_Aer, fine bin
+    H_conc_SSC::Float64 = 1.0e-3        # coarse bin
+    # aqueous S(IV) [mol/L] (Gam_HOBr_Cld / Gam_HOCl_Cld k terms)
+    HSO3_aq::Float64 = 3.0e-6
+    SO3_aq::Float64 = 5.0e-8
+    TSO3_aq::Float64 = 1.0e-5           # total S(IV) (Gam_HOCl_Cld)
+    # post-fold tails of the HOCl SO2 rows [fraction]
+    HSO3m::Float64 = 0.7
+    SO3mm::Float64 = 0.2
+    # Br2_Yield switch ratios (Br⁻/Cl⁻; the 5e-4 threshold switches the
+    # cloud/aerosol branch between the fixed hi value and the yield curve)
+    Br_over_Cl_Cld::Float64 = 2.0e-3
+    Br_over_Cl_SSA::Float64 = 4.0e-4
+    Br_over_Cl_SSC::Float64 = 2.0e-3
+    # Cl in-cloud branch ratios [0-1] (the ClNO2/ClNO3/HOBr/HOCl cloud rows)
+    frac_Cl_CldA::Float64 = 0.35
+    frac_Cl_CldC::Float64 = 0.25
+    frac_Cl_CldG::Float64 = 0.40
+    # SALACL share of the ClNO3 fine-bin channel [fraction]
+    frac_SALACL::Float64 = 0.6
+    # S(IV)-speciation shares of the HOCl SO2 cloud channel [fraction]
+    frac_HSO3_aq::Float64 = 0.8
+    frac_SO3_aq::Float64 = 0.3
+    # ice surface coverages θ [fraction] (Gam_ClNO3_Ice / Gam_HOBr_Ice /
+    # the HOCl+HCl gamIce lin form)
+    HCl_theta::Float64 = 0.9
+    HBr_theta::Float64 = 0.05
+    HNO3_theta::Float64 = 0.4
+    # acidified / alkaline sea-salt gating
+    f_Acid_SSA::Float64 = 0.3
+    f_Acid_SSC::Float64 = 0.4
+    SSA_is_Acid::Bool   = true
+    SSC_is_Acid::Bool   = false
+    f_Alk_SSA::Float64  = 0.25
+    f_Alk_SSC::Float64  = 0.35
+    SSA_is_Alk::Bool    = true
+    SSC_is_Alk::Bool    = false
+    # N2O5_InorgOrg organic-coating inputs
+    OMOC_POA::Float64  = 1.4              # OM/OC ratio, POA [1]
+    OMOC_OPOA::Float64 = 2.2              # OM/OC ratio, OPOA [1]
+    # EpoxUptkGamma particle-phase inputs
+    H_PLUS::Float64     = 1.0e-3          # H⁺ activity [M]
+    NO3_molal::Float64  = 1.0             # mol/kg
+    SO4_molal::Float64  = 1.0             # mol/kg
+    HSO4_molal::Float64 = 1.0             # mol/kg
+    # ——— P3 aqueous fields (2026-10-31; the AQCHEM_SO2 / K_CLD inputs) ————
+    # LWC is the IN-CLOUD liquid water content [m³ H₂O/m³ air] the Fortran
+    # computes as grid LWC/FC before entering AQCHEM_SO2 (:1063).  Default 0:
+    # below the 1e-20 entry gate the WHOLE K_CLD family is structurally off,
+    # so a layerless box stays zero-perturbation; an in-cloud scenario sets
+    # ~1e-7..1e-6.  FC reuses CldFr; cloud H⁺ reuses phCloud [mol/L].
+    LWC::Float64   = 0.0
+    P_atm::Float64 = 1.0                  # total pressure [atm] (AQCHEM_SO2's P)
+    MnII::Float64  = 0.0                  # dissolved Mn(II) [mol/L]
+    FeIII::Float64 = 0.0                  # dissolved Fe(III) [mol/L]
+    # prescribed second-order educt concentrations [molec/cm³] (option B,
+    # 2026-10-31): the educt species (H2O, SALACL, HCl, …) LEFT the uptake
+    # equations at freeze time — GEOS-Chem's box semantics, where the
+    # aerosol/halide reservoir is external to the gas-phase ODE, never a
+    # debited reactant (a kept-but-prescribed educt would drain the tracer
+    # below zero from its zero X_INIT).  geos_het_k folds this concentration
+    # into the kIIR1Ltd row constant (second-order rows return the EFFECTIVE
+    # first-order rate kII·cE [s⁻¹]); the defaults are documented placeholders
+    # — a real scenario sets its own values.
+    educt_conc::Dict{String,Float64} = Dict(
+        "H2O"    => 2.95e17,   # ≈ 1.2 % mixing ratio (the box driver's H2O X_INIT)
+        "SALACL" => 4.0e8,     # fine-mode chloride (the analytic fixture's level)
+        "SALCCL" => 4.0e8,     # coarse-mode chloride
+        "HCl"    => 2.5e9,     # ≈ 100 pptv marine boundary layer
+        "HBr"    => 2.5e7,     # ≈ 1 pptv
+        "BrSALA" => 1.0e7,     # fine-mode aerosol bromide, air-equivalent
+        "BrSALC" => 1.0e7,     # coarse-mode aerosol bromide
+        # sea-salt ALKALINITY (the K_MT educts, environmentalized 2026-10-31):
+        # default 0 — below the SulfurAqChem 0.1 molec/cm³ guard the rows are
+        # structurally off, so a layerless box stays zero-perturbation.  A
+        # marine-boundary-layer scenario sets ~4e8 (fine) / ~1e9 (coarse).
+        "SALAAL" => 0.0,
+        "SALCAL" => 0.0,
+    )
+end
+
+_surface(sc::HetScenario, i::Int) =
+    i == ACL_IDX ? (sc.aClArea, sc.aClRadi) : (sc.xArea[i], sc.xRadi[i])
+
+# Fortran SafeDiv/Is_SafeDiv (rateLawUtilFuncs.F90:459/:480): the base-2
+# exponent-difference guards overflow/underflow — ediff > 1023 or denom == 0
+# gives the alternate, ediff < −1020 gives 0.  Fortran EXPONENT(0.0) is 0
+# (Julia's exponent(0.0) throws), hence the wrapper.
+_fexp(x::Float64) = x == 0.0 ? 0 : exponent(x)
+
+function _safe_div(num::Float64, denom::Float64, alt::Float64)
+    ediff = _fexp(num) - _fexp(denom)
+    if ediff > 1023 || denom == 0.0
+        return alt
+    elseif ediff < -1020
+        return 0.0
+    end
+    return num / denom
+end
+
+function _is_safe_div(num::Float64, denom::Float64)
+    ediff = _fexp(num) - _fexp(denom)
+    return !(ediff < -1020 || ediff > 1023 || denom == 0.0)
+end

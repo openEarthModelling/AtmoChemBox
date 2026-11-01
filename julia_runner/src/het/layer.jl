@@ -1,0 +1,106 @@
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The refresh layer (the law module owns its update protocol)
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""Species whose state concentrations feed the refresh walk's c dict
+(molec/cm³): the γ kernels read O3 (gam_o3_br, and GeosKMT's div-o3 gate);
+the N2O5 reactor reads NIT/SALACL + NITs/SALCCL; every second-order row
+reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too); the P2
+`state-second-order` rows additionally read their gas educt (H2O/HCl/HBr/
+SO2 — kept as state reactants, so kII's educt-side lifetime floor follows
+the tracer).  The PRESCRIBED educts (option B) are scenario values, NOT
+state reads.  Derived from the loaded laws — no name guessing;
+absent-from-state names are simply missing from c (the kernels' own
+get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
+function geos_het_c_species(hets)
+    names = String["O3", "NIT", "SALACL", "NITs", "SALCCL"]
+    for h in hets
+        # GeosKCld has no mw_species — its state reads are SO2 only (the
+        # entry gate's v/v floor and row 6's ÷[SO2] compensation)
+        h.kin isa GeosKCld ? push!(names, "SO2") : push!(names, h.kin.mw_species)
+        if h.kin isa GeosHetUptake && h.kin.state_second_order !== nothing
+            push!(names, h.kin.state_second_order)
+        end
+    end
+    return unique(names)
+end
+
+"""    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
+
+The gc-het refresh layer, owned by the LAW module (any driver can host it;
+the mechanism + a scenario is all it needs).  From a lowered box carrying
+GeosHetUptake / GeosKMT / GeosKCld rows (BoxCore.load_and_lower(...;
+het_type = Union{GeosHetUptake,GeosKMT,GeosKCld})) and a scenario — a
+`HetScenario` (constant) or a
+Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
+per tick) — builds the whole zero-order-hold protocol over the parameters
+symbolic_rate minted (shared walk with `_row_plan`; scenario inputs, branchy
+γ values, gate factors, cloud scalars, reactor parts, k_K1 folds, and the
+K_CLD chain's ~29 shared intermediates):
+
+  `init(u0)`    -> Vector{Pair{Any,Float64}}: every parameter at t=0 computed
+                  from u0 (the DiscreteCallback first fires at the END of the
+                  first dt step — the explicit t=0 pass avoids a one-step
+                  decay lag; het uptake runs day and night, so unlike
+                  photolysis there is no benign all-zero first interval)
+  `cb`          -> DiscreteCallback refreshing every parameter on the dt grid;
+                  c maps the geos_het_c_species names to state concentrations
+                  [molec/cm³] (u [mol/m³] × X = 6.02214076e17; missing/
+                  eliminated species read as 0)
+  `tstops(t_end)` -> Vector{Float64}: the dt grid through t_end
+
+The scenario's T must equal the box temperature (the resistor reads the box
+T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
+`het_layer` and stays mechanism-generic (it never imports this module)."""
+function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
+    isempty(lb.hets) &&
+        error("geos_het_layer: no gc-het rows in the lowered box — load ",
+              "with het_type = Union{GeosHetUptake,GeosKMT,GeosKCld}")
+    scen_at = scenario isa Function ? scenario : (_ -> scenario)
+    sys = lb.sys
+    cspecies = geos_het_c_species(lb.hets)
+    uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+    # one (setter, value-fn) per DISTINCT minted name — shared params deduped
+    # (same name, same value); a name the walk emits but the system lacks
+    # means symbolic_rate and _row_plan diverged → loud error
+    plans = Dict{Symbol,Any}()
+    for h in lb.hets
+        for (name, fn) in _row_plan(h.kin, h.j)
+            haskey(plans, name) || (plans[name] = fn)
+        end
+    end
+    setters = @NamedTuple{sym::Any, set::Any, fn::Any}[]
+    for name in sort!(collect(keys(plans)))   # deterministic refresh order
+        sym = get(lb.pindex, String(name), nothing)
+        sym === nothing && error(
+            "geos_het_layer: plan parameter ", name, " not in the lowered ",
+            "system — the symbolic_rate/_row_plan walk diverged; reload the ",
+            "mechanism")
+        # sym feeds init's ODEProblem op pairs; set (the setp callable) feeds
+        # the in-solve refresh — never the same object (a setp wrapper is not
+        # a valid op key)
+        push!(setters, (sym = sym, set = setp(sys, sym), fn = plans[name]))
+    end
+    X = ODE_X                       # mol/m³ -> molec/cm³
+    init = function (u0)
+        c0 = Dict{String,Float64}(nm => u0[nm] * X
+                                  for nm in cspecies if haskey(u0, nm))
+        sc0 = scen_at(0.0)
+        return [row.sym => row.fn(sc0, c0) for row in setters]
+    end
+    apply! = function (integ)
+        c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
+                                 for nm in cspecies if haskey(uidx, nm))
+        sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
+        for row in setters
+            row.set(integ, row.fn(sc, c))
+        end
+        return nothing
+    end
+    cb = DiscreteCallback((u, t, integ) -> iszero(mod(t, dt)),
+                          apply!; save_positions = (false, false))
+    tstops = t_end -> collect(0.0:dt:t_end)
+    return (init = init, cb = cb, tstops = tstops)
+end
+
