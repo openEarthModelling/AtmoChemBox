@@ -91,27 +91,124 @@ DIURNAL_ARGS = dict(start="2026-07-01", days=4.0, step_min=60.0, lat=40.0, lon=0
 
 EMITTED_TYPE = "wrf-photolysis"
 
-# Pinned freeze census (stage-1 gate; mismatch = hard error).
-# 2026-10-29 re-freeze (engine dialect chemmechsim, convert_catalysts=False):
-# the 110 catalyst->three-body conversions are gone (111->1 three-body, only
-# the native M row remains; arrhenius 542->652). Two duplicate flags dropped
-# (54->52): M-conversion had made the O1D N2/O2 quench row PAIR textually
-# identical to siblings (one pair accounts for both flags).
-EXPECTED = {
-    "reactions": 965,
-    "arrhenius": 652,
-    "three-body": 1,
-    "falloff": 0,
-    "wrf-photolysis": 177,
-    "custom": 135,
-    "custom_breakdown": {
-        "gc-troe-branch": 95, "gc-jpl": 13, "gc-rational-M": 14,
-        "gc-arr-mobius": 10, "gc-ho2ho2": 1, "gc-tunneling-plus": 2,
+
+def _expected_gas_1450():
+    """Pinned freeze census (stage-1 gate; mismatch = hard error).
+    2026-10-29 re-freeze (engine dialect chemmechsim, convert_catalysts=False):
+    the 110 catalyst->three-body conversions are gone (111->1 three-body, only
+    the native M row remains; arrhenius 542->652). Two duplicate flags dropped
+    (54->52): M-conversion had made the O1D N2/O2 quench row PAIR textually
+    identical to siblings (one pair accounts for both flags)."""
+    return {
+        "reactions": 965,
+        "arrhenius": 652,
+        "three-body": 1,
+        "falloff": 0,
+        "wrf-photolysis": 177,
+        "custom": 135,
+        "custom_breakdown": {
+            "gc-troe-branch": 95, "gc-jpl": 13, "gc-rational-M": 14,
+            "gc-arr-mobius": 10, "gc-ho2ho2": 1, "gc-tunneling-plus": 2,
+        },
+        "species": 357,
+        "negative-A": 16,
+        "duplicate": 52,
+    }
+
+
+def _expected_gas_1480():
+    """14.8.0 gas freeze: +1 arrhenius row (MDL + OH = HCOOH + HO2, the
+    methanediol cycle's gas tail) and +6 species (MDL, PSO4MP, PHMSMP,
+    LHMSMP, PHMSAQ, LHMSAQ — the multiphase diagnostics; PSO4AQ/PH2SO4
+    already existed). Same 177 photo rows on the same 168-channel table
+    (tiers 74/81/22), same custom taxonomy, same duplicate/negative-A."""
+    return {
+        "reactions": 966,
+        "arrhenius": 653,
+        "three-body": 1,
+        "falloff": 0,
+        "wrf-photolysis": 177,
+        "custom": 135,
+        "custom_breakdown": {
+            "gc-troe-branch": 95, "gc-jpl": 13, "gc-rational-M": 14,
+            "gc-arr-mobius": 10, "gc-ho2ho2": 1, "gc-tunneling-plus": 2,
+        },
+        "species": 363,
+        "negative-A": 16,
+        "duplicate": 52,
+    }
+
+
+# Per-family freeze config.  "tables": only the DEFAULT family owns the
+# shared TUV-x CSV set (the ``_geoschem`` suffix) — a non-default family
+# freeze writes its YAML only and never touches those tables.
+FAMILIES = {
+    "geoschem_14.5.0": {
+        "source_kpp": SOURCE_KPP,
+        "out_yaml": OUT_YAML,
+        "expected": _expected_gas_1450,
+        "provenance": (
+            "  geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0\n"
+            "  gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.\n"
+            "  Source KPP: origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp (gas-only\n"
+            "  extract).\n"
+            "  Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;\n"
+            "  j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are\n"
+            "  wrf-photolysis rows drawing J from table columns Pj_* (scale x J, no cap):\n"
+            "  julia/photolysis_j_geoschem.csv (frozen) / photolysis_j_diurnal_geoschem.csv\n"
+            "  (4-day diurnal).  Generation: python scripts/geoschem_tuvx_photolysis.py\n"
+            "  (byte-reproducible; same conversion code path as kpp_cantera_converter.py).\n"
+        ),
+        "tables": True,
     },
-    "species": 357,
-    "negative-A": 16,
-    "duplicate": 52,
+    "geoschem_14.8.0": {
+        "source_kpp": os.path.join(
+            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem_gas.kpp"
+        ),
+        "out_yaml": os.path.join(
+            REPO, "mechanisms", "geoschem_14.8.0",
+            "geoschem_fullchem_tuvx_1480.yaml",
+        ),
+        "expected": _expected_gas_1480,
+        "provenance": (
+            "  geoschem_fullchem_tuvx_1480 (box-suite mechanism): GEOS-Chem\n"
+            "  fullchem v14.8.0 gas-phase mechanism, photolysis hosted on the\n"
+            "  168-channel TUV-x table.\n"
+            "  Source KPP: origin_mechanisms/geoschem_14.8.0/fullchem_gas.kpp (gas-only\n"
+            "  extract).\n"
+            "  Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;\n"
+            "  j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are\n"
+            "  wrf-photolysis rows drawing J from the SAME shared table columns Pj_*\n"
+            "  (scale x J, no cap): photolysis_j_geoschem.csv (frozen) /\n"
+            "  photolysis_j_diurnal_geoschem.csv (4-day diurnal) — owned and\n"
+            "  regenerated by the 14.5.0 default freeze, never by this one.\n"
+            "  Generation: python scripts/geoschem_tuvx_photolysis.py --family\n"
+            "  geoschem_14.8.0\n"
+            "  (byte-reproducible; same conversion code path as kpp_cantera_converter.py).\n"
+        ),
+        "tables": False,
+    },
 }
+
+# Active family (set_family rebinds the module globals the helpers read).
+FAMILY = "geoschem_14.5.0"
+EXPECTED = _expected_gas_1450()
+PROVENANCE = FAMILIES[FAMILY]["provenance"]
+
+
+def set_family(name: str) -> None:
+    """Select the freeze family: rebinds SOURCE_KPP/OUT_YAML/EXPECTED/
+    PROVENANCE.  geoschem_het_freeze.py calls this before its own
+    convert/host/census pipeline."""
+    global FAMILY, SOURCE_KPP, OUT_YAML, EXPECTED, PROVENANCE
+    if name not in FAMILIES:
+        sys.exit(f"geoschem_tuvx_photolysis: unknown family {name!r} "
+                 f"(have {sorted(FAMILIES)})")
+    FAMILY = name
+    SOURCE_KPP = FAMILIES[name]["source_kpp"]
+    OUT_YAML = FAMILIES[name]["out_yaml"]
+    EXPECTED = FAMILIES[name]["expected"]()
+    PROVENANCE = FAMILIES[name]["provenance"]
 
 # The converter's photo rows come in exactly two rigid shapes (writer.py
 # 'photo' branch; the duplicate flag is appended at the row's end by the
@@ -132,28 +229,20 @@ PHOTO_ROW_RE = re.compile(
 )
 
 DESC_ANCHOR = "  Photolysis rates should be adjusted in the simulation code.\n"
-PROVENANCE = (
-    "  geoschem_fullchem_tuvx (box-suite mechanism): GEOS-Chem fullchem v14.5.0\n"
-    "  gas-phase mechanism, photolysis hosted on the 168-channel TUV-x table.\n"
-    "  Source KPP: origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp (gas-only\n"
-    "  extract).\n"
-    "  Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;\n"
-    "  j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are\n"
-    "  wrf-photolysis rows drawing J from table columns Pj_* (scale x J, no cap):\n"
-    "  julia/photolysis_j_geoschem.csv (frozen) / photolysis_j_diurnal_geoschem.csv\n"
-    "  (4-day diurnal).  Generation: python scripts/geoschem_tuvx_photolysis.py\n"
-    "  (byte-reproducible; same conversion code path as kpp_cantera_converter.py).\n"
-)
 
 
-def convert_mech(source_kpp: str = SOURCE_KPP, fortran_path: str | None = None) -> str:
+def convert_mech(source_kpp: str | None = None,
+                 fortran_path: str | None = None) -> str:
     """In-process conversion (mirrors kpp_cantera_converter.py's main() with
     default config EXCEPT the engine dialect: utf-8, no unit conversion, no
     composition parsing, species thermo emitted, cm/s/molec/K units — and
     convert_catalysts=False, i.e. the ``--engine chemmechsim`` dialect; see
     the comment at the writer call).  Parameterized for the het freeze
     (scripts/geoschem_het_freeze.py: fullchem.eqn + the rate-law Fortran);
-    ``convert_gas()`` keeps the gas-only defaults unchanged."""
+    ``source_kpp=None`` resolves the ACTIVE family's gas extract (see
+    set_family)."""
+    if source_kpp is None:
+        source_kpp = SOURCE_KPP
     from lark import Lark
 
     from kpp_cantera_converter.kpp_aggregator import aggregate_kpp_files
@@ -369,9 +458,14 @@ def generate() -> None:
           f"{dict(sorted(tiers.items()))})")
 
     # 2. TUV-x tables: frozen snapshot, then the staged diurnal set via the
-    #    very code path that produced it (byte-identical regeneration)
-    write_frozen_table()
-    tp.run_geoschem(Namespace(**DIURNAL_ARGS))
+    #    very code path that produced it (byte-identical regeneration).
+    #    TABLES-OWNING FAMILIES ONLY: a non-default family shares the
+    #    ``_geoschem``-suffixed table set and must never rewrite it.
+    outputs = [OUT_YAML]
+    if FAMILIES[FAMILY]["tables"]:
+        write_frozen_table()
+        tp.run_geoschem(Namespace(**DIURNAL_ARGS))
+        outputs += [J_FROZEN, SOLAR_FROZEN, J_DIURNAL, SOLAR_DIURNAL, AUDIT_CSV]
 
     # 3. census gate on the frozen YAML
     c = census(OUT_YAML)
@@ -379,12 +473,24 @@ def generate() -> None:
     print("census:", {k: v for k, v in c.items() if k != "custom_breakdown_match"})
     print("custom breakdown:", c["custom_breakdown"])
     print("md5:")
-    for path in (OUT_YAML, J_FROZEN, SOLAR_FROZEN, J_DIURNAL, SOLAR_DIURNAL,
-                 AUDIT_CSV):
+    for path in outputs:
         print(f"  {_md5(path)}  {path}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Freeze the GEOS-Chem fullchem gas mechanism with "
+                    "TUV-x-hosted photolysis")
+    parser.add_argument(
+        "--family", default="geoschem_14.5.0",
+        help="Vendored origin family (default geoschem_14.5.0; the "
+             "non-default families write their YAML only and leave the "
+             "shared photolysis CSVs untouched)",
+    )
+    args = parser.parse_args(argv)
+    set_family(args.family)
     generate()
 
 

@@ -81,49 +81,88 @@ OUT_YAML = os.path.join(
 #  gc-het-aqueous joined 2026-10-31: GeosKCld, P3 — the list is now empty.)
 DROPPED_CLASSES = ()
 
-# Pinned freeze census (mismatch = hard error).  Gas rows are the gas-only
-# freeze's counts (965 = 652 arrhenius + 1 three-body + 177 photo + 135
-# custom); het adds the 62 uptake rows + the 6 K_MT sulfate-seasalt rows +
-# the 41 halide rows + the 6 K_CLD aqueous rows (custom total 135+115) —
-# all reference species already in the gas freeze's set (the full
-# fullchem.eqn species declarations match the gas-only extract's).
-EXPECTED = {
-    "reactions": 1080,
-    "arrhenius": 652,
-    "three-body": 1,
-    "falloff": 0,
-    "wrf-photolysis": 177,
-    "custom": 250,
-    "custom_breakdown": {
-        "gc-arr-mobius": 10, "gc-het-aqueous": 6,
-        "gc-het-halide-uptake": 41,
-        "gc-het-sulfate-seasalt": 6, "gc-het-uptake": 62,
-        "gc-ho2ho2": 1, "gc-jpl": 13, "gc-rational-M": 14,
-        "gc-troe-branch": 95, "gc-tunneling-plus": 2,
-    },
-    "species": 357,             # SAME set as the gas freeze
-    "negative-A": 16,
-    "duplicate": 94,            # gas 52 + SO2 dual channels x4 + 36 strip
-                                # collisions (educt-only differences: the
-                                # SSA/SSC rows of one gas species collapse
-                                # to the same post-strip equation) + the
-                                # K_MT(1)/K_CLD(2) pair — the alkaline
-                                # sea-salt and in-cloud O3 channels of
-                                # S(IV) oxidation share SO2 + O3 => SO4
-    "second_order_stripped": 42,   # option-B rewrite: educt left the equation
-                                    # (10 uptake + 6 K_MT + 26 halide rows)
-}
 
-PROVENANCE = (
-    "  geoschem_fullchem_het (box-suite mechanism): geoschem_fullchem_tuvx\n"
-    "  plus the 62 gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT\n"
+def _expected_het_1450():
+    """Pinned freeze census (mismatch = hard error).  Gas rows are the gas-only
+    freeze's counts (965 = 652 arrhenius + 1 three-body + 177 photo + 135
+    custom); het adds the 62 uptake rows + the 6 K_MT sulfate-seasalt rows +
+    the 41 halide rows + the 6 K_CLD aqueous rows (custom total 135+115) —
+    all reference species already in the gas freeze's set (the full
+    fullchem.eqn species declarations match the gas-only extract's)."""
+    return {
+        "reactions": 1080,
+        "arrhenius": 652,
+        "three-body": 1,
+        "falloff": 0,
+        "wrf-photolysis": 177,
+        "custom": 250,
+        "custom_breakdown": {
+            "gc-arr-mobius": 10, "gc-het-aqueous": 6,
+            "gc-het-halide-uptake": 41,
+            "gc-het-sulfate-seasalt": 6, "gc-het-uptake": 62,
+            "gc-ho2ho2": 1, "gc-jpl": 13, "gc-rational-M": 14,
+            "gc-troe-branch": 95, "gc-tunneling-plus": 2,
+        },
+        "species": 357,             # SAME set as the gas freeze
+        "negative-A": 16,
+        "duplicate": 94,            # gas 52 + SO2 dual channels x4 + 36 strip
+                                    # collisions (educt-only differences: the
+                                    # SSA/SSC rows of one gas species collapse
+                                    # to the same post-strip equation) + the
+                                    # K_MT(1)/K_CLD(2) pair — the alkaline
+                                    # sea-salt and in-cloud O3 channels of
+                                    # S(IV) oxidation share SO2 + O3 => SO4
+        "second_order_stripped": 42,   # option-B rewrite: educt left the equation
+                                        # (10 uptake + 6 K_MT + 26 halide rows)
+        "state_second_order": 15,      # halide gas-educt rows (educt kept)
+    }
+
+
+def _expected_het_1480():
+    """14.8.0 het freeze: the gas side gains the MDL+OH arrhenius row
+    (965->966), het gains 8 rows — 5 SO2uptkby* uptake (62->67), 2
+    gc-het-so2-mp (HMSDecomp/HMSOxidation), 1 gc-het-cloud-mdl (K_MDL) —
+    and the species set grows by the 6 multiphase diagnostics (363).
+    Strips stay 42 (the new order-2 rows are state-second-order —
+    option B strips aerosol educts only); state-second-order 15->19 (the
+    4 kIIR1Ltd-limited SO2uptkby rows keep their oxidant educt as a gas
+    tracer).  duplicate 94->92: the K_MT(1)/K_CLD(2) collision pair is
+    GONE — the K_CLD rows gained PSO4AQ/PHMSAQ/LHMSAQ diagnostic products
+    in 14.8.0, so `SO2 + O3 => SO4 + PSO4AQ` no longer matches the
+    post-strip `SO2 + O3 => SO4`."""
+    return {
+        "reactions": 1089,
+        "arrhenius": 653,
+        "three-body": 1,
+        "falloff": 0,
+        "wrf-photolysis": 177,
+        "custom": 258,
+        "custom_breakdown": {
+            "gc-arr-mobius": 10, "gc-het-aqueous": 6,
+            "gc-het-cloud-mdl": 1, "gc-het-halide-uptake": 41,
+            "gc-het-so2-mp": 2, "gc-het-sulfate-seasalt": 6,
+            "gc-het-uptake": 67,
+            "gc-ho2ho2": 1, "gc-jpl": 13, "gc-rational-M": 14,
+            "gc-troe-branch": 95, "gc-tunneling-plus": 2,
+        },
+        "species": 363,             # SAME set as the 14.8.0 gas freeze
+        "negative-A": 16,
+        "duplicate": 92,
+        "second_order_stripped": 42,
+        "state_second_order": 19,
+    }
+
+
+_PROVENANCE_HEAD = (
+    "  {stem} (box-suite mechanism): {gas_stem}\n"
+    "  plus the {uptake} gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT\n"
     "  rows, the 41 gc-het-halide-uptake rows and the 6 gc-het-aqueous\n"
-    "  K_CLD rows.  Source KPP:\n"
+    "  K_CLD rows{extra}.  Source KPP:\n"
     "  fullchem.eqn (FULL mechanism, not the gas-only extract) +\n"
     "  fullchem_RateLawFuncs.F90; photolysis hosted on the same\n"
     "  168-channel TUV-x table (same 177 rows as the gas freeze).  Every\n"
     "  heterogeneous family with fullchem.eqn rows ships (no drops,\n"
-    "  2026-10-31 P3).  The 115 kept rows carry\n"
+    "  2026-10-31 P3).  The {kept} kept rows carry\n"
     "  per-row het-params (hand-authored tables: UPTAKE_TABLE in\n"
     "  parsers/rate_registry/het_uptake.py, K_MT_TABLE in het_k_mt.py,\n"
     "  HALIDE_TABLE in het_halide.py; the K_CLD rows carry index only —\n"
@@ -137,12 +176,67 @@ PROVENANCE = (
     "  background concentration instead (the K_MT rows strip BOTH sides:\n"
     "  the reactant token and the '- SALAAL/- SALCAL' alkalinity-return\n"
     "  product token; the SO2+O3 rows keep O3 in the equation and fold\n"
-    "  1/[O3] at the refresh tick).  The 15 halide GAS-educt rows\n"
-    "  (state-second-order: H2O/HCl/HBr/SO2) keep their educt as a state\n"
+    "  1/[O3] at the refresh tick).  The {nstate} halide GAS-educt rows\n"
+    "  (state-second-order: H2O/HCl/HBr/SO2{state_extra}) keep their educt as a state\n"
     "  reactant — a gas species is a real tracer, not a reservoir.\n"
-    "  Generation: python scripts/geoschem_het_freeze.py\n"
+    "  Generation: python scripts/geoschem_het_freeze.py{gen}\n"
     "  (byte-reproducible; same conversion code path as the gas freeze).\n"
 )
+
+FAMILIES = {
+    "geoschem_14.5.0": {
+        "source_eqn": SOURCE_EQN,
+        "source_f90": SOURCE_F90,
+        "out_yaml": OUT_YAML,
+        "expected": _expected_het_1450,
+        "provenance": _PROVENANCE_HEAD.format(
+            stem="geoschem_fullchem_het", gas_stem="geoschem_fullchem_tuvx",
+            uptake=62, extra="", kept=115, nstate=15, state_extra="", gen="",
+        ),
+    },
+    "geoschem_14.8.0": {
+        "source_eqn": os.path.join(
+            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem.eqn"
+        ),
+        "source_f90": os.path.join(
+            REPO, "origin_mechanisms", "geoschem_14.8.0",
+            "fullchem_RateLawFuncs.F90",
+        ),
+        "out_yaml": os.path.join(
+            REPO, "mechanisms", "geoschem_14.8.0",
+            "geoschem_fullchem_het_1480.yaml",
+        ),
+        "expected": _expected_het_1480,
+        "provenance": _PROVENANCE_HEAD.format(
+            stem="geoschem_fullchem_het_1480",
+            gas_stem="geoschem_fullchem_tuvx_1480",
+            uptake=67,
+            extra=" and the 14.8.0 additions (the 5 SO2uptkby* rows, the 2\n"
+                  "  gc-het-so2-mp HMS rows, the 1 gc-het-cloud-mdl K_MDL row)",
+            kept=123, nstate=19,
+            state_extra="; the 14.8.0 SO2uptkby rows' oxidant educts",
+            gen=" --family geoschem_14.8.0",
+        ),
+    },
+}
+
+# Active family (set_family rebinds the module globals).
+FAMILY = "geoschem_14.5.0"
+EXPECTED = _expected_het_1450()
+PROVENANCE = FAMILIES[FAMILY]["provenance"]
+
+
+def set_family(name: str) -> None:
+    global FAMILY, SOURCE_EQN, SOURCE_F90, OUT_YAML, EXPECTED, PROVENANCE
+    if name not in FAMILIES:
+        sys.exit(f"geoschem_het_freeze: unknown family {name!r} "
+                 f"(have {sorted(FAMILIES)})")
+    FAMILY = name
+    SOURCE_EQN = FAMILIES[name]["source_eqn"]
+    SOURCE_F90 = FAMILIES[name]["source_f90"]
+    OUT_YAML = FAMILIES[name]["out_yaml"]
+    EXPECTED = FAMILIES[name]["expected"]()
+    PROVENANCE = FAMILIES[name]["provenance"]
 
 
 def drop_unsupported_het(yaml_text: str) -> tuple[str, Counter]:
@@ -318,7 +412,8 @@ def flag_strip_collisions(yaml_text: str, ind: int = 2) -> tuple[str, int]:
 def _check(c: dict, dropped: Counter, n_stripped: int, n_state: int) -> None:
     problems = []
     for key, want in EXPECTED.items():
-        if want is None or key == "second_order_stripped":
+        if want is None or key in ("second_order_stripped",
+                                   "state_second_order"):
             continue          # checked separately below / not a census key
         if key == "custom_breakdown":
             if c["custom_breakdown"] != want:
@@ -334,9 +429,9 @@ def _check(c: dict, dropped: Counter, n_stripped: int, n_state: int) -> None:
     if n_stripped != EXPECTED["second_order_stripped"]:
         problems.append(f"second-order strips: got {n_stripped}, pinned "
                         f"{EXPECTED['second_order_stripped']}")
-    if n_state != 15:
-        problems.append(f"state-second-order rows: got {n_state}, pinned 15 "
-                        f"(H2O x2, HCl x5, HBr x4, SO2 x4 — educt kept)")
+    if n_state != EXPECTED["state_second_order"]:
+        problems.append(f"state-second-order rows: got {n_state}, pinned "
+                        f"{EXPECTED['state_second_order']} (educt kept)")
     if problems:
         sys.exit("geoschem_het_freeze: census mismatch — " + "; ".join(problems))
 
@@ -360,9 +455,17 @@ def generate() -> None:
 
     c = gtp.census(OUT_YAML)      # same text-scan census as the gas freeze
     _check(c, dropped, n_stripped, n_state)
+    het = c["custom_breakdown"]
     print(f"wrote {OUT_YAML}")
-    print(f"  reactions {c['reactions']} = gas 965 + uptake 62 + K_MT 6 + "
-          f"halide 41 + K_CLD 6 (42 aerosol-educt strips, 15 gas-educt "
+    print(f"  reactions {c['reactions']} = gas {c['reactions'] - sum(
+        v for k, v in het.items() if k.startswith('gc-het'))} "
+          f"+ uptake {het.get('gc-het-uptake', 0)} + K_MT "
+          f"{het.get('gc-het-sulfate-seasalt', 0)} + halide "
+          f"{het.get('gc-het-halide-uptake', 0)} + K_CLD "
+          f"{het.get('gc-het-aqueous', 0)} + so2-mp "
+          f"{het.get('gc-het-so2-mp', 0)} + cloud-mdl "
+          f"{het.get('gc-het-cloud-mdl', 0)} "
+          f"({n_stripped} aerosol-educt strips, {n_state} gas-educt "
           f"rows keep their educt, {n_flagged} strip-collision rows "
           f"duplicate-flagged); species {c['species']}; "
           f"duplicate {c['duplicate']}; negative-A {c['negative-A']}")
@@ -370,7 +473,17 @@ def generate() -> None:
     print(f"  md5 {_md5(OUT_YAML)}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Freeze the GEOS-Chem fullchem het box-suite mechanism")
+    parser.add_argument(
+        "--family", default="geoschem_14.5.0",
+        help="Vendored origin family (default geoschem_14.5.0)",
+    )
+    args = parser.parse_args(argv)
+    set_family(args.family)
     generate()
     # byte-reproducibility gate: regenerate in-memory and md5-compare
     yaml_text = gtp.convert_mech(SOURCE_EQN, SOURCE_F90)
