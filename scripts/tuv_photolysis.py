@@ -331,7 +331,12 @@ def run_geoschem(args) -> None:
     print(f"wrote {sidecar} (solar sidecar, {len(solar_rows)} rows)")
 
     j2j = gmap.parse_j2j()
-    audit_dir = os.path.join(outdir, "output", "data", "geoschem_fullchem_tuvx")
+    # REPO-rooted, NOT derived from outdir (the data/ dir): the audit is a
+    # conversion-time artifact of output/, like geoschem_tuvx_photolysis.py's
+    # AUDIT_CSV. (a2 2026-11-01 had derived it from outdir, landing the file
+    # under julia_runner/data/output/data/ after the data/ split.)
+    audit_dir = os.path.abspath(os.path.join(
+        HERE, "..", "julia_runner", "output", "data", "geoschem_fullchem_tuvx"))
     os.makedirs(audit_dir, exist_ok=True)
     audit = os.path.join(audit_dir, "photolysis_mapping_audit.csv")
     with open(audit, "w", newline="") as f:
