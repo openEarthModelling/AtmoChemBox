@@ -11,17 +11,23 @@ as ``het-params: {function: ...}``) counts them as gas.  (Every row is emitted:
 the ``{}``-comment parser bug that used to silently drop two gas rows was fixed
 in ``KPP.lark`` -- see ``test_fullchem_pipeline_reconciliation.py``.)  The full
 row-level mapping is pinned in ``test_fullchem_pipeline_reconciliation.py``.
+
+The 14.8.0 family (TestFamily1480) adds 8 het rows — 7 under State_Het calls
+(:1809-1815) plus the BARE-name ``CH2O = MDL : K_MDL;`` (:506), matched by the
+paren-less ``K_MDL`` pattern — and exactly one gas row (``MDL + OH = HCOOH +
+HO2 : 2.4d-12``, the gas-phase tail of the methanediol cycle), giving 946 gas
+/ 121 het (1067 rows).
 """
 
 import re
-import pytest
 from pathlib import Path
 
 FULLCHEM_EQN = Path("origin_mechanisms/geoschem_14.5.0/fullchem.eqn")
+FULLCHEM_EQN_1480 = Path("origin_mechanisms/geoschem_14.8.0/fullchem.eqn")
 
 # Patterns that indicate non-gas-phase reactions (cloud/aerosol/sulfur)
 HETEROGENEOUS_PATTERNS = [
-    "K_MT(", "K_CLD(", "State_Het", "CloudHet",
+    "K_MT(", "K_CLD(", "K_MDL", "State_Het", "CloudHet",
     "uptk", "Ars_L1K", "CLOUDPH", "CLOUDET", "kIIR",
 ]
 
@@ -174,7 +180,7 @@ def test_extract_script_runs():
         )
 
         # Output gas count should match input gas count
-        het_input, gas_input = _classify_reactions(input_file)
+        _, gas_input = _classify_reactions(input_file)
         assert gas_in_output == gas_input, (
             f"Gas-phase count mismatch: input={gas_input}, output={gas_in_output}"
         )
@@ -353,3 +359,76 @@ def test_heterogeneous_patterns_not_in_output():
                     f"Heterogeneous pattern '{pattern}' found in output: "
                     f"{stripped[:80]}"
                 )
+
+
+# ═══════════════════════════════════════════════════════════════════
+# 14.8.0 family — --family parameterization + the K_MDL bare-name row
+# ═══════════════════════════════════════════════════════════════════
+
+class TestFamily1480:
+    """The 14.8.0 upstream (946 gas / 121 het rows): +8 het rows vs 14.5.0
+    — the 5 SO2uptkby*/2 HMS* State_Het calls (:1809-1815) plus the bare
+    ``CH2O = MDL : K_MDL;`` (:506) — and +1 gas row: the methanediol
+    cycle's gas tail ``MDL + OH = HCOOH + HO2 : 2.4d-12``."""
+
+    def test_classify_counts_1480(self):
+        het_count, gas_count = _classify_reactions(FULLCHEM_EQN_1480)
+        assert het_count == 121, (
+            f"Expected 121 heterogeneous rows in 14.8.0, got {het_count}"
+        )
+        assert gas_count == 946, (
+            f"Expected 946 gas rows in 14.8.0, got {gas_count}"
+        )
+
+    def test_delta_vs_1450(self):
+        """+9 het / +1 gas exactly (the 14.8.0 mechanism delta)."""
+        het_new, gas_new = _classify_reactions(FULLCHEM_EQN_1480)
+        het_old, gas_old = _classify_reactions(FULLCHEM_EQN)
+        assert (het_new - het_old, gas_new - gas_old) == (8, 1)
+
+    def test_extract_family_1480_removes_k_mdl(self):
+        """``--family geoschem_14.8.0`` (defaults derived) strips the
+        bare-name K_MDL row along with the 8 new State_Het rows."""
+        import subprocess
+        import tempfile
+        import os
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
+            result = subprocess.run(
+                ["python", "scripts/extract_gas_phase.py",
+                 "--family", "geoschem_14.8.0",
+                 "--output", output_file],
+                capture_output=True, text=True,
+            )
+            assert result.returncode == 0, f"Script failed: {result.stderr}"
+
+            with open(output_file) as f:
+                content = f.read()
+            assert "K_MDL" not in content, (
+                "Bare-name K_MDL row leaked into the 14.8.0 gas extract"
+            )
+            assert "SO2uptkby" not in content
+            assert "HMSDecomp" not in content
+
+            het_out, gas_out = _classify_reactions(output_file)
+            assert het_out == 0
+            assert gas_out == 946
+
+    def test_extract_default_family_unchanged(self):
+        """No --family: the 14.5.0 default path (byte-identity guard for
+        the existing freeze pipeline)."""
+        import subprocess
+        import tempfile
+        import os
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_file = os.path.join(tmpdir, "fullchem_gas.eqn")
+            result = subprocess.run(
+                ["python", "scripts/extract_gas_phase.py",
+                 "--output", output_file],
+                capture_output=True, text=True,
+            )
+            assert result.returncode == 0, f"Script failed: {result.stderr}"
+            het_out, gas_out = _classify_reactions(output_file)
+            assert (het_out, gas_out) == (0, 945)

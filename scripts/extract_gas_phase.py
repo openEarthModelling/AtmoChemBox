@@ -15,7 +15,8 @@ import argparse
 import re
 from pathlib import Path
 
-# Repo layout anchors (defaults below are overridable via --input/--output)
+# Repo layout anchors (defaults below are overridable via --input/--output
+# or wholesale via --family)
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ORIGIN_DIR = REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0"
 
@@ -23,6 +24,7 @@ ORIGIN_DIR = REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0"
 HETEROGENEOUS_PATTERNS = [
     "K_MT(",       # Mass-transfer (aerosol uptake)
     "K_CLD(",      # Cloud chemistry
+    "K_MDL",       # Cloud methanediol (14.8.0; BARE name, no parens)
     "State_Het",   # Heterogeneous state tracking
     "CloudHet",    # Cloud heterogeneous
     "uptk",        # Uptake
@@ -178,20 +180,32 @@ if __name__ == "__main__":
         description="Extract gas-phase reactions from GEOS-Chem fullchem.eqn"
     )
     parser.add_argument(
+        "--family",
+        default="geoschem_14.5.0",
+        help=(
+            "Vendored origin family dir under origin_mechanisms/ — the "
+            "--input/--output defaults derive from it "
+            "(default: geoschem_14.5.0; e.g. geoschem_14.8.0)"
+        ),
+    )
+    parser.add_argument(
         "--input",
-        default=str(ORIGIN_DIR / "fullchem.eqn"),
+        default=None,
         help=(
             "Input fullchem.eqn file path "
-            f"(default: {ORIGIN_DIR / 'fullchem.eqn'})"
+            "(default: origin_mechanisms/<family>/fullchem.eqn)"
         ),
     )
     parser.add_argument(
         "--output",
-        default=str(ORIGIN_DIR / "fullchem_gas.eqn"),
+        default=None,
         help=(
             "Output gas-phase-only file path "
-            f"(default: {ORIGIN_DIR / 'fullchem_gas.eqn'})"
+            "(default: origin_mechanisms/<family>/fullchem_gas.eqn)"
         ),
     )
     args = parser.parse_args()
-    extract(Path(args.input), Path(args.output))
+    origin = REPO_ROOT / "origin_mechanisms" / args.family
+    inp = Path(args.input) if args.input else origin / "fullchem.eqn"
+    outp = Path(args.output) if args.output else origin / "fullchem_gas.eqn"
+    extract(inp, outp)
