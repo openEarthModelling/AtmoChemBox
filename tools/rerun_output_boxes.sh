@@ -10,18 +10,25 @@
 #   GC gas:  srun -c 4 --mem=8G  julia -t 4 --project=<CMS> julia_runner/drivers/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal
 #   MCM:     srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
 #   GC het:  srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal zero|het
+#   GC 14.8.0: same two drivers on the *_1480 stems; het_box additionally
+#             takes the so2mp scenario (SO2-multiphase-activated variant,
+#             writes box_states_diurnal_so2mp.csv)
 # The frozen 2-day runs are REQUIRED alongside the task's diurnal runs:
 # tools/plot_wrf_box.py (6 mechs) and plot_wrf_box_all.py (30 mechs) read
 # julia_runner/output/data/<mech>/box_states.csv, which only the frozen mode writes
 # (diurnal writes box_states_diurnal.csv).
-# Figure scripts: 8 total; 7 take --linear (repo convention: every log-axis
-# figure ships a --linear twin); plot_wrf_box.py has no argparse (single run).
+# Figure scripts: 9 total (8 + the 14.8.0-vs-14.5.0 comparison); all but
+# plot_wrf_box.py take --linear (repo convention: every log-axis figure
+# ships a --linear twin).
+# Figure output layout (2026-11-01 split): PNG rasters -> output/figs/png/,
+# svg/pdf + alignment QA + bias CSVs -> output/figs/artifacts/.
 #
-# Phases: A wipe+recreate julia_runner/output/{data,figs} -> B 30 WRF boxes
-# (frozen+diurnal each, batches of 6 concurrent srun jobs; boxes land in
-# output/data/<mech>/) -> C geoschem_tuvx + geoschem_het (zero and het) +
-# mcm_isoprene_tuvx -> D 8 plot scripts (both axis modes; figures land in
-# output/figs/) -> E julia_runner/output/.rerun_status summary with final DONE line.
+# Phases: A wipe+recreate julia_runner/output/{data,figs/{png,artifacts}} ->
+# B 30 WRF boxes (frozen+diurnal each, batches of 6 concurrent srun jobs;
+# boxes land in output/data/<mech>/) -> C geoschem_tuvx + geoschem_het (zero
+# and het) + the 14.8.0 pair (tuvx gas + het zero/het/so2mp) +
+# mcm_isoprene_tuvx -> D 9 plot scripts (both axis modes) -> E
+# julia_runner/output/.rerun_status summary with final DONE line.
 #
 # No git commands anywhere. A failed box records FAILED and the run continues.
 
@@ -58,9 +65,9 @@ cd "$REPO" || { echo "cannot cd $REPO" >&2; exit 1; }
 # with scripts/convert_{geoschem,mcm}.sh when needed.
 # ————————————————————————————————————————————————————————————————
 : > "$LOG"
-log "PHASE A: rm -rf julia_runner/output && mkdir -p julia_runner/output/{data,figs}"
+log "PHASE A: rm -rf julia_runner/output && mkdir -p julia_runner/output/{data,figs/{png,artifacts}}"
 rm -rf "$OUT"
-mkdir -p "$OUT_DATA" "$OUT_FIGS" "$REC"
+mkdir -p "$OUT_DATA" "$OUT_FIGS/png" "$OUT_FIGS/artifacts" "$REC"
 # re-create the record files AFTER the wipe ($REC lives under $OUT, so the
 # initializations above were deleted with it; without them every `wc -l <
 # ….failed` redirect errors, the failure counts read as empty, and the
@@ -73,7 +80,7 @@ log "PHASE A done"
 # ————————————————————————————————————————————————————————————————
 # PHASE B — 30 WRF boxes, batches of 6 concurrent srun jobs
 # Mech list: mechanisms/*/*.yaml minus the non-WRF mechanisms
-# (geoschem_fullchem_tuvx, geoschem_fullchem_het, mcm_isoprene_tuvx, and the
+# (geoschem_fullchem_{tuvx,het}{,_1480}, mcm_isoprene_tuvx, and the
 # mcm_isoprene_converted_v2 chain intermediate — the 30-name result equals
 # MECHS in tools/plot_wrf_box_all.py; stems are unique across families).
 # ————————————————————————————————————————————————————————————————
@@ -81,7 +88,7 @@ MECHS=()
 for y in "$REPO"/mechanisms/*/*.yaml; do
     m=$(basename "$y" .yaml)
     case "$m" in
-        geoschem_fullchem_tuvx|geoschem_fullchem_het|mcm_isoprene_tuvx|mcm_isoprene_converted_v2) continue ;;
+        geoschem_fullchem_tuvx|geoschem_fullchem_het|geoschem_fullchem_tuvx_1480|geoschem_fullchem_het_1480|mcm_isoprene_tuvx|mcm_isoprene_converted_v2) continue ;;
     esac
     MECHS+=("$m")
 done
@@ -167,6 +174,36 @@ for scen in zero het; do
     fi
 done
 
+# —— 14.8.0 family (2026-11-01): the same protocol on the new freezes.  The
+# so2mp scenario activates the SO2-multiphase P4 fields (gamma_SO2_* +
+# KaqHMS/KaqHMS2) for the 14.8.0-vs-14.5.0 comparison figure; 14.5.0 rows
+# never read those fields, so the scenario is 1480-only by construction.
+mkdir -p "$OUT_DATA/geoschem_fullchem_tuvx_1480"
+log "PHASE C: geoschem_fullchem_tuvx_1480 diurnal starting"
+if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
+        julia_runner/drivers/wrf_box.jl geoschem_fullchem_tuvx_1480 4 rodas5p diurnal \
+        > "$OUT_DATA/geoschem_fullchem_tuvx_1480/run_diurnal.log" 2>&1; then
+    echo "geoschem_fullchem_tuvx_1480 diurnal" >> "$REC/phase_c.ok"
+    log "PHASE C: geoschem_fullchem_tuvx_1480 diurnal OK"
+else
+    echo "geoschem_fullchem_tuvx_1480 diurnal (log: julia_runner/output/data/geoschem_fullchem_tuvx_1480/run_diurnal.log)" >> "$REC/phase_c.failed"
+    log "PHASE C: geoschem_fullchem_tuvx_1480 diurnal FAILED"
+fi
+
+for scen in zero het so2mp; do
+    mkdir -p "$OUT_DATA/geoschem_fullchem_het_1480"
+    log "PHASE C: geoschem_fullchem_het_1480 diurnal $scen starting"
+    if srun -c 8 --mem=16G "$JULIA" --threads 8 --project="$CMS" \
+            julia_runner/drivers/het_box.jl geoschem_fullchem_het_1480 4 rodas5p diurnal "$scen" \
+            > "$OUT_DATA/geoschem_fullchem_het_1480/run_diurnal_$scen.log" 2>&1; then
+        echo "geoschem_fullchem_het_1480 diurnal $scen" >> "$REC/phase_c.ok"
+        log "PHASE C: geoschem_fullchem_het_1480 diurnal $scen OK"
+    else
+        echo "geoschem_fullchem_het_1480 diurnal $scen (log: julia_runner/output/data/geoschem_fullchem_het_1480/run_diurnal_$scen.log)" >> "$REC/phase_c.failed"
+        log "PHASE C: geoschem_fullchem_het_1480 diurnal $scen FAILED"
+    fi
+done
+
 # MCM isoprene on the TUV-x table (31st mechanism, mcm_vs_wrf reference)
 mkdir -p "$OUT_DATA/mcm_isoprene_tuvx"
 log "PHASE C: mcm_isoprene_tuvx diurnal starting"
@@ -182,7 +219,7 @@ fi
 log "PHASE C done"
 
 # ————————————————————————————————————————————————————————————————
-# PHASE D — the 8 figure scripts (log mode + --linear twin where supported)
+# PHASE D — the 9 figure scripts (log mode + --linear twin where supported)
 # ————————————————————————————————————————————————————————————————
 log "PHASE D: plot scripts"
 
@@ -213,6 +250,8 @@ run_plot plot_gc_vs_wrf.py
 run_plot plot_gc_vs_wrf.py --linear
 run_plot plot_geoschem_het_vs_gas.py
 run_plot plot_geoschem_het_vs_gas.py --linear
+run_plot plot_geoschem_1480_vs_1450.py
+run_plot plot_geoschem_1480_vs_1450.py --linear
 
 n_pl_ok=$(wc -l < "$REC/plots.ok"); n_pl_bad=$(wc -l < "$REC/plots.failed")
 log "PHASE D done: $n_pl_ok OK / $n_pl_bad FAILED"

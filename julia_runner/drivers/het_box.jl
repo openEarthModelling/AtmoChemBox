@@ -164,9 +164,41 @@ convention; cloud fractions and aerosol state are Gap 3."""
 scenario_fun(base::HetScenario, suncos) =
     t -> with_overrides(base; SUNCOS = suncos(t), RELHUM = relhum_t(t))
 
+"""SO2-multiphase-activated variant of the prescribed scenario (the
+14.8.0-vs-14.5.0 comparison).  The 5 SO2uptkBy* uptake rows and the two
+flat gc-het-so2-mp laws read the P4 scenario fields (gamma_SO2_*,
+KaqHMS, KaqHMS2), which default 0 — the new chemistry is structurally
+zero without aerosol state.  This variant activates it at documented
+values:
+
+* KaqHMS  = KHMS*(Kw1/Hplus_a)  (SetHetState :724, closed form) at the
+  scenario state — T = T0 = 298 K (both exp factors are 1), Hplus_a =
+  H_PLUS = 1e-4 mol/L (pH 4):   3.6e3 * 1e-14/1e-4 = 3.6e-7   [1/s]
+* KaqHMS2 = KHMS2*dOH with dOH = 10^(pH-14)/AIRNUMDEN (:731; RHO_num is
+  the air number density ≈ 2.46e19):   2.65e8 * 1e-10/2.46e19
+  = 1.08e-21  [cm³/molec/s]
+* gamma_SO2_* are REPRESENTATIVE mid-range literals (TMI 1e-4, H2O2 and
+  O3 5e-5, NO2 1e-6, CH2O 1e-5): the Fortran derives each from full
+  aerosol state through reactive-diffusion resistor models (SetHetState
+  :560-660 — Henry partitioning, ionic-strength corrections, S(IV)
+  speciation, Fuchs-style ReactoDiff_Corr), Gap-3 machinery not
+  transcribed here; the literals span the aqueous-aerosol range of the
+  HMS/S(IV) modelling literature.
+
+Everything else is the unmodified prescribed_scenario() — RELHUM still
+rides the diurnal 30-90 % shape (crossing the rh>=50 gate of the 5
+SO2uptkBy* rows twice daily), SUL+ORC surfaces still come from xArea."""
+function so2mp_scenario()
+    return with_overrides(prescribed_scenario();
+        gamma_SO2_TMI = 1.0e-4, gamma_SO2_H2O2 = 5.0e-5,
+        gamma_SO2_O3 = 5.0e-5, gamma_SO2_NO2 = 1.0e-6,
+        gamma_SO2_CH2O = 1.0e-5,
+        KaqHMS = 3.6e-7, KaqHMS2 = 1.08e-21)
+end
+
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
@@ -175,7 +207,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const MODE = length(ARGS) >= 4 ? ARGS[4] : "diurnal"
     const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
-    SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
+    SCEN in ("zero", "het", "so2mp") ||
+        error("het_box: scenario must be zero|het|so2mp, got '$SCEN'")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
     const SRC = find_mech_yaml(MECH_NAME)
@@ -224,8 +257,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # chain (K_CLD × 6, K_MT(1/4), the 4 SO2 halide rows) stays dormant —
     # the entry gate's SO2 v/v floor 1e-20 kills it even with a live cloud.
     # het mode seeds 0.4 ppb (urban-plume level) to show activation; zero
-    # mode stays unseeded so the ZP comparison is exact.
-    if SCEN == "het" && !haskey(xinit, "SO2")
+    # mode stays unseeded so the ZP comparison is exact.  so2mp rides the
+    # same seed (its SO2-multiphase channels are the seeding's whole point).
+    if SCEN != "zero" && !haskey(xinit, "SO2")
         xinit["SO2"] = 0.4 * PPB
         println("  SO2 seeded at 0.40 ppb (S(IV) activation)")
     end
@@ -238,13 +272,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # TUV-x solar sidecar, RELHUM diurnal) evaluated by the law's refresh
     # layer at t=0 and per 60 s tick; frozen = the constant base with the
     # frozen table's SUNCOS (noon, zenith 30°) instead of the literal 0.5.
-    scenario = if SCEN == "het"
-        base_scen = prescribed_scenario()
+    scenario = if SCEN == "zero"
+        nothing
+    else
+        base_scen = SCEN == "so2mp" ? so2mp_scenario() : prescribed_scenario()
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
         MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             with_overrides(base_scen; SUNCOS = suncos(0.0))
-    else
-        nothing
     end
     # direction A step 1: the refresh protocol (rate arithmetic, unit fold,
     # c-species derivation, callback grid) lives in the LAW module — the
@@ -273,7 +307,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                               "HMS", "PSO4AQ"], t_end = T_END)
 
     suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
-    csv = joinpath(OUTDIR, SCEN == "het" ? suffix * "_het.csv" : suffix * ".csv")
+    csv = joinpath(OUTDIR, SCEN == "zero" ? suffix * ".csv" : suffix * "_" * SCEN * ".csv")
     open(csv, "w") do io
         write_csv(io, r)
     end
