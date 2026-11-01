@@ -1,0 +1,79 @@
+# Single-family analytic fixture for julia/test_geos_het_rates.jl (P3,
+# K_CLD): the 6 gc-het-aqueous rows from
+# julia/mechanisms/geoschem_fullchem_het.yaml, VERBATIM (native equations —
+# no freeze strips in this family; the converter's flat index shape, no
+# het-params block) —
+#   K_CLD(1)  SO2 + H2O2 => SO4        K_CLD(4)  CH2O + SO2 => HMS
+#   K_CLD(2)  SO2 + O3   => SO4        K_CLD(5)  HMS => SO2 + CH2O
+#   K_CLD(3)  SO2        => SO4        K_CLD(6)  HMS + OH + SO2 => 2 SO4 + ...
+# — on an 8-species stage.  needs_T = false: the whole AQCHEM_SO2 chain
+# resolves per refresh tick into ~29 shared default-0 parameters, so the
+# system has NO T parameter (like the halide fixture, unlike uptake/K_MT);
+# the decomposition testset pins symbolic_rate × refreshed params ==
+# geos_het_k for all 6 rows, and row 6's k_{j}_so2inv compensation is
+# refreshed from the STATE SO2 concentration.
+description: gc-het-aqueous fixture (6 K_CLD fullchem rows)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - SO2
+  - H2O2
+  - O3
+  - CH2O
+  - HMS
+  - SO4
+  - PSO4AQ
+  - OH
+species:
+- name: SO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: H2O2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: O3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: CH2O
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HMS
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: PSO4AQ
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: OH
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+- equation: SO2 + H2O2 => SO4
+  order: 2
+  type: gc-het-aqueous
+  index: 1.0000e+00
+- equation: SO2 + O3 => SO4
+  order: 2
+  type: gc-het-aqueous
+  index: 2.0000e+00
+- equation: SO2 => SO4
+  order: 1
+  type: gc-het-aqueous
+  index: 3.0000e+00
+- equation: CH2O + SO2 => HMS
+  order: 2
+  type: gc-het-aqueous
+  index: 4.0000e+00
+- equation: HMS => SO2 + CH2O
+  order: 1
+  type: gc-het-aqueous
+  index: 5.0000e+00
+- equation: HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4AQ
+  order: 3
+  type: gc-het-aqueous
+  index: 6.0000e+00
