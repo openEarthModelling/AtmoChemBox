@@ -48,15 +48,15 @@ too slow; all pre-fold box magnitudes were measured with those channels dead):
 3. Archetype: quantitative grids (4 x 3 core, 4 x 2 halide, 4 x 2 S(IV)),
    log y, night shading.
 4. Backend: Python / matplotlib (saved preference). QA is vendored in-repo
-   (scripts/figure_qa/) — no dependency outside this checkout.
+   (tools/figure_qa/) — no dependency outside this checkout.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
 Machinery is REUSED from the committed figure scripts, not re-implemented:
 the solar-sidecar reader + night bands are imported from
-scripts/plot_photolysis_diurnal.py (its load_solar/night_bands take the
+tools/plot_photolysis_diurnal.py (its load_solar/night_bands take the
 sidecar path / horizon as parameters), the box-state CSV loader and the
-mol/m3 -> molec/cm3 conversion from scripts/plot_wrf_box_diurnal_species.py
+mol/m3 -> molec/cm3 conversion from tools/plot_wrf_box_diurnal_species.py
 (its states_for takes the CSV file name as a parameter).  Only the
 two-trace comparison layout is specific to these figures.
 

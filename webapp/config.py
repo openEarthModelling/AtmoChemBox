@@ -33,7 +33,7 @@ if "MECHBOX_WORKER_CMD" in os.environ:
 else:
     WORKER_CMD = ["julia", f"--project={CMS_PROJECT}", "--startup-file=no"]
 
-#: Task-9 sizing defaults, written by scripts/measure_lowering.py.
+#: Task-9 sizing defaults, written by tools/measure_lowering.py.
 SIZING_JSON = REPO_ROOT / "webapp" / "defaults" / "sizing.json"
 
 #: Pre-measurement literals — the fallback when sizing.json is unusable.

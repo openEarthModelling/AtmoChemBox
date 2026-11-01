@@ -11,7 +11,7 @@
 #   MCM:     srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal
 #   GC het:  srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal zero|het
 # The frozen 2-day runs are REQUIRED alongside the task's diurnal runs:
-# scripts/plot_wrf_box.py (6 mechs) and plot_wrf_box_all.py (30 mechs) read
+# tools/plot_wrf_box.py (6 mechs) and plot_wrf_box_all.py (30 mechs) read
 # julia_runner/output/data/<mech>/box_states.csv, which only the frozen mode writes
 # (diurnal writes box_states_diurnal.csv).
 # Figure scripts: 8 total; 7 take --linear (repo convention: every log-axis
@@ -75,7 +75,7 @@ log "PHASE A done"
 # Mech list: mechanisms/*/*.yaml minus the non-WRF mechanisms
 # (geoschem_fullchem_tuvx, geoschem_fullchem_het, mcm_isoprene_tuvx, and the
 # mcm_isoprene_converted_v2 chain intermediate — the 30-name result equals
-# MECHS in scripts/plot_wrf_box_all.py; stems are unique across families).
+# MECHS in tools/plot_wrf_box_all.py; stems are unique across families).
 # ————————————————————————————————————————————————————————————————
 MECHS=()
 for y in "$REPO"/mechanisms/*/*.yaml; do
@@ -190,7 +190,7 @@ run_plot() {  # run_plot <script.py> [extra args...]
     local s=$1; shift
     local tag; tag=$(basename "$s" .py)
     [ $# -gt 0 ] && tag="${tag}_$*"
-    if "$PY" "scripts/$s" "$@" > "$OUT/.$tag.plot.log" 2>&1; then
+    if "$PY" "tools/$s" "$@" > "$OUT/.$tag.plot.log" 2>&1; then
         echo "$tag" >> "$REC/plots.ok"
         log "PHASE D: $s $* OK"
     else

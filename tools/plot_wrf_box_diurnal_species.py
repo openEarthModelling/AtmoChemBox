@@ -14,7 +14,7 @@ Figure contract:
    is directly visible as the family band.
 3. Archetype: quantitative grid (3 x 3), log y, night shading.
 4. Backend: Python / matplotlib (saved preference). QA is vendored in-repo
-   (scripts/figure_qa/) — no dependency outside this checkout.
+   (tools/figure_qa/) — no dependency outside this checkout.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 

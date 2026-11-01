@@ -27,7 +27,7 @@ import sys
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 
-# The figure-QA gate is vendored in this repository (scripts/figure_qa/).
+# The figure-QA gate is vendored in this repository (tools/figure_qa/).
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "figure_qa"))
 from audit_panel_alignment import require_matplotlib_panel_alignment
 

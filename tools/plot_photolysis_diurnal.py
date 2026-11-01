@@ -12,7 +12,7 @@ Figure contract:
    channels; rows 2-5 = twelve key channels, each drawn as the driver sees
    it — open circles = hourly TUV-x table nodes, line = 60 s interpolation.
 3. Archetype: quantitative grid (3 x 5), log y on J panels, night shading.
-4. Backend: Python / matplotlib; QA vendored in-repo (scripts/figure_qa/).
+4. Backend: Python / matplotlib; QA vendored in-repo (tools/figure_qa/).
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment QA.
 
 No pvlib: the drivers are read from the persisted sidecar

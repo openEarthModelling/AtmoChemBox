@@ -1,6 +1,6 @@
 """Task 9: the lowering measurement gate — summarize + the config chain.
 
-``summarize`` is the sizing brain of ``scripts/measure_lowering.py``: it
+``summarize`` is the sizing brain of ``tools/measure_lowering.py``: it
 turns ``lowered`` events (mech, seconds, rss_gib) into the sizing.json
 body.  These tests are fully synthetic (no Julia, no worker) — the real
 subset sweep (cbm4, racm, crimech under srun) produced the committed
@@ -24,7 +24,7 @@ import sys
 
 import pytest
 
-from scripts.measure_lowering import BUDGET_GIB, main, summarize
+from tools.measure_lowering import BUDGET_GIB, main, summarize
 from webapp import config
 
 

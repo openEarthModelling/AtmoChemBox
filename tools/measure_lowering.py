@@ -23,8 +23,8 @@ copy of the largest measured mechanism).
 Cluster policy (shared host — always an explicit ``--mem``): the Task-9
 subset sweep and the README runbook's full 32-mech sweep:
 
-    srun -c 2 --mem=8G python scripts/measure_lowering.py --mechs cbm4,racm,crimech
-    srun -c 2 --mem=8G python scripts/measure_lowering.py
+    srun -c 2 --mem=8G python tools/measure_lowering.py --mechs cbm4,racm,crimech
+    srun -c 2 --mem=8G python tools/measure_lowering.py
 
 Cold start is ~1-3 min before the first ``ready``; each cold lower takes
 ~30-200 s, so the full sweep runs tens of minutes.  The worker log defaults
@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Measure per-mechanism lowering cost; write sizing.json.",
         epilog=(
             "Cluster policy: run under srun with an explicit --mem, e.g.\n"
-            "  srun -c 2 --mem=8G python scripts/measure_lowering.py "
+            "  srun -c 2 --mem=8G python tools/measure_lowering.py "
             "--mechs cbm4,racm,crimech"
         ),
     )

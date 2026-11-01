@@ -19,7 +19,7 @@ Figure contract:
    companion CSV (figure_gc_vs_wrf_bias.csv) quotes each panel's daylight
    mean bias.
 3. Archetype: quantitative grid (3 x 5), log y, night shading.
-4. Backend: Python / matplotlib. QA is vendored in-repo (scripts/figure_qa/).
+4. Backend: Python / matplotlib. QA is vendored in-repo (tools/figure_qa/).
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision
    QA.
 

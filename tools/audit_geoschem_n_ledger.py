@@ -34,7 +34,7 @@ box_states_diurnal.csv columns are mol/m^3 (wrf_box.jl writes raw sol.u;
 C_AIR = P0/(R_GAS*T0) = 40.902 mol/m^3 at 298 K, 1 atm).
 
 Usage:
-  python scripts/audit_geoschem_n_ledger.py [box_states_diurnal.csv ...]
+  python tools/audit_geoschem_n_ledger.py [box_states_diurnal.csv ...]
 
 Defaults to the repo's geoschem_fullchem_tuvx output; extra paths (e.g. the
 pre-fix backup) are audited with the same map for comparison.  Exit 0 iff

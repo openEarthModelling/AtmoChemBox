@@ -8,7 +8,7 @@ rows too: γ templates at default-0 composition give γ=0, gates 0; the
 K_CLD rows: default LWC=0 fails the SET_SO2 entry gate, the whole chain
 resolves to nothing) — so the two CSVs must agree to solver tolerance.
 
-Usage: python scripts/cmp_zero_perturbation.py [het_csv] [gas_csv]
+Usage: python tools/cmp_zero_perturbation.py [het_csv] [gas_csv]
 """
 
 import csv

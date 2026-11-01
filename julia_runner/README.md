@@ -24,7 +24,7 @@ WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/wrf_chem_v4.8.0/
 ```
 python scripts/tuv_photolysis.py                 # TUV-x J table (SZA 30°, July ESD)
 julia --project=<ChemMechSim> julia_runner/drivers/wrf_box.jl <mech> [days] [solver]
-python scripts/plot_wrf_box.py                   # six-panel figure + QA artifacts
+python tools/plot_wrf_box.py                   # six-panel figure + QA artifacts
 ```
 
 `--project` must point at the ChemMechSim package itself (its bundled examples
@@ -42,7 +42,7 @@ sidecar regenerate byte-identically:
 
 ```
 python scripts/tuv_photolysis.py --diurnal        # hourly 4-d table + sidecar (pvlib-driven)
-python scripts/plot_photolysis_diurnal.py [--linear]   # 3x5 forcing figure + QA (no pvlib)
+python tools/plot_photolysis_diurnal.py [--linear]   # 3x5 forcing figure + QA (no pvlib)
 ```
 
 The figure: row 1 = the two drivers (apparent zenith with the 90° day/night
@@ -90,11 +90,11 @@ mechanism; the 170/24/114 coverage above recomputes from it).
 
 Figures (each ships its `--linear` companion):
 
-- fig ①: `python scripts/plot_wrf_box_diurnal_species.py` — MCM as the 31st
+- fig ①: `python tools/plot_wrf_box_diurnal_species.py` — MCM as the 31st
   reference trace (dashed black) over the 30 family-coloured mechanisms;
   since the GEOS-Chem freeze the same figure also carries the 32nd
   dash-dot reference (see the next section).
-- fig ②: `python scripts/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
+- fig ②: `python tools/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
   against the MCM reference + `julia_runner/output/figs/figure_mcm_vs_wrf_bias.csv`
   (30 mechanisms × 15 concepts = 450 rows; 24 blanks where the crosswalk has
   no mapping).
@@ -138,10 +138,10 @@ the gas-only extract carries no NH3.
 
 Figures (each ships its `--linear` companion):
 
-- fig ①: `python scripts/plot_wrf_box_diurnal_species.py` — GEOS-Chem as
+- fig ①: `python tools/plot_wrf_box_diurnal_species.py` — GEOS-Chem as
   the dash-dot black reference (MCM stays dashed) over the 30
   family-coloured mechanisms.
-- fig ②: `python scripts/plot_gc_vs_wrf.py` — per-concept daylight ratio
+- fig ②: `python tools/plot_gc_vs_wrf.py` — per-concept daylight ratio
   grid against the GEOS-Chem reference +
   `julia_runner/output/figs/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
   crosswalk blanks). Headline daylight means: CO 0.99–1.11 (tightest),

@@ -1,4 +1,4 @@
-"""Tests for scripts/plot_mcm_vs_wrf.py — figure 2 helpers.
+"""Tests for tools/plot_mcm_vs_wrf.py — figure 2 helpers.
 
 masked_ratio pins the two masks of the ratio view (night via day_mask, the
 MCM noise floor at 1e-3 x its 4-day max) and day_mean pins the bias-CSV fact
@@ -13,7 +13,7 @@ import sys
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 mcm_vs_wrf = importlib.import_module("plot_mcm_vs_wrf")
 
 
