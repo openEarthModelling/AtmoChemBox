@@ -41,7 +41,7 @@ const CTX = ChemMechSim._UnitCtx(0.01, 8.314, 6.02214076e23) # WRF file units bl
 const HANDLERS = wrf_rate_handlers()
 
 mech = ChemMechSim.load_mechanism(
-    joinpath(@__DIR__, "..", "mechanisms", "mozart_mosaic_4bin.yaml");
+    joinpath(@__DIR__, "..", "mechanisms", "wrf_chem_v4.8.0", "mozart_mosaic_4bin.yaml");
     rate_type_handlers = HANDLERS)
 name_to_id = Dict(String(sp.name) => getfield(sp, :id) for sp in mech.species)
 sid(name) = name_to_id[name]
@@ -345,7 +345,7 @@ c_si(name) = CGS[name] / X
     end
 
     @testset "CONVENTION diagnostic — _meff composition vs WRF cair (F4 gate; NOT pass/fail)" begin
-        csv = joinpath(@__DIR__, "output", "mozart_mosaic_4bin", "box_states_diurnal.csv")
+        csv = joinpath(@__DIR__, "output", "data", "mozart_mosaic_4bin", "box_states_diurnal.csv")
         if isfile(csv)
             lines = readlines(csv)
             hdr = strip.(split(first(lines), ","))

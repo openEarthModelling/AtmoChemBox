@@ -176,9 +176,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het") || error("het_box: scenario must be zero|het, got '$SCEN'")
-    const SRC = joinpath(@__DIR__, "..", "mechanisms", MECH_NAME * ".yaml")
-    isfile(SRC) || error("het_box: no converted mechanism at $SRC")
-    const OUTDIR = joinpath(@__DIR__, "output", MECH_NAME)
+    # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
+    function mech_yaml(name::AbstractString)
+        base = joinpath(@__DIR__, "..", "mechanisms")
+        for d in readdir(base)
+            p = joinpath(base, d, name * ".yaml")
+            isfile(p) && return p
+        end
+        error("het_box: no mechanism $name.yaml under any mechanisms/<family>/")
+    end
+    const SRC = mech_yaml(MECH_NAME)
+    const OUTDIR = joinpath(@__DIR__, "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
     println("loading ", basename(SRC), " ...")

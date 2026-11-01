@@ -7,7 +7,7 @@
 # ALL mechanisms, per the plan's global constraints) and writes the state CSV
 # in the wrf_box.jl format.  tests/test_boxcore_julia.py runs this for cbm4
 # diurnal days=0.5 and compares the first 73 rows (t=0..43200 s) against the
-# frozen driver CSV at julia/output/cbm4/box_states_diurnal.csv.
+# frozen driver CSV at julia/output/data/cbm4/box_states_diurnal.csv.
 #
 # xinit comes from the DRIVER's built-in X_INIT literals (by including
 # wrf_box.jl — its driver block is guarded by @__FILE__, so the include only
@@ -25,6 +25,15 @@ using Printf
 
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
 const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
+
+# Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
+function mech_yaml(name::AbstractString)
+    for d in readdir(MECH_DIR)
+        p = joinpath(MECH_DIR, d, name * ".yaml")
+        isfile(p) && return p
+    end
+    error("boxcore_fidelity: no mechanism $name.yaml under any mechanisms/<family>/")
+end
 
 # GeosRates is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
@@ -46,8 +55,7 @@ function main()
     days = parse(Float64, ARGS[3])
     mode = "diurnal"           # fidelity reference is the diurnal CSV
 
-    src = joinpath(MECH_DIR, mech_name * ".yaml")
-    isfile(src) || error("boxcore_fidelity: no converted mechanism at $src")
+    src = mech_yaml(mech_name)
 
     println("loading ", basename(src), " ...")
     t_low = @elapsed lb = BoxCore.load_and_lower(src;

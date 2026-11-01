@@ -160,21 +160,23 @@ def _await_event(proc: WorkerProc, pred, timeout: float, what: str):
 
 
 def resolve_mechs(spec: str | None) -> list[str]:
-    """Mechanism names from ``spec`` (comma list) or all 32 from MECH_DIR.
+    """Mechanism names from ``spec`` (comma list) or all from MECH_DIR
+    (family subdirs, recursive).
 
     ``SystemExit`` (non-zero) when a name has no converted YAML — better to
     refuse the sweep than to measure a subset silently.
     """
+    yaml_by_name = {p.stem: p for p in config.MECH_DIR.rglob("*.yaml")}
     if spec:
         names = [name.strip() for name in spec.split(",") if name.strip()]
     else:
-        names = sorted(path.stem for path in config.MECH_DIR.glob("*.yaml"))
+        names = sorted(yaml_by_name)
     names = list(dict.fromkeys(names))  # dedupe, keep order (re-lowers are warm)
-    missing = [n for n in names if not (config.MECH_DIR / f"{n}.yaml").is_file()]
+    missing = [n for n in names if n not in yaml_by_name]
     if missing:
         raise SystemExit(
             f"no converted mechanism YAML for: {', '.join(missing)} "
-            f"(looked in {config.MECH_DIR})"
+            f"(looked in {config.MECH_DIR}/<family>/)"
         )
     if not names:
         raise SystemExit("no mechanisms selected")
@@ -231,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--mechs",
-        help="comma-separated mechanism subset (default: all in mechanisms/)",
+        help="comma-separated mechanism subset (default: all in mechanisms/<family>/)",
     )
     parser.add_argument(
         "--out",

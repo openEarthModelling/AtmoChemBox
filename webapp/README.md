@@ -1,7 +1,7 @@
 # MechBox Explorer webapp
 
 Single-page local web UI for multi-mechanism box simulation over the 32
-converted mechanism YAMLs in `mechanisms/`. Python (Panel) orchestrates;
+converted mechanism YAMLs in `mechanisms/<family>/` (recursive scan; stems unique repo-wide). Python (Panel) orchestrates;
 Julia (ChemMechSim.jl via the persistent worker in `webapp/worker/`) solves.
 Layout, modules and design decisions: see the plan and spec under
 `docs/superpowers/` (worktree-local copies) and the module docstrings.

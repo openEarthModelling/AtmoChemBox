@@ -37,11 +37,11 @@ scripts/gen_species_crosswalk.py GC_TUVX_ROWS). The GEOS-Chem run hosts its
 photolysis on the 168-channel geoschem TUV-x table but shares the driver
 scenario, so the night bands come from the same solar sidecar.
 
-Input:  julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
+Input:  julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h —
         30 WRF mechanisms + geoschem_fullchem_tuvx as the reference
         denominator; julia/photolysis_solar_diurnal.csv for the night bands.
-Output: julia/output/figure_gc_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
-        + julia/output/figure_gc_vs_wrf_bias.csv (30 x 15 rows: mechanism,
+Output: julia/output/figs/figure_gc_vs_wrf{,_linear}.{pdf,svg,png} + QA artifacts
+        + julia/output/figs/figure_gc_vs_wrf_bias.csv (30 x 15 rows: mechanism,
         concept, day_mean_ratio, bias_pct — mean of the UN-clipped masked
         ratio over its unmasked daylight save-points).
 
@@ -65,9 +65,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 STABLE = os.path.join(HERE, "..", "julia", "photolysis_solar_diurnal.csv")
-BIAS_CSV = os.path.join(OUT, "figure_gc_vs_wrf_bias.csv")
+BIAS_CSV = os.path.join(FIGS, "figure_gc_vs_wrf_bias.csv")
 
 # (family label, Okabe-Ito colour, members) — copied from the species figure
 # (not imported: these standalone scripts stay independently runnable) so the
@@ -152,7 +154,7 @@ def states_for(mech):
     None while a run is missing. Ratios are dimensionless, so no unit
     conversion is applied to either numerator or denominator."""
     if mech not in _CACHE:
-        path = os.path.join(OUT, mech, "box_states_diurnal.csv")
+        path = os.path.join(DATA, mech, "box_states_diurnal.csv")
         if not os.path.exists(path):
             _CACHE[mech] = None
         else:
@@ -320,7 +322,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.965, bottom=0.115,
                         wspace=0.30, hspace=0.42)
-    stem = os.path.join(OUT, "figure_gc_vs_wrf"
+    stem = os.path.join(FIGS, "figure_gc_vs_wrf"
                         + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",

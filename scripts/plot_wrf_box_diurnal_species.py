@@ -25,9 +25,9 @@ formaldehyde CH2O and cb05's form, and the isoprene PARENT is the family column
 CRI C5H8, SAPRC ISOPRENE). Regenerate the CSV with
 scripts/gen_species_crosswalk.py after re-converting the mechanisms.
 
-Input: julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
+Input: julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
-Output: julia/output/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figs/figure_wrf_box_diurnal_species.{pdf,svg,png} + QA artifacts.
 
 Companion: `--linear` re-renders the same grid with LINEAR y axes
 (figure_wrf_box_diurnal_species_linear.*). The two views are complementary —
@@ -51,7 +51,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 
 # (family label, Okabe-Ito colour, members) — 30 mechanisms in six lumping
 # families; the family colour is the primary encoding, member curves shade the
@@ -160,7 +162,7 @@ def states_for(mech, fname="box_states_diurnal.csv"):
     while a run is missing.  fname is parameterized so sibling figures can
     read variant runs of the same mechanism (e.g. the het box states)."""
     if (mech, fname) not in _CACHE:
-        path = os.path.join(OUT, mech, fname)
+        path = os.path.join(DATA, mech, fname)
         if not os.path.exists(path):
             _CACHE[(mech, fname)] = None
         else:
@@ -313,7 +315,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.955, bottom=0.135,
                         wspace=0.26, hspace=0.42)
-    stem = os.path.join(OUT, "figure_wrf_box_diurnal_species"
+    stem = os.path.join(FIGS, "figure_wrf_box_diurnal_species"
                         + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",

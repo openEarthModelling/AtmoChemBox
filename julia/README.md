@@ -13,7 +13,7 @@ replacement of `_parse_terms` whose species-name regex gains `_` for WRF names l
 ## Pipeline
 
 ```
-WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/<name>.yaml
+WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/wrf_chem_v4.8.0/<name>.yaml
                                                               |
         scripts/tuv_photolysis.py (TUV-x via musica) -> julia/photolysis_j.csv
                                                               |
@@ -82,10 +82,10 @@ srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia/wrf_box.jl m
 
 Measured: lowering 30.4 s (peak 1.35 GiB), solve 157.8 s — Rodas5P, no fbdf
 fallback needed. States: 577-row
-`julia/output/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
+`julia/output/data/mcm_isoprene_tuvx/box_states_diurnal.csv`. Every class's
 assignment — (l, m, n), reaction count, tier, channel, scale, method, noon
 ratio, max relative residual — is pinned in
-`julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv` (written with the
+`julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv` (written with the
 mechanism; the 170/24/114 coverage above recomputes from it).
 
 Figures (each ships its `--linear` companion):
@@ -95,7 +95,7 @@ Figures (each ships its `--linear` companion):
   since the GEOS-Chem freeze the same figure also carries the 32nd
   dash-dot reference (see the next section).
 - fig ②: `python scripts/plot_mcm_vs_wrf.py` — per-concept daylight ratio grid
-  against the MCM reference + `julia/output/figure_mcm_vs_wrf_bias.csv`
+  against the MCM reference + `julia/output/figs/figure_mcm_vs_wrf_bias.csv`
   (30 mechanisms × 15 concepts = 450 rows; 24 blanks where the crosswalk has
   no mapping).
 
@@ -143,7 +143,7 @@ Figures (each ships its `--linear` companion):
   family-coloured mechanisms.
 - fig ②: `python scripts/plot_gc_vs_wrf.py` — per-concept daylight ratio
   grid against the GEOS-Chem reference +
-  `julia/output/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
+  `julia/output/figs/figure_gc_vs_wrf_bias.csv` (30 × 15 = 450 rows, 24
   crosswalk blanks). Headline daylight means: CO 0.99–1.11 (tightest),
   O3 0.58–1.18, OH 0.40–0.98 (all at-or-below GC), ISOP 1.9–6.5 — the WRF
   lumps keep isoprene much longer than GC's near-explicit oxidation.

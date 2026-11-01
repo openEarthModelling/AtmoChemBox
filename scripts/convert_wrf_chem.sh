@@ -6,12 +6,12 @@
 # Command per mechanism (the one the committed YAMLs were frozen with):
 #   python3 kpp_cantera_converter.py \
 #       origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def \
-#       -o mechanisms/<m>.yaml --no-species-thermo --engine chemmechsim
+#       -o mechanisms/wrf_chem_v4.8.0/<m>.yaml --no-species-thermo --engine chemmechsim
 #
 # BYTE-GATE: every mechanism is converted to a tmp file first; the
-# committed mechanisms/<m>.yaml is replaced ONLY if the fresh output is
+# committed mechanisms/wrf_chem_v4.8.0/<m>.yaml is replaced ONLY if the fresh output is
 # byte-identical (cmp). Any drift prints DIFF and exits 1 with the
-# committed file left untouched. A missing mechanisms/<m>.yaml is
+# committed file left untouched. A missing output is
 # bootstrapped from the fresh output (mv). The mechanism list is derived
 # from the actual directory listing (never hardcoded), asserting exactly
 # 30 mechanism directories.
@@ -19,7 +19,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WRF_ORIGIN="origin_mechanisms/wrf_chem_v4.8.0"
-OUT_DIR="mechanisms"
+OUT_DIR="mechanisms/wrf_chem_v4.8.0"
 EXPECT_COUNT=30
 
 # --- derive the mechanism list from the actual directory listing -------

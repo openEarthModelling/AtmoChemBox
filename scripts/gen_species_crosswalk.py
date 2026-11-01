@@ -13,7 +13,7 @@ per family: RACM/RADM2 name the parent ISO (their ISOP is the peroxy adduct —
 parent and adduct must not be conflated), CRI uses C5H8, SAPRC ISOPRENE.
 A concept a mechanism genuinely lacks gets no row.
 
-Run after regenerating mechanisms/*.yaml (stale rows are the failure
+Run after regenerating mechanisms/<family>/*.yaml (stale rows are the failure
 mode the box driver's startup check catches):
 
   python3 scripts/gen_species_crosswalk.py
@@ -102,12 +102,17 @@ def isop_candidates(mech):
 
 def main():
     yaml = ruamel.yaml.YAML(typ="safe")
-    mechs = sorted(f[:-5] for f in os.listdir(MECH_DIR) if f.endswith(".yaml"))
+    # family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
+    yaml_paths = sorted(
+        os.path.join(_d, f)
+        for _d in os.listdir(MECH_DIR) if os.path.isdir(os.path.join(MECH_DIR, _d))
+        for f in os.listdir(os.path.join(MECH_DIR, _d)) if f.endswith(".yaml"))
+    mechs = [os.path.splitext(os.path.basename(p))[0] for p in yaml_paths]
     if not mechs:
         sys.exit(f"no mechanisms under {MECH_DIR}")
     rows = []
-    for mech in mechs:
-        with open(os.path.join(MECH_DIR, f"{mech}.yaml")) as f:
+    for mech, rel in zip(mechs, yaml_paths):
+        with open(os.path.join(MECH_DIR, rel)) as f:
             names = {n.upper(): n for n in yaml.load(f)["phases"][0]["species"]}
         pinned = {MCM_TUVX: "MCM_TUVX_ROWS", GC_TUVX: "GC_TUVX_ROWS"}.get(mech)
         if pinned:

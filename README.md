@@ -23,7 +23,7 @@ python cantera_sim.py --config examples/small_strato/small_strato_sim.yaml
 
 ## Mechanism sources and outputs
 - `origin_mechanisms/`: vendored upstream KPP sources, one directory per family (`geoschem_14.5.0/`, `wrf_chem_v4.8.0/`, `mcm_v3.3.1/`), with full provenance in each family's `NOTES.md`. The conversion source-of-truth index (origin file → upstream URL/tag → conversion command → output YAML) is `origin_mechanisms/README.md`.
-- `mechanisms/`: converted Cantera-format YAML mechanisms (one per mechanism; formerly `julia/mechanisms/`).
+- `mechanisms/`: converted Cantera-format YAML mechanisms, one versioned family dir per origin (`geoschem_14.5.0/`, `wrf_chem_v4.8.0/`, `mcm_v3.3.1/`; formerly flat, and before that `julia/mechanisms/`).
 
 ## Examples
 - `examples/small_strato`: A simple stratospheric model (conversion + simulation).

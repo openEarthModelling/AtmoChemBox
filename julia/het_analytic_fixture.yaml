@@ -1,6 +1,6 @@
 # Single-row analytic-decay fixture for julia/test_geos_het_rates.jl (Gap-2
 # driver-wiring testset): two gc-het-uptake rows from
-# mechanisms/geoschem_fullchem_het.yaml —
+# mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml —
 #   R781  HO2 => H2O                (order 1, gamma ref gamma_HO2, 12 surfaces)
 #   R789  N2O5 => ClNO2 + HNO3      (n2o5-inorgorg, second-order SALACL,
 #          troposphere gate) — option B: the educt left the equation at

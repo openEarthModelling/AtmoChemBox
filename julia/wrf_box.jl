@@ -297,9 +297,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
     const MODE = length(ARGS) >= 4 ? ARGS[4] : "frozen"
     MODE in ("frozen", "diurnal") || error("wrf_box: mode must be frozen|diurnal, got '$MODE'")
-    const SRC = joinpath(@__DIR__, "..", "mechanisms", MECH_NAME * ".yaml")
-    isfile(SRC) || error("wrf_box: no converted mechanism at $SRC")
-    const OUTDIR = joinpath(@__DIR__, "output", MECH_NAME)
+    # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
+    function mech_yaml(name::AbstractString)
+        base = joinpath(@__DIR__, "..", "mechanisms")
+        for d in readdir(base)
+            p = joinpath(base, d, name * ".yaml")
+            isfile(p) && return p
+        end
+        error("wrf_box: no mechanism $name.yaml under any mechanisms/<family>/")
+    end
+    const SRC = mech_yaml(MECH_NAME)
+    const OUTDIR = joinpath(@__DIR__, "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
     # Rate-handler family. WrfRates is the standalone extension module (this

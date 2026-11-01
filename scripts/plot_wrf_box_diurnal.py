@@ -13,9 +13,9 @@ Figure contract:
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment + collision +
    glyph-floor QA.
 
-Input: julia/output/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
+Input: julia/output/data/<mech>/box_states_diurnal.csv (mol/m3, s) over 96 h.
 Night bands: pvlib solar position at 40N/0E (the driver scenario), zenith > 90.
-Output: julia/output/figure_wrf_box_diurnal.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figs/figure_wrf_box_diurnal.{pdf,svg,png} + QA artifacts.
 """
 
 import argparse
@@ -32,7 +32,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 MECHS = [
     ("nmhc9", "NMHC9 (matched-MPIC)"),
     ("cbmz_bb", "CBMZ"),
@@ -136,7 +138,7 @@ def main():
     fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.8), sharex=True)
     handles = {}
     for ax, (mech, title) in zip(axes.flat, MECHS):
-        t, data = read_states(os.path.join(OUT, mech, "box_states_diurnal.csv"))
+        t, data = read_states(os.path.join(DATA, mech, "box_states_diurnal.csv"))
 
         def _clean(series, linear=args.linear):
             if linear:
@@ -181,7 +183,7 @@ def main():
     fig.subplots_adjust(left=0.075, right=0.99, top=0.945, bottom=0.175,
                         wspace=0.24, hspace=0.30)
     stem = os.path.join(
-        OUT, "figure_wrf_box_diurnal" + ("_linear" if args.linear else ""))
+        FIGS, "figure_wrf_box_diurnal" + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
         overlay_svg=stem + ".alignment.svg",

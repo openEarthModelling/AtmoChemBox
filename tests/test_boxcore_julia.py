@@ -58,10 +58,10 @@ def _read_box_csv(path):
 @pytest.mark.slow
 def test_boxcore_matches_frozen_cbm4_diurnal(tmp_path):
     frozen = os.path.join(
-        _main_checkout_root(), "julia", "output", "cbm4", "box_states_diurnal.csv"
+        _main_checkout_root(), "julia", "output", "data", "cbm4", "box_states_diurnal.csv"
     )
     if not os.path.isfile(frozen):
-        pytest.skip(f"frozen reference CSV not found (untracked julia/output/ data): {frozen}")
+        pytest.skip(f"frozen reference CSV not found (untracked julia/output/data/ box data): {frozen}")
 
     out_csv = tmp_path / "boxcore_cbm4_diurnal.csv"
     cmd = [

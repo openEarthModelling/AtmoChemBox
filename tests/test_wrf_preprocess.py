@@ -463,7 +463,8 @@ def test_saprc99_o_formation_order3_in_air_pin():
     air — the M token dereferences to the real O2 carrier and the explicit C_M
     stays as the promoted M bath (`O3P + O2 + M => O3 + M`, order 3) with A
     unfolded: the 0.20946 lives in the [O2]/[M] split, not in A.
-    Pin: A = 5.68e-34*300^2.8 for the regenerated mechanisms/saprc99.yaml."""
+    Pin: A = 5.68e-34*300^2.8 for the regenerated
+    mechanisms/wrf_chem_v4.8.0/saprc99.yaml."""
     out = wrf_preprocess(
         "{2} O3P + M {O2+air} = O3 : "
         "0.20946e0*C_M*ARR(5.68D-34,0.0_dp,-2.80_dp,TEMP) ;\n")

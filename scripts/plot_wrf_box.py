@@ -15,9 +15,9 @@ Figure contract (see the internal figure contract):
 4. Backend: Python / matplotlib (saved user preference).
 5. Export: 183 mm double-column width, 7 pt text floor, PDF (audit) + SVG + PNG.
 
-Input: julia/output/<mech>/box_states.csv (per-mechanism state trajectories,
+Input: julia/output/data/<mech>/box_states.csv (per-mechanism state trajectories,
 concentrations in mol/m3, time in s).
-Output: julia/output/figure_wrf_box.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figs/figure_wrf_box.{pdf,svg,png} + QA artifacts.
 """
 
 import csv
@@ -32,7 +32,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 MECHS = [
     ("nmhc9", "NMHC9 (matched-MPIC)"),
     ("cbmz_bb", "CBMZ"),
@@ -90,7 +92,7 @@ def main():
     fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.6), sharex=True)
     handles = {}
     for ax, (mech, title) in zip(axes.flat, MECHS):
-        t, data = read_states(os.path.join(OUT, mech, "box_states.csv"))
+        t, data = read_states(os.path.join(DATA, mech, "box_states.csv"))
         import math
         AXIS_FLOOR = 1e-2   # stop lines at the axis floor: below-floor segments would
                             # extend the PDF path bbox under the panel below
@@ -128,10 +130,10 @@ def main():
     fig.subplots_adjust(left=0.075, right=0.99, top=0.875, bottom=0.17,
                         wspace=0.24, hspace=0.62)
     require_matplotlib_panel_alignment(
-        fig, json_out=os.path.join(OUT, "figure_wrf_box.alignment.json"),
-        overlay_svg=os.path.join(OUT, "figure_wrf_box.alignment.svg"),
+        fig, json_out=os.path.join(FIGS, "figure_wrf_box.alignment.json"),
+        overlay_svg=os.path.join(FIGS, "figure_wrf_box.alignment.svg"),
         tolerance_pt=1.5, gutter_tolerance_pt=1.5, strict=True)
-    stem = os.path.join(OUT, "figure_wrf_box")
+    stem = os.path.join(FIGS, "figure_wrf_box")
     fig.savefig(f"{stem}.svg", bbox_inches="tight")
     fig.savefig(f"{stem}.pdf", bbox_inches="tight")
     fig.savefig(f"{stem}.png", dpi=600, bbox_inches="tight")

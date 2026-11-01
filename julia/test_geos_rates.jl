@@ -42,7 +42,7 @@ using Test
 # block is @__FILE__-guarded so include() defines X_INIT and nothing else.
 include(joinpath(@__DIR__, "wrf_box.jl"))
 
-const SRC   = joinpath(@__DIR__, "..", "mechanisms", "geoschem_fullchem_tuvx.yaml")
+const SRC   = joinpath(@__DIR__, "..", "mechanisms", "geoschem_14.5.0", "geoschem_fullchem_tuvx.yaml")
 const XCONV = 6.02214076e17          # N_A/1e6: k_CGS·X^(order-1) -> SI (m3/mol/s)
 const M_CGS = 2.46e19                # bath [M], molec/cm3
 const TS        = (200.0, 250.0, 298.15, 320.0)

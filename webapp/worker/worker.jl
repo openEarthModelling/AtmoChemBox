@@ -42,6 +42,16 @@ using Printf
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia"))
 const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
+# Family layout: mechanisms/<family>/<mech>.yaml (stems are unique repo-wide,
+# pinned by the test_scenario census — a name resolves to at most one file).
+function mech_yaml(mech::AbstractString)
+    for d in readdir(MECH_DIR)
+        p = joinpath(MECH_DIR, d, mech * ".yaml")
+        isfile(p) && return p
+    end
+    error("worker: no converted mechanism for '$mech' under $MECH_DIR")
+end
+
 # GeosRates is the superset host (the WRF handler surface + the six gc-*
 # classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
 # mechanism.  Never also include WrfRates.jl in this session (a second copy
@@ -84,8 +94,7 @@ function lower_cached(mech::String)
         push!(BOX_ORDER, mech)                 # refresh recency
         return BOXES[mech], true, 0.0
     end
-    src = joinpath(MECH_DIR, mech * ".yaml")
-    isfile(src) || error("worker: no converted mechanism at $src")
+    src = mech_yaml(mech)
     t_low = @elapsed lb = load_and_lower(src;
                                          rate_handlers = geos_rate_handlers(),
                                          photo_type = WrfPhotolysis)

@@ -85,7 +85,7 @@ def test_validate_names_the_non_finite_value():
 
 def test_expand_xinit_concept_over_default():
     scenario = Scenario(xinit_concepts={"ISOP_PARENT": 3e-9})
-    species = mech_species(config.MECH_DIR / "racm.yaml")
+    species = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "racm.yaml")
     xinit, warnings = expand_xinit(scenario, "racm", CROSSWALK, species, DEFAULTS)
     assert xinit["ISO"] == 3e-9  # crosswalk maps racm ISOP_PARENT -> ISO
     assert warnings == []
@@ -98,13 +98,13 @@ def test_expand_xinit_warns_unmapped_concept_and_override():
     del crosswalk["ISOP_PARENT"]["mozcart"]  # simulate a mech with no mapping row
 
     scenario = Scenario(xinit_concepts={"ISOP_PARENT": 3e-9})
-    species = mech_species(config.MECH_DIR / "mozcart.yaml")
+    species = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "mozcart.yaml")
     xinit, warnings = expand_xinit(scenario, "mozcart", crosswalk, species, DEFAULTS)
     assert any("mozcart" in w for w in warnings)
     assert xinit == DEFAULTS["mozcart"]  # concept skipped, defaults intact
 
     scenario = Scenario(xinit_overrides={"cbm4": {"NOSUCH": 1e-9, "O3": 5e-9}})
-    species = mech_species(config.MECH_DIR / "cbm4.yaml")
+    species = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "cbm4.yaml")
     xinit, warnings = expand_xinit(scenario, "cbm4", CROSSWALK, species, DEFAULTS)
     assert any("NOSUCH" in w for w in warnings)
     assert "NOSUCH" not in xinit
@@ -113,7 +113,7 @@ def test_expand_xinit_warns_unmapped_concept_and_override():
 
 def test_expand_xinit_override_for_other_mechs_is_ignored():
     scenario = Scenario(xinit_overrides={"cbm4": {"O3": 5e-9}})
-    species = mech_species(config.MECH_DIR / "racm.yaml")
+    species = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "racm.yaml")
     xinit, warnings = expand_xinit(scenario, "racm", CROSSWALK, species, DEFAULTS)
     assert warnings == []
     assert xinit == DEFAULTS["racm"]
@@ -123,11 +123,11 @@ def test_expand_xinit_override_for_other_mechs_is_ignored():
 
 
 def test_mech_species_no_is_a_string():
-    names = mech_species(config.MECH_DIR / "cbm4.yaml")
+    names = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "cbm4.yaml")
     assert "NO" in names and "NO2" in names
     assert all(isinstance(n, str) for n in names)
     assert not any(isinstance(n, bool) for n in names)
-    cb05 = mech_species(config.MECH_DIR / "cb05_sorg_aq.yaml")
+    cb05 = mech_species(config.MECH_DIR / "wrf_chem_v4.8.0" / "cb05_sorg_aq.yaml")
     assert "no" in cb05 and "no2" in cb05
     assert any(name.islower() for name in cb05)
 
@@ -151,8 +151,10 @@ def test_config_defaults():
             # the mcm_isoprene conversion INTERMEDIATE (pinned bytes, installed
             # once from examples/mcm — convert_mcm.sh gates but never installs
             # over them at HEAD; app.WEBAPP_HIDDEN_MECHS — the worker can't
-            # lower either)
-            assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 34
+            # lower either). rglob: YAMLs live one per family subdir
+            # (mechanisms/<family>/<mech>.yaml), no stray top-level YAMLs.
+            assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 0
+            assert len(list(cfg.MECH_DIR.rglob("*.yaml"))) == 34
             assert cfg.CROSSWALK_CSV.is_file()
             assert cfg.XINIT_DEFAULTS_JSON.is_file()
             assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"

@@ -34,14 +34,14 @@ release tag **14.5.0** (2024-11-08). Full per-file md5 verdict table:
 
 | mechanism | origin files (relative to repo root) | upstream source | copied | md5 status | conversion command | output YAML |
 |---|---|---|---|---|---|---|
-| fullchem | `origin_mechanisms/geoschem_14.5.0/fullchem.eqn` (+ rate laws `fullchem_RateLawFuncs.F90`; upstream root `fullchem.kpp` also vendored) | geoschem/geos-chem `KPP/fullchem/`, 14.5.0-dev (`main` @ fa0c2354f1; fullchem.eqn MATCH both tag 14.5.0 and main) | 2026-11-01 | vendored-vs-upstream: see per-file table in `geoschem_14.5.0/README.md` | `bash scripts/convert_geoschem.sh` (step 2: `scripts/geoschem_het_freeze.py`, self-gated — prints `byte-reproducible: OK`) | `mechanisms/geoschem_fullchem_het.yaml` (1080 rows: gas 965 + het 115; webapp-hidden) |
-| fullchem_gas | `origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp` + `fullchem_gas.eqn` (both **DERIVED in-repo** from `fullchem.eqn` by `scripts/extract_gas_phase.py`; no upstream counterpart) | derived from geoschem/geos-chem `KPP/fullchem/fullchem.eqn` | 2026-11-01 | derived; extract is byte-gated against the committed copy by the script itself | `bash scripts/convert_geoschem.sh` (step 1 gates the extract, step 3 backup-gates `scripts/geoschem_tuvx_photolysis.py`) | `mechanisms/geoschem_fullchem_tuvx.yaml` + 4 TUV-x tables `julia/photolysis_{j,solar}{,_diurnal}_geoschem.csv` |
+| fullchem | `origin_mechanisms/geoschem_14.5.0/fullchem.eqn` (+ rate laws `fullchem_RateLawFuncs.F90`; upstream root `fullchem.kpp` also vendored) | geoschem/geos-chem `KPP/fullchem/`, 14.5.0-dev (`main` @ fa0c2354f1; fullchem.eqn MATCH both tag 14.5.0 and main) | 2026-11-01 | vendored-vs-upstream: see per-file table in `geoschem_14.5.0/README.md` | `bash scripts/convert_geoschem.sh` (step 2: `scripts/geoschem_het_freeze.py`, self-gated — prints `byte-reproducible: OK`) | `mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml` (1080 rows: gas 965 + het 115; webapp-hidden) |
+| fullchem_gas | `origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp` + `fullchem_gas.eqn` (both **DERIVED in-repo** from `fullchem.eqn` by `scripts/extract_gas_phase.py`; no upstream counterpart) | derived from geoschem/geos-chem `KPP/fullchem/fullchem.eqn` | 2026-11-01 | derived; extract is byte-gated against the committed copy by the script itself | `bash scripts/convert_geoschem.sh` (step 1 gates the extract, step 3 backup-gates `scripts/geoschem_tuvx_photolysis.py`) | `mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml` + 4 TUV-x tables `julia/photolysis_{j,solar}{,_diurnal}_geoschem.csv` |
 
 Output pins (2026-11-01, re-frozen same day after the restructure repointed the
 embedded `Source KPP:` provenance header to `origin_mechanisms/…` — chemistry
 bytes unchanged, the only diff vs the pre-restructure freeze is that one header
-line): `geoschem_fullchem_het.yaml` md5 `989fcfdb12398463395c69c776ea486a`;
-`geoschem_fullchem_tuvx.yaml` md5 `5ef3513843f5b1609f01a6d4211e004a`.
+line): `mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml` md5 `989fcfdb12398463395c69c776ea486a`;
+`mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml` md5 `5ef3513843f5b1609f01a6d4211e004a`.
 
 Also vendored, not wired into any conversion row: `species_database.yml`
 (consumed by `scripts/audit_geoschem_n_ledger.py`), `fullchem_SulfurChemFuncs.F90`,
@@ -63,42 +63,42 @@ All 30 mechanism dirs (190 files, ~1.7 MB) are **byte-identical** to the tag
 
 | mechanism | origin files | upstream source | copied | md5 status | conversion command | output YAML |
 |---|---|---|---|---|---|---|
-| all 30 below | `origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def` (entry; `.eqn`/`.spc`/`atoms_red`/`.equiv` resolved relative to it) | wrf-model/WRF tag v4.8.0 (06d4240a), `chem/KPP/mechanisms/<m>/` | 2026-11-01 | every dir clone-identical (layer-a `diff -rq` vs the tag; only cbm4 ships a `.def.org`, an upstream-own strip) | `bash scripts/convert_wrf_chem.sh` (discovers all 30 dirs; per mechanism: `python3 kpp_cantera_converter.py origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def -o mechanisms/<m>.yaml --no-species-thermo --engine chemmechsim`; byte-gated per output, drift → exit 1) | `mechanisms/<m>.yaml` |
+| all 30 below | `origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def` (entry; `.eqn`/`.spc`/`atoms_red`/`.equiv` resolved relative to it) | wrf-model/WRF tag v4.8.0 (06d4240a), `chem/KPP/mechanisms/<m>/` | 2026-11-01 | every dir clone-identical (layer-a `diff -rq` vs the tag; only cbm4 ships a `.def.org`, an upstream-own strip) | `bash scripts/convert_wrf_chem.sh` (discovers all 30 dirs; per mechanism: `python3 kpp_cantera_converter.py origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def -o mechanisms/wrf_chem_v4.8.0/<m>.yaml --no-species-thermo --engine chemmechsim`; byte-gated per output, drift → exit 1) | `mechanisms/wrf_chem_v4.8.0/<m>.yaml` |
 
-The 30 mechanisms (origin dir → output YAML):
+The 30 mechanisms (origin dir → output YAML, all under `mechanisms/wrf_chem_v4.8.0/`):
 
 | # | mechanism | output YAML |
 |---|---|---|
-| 1 | cb05_sorg_aq | `mechanisms/cb05_sorg_aq.yaml` |
-| 2 | cb05_sorg_vbs_aq | `mechanisms/cb05_sorg_vbs_aq.yaml` |
-| 3 | cbm4 | `mechanisms/cbm4.yaml` |
-| 4 | cbmz_bb | `mechanisms/cbmz_bb.yaml` |
-| 5 | cbmz_mosaic | `mechanisms/cbmz_mosaic.yaml` |
-| 6 | crimech | `mechanisms/crimech.yaml` |
-| 7 | cri_mosaic_4bin_aq | `mechanisms/cri_mosaic_4bin_aq.yaml` |
-| 8 | cri_mosaic_8bin_aq | `mechanisms/cri_mosaic_8bin_aq.yaml` |
-| 9 | gocartracm | `mechanisms/gocartracm.yaml` |
-| 10 | mozart | `mechanisms/mozart.yaml` |
-| 11 | mozart_mosaic_4bin | `mechanisms/mozart_mosaic_4bin.yaml` |
-| 12 | mozart_mosaic_4bin_aq | `mechanisms/mozart_mosaic_4bin_aq.yaml` |
-| 13 | mozcart | `mechanisms/mozcart.yaml` |
-| 14 | nmhc9 | `mechanisms/nmhc9.yaml` |
-| 15 | racm | `mechanisms/racm.yaml` |
-| 16 | racm_esrlsorg | `mechanisms/racm_esrlsorg.yaml` |
-| 17 | racm_esrlsorg_aqchem | `mechanisms/racm_esrlsorg_aqchem.yaml` |
-| 18 | racm_mim | `mechanisms/racm_mim.yaml` |
-| 19 | racmpm | `mechanisms/racmpm.yaml` |
-| 20 | racm_soa_vbs | `mechanisms/racm_soa_vbs.yaml` |
-| 21 | racm_soa_vbs_aqchem | `mechanisms/racm_soa_vbs_aqchem.yaml` |
-| 22 | racm_soa_vbs_het | `mechanisms/racm_soa_vbs_het.yaml` |
-| 23 | racmsorg | `mechanisms/racmsorg.yaml` |
-| 24 | racmsorg_aqchem | `mechanisms/racmsorg_aqchem.yaml` |
-| 25 | radm2 | `mechanisms/radm2.yaml` |
-| 26 | radm2sorg | `mechanisms/radm2sorg.yaml` |
-| 27 | saprc99 | `mechanisms/saprc99.yaml` |
-| 28 | saprc99_mosaic_4bin_vbs2 | `mechanisms/saprc99_mosaic_4bin_vbs2.yaml` |
-| 29 | saprc99_mosaic_8bin_vbs2_aq | `mechanisms/saprc99_mosaic_8bin_vbs2_aq.yaml` |
-| 30 | t1_mozcart | `mechanisms/t1_mozcart.yaml` |
+| 1 | cb05_sorg_aq | `mechanisms/wrf_chem_v4.8.0/cb05_sorg_aq.yaml` |
+| 2 | cb05_sorg_vbs_aq | `mechanisms/wrf_chem_v4.8.0/cb05_sorg_vbs_aq.yaml` |
+| 3 | cbm4 | `mechanisms/wrf_chem_v4.8.0/cbm4.yaml` |
+| 4 | cbmz_bb | `mechanisms/wrf_chem_v4.8.0/cbmz_bb.yaml` |
+| 5 | cbmz_mosaic | `mechanisms/wrf_chem_v4.8.0/cbmz_mosaic.yaml` |
+| 6 | crimech | `mechanisms/wrf_chem_v4.8.0/crimech.yaml` |
+| 7 | cri_mosaic_4bin_aq | `mechanisms/wrf_chem_v4.8.0/cri_mosaic_4bin_aq.yaml` |
+| 8 | cri_mosaic_8bin_aq | `mechanisms/wrf_chem_v4.8.0/cri_mosaic_8bin_aq.yaml` |
+| 9 | gocartracm | `mechanisms/wrf_chem_v4.8.0/gocartracm.yaml` |
+| 10 | mozart | `mechanisms/wrf_chem_v4.8.0/mozart.yaml` |
+| 11 | mozart_mosaic_4bin | `mechanisms/wrf_chem_v4.8.0/mozart_mosaic_4bin.yaml` |
+| 12 | mozart_mosaic_4bin_aq | `mechanisms/wrf_chem_v4.8.0/mozart_mosaic_4bin_aq.yaml` |
+| 13 | mozcart | `mechanisms/wrf_chem_v4.8.0/mozcart.yaml` |
+| 14 | nmhc9 | `mechanisms/wrf_chem_v4.8.0/nmhc9.yaml` |
+| 15 | racm | `mechanisms/wrf_chem_v4.8.0/racm.yaml` |
+| 16 | racm_esrlsorg | `mechanisms/wrf_chem_v4.8.0/racm_esrlsorg.yaml` |
+| 17 | racm_esrlsorg_aqchem | `mechanisms/wrf_chem_v4.8.0/racm_esrlsorg_aqchem.yaml` |
+| 18 | racm_mim | `mechanisms/wrf_chem_v4.8.0/racm_mim.yaml` |
+| 19 | racmpm | `mechanisms/wrf_chem_v4.8.0/racmpm.yaml` |
+| 20 | racm_soa_vbs | `mechanisms/wrf_chem_v4.8.0/racm_soa_vbs.yaml` |
+| 21 | racm_soa_vbs_aqchem | `mechanisms/wrf_chem_v4.8.0/racm_soa_vbs_aqchem.yaml` |
+| 22 | racm_soa_vbs_het | `mechanisms/wrf_chem_v4.8.0/racm_soa_vbs_het.yaml` |
+| 23 | racmsorg | `mechanisms/wrf_chem_v4.8.0/racmsorg.yaml` |
+| 24 | racmsorg_aqchem | `mechanisms/wrf_chem_v4.8.0/racmsorg_aqchem.yaml` |
+| 25 | radm2 | `mechanisms/wrf_chem_v4.8.0/radm2.yaml` |
+| 26 | radm2sorg | `mechanisms/wrf_chem_v4.8.0/radm2sorg.yaml` |
+| 27 | saprc99 | `mechanisms/wrf_chem_v4.8.0/saprc99.yaml` |
+| 28 | saprc99_mosaic_4bin_vbs2 | `mechanisms/wrf_chem_v4.8.0/saprc99_mosaic_4bin_vbs2.yaml` |
+| 29 | saprc99_mosaic_8bin_vbs2_aq | `mechanisms/wrf_chem_v4.8.0/saprc99_mosaic_8bin_vbs2_aq.yaml` |
+| 30 | t1_mozcart | `mechanisms/wrf_chem_v4.8.0/t1_mozcart.yaml` |
 
 ---
 
@@ -112,7 +112,7 @@ to diff against).
 
 | mechanism | origin files | upstream source | copied | md5 status | conversion command | output YAML |
 |---|---|---|---|---|---|---|
-| mcm_isoprene | `origin_mechanisms/mcm_v3.3.1/mcm_isoprene.kpp` (includes `mcm_isoprene.eqn`; rate constants via `-f constants_mcm.f90`) | mcm.york.ac.uk v3.3.1 export (isoprene scheme: Jenkin et al., ACP 15, 11433, 2015) | 2026-11-01 | md5-verified vs former `examples/mcm/` copies (per-file table in `mcm_v3.3.1/NOTES.md`) | `bash scripts/convert_mcm.sh` — 2-step chain: (1) converter → intermediate, (2) `scripts/mcm_tuvx_photolysis.py` → final. **PINNED BYTES**: step 1 currently aborts with DIFF — the WRF registry `j` entry hijacks MCM `J(...)` calls at HEAD (full verdict + repro details in `mcm_v3.3.1/NOTES.md`); the script never installs regenerated bytes over a pinned output | chain: `mechanisms/mcm_isoprene_converted_v2.yaml` (intermediate; webapp-hidden) → `mechanisms/mcm_isoprene_tuvx.yaml` (md5 `5acdca3a7fe9e309bfe83f2bae750e3a`) |
+| mcm_isoprene | `origin_mechanisms/mcm_v3.3.1/mcm_isoprene.kpp` (includes `mcm_isoprene.eqn`; rate constants via `-f constants_mcm.f90`) | mcm.york.ac.uk v3.3.1 export (isoprene scheme: Jenkin et al., ACP 15, 11433, 2015) | 2026-11-01 | md5-verified vs former `examples/mcm/` copies (per-file table in `mcm_v3.3.1/NOTES.md`) | `bash scripts/convert_mcm.sh` — 2-step chain: (1) converter → intermediate, (2) `scripts/mcm_tuvx_photolysis.py` → final. **PINNED BYTES**: step 1 currently aborts with DIFF — the WRF registry `j` entry hijacks MCM `J(...)` calls at HEAD (full verdict + repro details in `mcm_v3.3.1/NOTES.md`); the script never installs regenerated bytes over a pinned output | chain: `mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml` (intermediate; webapp-hidden) → `mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml` (md5 `5acdca3a7fe9e309bfe83f2bae750e3a`) |
 | mcm_full | `origin_mechanisms/mcm_v3.3.1/mcm_full.kpp` (+ `mcm_full.eqn`) | mcm.york.ac.uk v3.3.1 export | 2026-11-01 | md5-verified vs former `examples/mcm/` copies | — source vendored, no standard output | — |
 | mcm_alkanes_alkenes | `origin_mechanisms/mcm_v3.3.1/mcm_alkanes_alkenes.kpp` (+ `.eqn`) | mcm.york.ac.uk v3.3.1 export | 2026-11-01 | md5-verified vs former `examples/mcm/` copies | — source vendored, no standard output | — |
 | mcm_export_0530 | `origin_mechanisms/mcm_v3.3.1/mcm_export_0530.kpp` (+ `.eqn`) | mcm.york.ac.uk v3.3.1 export | 2026-11-01 | md5-verified vs former `examples/mcm/` copies | — source vendored, no standard output | — |
@@ -120,16 +120,19 @@ to diff against).
 Historical converted variants (chamber runs, sensitivity series) remain under
 `examples/mcm/` as data snapshots; `examples/mcm/mcm_isoprene_converted_v2.yaml`
 is the pinned historical reference `scripts/convert_mcm.sh` gates against, and
-`convert_mcm.sh` installs its bytes at `mechanisms/mcm_isoprene_converted_v2.yaml`
+`convert_mcm.sh` installs its bytes at
+`mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml`
 when that intermediate is absent (bootstrap/pinned-install path).
 
 ---
 
 ## Output census and gating
 
-- `mechanisms/` holds **34 YAMLs = 32 webapp-visible + 2 hidden**
-  (`webapp/app.py::WEBAPP_HIDDEN_MECHS` = `geoschem_fullchem_het`,
-  `mcm_isoprene_converted_v2` — the webapp worker cannot lower either);
+- `mechanisms/` holds **34 YAMLs = 32 webapp-visible + 2 hidden**, one per
+  family subdir (`geoschem_14.5.0/` 2, `wrf_chem_v4.8.0/` 30, `mcm_v3.3.1/` 2;
+  `webapp/app.py::WEBAPP_HIDDEN_MECHS` = `geoschem_fullchem_het`,
+  `mcm_isoprene_converted_v2` — the webapp worker cannot lower either;
+  no stray top-level YAMLs);
   the census is pinned by `tests/test_scenario.py`.
 - Gate semantics per family script:
   - `convert_wrf_chem.sh` — pure byte gate (`cmp`) per mechanism; drift exits 1.

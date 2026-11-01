@@ -59,11 +59,20 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def mech_yaml_path(mech: str) -> Path | None:
+    """Resolve ``mech`` to its family-subdir YAML (stems unique repo-wide)."""
+    path = config.MECH_DIR / f"{mech}.yaml"
+    if path.is_file():
+        return path
+    hits = sorted(config.MECH_DIR.glob(f"*/{mech}.yaml"))
+    return hits[0] if len(hits) == 1 else None
+
+
 def species_for(mech: str) -> list[str] | None:
     """Cached species list for ``mech``, or ``None`` when it has no YAML."""
     if mech not in _SPECIES_CACHE:
-        path = config.MECH_DIR / f"{mech}.yaml"
-        if not path.is_file():
+        path = mech_yaml_path(mech)
+        if path is None:
             return None
         _SPECIES_CACHE[mech] = mech_species(path)
     return _SPECIES_CACHE[mech]

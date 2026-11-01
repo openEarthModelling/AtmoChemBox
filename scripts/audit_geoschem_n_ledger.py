@@ -53,8 +53,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, os.pardir))
 DEFAULT_DB = os.path.join(REPO, "origin_mechanisms", "geoschem_14.5.0",
                           "species_database.yml")
-DEFAULT_BOX = os.path.join(REPO, "julia", "output", "geoschem_fullchem_tuvx",
-                           "box_states_diurnal.csv")
+DEFAULT_BOX = os.path.join(REPO, "julia", "output", "data",
+                           "geoschem_fullchem_tuvx", "box_states_diurnal.csv")
 
 # wrf_box.jl constants: P0=101325 Pa, R_GAS=8.314, T0=298 K
 C_AIR = 101325.0 / (8.314 * 298.0)      # mol/m^3 -> ppb factor

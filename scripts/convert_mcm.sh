@@ -8,10 +8,10 @@
 #               -f origin_mechanisms/mcm_v3.3.1/constants_mcm.f90 \
 #               -o <intermediate>            (ALL default flags: cantera
 #                                            engine, species thermo ON)
-#           -> mechanisms/mcm_isoprene_converted_v2.yaml
+#           -> mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml
 #   step 2  python3 scripts/mcm_tuvx_photolysis.py
-#           -> mechanisms/mcm_isoprene_tuvx.yaml
-#            + julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
+#           -> mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml
+#            + julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
 #
 # GATING (differs from the WRF/geoschem byte-gates on purpose): the
 # converter's emitted bytes are PYTHONHASHSEED-dependent (efficiencies
@@ -26,14 +26,14 @@
 # regenerates DIFFERENT content (1973 vs 1981 reactions; 0 instead of
 # 308 zenith-angle-photolysis rows). Until that collision is fixed this
 # script aborts at the step-1 gate with DIFF — by design: the frozen
-# mechanisms/mcm_isoprene_tuvx.yaml chain stays pinned bytes.
+# mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml chain stays pinned bytes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SRC="origin_mechanisms/mcm_v3.3.1"
-MID="mechanisms/mcm_isoprene_converted_v2.yaml"
-FINAL="mechanisms/mcm_isoprene_tuvx.yaml"
-AUDIT="julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv"
+MID="mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml"
+FINAL="mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml"
+AUDIT="julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv"
 # pinned historical sample the frozen chain was built from (kept read-only)
 LEGACY_MID="examples/mcm/mcm_isoprene_converted_v2.yaml"
 

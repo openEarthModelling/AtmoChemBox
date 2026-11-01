@@ -42,7 +42,7 @@ floats; run twice and md5compare):
                                                    (the function that staged
                                                    it), byte-identical
   julia/photolysis_solar_diurnal_geoschem.csv      its solar sidecar (regen)
-  julia/output/geoschem_fullchem_tuvx/photolysis_mapping_audit.csv
+  julia/output/data/geoschem_fullchem_tuvx/photolysis_mapping_audit.csv
                                                    11-column mapping audit (regen)
 
 The suite tables (julia/photolysis_j.csv, photolysis_j_diurnal.csv,
@@ -70,13 +70,16 @@ import tuv_photolysis as tp                   # noqa: E402
 SOURCE_KPP = os.path.join(
     REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem_gas.kpp"
 )
-OUT_YAML = os.path.join(REPO, "mechanisms", "geoschem_fullchem_tuvx.yaml")
+OUT_YAML = os.path.join(
+    REPO, "mechanisms", "geoschem_14.5.0", "geoschem_fullchem_tuvx.yaml"
+)
 J_FROZEN = os.path.join(REPO, "julia", "photolysis_j_geoschem.csv")
 SOLAR_FROZEN = os.path.join(REPO, "julia", "photolysis_solar_geoschem.csv")
 J_DIURNAL = os.path.join(REPO, "julia", "photolysis_j_diurnal_geoschem.csv")
 SOLAR_DIURNAL = os.path.join(REPO, "julia", "photolysis_solar_diurnal_geoschem.csv")
 AUDIT_CSV = os.path.join(
-    REPO, "julia", "output", "geoschem_fullchem_tuvx", "photolysis_mapping_audit.csv"
+    REPO, "julia", "output", "data", "geoschem_fullchem_tuvx",
+    "photolysis_mapping_audit.csv"
 )
 
 # Frozen TUV-x snapshot scenario (tuv_photolysis.py frozen-mode defaults).

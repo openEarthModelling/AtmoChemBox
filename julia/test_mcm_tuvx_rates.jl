@@ -32,7 +32,7 @@ using .WrfRates
     @test wrf_k(kin, 250.0) ≈ 4.07e9 * exp(-8591.0 / 250.0) * exp(1.0e8 / 250.0^3) rtol = 1e-12
 end
 
-const MCM_YAML = joinpath(@__DIR__, "..", "mechanisms", "mcm_isoprene_tuvx.yaml")
+const MCM_YAML = joinpath(@__DIR__, "..", "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml")
 isfile(MCM_YAML) || error("missing $MCM_YAML — regenerate: python scripts/mcm_tuvx_photolysis.py")
 const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_rate_handlers())
 

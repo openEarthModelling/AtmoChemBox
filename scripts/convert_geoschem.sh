@@ -8,12 +8,12 @@
 #      regenerated to a tmp file and cmp'd against the committed copy;
 #      identical -> keep the committed file, drift -> DIFF + exit 1
 #      (committed file untouched). Missing -> generated in place.
-#   2. mechanisms/geoschem_fullchem_het.yaml — scripts/geoschem_het_freeze.py
+#   2. mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml — scripts/geoschem_het_freeze.py
 #      must print "byte-reproducible: OK" (a self-consistency check), and
 #      the committed copy is backup-gated here: any byte drift (e.g. the
 #      'Source KPP:' provenance header embedding the input path) restores
 #      the committed bytes and exits 1.
-#   3. mechanisms/geoschem_fullchem_tuvx.yaml + the 4 photolysis CSV tables
+#   3. mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml + the 4 photolysis CSV tables
 #      — scripts/geoschem_tuvx_photolysis.py directly (the het freeze only
 #      calls its pure convert_mech(), never generate()). Gated: outputs are
 #      backed up first, regenerated, and cmp'd; any byte drift (including a
@@ -23,8 +23,8 @@ cd "$(dirname "$0")/.."
 
 ORIGIN="origin_mechanisms/geoschem_14.5.0"
 GAS_EQN="$ORIGIN/fullchem_gas.eqn"
-HET_YAML="mechanisms/geoschem_fullchem_het.yaml"
-TUVX_YAML="mechanisms/geoschem_fullchem_tuvx.yaml"
+HET_YAML="mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml"
+TUVX_YAML="mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml"
 TUVX_CSVS=(julia/photolysis_j_geoschem.csv julia/photolysis_solar_geoschem.csv
            julia/photolysis_j_diurnal_geoschem.csv julia/photolysis_solar_diurnal_geoschem.csv)
 

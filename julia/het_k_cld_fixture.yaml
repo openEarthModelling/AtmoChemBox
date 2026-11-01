@@ -1,6 +1,6 @@
 # Single-family analytic fixture for julia/test_geos_het_rates.jl (P3,
 # K_CLD): the 6 gc-het-aqueous rows from
-# mechanisms/geoschem_fullchem_het.yaml, VERBATIM (native equations —
+# mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml, VERBATIM (native equations —
 # no freeze strips in this family; the converter's flat index shape, no
 # het-params block) —
 #   K_CLD(1)  SO2 + H2O2 => SO4        K_CLD(4)  CH2O + SO2 => HMS

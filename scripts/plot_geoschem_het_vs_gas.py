@@ -60,12 +60,12 @@ mol/m3 -> molec/cm3 conversion from scripts/plot_wrf_box_diurnal_species.py
 (its states_for takes the CSV file name as a parameter).  Only the
 two-trace comparison layout is specific to these figures.
 
-Input:  julia/output/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
-        julia/output/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
+Input:  julia/output/data/geoschem_fullchem_tuvx/box_states_diurnal.csv (gas-only)
+        julia/output/data/geoschem_fullchem_het/box_states_diurnal_het.csv (het)
         julia/photolysis_solar_diurnal_geoschem.csv (night bands)
-Output: julia/output/figure_geoschem_het_vs_gas.{pdf,svg,png}
-        julia/output/figure_geoschem_halide_cycle.{pdf,svg,png}
-        julia/output/figure_geoschem_aqueous_siv.{pdf,svg,png}
+Output: julia/output/figs/figure_geoschem_het_vs_gas.{pdf,svg,png}
+        julia/output/figs/figure_geoschem_halide_cycle.{pdf,svg,png}
+        julia/output/figs/figure_geoschem_aqueous_siv.{pdf,svg,png}
         (+ QA artifacts for all three).
 
 Companion: `--linear` re-renders ALL figures with LINEAR y axes
@@ -92,7 +92,9 @@ from audit_panel_alignment import require_matplotlib_panel_alignment
 from plot_photolysis_diurnal import load_solar, night_bands
 from plot_wrf_box_diurnal_species import states_for
 
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 GAS_MECH = "geoschem_fullchem_tuvx"
 HET_MECH = "geoschem_fullchem_het"
 HET_FNAME = "box_states_diurnal_het.csv"
@@ -249,7 +251,7 @@ def main():
                    "prescribed scenario)"]
     fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
     draw_grid(axes, PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_het_vs_gas"
+    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_het_vs_gas"
                                           + suffix),
                   core_labels, bottom=0.135, hspace=0.42)
     plt.close(fig)
@@ -262,7 +264,7 @@ def main():
                      "prescribed scenario)"]
     fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
     draw_grid(axes, HALIDE_PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_halide_cycle"
+    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_halide_cycle"
                                           + suffix),
                   halide_labels, bottom=0.19, hspace=0.48)
     plt.close(fig)
@@ -275,7 +277,7 @@ def main():
                       "LWC 0.3 g/m3, cloud pH 4)"]
     fig, axes = plt.subplots(2, 4, figsize=(7.2, 3.6), sharex=True)
     draw_grid(axes, AQUEOUS_PANELS, t, gas, het, bands, args.linear)
-    finish_figure(fig, axes, os.path.join(OUT, "figure_geoschem_aqueous_siv"
+    finish_figure(fig, axes, os.path.join(FIGS, "figure_geoschem_aqueous_siv"
                                           + suffix),
                   aqueous_labels, bottom=0.19, hspace=0.48)
     plt.close(fig)

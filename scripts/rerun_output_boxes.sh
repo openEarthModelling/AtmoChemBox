@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# rerun_output_boxes.sh — regenerate julia/output/ from top-level mechanisms/
-# (post-restructure rerun; written 2026-11-01).
+# rerun_output_boxes.sh — regenerate julia/output/{data,figs}/ from the
+# family layout mechanisms/<family>/<mech>.yaml (post-restructure rerun;
+# data/figs split 2026-11-01).
 #
 # Discovered invocation templates (julia/README.md + julia/wrf_box.jl /
 # julia/het_box.jl docstrings + docs/summary.md batch history):
@@ -11,15 +12,16 @@
 #   GC het:  srun -c 8 --mem=16G julia --threads 8 --project=<CMS> julia/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal zero|het
 # The frozen 2-day runs are REQUIRED alongside the task's diurnal runs:
 # scripts/plot_wrf_box.py (6 mechs) and plot_wrf_box_all.py (30 mechs) read
-# julia/output/<mech>/box_states.csv, which only the frozen mode writes
+# julia/output/data/<mech>/box_states.csv, which only the frozen mode writes
 # (diurnal writes box_states_diurnal.csv).
 # Figure scripts: 8 total; 7 take --linear (repo convention: every log-axis
 # figure ships a --linear twin); plot_wrf_box.py has no argparse (single run).
 #
-# Phases: A wipe+recreate julia/output -> B 30 WRF boxes (frozen+diurnal each,
-# batches of 6 concurrent srun jobs) -> C geoschem_tuvx + geoschem_het
-# (zero and het) + mcm_isoprene_tuvx -> D 8 plot scripts (both axis modes)
-# -> E julia/output/.rerun_status summary with final DONE line.
+# Phases: A wipe+recreate julia/output/{data,figs} -> B 30 WRF boxes
+# (frozen+diurnal each, batches of 6 concurrent srun jobs; boxes land in
+# output/data/<mech>/) -> C geoschem_tuvx + geoschem_het (zero and het) +
+# mcm_isoprene_tuvx -> D 8 plot scripts (both axis modes; figures land in
+# output/figs/) -> E julia/output/.rerun_status summary with final DONE line.
 #
 # No git commands anywhere. A failed box records FAILED and the run continues.
 
@@ -31,7 +33,9 @@ JULIA=/home/zhangfan/.juliaup/bin/julia
 PY=/home/zhangfan/anaconda3/bin/python3
 export PATH="/home/zhangfan/.juliaup/bin:/home/zhangfan/anaconda3/bin:$PATH"
 
-OUT="$REPO/julia/output"
+OUT="$REPO/julia/output"          # data/figs split (boxes -> data, figures -> figs)
+OUT_DATA="$OUT/data"
+OUT_FIGS="$OUT/figs"
 LOG="$REPO/julia/output_rerun.log"
 STATUS="$OUT/.rerun_status"
 
@@ -48,12 +52,15 @@ REC="$OUT/.rerun_records"; mkdir -p "$REC"
 cd "$REPO" || { echo "cannot cd $REPO" >&2; exit 1; }
 
 # ————————————————————————————————————————————————————————————————
-# PHASE A — wipe and recreate julia/output (this run starts from scratch)
+# PHASE A — wipe and recreate julia/output (this run starts from scratch).
+# The wipe also removes the conversion-time audit CSVs that live under
+# julia/output/data/<mech>/photolysis_mapping_audit.csv — regenerate them
+# with scripts/convert_{geoschem,mcm}.sh when needed.
 # ————————————————————————————————————————————————————————————————
 : > "$LOG"
-log "PHASE A: rm -rf julia/output && mkdir -p julia/output"
+log "PHASE A: rm -rf julia/output && mkdir -p julia/output/{data,figs}"
 rm -rf "$OUT"
-mkdir -p "$OUT" "$REC"
+mkdir -p "$OUT_DATA" "$OUT_FIGS" "$REC"
 # re-create the record files AFTER the wipe ($REC lives under $OUT, so the
 # initializations above were deleted with it; without them every `wc -l <
 # ….failed` redirect errors, the failure counts read as empty, and the
@@ -65,13 +72,13 @@ log "PHASE A done"
 
 # ————————————————————————————————————————————————————————————————
 # PHASE B — 30 WRF boxes, batches of 6 concurrent srun jobs
-# Mech list: mechanisms/*.yaml minus the non-WRF mechanisms
+# Mech list: mechanisms/*/*.yaml minus the non-WRF mechanisms
 # (geoschem_fullchem_tuvx, geoschem_fullchem_het, mcm_isoprene_tuvx, and the
 # mcm_isoprene_converted_v2 chain intermediate — the 30-name result equals
-# MECHS in scripts/plot_wrf_box_all.py).
+# MECHS in scripts/plot_wrf_box_all.py; stems are unique across families).
 # ————————————————————————————————————————————————————————————————
 MECHS=()
-for y in "$REPO"/mechanisms/*.yaml; do
+for y in "$REPO"/mechanisms/*/*.yaml; do
     m=$(basename "$y" .yaml)
     case "$m" in
         geoschem_fullchem_tuvx|geoschem_fullchem_het|mcm_isoprene_tuvx|mcm_isoprene_converted_v2) continue ;;
@@ -84,20 +91,20 @@ log "PHASE B: ${#MECHS[@]} WRF mechanisms: ${MECHS[*]}"
 # Never exits nonzero — failures are recorded in the .failed file.
 run_wrf_mech() {
     local mech=$1 d
-    d="$OUT/$mech"; mkdir -p "$d"
+    d="$OUT_DATA/$mech"; mkdir -p "$d"
     if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
             julia/wrf_box.jl "$mech" 2 rodas5p frozen \
             > "$d/run.log" 2>&1; then
         echo "$mech" >> "$REC/wrf_frozen.ok"
     else
-        echo "$mech (log: julia/output/$mech/run.log)" >> "$REC/wrf_frozen.failed"
+        echo "$mech (log: julia/output/data/$mech/run.log)" >> "$REC/wrf_frozen.failed"
     fi
     if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
             julia/wrf_box.jl "$mech" 4 rodas5p diurnal \
             > "$d/run_diurnal.log" 2>&1; then
         echo "$mech" >> "$REC/wrf_diurnal.ok"
     else
-        echo "$mech (log: julia/output/$mech/run_diurnal.log)" >> "$REC/wrf_diurnal.failed"
+        echo "$mech (log: julia/output/data/$mech/run_diurnal.log)" >> "$REC/wrf_diurnal.failed"
     fi
 }
 
@@ -131,15 +138,15 @@ log "PHASE B done: frozen $n_fr_ok OK / $n_fr_bad FAILED; diurnal $n_du_ok OK / 
 #           mcm_isoprene_tuvx (same srun pattern, sequential)
 # ————————————————————————————————————————————————————————————————
 # gas freeze (reference of plot_gc_vs_wrf + gas side of the het figure)
-mkdir -p "$OUT/geoschem_fullchem_tuvx"
+mkdir -p "$OUT_DATA/geoschem_fullchem_tuvx"
 log "PHASE C: geoschem_fullchem_tuvx diurnal starting"
 if srun -c 4 --mem=8G "$JULIA" -t 4 --project="$CMS" \
         julia/wrf_box.jl geoschem_fullchem_tuvx 4 rodas5p diurnal \
-        > "$OUT/geoschem_fullchem_tuvx/run_diurnal.log" 2>&1; then
+        > "$OUT_DATA/geoschem_fullchem_tuvx/run_diurnal.log" 2>&1; then
     echo "geoschem_fullchem_tuvx diurnal" >> "$REC/phase_c.ok"
     log "PHASE C: geoschem_fullchem_tuvx diurnal OK"
 else
-    echo "geoschem_fullchem_tuvx diurnal (log: julia/output/geoschem_fullchem_tuvx/run_diurnal.log)" >> "$REC/phase_c.failed"
+    echo "geoschem_fullchem_tuvx diurnal (log: julia/output/data/geoschem_fullchem_tuvx/run_diurnal.log)" >> "$REC/phase_c.failed"
     log "PHASE C: geoschem_fullchem_tuvx diurnal FAILED"
 fi
 
@@ -147,29 +154,29 @@ fi
 # standard prescribed-scenario het run (box_states_diurnal_het.csv — the
 # figure input); both were present in the previous output tree.
 for scen in zero het; do
-    mkdir -p "$OUT/geoschem_fullchem_het"
+    mkdir -p "$OUT_DATA/geoschem_fullchem_het"
     log "PHASE C: geoschem_fullchem_het diurnal $scen starting"
     if srun -c 8 --mem=16G "$JULIA" --threads 8 --project="$CMS" \
             julia/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal "$scen" \
-            > "$OUT/geoschem_fullchem_het/run_diurnal_$scen.log" 2>&1; then
+            > "$OUT_DATA/geoschem_fullchem_het/run_diurnal_$scen.log" 2>&1; then
         echo "geoschem_fullchem_het diurnal $scen" >> "$REC/phase_c.ok"
         log "PHASE C: geoschem_fullchem_het diurnal $scen OK"
     else
-        echo "geoschem_fullchem_het diurnal $scen (log: julia/output/geoschem_fullchem_het/run_diurnal_$scen.log)" >> "$REC/phase_c.failed"
+        echo "geoschem_fullchem_het diurnal $scen (log: julia/output/data/geoschem_fullchem_het/run_diurnal_$scen.log)" >> "$REC/phase_c.failed"
         log "PHASE C: geoschem_fullchem_het diurnal $scen FAILED"
     fi
 done
 
 # MCM isoprene on the TUV-x table (31st mechanism, mcm_vs_wrf reference)
-mkdir -p "$OUT/mcm_isoprene_tuvx"
+mkdir -p "$OUT_DATA/mcm_isoprene_tuvx"
 log "PHASE C: mcm_isoprene_tuvx diurnal starting"
 if srun -c 8 --mem=16G "$JULIA" --threads 8 --project="$CMS" \
         julia/wrf_box.jl mcm_isoprene_tuvx 4 rodas5p diurnal \
-        > "$OUT/mcm_isoprene_tuvx/run_diurnal.log" 2>&1; then
+        > "$OUT_DATA/mcm_isoprene_tuvx/run_diurnal.log" 2>&1; then
     echo "mcm_isoprene_tuvx diurnal" >> "$REC/phase_c.ok"
     log "PHASE C: mcm_isoprene_tuvx diurnal OK"
 else
-    echo "mcm_isoprene_tuvx diurnal (log: julia/output/mcm_isoprene_tuvx/run_diurnal.log)" >> "$REC/phase_c.failed"
+    echo "mcm_isoprene_tuvx diurnal (log: julia/output/data/mcm_isoprene_tuvx/run_diurnal.log)" >> "$REC/phase_c.failed"
     log "PHASE C: mcm_isoprene_tuvx diurnal FAILED"
 fi
 log "PHASE C done"

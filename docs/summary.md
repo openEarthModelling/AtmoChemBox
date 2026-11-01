@@ -4,7 +4,12 @@
 `kpp-cantera-converter_geoschem`（分支 `main`）。
 
 > **路径迁移注记（2026-11-01，本文为历史台账，正文未改写）**：文中所有
-> `julia/mechanisms/<m>.yaml` 现位于 `mechanisms/<m>.yaml`（目录整体 git mv，字节不变）；
+> `julia/mechanisms/<m>.yaml` 现位于 `mechanisms/wrf_chem_v4.8.0/<m>.yaml`（两次 git mv
+> 均字节不变：当日先整体迁至 `mechanisms/<m>.yaml`，随后按家族版本分目录——
+> `mechanisms/{geoschem_14.5.0,wrf_chem_v4.8.0,mcm_v3.3.1}/`，与 origin_mechanisms/
+> 镜像；加载方以按名扫描家族目录解析，如 webapp/worker/worker.jl 的 mech_yaml()）；
+> 文中 `julia/output/<mech>/…` 的盒式轨迹现位于 `julia/output/data/<mech>/…`，
+> `julia/output/figure_*` 图件现位于 `julia/output/figs/`（数据/图分目录，同日）；
 > WRF 机制源已从外部 `wrf-chem-kpp/` checkout 馆藏进仓库
 > `origin_mechanisms/wrf_chem_v4.8.0/<m>/`（与上游 WRF tag v4.8.0 逐字节一致，见该目录
 > NOTES.md）。逐机制转换索引（源 → 命令 → 输出）见 `origin_mechanisms/README.md`；

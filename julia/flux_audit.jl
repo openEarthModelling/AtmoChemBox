@@ -372,7 +372,19 @@ function main(argv)
     targets = String.(split(String(argv[3]), ","))
     t0h, t1h = length(argv) >= 5 ? (parse(Float64, argv[4]), parse(Float64, argv[5])) : (-Inf, Inf)
 
-    mech = ChemMechSim.load_mechanism(joinpath(@__DIR__, "..", "mechanisms", mech_name * ".yaml");
+    # Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
+    src = let base = joinpath(@__DIR__, "..", "mechanisms")
+        hit = joinpath(base, mech_name * ".yaml")
+        if !isfile(hit)
+            for d in readdir(base)
+                p = joinpath(base, d, mech_name * ".yaml")
+                isfile(p) && (hit = p; break)
+            end
+        end
+        isfile(hit) || error("flux_audit: no mechanism $mech_name.yaml under $base")
+        hit
+    end
+    mech = ChemMechSim.load_mechanism(src;
                                       rate_type_handlers = wrf_rate_handlers())
     jpath = occursin("diurnal", csv) ? "photolysis_j_diurnal.csv" : "photolysis_j.csv"
     jtimes, jtable = load_jtable(joinpath(@__DIR__, jpath))

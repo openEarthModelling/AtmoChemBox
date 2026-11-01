@@ -71,7 +71,9 @@ SOURCE_EQN = os.path.join(
 SOURCE_F90 = os.path.join(
     REPO, "origin_mechanisms", "geoschem_14.5.0", "fullchem_RateLawFuncs.F90"
 )
-OUT_YAML = os.path.join(REPO, "mechanisms", "geoschem_fullchem_het.yaml")
+OUT_YAML = os.path.join(
+    REPO, "mechanisms", "geoschem_14.5.0", "geoschem_fullchem_het.yaml"
+)
 
 # Heterogeneous families WITHOUT a Julia runtime — dropped at freeze time.
 # (gc-het-sulfate-seasalt joined the kept set 2026-10-31: GeosKMT;

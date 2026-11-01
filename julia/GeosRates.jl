@@ -4,7 +4,7 @@
 # repository; loads into any unmodified ChemMechSim via
 #
 #     include("GeosRates.jl"); using .GeosRates
-#     mech = load_mechanism("../mechanisms/geoschem_fullchem_tuvx.yaml";
+#     mech = load_mechanism("../mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml";
 #                           rate_type_handlers = geos_rate_handlers())
 #
 # == Module dependency choice ==============================================

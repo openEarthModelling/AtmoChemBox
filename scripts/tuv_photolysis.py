@@ -21,7 +21,7 @@ Two modes, ONE output schema (CSV):
             reactions by scripts/geoschem_tuvx_mapping.py (3 tiers, GC j2j
             referenced; per-channel scale x J).  Writes
             julia/photolysis_j_diurnal_geoschem.csv (+ _solar_ sidecar) and
-            the audit CSV under julia/output/geoschem_fullchem_tuvx/.  The
+            the audit CSV under julia/output/data/geoschem_fullchem_tuvx/.  The
             frozen suite outputs above are untouched by this mode.
 
 CSV schema (shared with julia/wrf_box.jl — one parser serves both modes, a
@@ -331,7 +331,7 @@ def run_geoschem(args) -> None:
     print(f"wrote {sidecar} (solar sidecar, {len(solar_rows)} rows)")
 
     j2j = gmap.parse_j2j()
-    audit_dir = os.path.join(outdir, "output", "geoschem_fullchem_tuvx")
+    audit_dir = os.path.join(outdir, "output", "data", "geoschem_fullchem_tuvx")
     os.makedirs(audit_dir, exist_ok=True)
     audit = os.path.join(audit_dir, "photolysis_mapping_audit.csv")
     with open(audit, "w", newline="") as f:

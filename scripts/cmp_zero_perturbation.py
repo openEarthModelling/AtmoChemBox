@@ -14,7 +14,7 @@ Usage: python scripts/cmp_zero_perturbation.py [het_csv] [gas_csv]
 import csv
 import sys
 
-HERE_DEF = "julia/output"
+HERE_DEF = "julia/output/data"
 
 het_csv = sys.argv[1] if len(sys.argv) > 1 else \
     f"{HERE_DEF}/geoschem_fullchem_het/box_states_diurnal.csv"

@@ -151,7 +151,7 @@ WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2")
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:
     """Converted mechanism names offered in the app (``*.yaml`` stems)."""
-    return sorted(path.stem for path in Path(mech_dir).glob("*.yaml")
+    return sorted(path.stem for path in Path(mech_dir).rglob("*.yaml")
                   if path.stem not in WEBAPP_HIDDEN_MECHS)
 
 

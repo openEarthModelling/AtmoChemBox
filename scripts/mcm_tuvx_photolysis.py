@@ -38,8 +38,8 @@ The 308 rows collapse to 48 distinct (l, m, n) classes resolved in tiers:
 
 Outputs (byte-reproducible: fixed class ordering, repr-precision floats,
 no timestamps):
-  mechanisms/mcm_isoprene_tuvx.yaml         additional hosted mechanism
-  julia/output/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
+  mechanisms/mcm_v3.3.1/mcm_isoprene_tuvx.yaml     additional hosted mechanism
+  julia/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
       class_l,class_m,class_n,count,tier,channel,scale,method,
       noon_ratio,max_rel_resid — one row per class, sorted by count desc
       then l. noon_ratio = J_lmn/J_ch at the minimum-zenith node (raw,
@@ -61,12 +61,17 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, os.pardir))
 
-SOURCE_YAML = os.path.join(REPO, "mechanisms", "mcm_isoprene_converted_v2.yaml")
+SOURCE_YAML = os.path.join(
+    REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_converted_v2.yaml"
+)
 J_TABLE_CSV = os.path.join(REPO, "julia", "photolysis_j_diurnal.csv")
 SOLAR_SIDECAR_CSV = os.path.join(REPO, "julia", "photolysis_solar_diurnal.csv")
-OUT_YAML = os.path.join(REPO, "mechanisms", "mcm_isoprene_tuvx.yaml")
+OUT_YAML = os.path.join(
+    REPO, "mechanisms", "mcm_v3.3.1", "mcm_isoprene_tuvx.yaml"
+)
 AUDIT_CSV = os.path.join(
-    REPO, "julia", "output", "mcm_isoprene_tuvx", "photolysis_mapping_audit.csv"
+    REPO, "julia", "output", "data", "mcm_isoprene_tuvx",
+    "photolysis_mapping_audit.csv"
 )
 
 PHOTO_TYPE = "zenith-angle-photolysis"

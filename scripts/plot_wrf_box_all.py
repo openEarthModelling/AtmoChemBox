@@ -14,9 +14,9 @@ Species-name resolution is case-insensitive with per-family aliases: OH/HO,
 HCHO/CH2O/FORM (MOZART uses CH2O, cb05 lowercase form), ISOP/ISOPRENE/ISO/C5H8
 (RACM ISO, CRI C5H8, SAPRC ISOPRENE, cb05 lowercase isop).
 
-Input: julia/output/<mech>/box_states.csv (2-day frozen-noon trajectories,
+Input: julia/output/data/<mech>/box_states.csv (2-day frozen-noon trajectories,
 concentrations in mol/m3, time in s).
-Output: julia/output/figure_wrf_box_all.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figs/figure_wrf_box_all.{pdf,svg,png} + QA artifacts.
 Companion: `--linear` re-renders the same grid with LINEAR y axes
 (figure_wrf_box_all_linear.*) — log shows the dynamic range across nine
 species (radical troughs stay readable), linear shows the absolute O3/HCHO
@@ -37,7 +37,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 
 # (mech, short title), family-grouped into 5 rows of 6
 MECHS = [
@@ -131,7 +133,7 @@ def main():
     fig, axes = plt.subplots(5, 6, figsize=(7.2, 6.3), sharex=True, sharey=True)
     handles = {}
     for i, (ax, (mech, title)) in enumerate(zip(axes.flat, MECHS)):
-        t, data = read_states(os.path.join(OUT, mech, "box_states.csv"))
+        t, data = read_states(os.path.join(DATA, mech, "box_states.csv"))
         for label, concept, color in SPECIES:
             token = XWALK.get((mech, concept))
             if token is not None and token in data:
@@ -172,7 +174,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.925, bottom=0.085,
                         wspace=0.22, hspace=0.95)
-    stem = os.path.join(OUT, "figure_wrf_box_all" + ("_linear" if args.linear else ""))
+    stem = os.path.join(FIGS, "figure_wrf_box_all" + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
         overlay_svg=stem + ".alignment.svg",

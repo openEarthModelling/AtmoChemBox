@@ -28,7 +28,7 @@ effectively-off channels Pj_n2o (~3e-25 s-1) and Pj_fmcl (pinned to zero,
 no TUV-x channel) ride the log floor in the envelope panel.
 
 Input:  julia/photolysis_j_diurnal.csv, julia/photolysis_solar_diurnal.csv
-Output: julia/output/figure_photolysis_diurnal.{pdf,svg,png} + QA artifacts.
+Output: julia/output/figs/figure_photolysis_diurnal.{pdf,svg,png} + QA artifacts.
 
 Companion: `--linear` re-renders the J panels with LINEAR y axes
 (figure_photolysis_diurnal_linear.*) — log shows the dynamic range, linear
@@ -49,7 +49,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fig
 from audit_panel_alignment import require_matplotlib_panel_alignment
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "julia", "output")
+DATA = os.path.join(HERE, "..", "julia", "output", "data")   # per-mech box_states*.csv
+FIGS = os.path.join(HERE, "..", "julia", "output", "figs")   # figures + QA artifacts
+os.makedirs(FIGS, exist_ok=True)
 JTABLE = os.path.join(HERE, "..", "julia", "photolysis_j_diurnal.csv")
 STABLE = os.path.join(HERE, "..", "julia", "photolysis_solar_diurnal.csv")
 
@@ -279,7 +281,7 @@ def main():
 
     fig.subplots_adjust(left=0.075, right=0.99, top=0.965, bottom=0.085,
                         wspace=0.30, hspace=0.42)
-    stem = os.path.join(OUT, "figure_photolysis_diurnal"
+    stem = os.path.join(FIGS, "figure_photolysis_diurnal"
                         + ("_linear" if args.linear else ""))
     require_matplotlib_panel_alignment(
         fig, json_out=stem + ".alignment.json",
