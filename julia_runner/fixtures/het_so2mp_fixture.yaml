@@ -1,0 +1,196 @@
+# Single-family analytic fixture for julia/test_geos_het_rates.jl (P4,
+# 14.8.0): the 8 new-family rows from
+# mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml, VERBATIM and in
+# freeze order —
+#   K_MDL  CH2O => MDL                (gc-het-cloud-mdl, flat type-only)
+#   SO2uptkbyH2O2/O3/TMIO2/NO2/CH2O   (gc-het-uptake, rh>=50 gate, :ref
+#                                       gammas, state-second-order educts,
+#                                       kii-limiting: educt on the 4 order-2
+#                                       rows — the kIIR1Ltd argument order
+#                                       INVERTED vs the halide rows)
+#   HMSDecomp / HMSOxidation          (gc-het-so2-mp, flat function/kparam —
+#                                       scenario-param passthrough)
+# — on a 12-species stage.  Unlike the pure tick-resolved halide/K_CLD
+# fixtures the system HAS a T parameter: the order-1 TMIO2 row keeps the
+# inline resistor (√T stays in the RHS, the :ref γ resolves per tick); the
+# so2-mp/cloud-mdl laws are needs_T = false.  The decomposition testset
+# pins symbolic_rate × refreshed params == geos_het_k × ODE_X^(order-1) —
+# the ODE unit fold rides the order-2 SO2uptkby rows (×X) and the order-3
+# HMSOxidation row (×X²).
+description: gc-het-so2-mp / gc-het-cloud-mdl / SO2uptkby fixture (8 rows)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - CH2O
+  - MDL
+  - SO2
+  - H2O2
+  - O3
+  - NO2
+  - HMS
+  - SO4
+  - PSO4MP
+  - PHMSMP
+  - LHMSMP
+  - OH
+species:
+- name: CH2O
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: MDL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: H2O2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: O3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HMS
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: PSO4MP
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: PHMSMP
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: LHMSMP
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: OH
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# R1: CH2O = MDL
+# Original Rate Expression: K_MDL
+# Expanded Rate Expression: K_MDL
+  - equation: CH2O => MDL
+    order: 1
+    type: gc-het-cloud-mdl
+# R2: SO2 + H2O2 = SO4 + PSO4MP
+# Original Rate Expression: SO2uptkbyH2O2(State_Het)
+# Expanded Rate Expression: SO2UPTKBYH2O2_STATE_HET
+  - equation: SO2 + H2O2 => SO4 + PSO4MP
+    order: 2
+    type: gc-het-uptake
+    het-params:
+      function: SO2uptkbyH2O2
+      mw: 64.04
+      mw-species: SO2
+      terms:
+        - surfaces:
+            - SUL
+            - ORC
+          gamma:
+            ref: gamma_SO2_H2O2
+      gates:
+        - rh>=50
+      state-second-order: H2O2
+      kii-limiting: educt
+# R3: SO2 + O3 = SO4 + PSO4MP
+# Original Rate Expression: SO2uptkbyO3(State_Het)
+# Expanded Rate Expression: SO2UPTKBYO3_STATE_HET
+  - equation: SO2 + O3 => SO4 + PSO4MP
+    order: 2
+    type: gc-het-uptake
+    het-params:
+      function: SO2uptkbyO3
+      mw: 64.04
+      mw-species: SO2
+      terms:
+        - surfaces:
+            - SUL
+            - ORC
+          gamma:
+            ref: gamma_SO2_O3
+      gates:
+        - rh>=50
+      state-second-order: O3
+      kii-limiting: educt
+# R4: SO2 = SO4 + PSO4MP
+# Original Rate Expression: SO2uptkbyTMIO2(State_Het)
+# Expanded Rate Expression: SO2UPTKBYTMIO2_STATE_HET
+  - equation: SO2 => SO4 + PSO4MP
+    order: 1
+    type: gc-het-uptake
+    het-params:
+      function: SO2uptkbyTMIO2
+      mw: 64.04
+      mw-species: SO2
+      terms:
+        - surfaces:
+            - SUL
+            - ORC
+          gamma:
+            ref: gamma_SO2_TMI
+      gates:
+        - rh>=50
+# R5: SO2 + NO2 = SO4 + PSO4MP
+# Original Rate Expression: SO2uptkbyNO2(State_Het)
+# Expanded Rate Expression: SO2UPTKBYNO2_STATE_HET
+  - equation: SO2 + NO2 => SO4 + PSO4MP
+    order: 2
+    type: gc-het-uptake
+    het-params:
+      function: SO2uptkbyNO2
+      mw: 64.04
+      mw-species: SO2
+      terms:
+        - surfaces:
+            - SUL
+            - ORC
+          gamma:
+            ref: gamma_SO2_NO2
+      gates:
+        - rh>=50
+      state-second-order: NO2
+      kii-limiting: educt
+# R6: SO2 + CH2O = HMS + PHMSMP
+# Original Rate Expression: SO2uptkbyCH2O(State_Het)
+# Expanded Rate Expression: SO2UPTKBYCH2O_STATE_HET
+  - equation: SO2 + CH2O => HMS + PHMSMP
+    order: 2
+    type: gc-het-uptake
+    het-params:
+      function: SO2uptkbyCH2O
+      mw: 64.04
+      mw-species: SO2
+      terms:
+        - surfaces:
+            - SUL
+            - ORC
+          gamma:
+            ref: gamma_SO2_CH2O
+      gates:
+        - rh>=50
+      state-second-order: CH2O
+      kii-limiting: educt
+# R7: HMS = SO2 + CH2O + LHMSMP
+# Original Rate Expression: HMSDecomp(State_Het)
+# Expanded Rate Expression: HMSDECOMP_STATE_HET
+  - equation: HMS => SO2 + CH2O + LHMSMP
+    order: 1
+    type: gc-het-so2-mp
+    function: HMSDecomp
+    kparam: KaqHMS
+# R8: HMS + OH + SO2 = 2 SO4 + CH2O + 2 PSO4MP
+# Original Rate Expression: HMSOxidation(State_Het)
+# Expanded Rate Expression: HMSOXIDATION_STATE_HET
+  - equation: HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4MP
+    order: 3
+    type: gc-het-so2-mp
+    function: HMSOxidation
+    kparam: KaqHMS2

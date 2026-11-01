@@ -7,7 +7,13 @@
 # + the full freeze), gc-het-halide-uptake (P2, 2026-10-31: the 41 rows
 # of the full freeze + julia_runner/het_halide_fixture.yaml), and gc-het-aqueous/
 # K_CLD (P3, 2026-10-31: the 6 rows of the full freeze + julia_runner/
-# het_k_cld_fixture.yaml — fullchem_SulfurChemFuncs.F90 AQCHEM_SO2).
+# het_k_cld_fixture.yaml — fullchem_SulfurChemFuncs.F90 AQCHEM_SO2), and
+# the 14.8.0 families (P4, 2026-11-01: gc-het-so2-mp HMSDecomp/HMSOxidation,
+# gc-het-cloud-mdl K_MDL, and the 5 SO2uptkby* gc-het-uptake rows —
+# rh>=50 gate + kii-limiting: educt — from the 14.8.0 freeze +
+# julia_runner/fixtures/het_so2mp_fixture.yaml, mirroring
+# tests/test_het_so2_mp_params.py; Fortran ground truth 14.8.0's
+# fullchem_RateLawFuncs.F90/HetStateFuncs/SulfurChemFuncs).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
@@ -590,6 +596,14 @@ function to_scenario(st)
         H_PLUS=st["H_PLUS"], NO3_molal=st["NO3_molal"],
         SO4_molal=st["SO4_molal"], HSO4_molal=st["HSO4_molal"],
         LWC=st["LWC"], P_atm=st["P_atm"], MnII=st["MnII"], FeIII=st["FeIII"],
+        # P4 fields — only the P4 states carry them (get keeps every
+        # pre-P4 state working)
+        gamma_SO2_TMI=get(st, "gamma_SO2_TMI", 0.0),
+        gamma_SO2_H2O2=get(st, "gamma_SO2_H2O2", 0.0),
+        gamma_SO2_O3=get(st, "gamma_SO2_O3", 0.0),
+        gamma_SO2_NO2=get(st, "gamma_SO2_NO2", 0.0),
+        gamma_SO2_CH2O=get(st, "gamma_SO2_CH2O", 0.0),
+        KaqHMS=get(st, "KaqHMS", 0.0), KaqHMS2=get(st, "KaqHMS2", 0.0),
         educt_conc=Dict(k => st["C"][k] for k in educts))
 end
 
@@ -2196,6 +2210,92 @@ end
             length(HALIDE_ST), " states, worst rel err ", worst)
 end
 
+# ═════════════════════════════════════════════════════════════════════════════
+# P4 (2026-11-01) — the three 14.8.0 families: gc-het-so2-mp (HMSDecomp /
+# HMSOxidation — flat function/kparam shape, the scenario params KaqHMS /
+# KaqHMS2 ride verbatim), gc-het-cloud-mdl (K_MDL, the one BARE-name het
+# rate — closed-form Cloud_CH2O_MDL), and the 5 SO2uptkby* rows riding
+# gc-het-uptake (rh>=50 gate, γ refs, kii-limiting: educt — the kIIR1Ltd
+# argument order INVERTED vs the halide rows: the Fortran calls
+# kIIR1Ltd(C(educt), C(SO2), k), "educt limiting").  References transcribed
+# INDEPENDENTLY from origin_mechanisms/geoschem_14.8.0/: fullchem_
+# RateLawFuncs.F90 (:64 RH_50_PERCENT, :1174-1315 the six functions),
+# fullchem_HetStateFuncs.F90 (:717-731 KaqHMS/KaqHMS2 — the AEROSOL
+# multiphase channel, NO 0.7 cloud scavenging), fullchem_SulfurChemFuncs.F90
+# (:3793-3857 Cloud_CH2O_MDL, Nguyen et al. 2023 S21/S24/S25), mirroring
+# tests/test_het_so2_mp_params.py (same sampled states).
+# ═════════════════════════════════════════════════════════════════════════════
+
+const SO2_MW = 64.04                        # the freeze rows' mw-species SO2
+
+# so2-mp scenario-contract references: what a scenario-Function must derive
+# from the SetHetState aerosol chain — the LAW itself is passthrough
+so2mp_tref(T) = 298.15 / T - 1.0
+ref_kaq_hms_f(st) = (3.6e3 * exp(-15.09 * so2mp_tref(st["T"]))) *
+                    (1.0e-14 * exp(-22.51 * so2mp_tref(st["T"])) / st["Hplus_a"])
+ref_kaq_hms2_f(st) = 2.65e8 * exp(-5.03 * so2mp_tref(st["T"])) * st["dOH"]
+# the CLOUD-channel twin that feeds K_CLD(5) (AQCHEM_SO2 :3566) — pinned
+# only to prove the two channels are NOT interchangeable (×0.7 + cloud H⁺)
+ref_kaq_hms_cloud_f(st) =
+    ref_kaq_hms_f(merge(st, Dict("Hplus_a" => st["Hplus"]))) * 0.7
+
+const SO2MP_ST = Dict(
+    "base"          => Dict("T" => 288.0, "Hplus_a" => 1.0e-4, "dOH" => 1.0e-13,
+                            "Hplus" => 1.0e-4),
+    "acid_aerosol"  => Dict("T" => 288.0, "Hplus_a" => 1.0e-3, "dOH" => 1.0e-13,
+                            "Hplus" => 1.0e-3),
+    "alkaline_aero" => Dict("T" => 288.0, "Hplus_a" => 1.0e-6, "dOH" => 1.0e-13,
+                            "Hplus" => 1.0e-6),
+    "warm"          => Dict("T" => 298.0, "Hplus_a" => 1.0e-4, "dOH" => 1.0e-13,
+                            "Hplus" => 1.0e-4),
+    "cold"          => Dict("T" => 262.0, "Hplus_a" => 1.0e-4, "dOH" => 1.0e-13,
+                            "Hplus" => 1.0e-4),
+    "oh_rich"       => Dict("T" => 288.0, "Hplus_a" => 1.0e-4, "dOH" => 1.0e-12,
+                            "Hplus" => 1.0e-4),
+)
+
+# K_MDL states (mirror MDL_STATES in the Python suite): MDL trace vs CH2O
+# keeps the S24 clamp OPEN at base (Y ≈ 0.046 — the clamp shuts once
+# MDL/(CH2O+MDL) grows past Y/(1−Y), see ratio_clamp)
+_mdl_base() = Dict{String,Any}("T" => 288.0, "CldFr" => 0.2, "LWC" => 3.0e-7,
+    "C" => Dict{String,Float64}("MDL" => 2.0e7, "CH2O" => 1.0e9))
+const MDL_ST = Dict(
+    "incld_base"    => _mdl_base(),
+    "warm_cloud"    => merge(_mdl_base(), Dict("T" => 298.0)),
+    "cold_cloud"    => merge(_mdl_base(), Dict("T" => 262.0)),
+    "overcast"      => merge(_mdl_base(), Dict("CldFr" => 0.8)),
+    "thin_cloud"    => merge(_mdl_base(), Dict("LWC" => 1.0e-9)),
+    "dense_cloud"   => merge(_mdl_base(), Dict("LWC" => 3.0e-6)),
+    "mdl_zero"      => merge(_mdl_base(),
+        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 1.0e9))),
+    "gate_lwc_zero" => merge(_mdl_base(), Dict("LWC" => 0.0)),
+    "gate_fc_zero"  => merge(_mdl_base(), Dict("CldFr" => 0.0)),
+    "ratio_clamp"   => merge(_mdl_base(),
+        Dict("C" => Dict{String,Float64}("MDL" => 1.0e12, "CH2O" => 1.0e6))),
+    "both_zero"     => merge(_mdl_base(),
+        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 0.0))),
+)
+
+"""fullchem_SulfurChemFuncs.F90 :3826-3856 transcription — the named-variable
+Fortran flow (Y_MDL with the LWC>0 guard, SafeDiv ratio, S24 clamp, S25
+FC/TAUC fold)."""
+ref_k_mdl_f(st) = begin
+    fc, tk, lwc = st["CldFr"], st["T"], st["LWC"]
+    y = 0.0
+    if lwc > 0.0
+        ynum = (1.0 - fc) * 0.664 +
+               1.0 / (1.38e-5 * exp(6242.0 / tk) * tk * lwc)
+        yden = 1.0 + (1.0 + 0.0391 * exp(-208.0 / tk)) /
+                      (5.39e-7 * exp(6034.0 / tk) * tk * lwc)
+        y = safe_div_f(ynum, yden, 0.0)
+    end
+    ratio = safe_div_f(st["C"]["MDL"], st["C"]["CH2O"] + st["C"]["MDL"], 0.0)
+    max(0.0, y - (1.0 - y) * ratio) * (fc / 3600.0)
+end
+
+mdl_kin() = GeosCloudMDL("K_MDL")
+mdl_sc(st) = HetScenario(T = st["T"], CldFr = st["CldFr"], LWC = st["LWC"])
+
 @testset "full freeze census (gas 965 + uptake 62 + K_MT 6 + halide 41 + K_CLD 6)" begin
     # the COMPLETE freeze parses under the merged handler table the driver
     # uses; the halide rows ride GeosHetUptake (P2 extension), the K_CLD
@@ -2219,3 +2319,324 @@ end
             "62 uptake + 6 K_MT + 41 halide + 6 K_CLD ",
             "(15 state-second-order rows)")
 end
+
+# —— the 5 SO2uptkby* rows (recompute against the 14.8.0 freeze) ————————————
+
+# (function, γ scenario key, limiting educt — nothing = pure order 1)
+const SO2UPTK_ROWS = (
+    ("SO2uptkbyTMIO2", "gamma_SO2_TMI",  nothing),
+    ("SO2uptkbyH2O2",  "gamma_SO2_H2O2", "H2O2"),
+    ("SO2uptkbyO3",    "gamma_SO2_O3",   "O3"),
+    ("SO2uptkbyNO2",   "gamma_SO2_NO2",  "NO2"),
+    ("SO2uptkbyCH2O",  "gamma_SO2_CH2O", "CH2O"),
+)
+
+"""Ars_L1k(SUL) + Ars_L1k(ORC) over the γ ref, inside the RH ≥ 50 gate."""
+so2uptk_k1(gkey, st) = begin
+    st["RELHUM"] >= 50.0 || return 0.0
+    sr = sqrt(SO2_MW)
+    ars_l1k_f(st["xArea"]["SUL"], st["xRadi"]["SUL"], st[gkey], sr, st) +
+    ars_l1k_f(st["xArea"]["ORC"], st["xRadi"]["ORC"], st[gkey], sr, st)
+end
+
+"""fullchem_RateLawFuncs :1195-1315 transcription — the 4 order-2 rows call
+kIIR1Ltd(C(educt), C(SO2), k): the EDUCT is the limiting (gas-side) argument
+and SO2 the abundant one — INVERTED vs the halide rows — and return the BARE
+kII [cm³/molec/s] (both reactants stay in the equation)."""
+ref_so2uptk(gkey, educt, st) = begin
+    st["RELHUM"] >= 50.0 || return 0.0
+    k1 = so2uptk_k1(gkey, st)
+    educt === nothing ? k1 : kiir1_ltd_f(st["C"][educt], st["C"]["SO2"], k1)
+end
+
+const _SO2UPTK_C = Dict("H2O2" => 4.0e10, "NO2" => 2.0e9, "CH2O" => 1.0e9)
+const _SO2UPTK_G = Dict("gamma_SO2_TMI" => 1.0e-3, "gamma_SO2_O3" => 5.0e-4,
+                        "gamma_SO2_H2O2" => 5.0e-2, "gamma_SO2_NO2" => 1.0e-4,
+                        "gamma_SO2_CH2O" => 1.0e-3)
+
+function so2uptk_states()
+    base(; kw...) = _kmt_over(_base_state();
+                              merge(Dict{Symbol,Any}(:C => _SO2UPTK_C,
+                                                     :gamma_SO2_TMI => _SO2UPTK_G["gamma_SO2_TMI"],
+                                                     :gamma_SO2_O3 => _SO2UPTK_G["gamma_SO2_O3"],
+                                                     :gamma_SO2_H2O2 => _SO2UPTK_G["gamma_SO2_H2O2"],
+                                                     :gamma_SO2_NO2 => _SO2UPTK_G["gamma_SO2_NO2"],
+                                                     :gamma_SO2_CH2O => _SO2UPTK_G["gamma_SO2_CH2O"]),
+                                    Dict{Symbol,Any}(kw...))...)
+    Dict(
+        "humid"          => base(),                       # RELHUM 55 ≥ 50
+        "rh_edge_50"     => base(RELHUM = 50.0),          # gate boundary is ON
+        "dry_rh49"       => base(RELHUM = 49.0),          # gate off → exact 0
+        "gamma_zero"     => base(gamma_SO2_TMI = 0.0, gamma_SO2_O3 = 0.0,
+                                 gamma_SO2_H2O2 = 0.0, gamma_SO2_NO2 = 0.0,
+                                 gamma_SO2_CH2O = 0.0),   # γ guard → exact 0
+        # educt ≪ SO2 (H2O2 1e9 vs SO2 8e9): where the kii-limiting inversion
+        # is value-visible (the halide-style call would give 8× kII).  The C
+        # override must MERGE over _SO2UPTK_C — a bare Dict would drop the
+        # sibling educts (outer merge replaces, found in the first GREEN run)
+        "educt_limiting" => base(C = merge(_SO2UPTK_C, Dict("H2O2" => 1.0e9))),
+        # SO2 ≪ educts: the mirror regime (lifeB floor can fire)
+        "so2_limiting"   => base(C = merge(_SO2UPTK_C, Dict("SO2" => 1.0e8))),
+        # huge sulfate/OC surface: k1 at the HET_MIN_RATE lifetime floors —
+        # the floors divide by DIFFERENT concentrations under the inversion
+        "area_cap"       => base(xArea = Dict("SUL" => 2.0, "ORC" => 3.0)),
+    )
+end
+
+const _MECH1480 = Ref{Any}()
+function mech1480()
+    isassigned(_MECH1480) && return _MECH1480[]
+    println("loading 14.8.0 freeze ...")
+    _MECH1480[] = load_mechanism(joinpath(@__DIR__, "..", "..", "mechanisms",
+                                          "geoschem_14.8.0",
+                                          "geoschem_fullchem_het_1480.yaml");
+                                 rate_type_handlers =
+                                     merge(geos_rate_handlers(),
+                                           geos_het_handlers()))
+end
+
+# one outer wrapper: a top-level testset failure ABORTS the script (the file
+# is normally all-green), so the P4 testsets nest here to let every one of
+# them report its own RED/GREEN result in one run
+@testset "P4: 14.8.0 SO2 multiphase (so2-mp + cloud-mdl + SO2uptkby)" begin
+
+@testset "so2-mp: passthrough + default-0 structural zero" begin
+    sc = HetScenario(KaqHMS = 3.3e-7, KaqHMS2 = 5.1e-5)
+    c = Dict{String,Float64}()
+    @test geos_het_k(GeosSo2MP("HMSDecomp", :KaqHMS), sc, c) == 3.3e-7
+    @test geos_het_k(GeosSo2MP("HMSOxidation", :KaqHMS2), sc, c) == 5.1e-5
+    # the law reads NO state species — pure scenario passthrough, so a
+    # layerless default scenario is the structural zero
+    @test geos_het_k(GeosSo2MP("HMSDecomp", :KaqHMS), HetScenario(), c) == 0.0
+    @test geos_het_k(GeosSo2MP("HMSOxidation", :KaqHMS2), HetScenario(), c) == 0.0
+end
+
+@testset "so2-mp: SetHetState derivation contract (:717-731)" begin
+    # the aerosol channel carries NO 0.7 (the K_CLD(5) cloud channel does):
+    # at equal H⁺ the aerosol value is exactly 1/0.7 of the cloud value
+    for (sname, st) in SO2MP_ST
+        @test ref_kaq_hms_f(st) ≈ ref_kaq_hms_cloud_f(st) / 0.7 rtol = 1e-12
+        @test 1.0e-10 < ref_kaq_hms_f(st) < 1.0e-5
+    end
+    # HMS + OH⁻: exactly ∝ 1/H⁺ at fixed T; KaqHMS2 exactly ∝ dOH
+    @test ref_kaq_hms_f(SO2MP_ST["acid_aerosol"]) * 10.0 ≈
+          ref_kaq_hms_f(SO2MP_ST["base"]) rtol = 1e-12
+    @test ref_kaq_hms2_f(SO2MP_ST["oh_rich"]) ≈
+          10.0 * ref_kaq_hms2_f(SO2MP_ST["base"]) rtol = 1e-12
+    # the shared Arrhenius cores at T = 288 (L/mol/s and the Kw1 numerator)
+    @test 3.6e3 * exp(-15.09 * so2mp_tref(288.0)) ≈ 2.1151e3 rtol = 1e-4
+    @test 1.0e-14 * exp(-22.51 * so2mp_tref(288.0)) ≈ 4.5234e-15 rtol = 1e-4
+end
+
+@testset "K_MDL: geos_het_k vs Fortran ($(length(MDL_ST)) states)" begin
+    for (sname, st) in MDL_ST
+        kcheck("K_MDL/$sname", geos_het_k(mdl_kin(), mdl_sc(st), st["C"]),
+               ref_k_mdl_f(st))
+    end
+    # hour-scale conversion in a partly cloudy cell (the Python magnitude pin)
+    k = geos_het_k(mdl_kin(), mdl_sc(_mdl_base()), _mdl_base()["C"])
+    @test 1.0e-6 < k < 1.0e-4
+end
+
+@testset "K_MDL: gate edges + SafeDiv semantics + FC scaling" begin
+    # every edge state: the closed form's own guards give EXACT zeros
+    for sname in ("gate_lwc_zero", "gate_fc_zero", "ratio_clamp")
+        st = MDL_ST[sname]
+        @test geos_het_k(mdl_kin(), mdl_sc(st), st["C"]) == 0.0
+    end
+    # zero-perturbation default: HetScenario()'s documented LWC = 0
+    @test geos_het_k(mdl_kin(), HetScenario(), _mdl_base()["C"]) == 0.0
+    # MDL = 0 → ratio 0 → Y' = Y: K independent of [CH2O]
+    st = MDL_ST["mdl_zero"]
+    a = geos_het_k(mdl_kin(), mdl_sc(st), st["C"])
+    b = geos_het_k(mdl_kin(), mdl_sc(st), merge(st["C"], Dict("CH2O" => 1.0e11)))
+    @test a > 0.0
+    @test a ≈ b rtol = 1e-12
+    # MDL = CH2O = 0: SafeDiv(0, 0, 0) = 0 → K = Y·FC/3600 > 0, no 0/0 error
+    st = MDL_ST["both_zero"]
+    @test geos_het_k(mdl_kin(), mdl_sc(st), st["C"]) == ref_k_mdl_f(st) > 0.0
+    # FC enters twice (yield + final fold) — NOT plain ∝ FC
+    lo = ref_k_mdl_f(_mdl_base())
+    hi = ref_k_mdl_f(merge(_mdl_base(), Dict("CldFr" => 0.4)))
+    @test !isapprox(hi, 2.0 * lo; rtol = 1e-6)
+    # Y_MDL is a fraction at every LWC > 0 state (a denominator typo breaks it)
+    for (sname, st) in MDL_ST
+        st["LWC"] <= 0.0 && continue
+        fc, tk, lwc = st["CldFr"], st["T"], st["LWC"]
+        ynum = (1.0 - fc) * 0.664 +
+               1.0 / (1.38e-5 * exp(6242.0 / tk) * tk * lwc)
+        yden = 1.0 + (1.0 + 0.0391 * exp(-208.0 / tk)) /
+                      (5.39e-7 * exp(6034.0 / tk) * tk * lwc)
+        @test 0.0 <= ynum / yden < 1.0
+    end
+end
+
+# —— the 5 SO2uptkby* rows (recompute against the 14.8.0 freeze) ————————————
+
+@testset "SO2uptkby*: recompute vs Fortran + kii-limiting inversion" begin
+    mech = mech1480()
+    kins = Dict{String,GeosHetUptake}()
+    for rx in mech.reactions
+        kin = rx.kinetics
+        kin isa GeosHetUptake || continue
+        startswith(kin.function_name, "SO2uptkby") || continue
+        kins[kin.function_name] = kin
+    end
+    @test length(kins) == 5
+    states = so2uptk_states()
+    for (fname, gkey, educt) in SO2UPTK_ROWS
+        kin = kins[fname]
+        @test kin.mw == SO2_MW
+        @test kin.mw_species == "SO2"
+        @test kin.gates == ["rh>=50"]
+        @test kin.second_order === nothing          # no prescribed educt
+        if educt === nothing
+            @test kin.state_second_order === nothing       # pure order 1
+            @test kin.kii_limiting === :mw_species         # inert default
+        else
+            @test kin.state_second_order == educt
+            @test kin.kii_limiting === :educt              # the P4 inversion
+        end
+        for (sname, st) in states
+            kcheck("SO2uptk/$fname/$sname",
+                   geos_het_k(kin, to_scenario(st), st["C"]),
+                   ref_so2uptk(gkey, educt, st))
+        end
+    end
+    # the inversion is VALUE-visible: at educt_limiting (H2O2 1e9, SO2 8e9,
+    # no caps) the Fortran order gives k1/8e9 while the halide-style swapped
+    # call would give k1/1e9 — exactly 8× apart
+    st = states["educt_limiting"]
+    kin = kins["SO2uptkbyH2O2"]
+    k1 = so2uptk_k1("gamma_SO2_H2O2", st)
+    right = kiir1_ltd_f(st["C"]["H2O2"], st["C"]["SO2"], k1)
+    wrong = kiir1_ltd_f(st["C"]["SO2"], st["C"]["H2O2"], k1)
+    @test right > 0.0
+    @test wrong ≈ 8.0 * right rtol = 1e-12
+    @test geos_het_k(kin, to_scenario(st), st["C"]) == right
+end
+
+@testset "so2mp fixture: loader + decomposition invariant (8 rows)" begin
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_so2mp_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,           # no photo rows in fixture
+                        het_type = Union{GeosHetUptake, GeosSo2MP, GeosCloudMDL})
+    @test length(lb.hets) == 8
+    # freeze order verbatim: K_MDL, then the 5 SO2uptkby* (equation order
+    # H2O2/O3/TMIO2/NO2/CH2O), then the HMS pair
+    @test [h.order for h in lb.hets] == [1, 2, 2, 1, 2, 2, 1, 3]
+    @test [h.kin.function_name for h in lb.hets] == [
+        "K_MDL", "SO2uptkbyH2O2", "SO2uptkbyO3", "SO2uptkbyTMIO2",
+        "SO2uptkbyNO2", "SO2uptkbyCH2O", "HMSDecomp", "HMSOxidation"]
+    @test lb.hets[1].kin isa GeosCloudMDL
+    @test [h.kin isa GeosHetUptake for h in lb.hets][2:6] ==
+        [true, true, true, true, true]
+    @test [h.kin isa GeosSo2MP for h in lb.hets][7:8] == [true, true]
+    # every minted parameter defaults 0 (zero-perturbation).  The system HAS
+    # a T parameter — the order-1 TMIO2 row keeps the inline resistor (its
+    # :ref γ resolves per tick, but √T stays in the RHS), unlike the pure
+    # tick-resolved halide/K_CLD fixtures.
+    sys = lb.sys
+    params = MTK.parameters(sys)
+    @test any(p -> String(getname(p)) == "T", params)
+    for p in params
+        # T is the box T (a real parameter with a physical default, 300 K) —
+        # every OTHER parameter is a het knob minted default 0
+        String(getname(p)) == "T" && continue
+        @test iszero(MTK.getdefault(p))
+    end
+    @test length(params) == 16        # 4×k_K2 + 8 TMIO2 walk + 2 k_khms +
+                                      # k_kmdl + T
+    # decomposition (the numfold machinery): symbolic_rate × refreshed plan
+    # values == geos_het_k × ODE_X^(order-1) — the ODE fold rides the
+    # order-2 SO2uptkby rows (×X) and the order-3 HMSOxidation row (×X²)
+    numfold(y) = begin
+        y = try MTK.value(y) catch; y end
+        y isa Real ? y :
+        MTK.istree(y) ? MTK.operation(y)(map(numfold, MTK.arguments(y))...) : y
+    end
+    pindex = Dict(String(getname(p)) => p for p in params)
+    tparam = pindex["T"]
+    mech = lb.mech
+    ns = length(mech.species)
+    cs = only(MTK.@variables cs[1:ns])
+    cvar = Dict(mech.species[i].id => cs[i] for i in 1:ns)
+    csub = Dict(cs[i] => 1.0 for i in 1:ns)   # mass action divided out
+    states = so2uptk_states()
+    states["kaq_set"] = _kmt_over(_base_state(),
+                                  C = _SO2UPTK_C,
+                                  KaqHMS = 3.3e-7, KaqHMS2 = 5.1e-5,
+                                  gamma_SO2_TMI = _SO2UPTK_G["gamma_SO2_TMI"],
+                                  gamma_SO2_O3 = _SO2UPTK_G["gamma_SO2_O3"],
+                                  gamma_SO2_H2O2 = _SO2UPTK_G["gamma_SO2_H2O2"],
+                                  gamma_SO2_NO2 = _SO2UPTK_G["gamma_SO2_NO2"],
+                                  gamma_SO2_CH2O = _SO2UPTK_G["gamma_SO2_CH2O"])
+    nrow, worst = 0, 0.0
+    for (j, rx) in enumerate(mech.reactions)
+        kin = rx.kinetics
+        (kin isa GeosHetUptake || kin isa GeosSo2MP || kin isa GeosCloudMDL) ||
+            continue
+        nrow += 1
+        ctx = ChemMechSim.RateCtx(mech, cvar, tparam, j,
+                                  sum(values(rx.reactants)), nothing,
+                                  nothing, Dict{Int,Any}(), nothing, Any[],
+                                  Dict{Vector{Float64},Any}())
+        expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
+        for (sname, st) in states
+            sc = to_scenario(st)
+            got_ref = geos_het_k(kin, sc, st["C"]) *
+                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GeosHetRates._row_plan(kin, j)
+            sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
+            sub[tparam] = st["T"]
+            val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
+            if got_ref == 0.0
+                @test val == 0.0
+            else
+                rel = abs(val - got_ref) / abs(got_ref)
+                worst = max(worst, rel)
+                @test rel < 1.0e-12
+            end
+        end
+    end
+    @test nrow == 8
+    println("so2mp fixture decomposition: ", nrow, " rows × ", length(states),
+            " states, worst rel err ", worst)
+    # zero-perturbation: the default scenario refreshes EVERY new-family row
+    # to an exact structural zero (γ refs 0, KaqHMS 0, LWC 0)
+    for h in lb.hets
+        @test geos_het_k(h.kin, HetScenario(), Dict{String,Float64}()) == 0.0
+    end
+end
+
+@testset "14.8.0 freeze census (966 gas + 67 uptake + 6 K_MT + 41 halide + 6 K_CLD + 2 so2-mp + 1 cloud-mdl)" begin
+    # the 14.8.0 freeze parses under the same merged handler table; the 5
+    # SO2uptkby* rows ride GeosHetUptake (kii-limiting extension), the flat
+    # so2-mp/cloud-mdl rows ride their own laws
+    mech = mech1480()
+    n_kmt = count(rx.kinetics isa GeosKMT for rx in mech.reactions)
+    n_hal = count(rx.kinetics isa GeosHetUptake &&
+                  haskey(HALIDE_REFS, rx.kinetics.function_name)
+                  for rx in mech.reactions)
+    n_upt = count(rx.kinetics isa GeosHetUptake &&
+                  !haskey(HALIDE_REFS, rx.kinetics.function_name)
+                  for rx in mech.reactions)
+    n_cld = count(rx.kinetics isa GeosKCld for rx in mech.reactions)
+    n_smp = count(rx.kinetics isa GeosSo2MP for rx in mech.reactions)
+    n_mdl = count(rx.kinetics isa GeosCloudMDL for rx in mech.reactions)
+    n_state = count(rx.kinetics isa GeosHetUptake &&
+                    rx.kinetics.state_second_order !== nothing
+                    for rx in mech.reactions)
+    n_educt = count(rx.kinetics isa GeosHetUptake &&
+                    rx.kinetics.kii_limiting === :educt
+                    for rx in mech.reactions)
+    @test (n_kmt, n_upt, n_hal, n_cld, n_smp, n_mdl) == (6, 67, 41, 6, 2, 1)
+    @test n_state == 19          # 15 halide + 4 SO2uptkby state educts
+    @test n_educt == 4           # the kii-limiting: educt rows
+    @test length(mech.reactions) == 1089
+    println("14.8.0 freeze: ", length(mech.reactions), " reactions = 966 gas + ",
+            "67 uptake + 6 K_MT + 41 halide + 6 K_CLD + 2 so2-mp + 1 cloud-mdl ",
+            "(19 state-second-order rows, 4 kii-limiting:educt)")
+end
+
+end  # P4 outer testset
