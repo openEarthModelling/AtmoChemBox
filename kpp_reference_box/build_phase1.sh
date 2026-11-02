@@ -9,11 +9,12 @@
 #   precompute   parse gckpp_1480/ (Task 2): gen/species_table.csv +
 #          census.json (parse_gckpp.py) + gen/slot_j_60s.csv (slot_j_table.py,
 #          5761 x 60 s rows x 177 slot columns).  Requires a prior `gen`.
-#   gas | het | figs | all    accepted names for the later tasks; gas (Task 4)
-#          reuses run_precompute() then assembles build_phase1/, makes, and
-#          runs the box under srun with output assertions + the observational
-#          ATOL sensitivity sub-run; het additionally runs run_export()
-#          (Task 3) and still exits "not implemented" for its own box part.
+#   gas | het | figs | all    the box subcommands; gas (Task 4) and het
+#          (Task 5) reuse run_precompute() + the shared assemble/build, then
+#          run the box under srun with output assertions (gas adds the
+#          observational ATOL sensitivity sub-run; het preconditions on the
+#          Task-3 export artifacts and adds report-only observational
+#          prints); figs (Task 6) pending.
 #   export   standalone Task 3 step: het_box.jl --export-scenario srun run
 #          (timeline/IC/educt/K-fallback dump into gen/scenario/) + the
 #          parse_gckpp.py --join-ic IC join into gen/.  Requires a prior
@@ -421,6 +422,127 @@ PY
        "$ncol species columns; wall $((t1 - t0)) s)"
 }
 
+# Task 5: het-mode KPP box.  Same driver/build as gas (shared assembly +
+# make); the het inputs are the Task-3 export artifacts (scenario timeline,
+# het IC, educt pin table) — PRECONDITIONS here, not re-exports (re-running
+# the reference solve is `export`'s job; `all` does it in pipeline order).
+# Assertions mirror the gas family (577 rows, time column bitwise vs the
+# frozen Julia het reference grid, no NaN/Inf, 362 species) and finish with
+# HET RUN PASS; the t=0 SO2-seed and educt end-state prints are
+# observational only (record in the report, no gate).
+HET_OUT_DIR="$BOX_DIR/output/het_1480"
+HET_BOX_CSV="$HET_OUT_DIR/box_states.csv"
+HET_RUN_LOG="$HET_OUT_DIR/run_het.log"
+FROZEN_HET_CSV="$REPO/julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_het.csv"
+
+run_het_box() {
+  run_precompute
+  # Preconditions: the export artifacts het mode consumes (die pointing at
+  # the producing subcommand, never silently proceed).
+  local f
+  for f in "$GEN_STAGE/scenario/timeline.csv" "$GEN_STAGE/ic_het_kpp.csv" \
+           "$GEN_STAGE/educt_pin_kpp.csv"; do
+    [ -s "$f" ] || die "het: $f missing — run: bash $0 export (Task 3)"
+  done
+  [ -s "$FROZEN_HET_CSV" ] || die "het: frozen Julia het reference missing: $FROZEN_HET_CSV"
+  derive_het_idx
+  assemble_gas
+  build_gas
+  mkdir -p "$HET_OUT_DIR"
+  # Clear this run's outputs first (Phase-0 lesson, commit 6333b43).
+  rm -f "$HET_BOX_CSV" "$HET_RUN_LOG"
+
+  local t0 t1 rc
+  t0=$(date +%s)
+  ( cd "$PHASE1_BUILD" && \
+    srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe het ../gen \
+         ../output/het_1480/box_states.csv ) \
+    > "$HET_RUN_LOG" 2>&1 || rc=$?
+  t1=$(date +%s)
+  rc="${rc:-0}"
+  echo "het run wall time: $((t1 - t0)) s"
+
+  # ---- assertions (brief Step 2 — same family as gas) ---------------------
+  local failed=0 nrows ncol nnan
+  [ "$rc" -eq 0 ] || { echo "ASSERT FAIL: srun exit code $rc"; failed=1; }
+  grep -q 'DRIVER COMPLETE' "$HET_RUN_LOG" || {
+    echo "ASSERT FAIL: DRIVER COMPLETE banner missing (see $HET_RUN_LOG)"; failed=1; }
+  grep -q 'timeline.csv open: 147 columns name-indexed' "$HET_RUN_LOG" || {
+    echo "ASSERT FAIL: timeline name-index banner missing"; failed=1; }
+  grep -q 'educt pin table: 9 species' "$HET_RUN_LOG" || {
+    echo "ASSERT FAIL: educt pin table banner missing (want 9 species)"; failed=1; }
+  if [ -f "$HET_BOX_CSV" ]; then
+    nrows=$(( $(wc -l < "$HET_BOX_CSV") - 1 ))
+    [ "$nrows" -eq 577 ] || {
+      echo "ASSERT FAIL: box_states.csv has $nrows data rows, want 577"; failed=1; }
+    # time column bitwise vs the frozen Julia het reference grid
+    if ! diff <(tail -n +2 "$HET_BOX_CSV"  | cut -d, -f1) \
+              <(tail -n +2 "$FROZEN_HET_CSV" | cut -d, -f1) > "$HET_OUT_DIR/time_col.diff" 2>&1; then
+      echo "ASSERT FAIL: time column differs from the frozen het reference:" \
+           "(see $HET_OUT_DIR/time_col.diff)"; failed=1
+    else
+      echo "time column: bitwise equal to frozen het reference (577 rows)"
+    fi
+    nnan=$(grep -c 'NaN\|Inf' "$HET_BOX_CSV" || true)
+    [ "$nnan" -eq 0 ] || {
+      echo "ASSERT FAIL: $nnan NaN/Inf matches in box_states.csv"; failed=1; }
+    ncol=$(awk -F, 'NR==1{print NF-1}' "$HET_BOX_CSV")
+    local nspec
+    nspec=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["nspec"])' \
+            "$GEN_STAGE/census.json")
+    [ "$ncol" -eq "$nspec" ] || {
+      echo "ASSERT FAIL: species columns = $ncol, want census nspec $nspec"; failed=1; }
+    echo "assertions: rows=$nrows species_columns=$ncol NaN/Inf matches=$nnan"
+  else
+    echo "ASSERT FAIL: $HET_BOX_CSV was not written"; failed=1
+  fi
+  [ "$failed" -eq 0 ] || {
+    echo "--- last 20 lines of $HET_RUN_LOG ---" >&2
+    tail -20 "$HET_RUN_LOG" >&2 || true
+    die "het run assertions failed"
+  }
+
+  # ---- observational checks (report-only, NO gate) ------------------------
+  python3 - "$HET_BOX_CSV" "$GEN_STAGE/ic_het_kpp.csv" "$GEN_STAGE/educt_pin_kpp.csv" <<'PY'
+import csv, sys
+
+def rows(path):
+    with open(path) as fh:
+        r = csv.reader(fh)
+        return next(r), list(r)
+
+hdr, data = rows(sys.argv[1])
+first = dict(zip(hdr[1:], data[0][1:]))
+last = dict(zip(hdr[1:], data[-1][1:]))
+
+with open(sys.argv[2]) as fh:
+    r = csv.reader(fh)
+    next(r)
+    ic = {nm: val for _, nm, val in r}
+
+# box_states.csv is ES13.6 (7 significant digits): compare as floats at a
+# 1e-6 rel tolerance — the file rounding itself is <=5e-7, so exact string
+# equality would structurally read DIFF for a full-precision seed
+v0, vseed = float(first['SO2']), float(ic['SO2'])
+rel0 = abs(v0 - vseed) / vseed if vseed else 0.0
+print(f"observational: t=0 SO2 row = {v0:.6e} "
+      f"vs ic_het seed {vseed:.6e} rel={rel0:.2e} "
+      f"({'MATCH' if rel0 < 1e-6 else 'DIFF'})")
+
+with open(sys.argv[3]) as fh:
+    r = csv.reader(fh)
+    next(r)
+    pins = [(nm, float(val)) for _, nm, val in r]
+print("observational: educt end states (post-step ZOH drift, no gate):")
+for nm, pv in pins:
+    lv = float(last[nm])
+    rel = abs(lv - pv) / pv if pv else 0.0
+    print(f"  {nm:8s} pin={pv:.3e} end={lv:.6e} rel-drift={rel:.3e}")
+PY
+  echo "HET RUN PASS (577 rows, time column bitwise-equal, 0 NaN/Inf," \
+       "$ncol species columns; wall $((t1 - t0)) s)"
+}
+
 usage() {
   cat <<EOF
 usage: bash $0 <subcommand>
@@ -430,9 +552,12 @@ usage: bash $0 <subcommand>
   gas    assemble + make + srun the gas-mode KPP box vs the frozen Julia gas
          reference (assertions + ATOL sensitivity; needs a prior export for
          gen/ic_gas_kpp.csv)  [Task 4]
-  het    het box — export wired; box part pending  [Task 5]
+  het    assemble + make + srun the het-mode KPP box (scenario timeline fill,
+         educt pinning, K_MT transcription, K_CLD/K_MDL fallback) vs the
+         frozen Julia het reference; needs a prior export for
+         gen/scenario/timeline.csv + gen/{ic_het_kpp,educt_pin_kpp}.csv  [Task 5]
   figs   comparison figures — pending  [Task 6]
-  all    gen + precompute + export + gas + het + figs (het/figs parts pending)
+  all    gen + precompute + export + gas + het (figs pending)
 EOF
 }
 
@@ -454,9 +579,7 @@ main() {
       run_gas_box
       ;;
     het)
-      run_precompute
-      run_export
-      die "subcommand 'het': box assembly not implemented yet (planned: Task 5)"
+      run_het_box
       ;;
     figs)
       die "subcommand 'figs' is not implemented yet (planned: Task 6)"
@@ -469,7 +592,8 @@ main() {
       run_precompute
       run_export
       run_gas_box
-      die "subcommand 'all': het box + figs not implemented yet (planned: Tasks 5-6)"
+      run_het_box
+      die "subcommand 'all': figs not implemented yet (planned: Task 6)"
       ;;
     *)
       usage >&2

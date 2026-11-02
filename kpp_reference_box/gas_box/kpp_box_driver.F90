@@ -1,32 +1,42 @@
 PROGRAM kpp_box_driver
   !
-  ! KPP reference-box driver — Phase-1 Task 4 (gas mode; het mode: Task 5).
+  ! KPP reference-box driver — Phase-1 Task 4 (gas mode) + Task 5 (het mode).
   !
   ! Self-compute KPP/Fortran box for the GEOS-Chem 14.8.0 fullchem mechanism
   ! (gckpp_1480/, KPP 3.5.0 generated: NSPEC=362, NREACT=1067), driven on the
   ! SAME 60 s refresh grid as the frozen Julia ChemMechSim reference run:
   !
-  !   per 60 s tick : read the slot_j_60s.csv row for t -> PHOTOL(1:177);
-  !                   CALL Update_RCONST(C); zero the heterogeneous RCONST
-  !                   rows (gen/het_rconst.idx, flat form of the
-  !                   census.json het_rconst list); Integrate(t, t+60).
+  !   per 60 s tick : [het only] read the scenario/timeline.csv row for t ->
+  !                   fill SUNCOS/RELHUM/TEMP/NUMDEN/H2O + every State_Het
+  !                   column the eqn-called het functions read -> re-pin the
+  !                   9 option-B educt species to their prescribed constants
+  !                   -> fill K_MT (SulfurChemFuncs transcription) and copy
+  !                   the K_CLD(1:6)/K_MDL fallback columns;
+  !                   then (both modes) read the slot_j_60s.csv row for t ->
+  !                   PHOTOL(1:177); CALL Update_RCONST(C); [gas only] zero
+  !                   the heterogeneous RCONST rows (gen/het_rconst.idx, flat
+  !                   form of the census.json het_rconst list);
+  !                   Integrate(t, t+60) with het rows LIVE in het mode.
   !   per 600 s     : write one CSV row of all NSPEC species.
   !
   ! Gas mode is a CONSTANT box (fixed T/P/NUMDEN/H2O, photolysis is the only
-  ! time-varying input); the output is the 4-day state CSV (577 rows:
-  ! t=0 initial state after IC load + every 600 s through 345600) that Task 6
-  ! plots against the frozen Julia gas reference
-  ! (julia_runner/output/data/geoschem_fullchem_tuvx_1480/box_states_diurnal.csv).
+  ! time-varying input); het mode is scenario-driven off the Task-3 export
+  ! (timeline values dumped from the very scenario construction the frozen
+  ! Julia het reference run used).  In both modes the output is the 4-day
+  ! state CSV (577 rows: t=0 initial state after IC load + every 600 s
+  ! through 345600) that Task 6 plots against the frozen Julia references
+  ! (julia_runner/output/data/geoschem_fullchem_{tuvx,het}_1480/).
   !
   ! Usage:
   !   ./kpp_box_driver.exe <mode> <gen_dir> <out_csv> [t_end_s] [atol_mult]
   !
-  !     mode       'gas' (this task) | 'het' (Task 5; rejected for now)
+  !     mode       'gas' | 'het' (IC switches ic_<mode>_kpp.csv; het also
+  !                consumes gen/scenario/timeline.csv + gen/educt_pin_kpp.csv)
   !     gen_dir    kpp_reference_box/gen — species_table.csv, slot_j_60s.csv,
-  !                ic_gas_kpp.csv, het_rconst.idx; gen/scenario/timeline.csv
+  !                ic_<mode>_kpp.csv, het_rconst.idx; gen/scenario/timeline.csv
   !                is VALIDATED against EXPECTED_TIMELINE_HEADER when present
-  !                (gas mode does not consume it — the check guards the het
-  !                path of Task 5)
+  !                in gas mode (gas does not consume it — the check guards
+  !                drift) and REQUIRED in het mode (the per-tick scenario)
   !     out_csv    output state CSV (t_s,<SPC_NAMES in KPP index order>,
   !                %.6e molec/cm3)
   !     t_end_s    horizon in seconds; default 345600 (4 days).  The ATOL
@@ -36,7 +46,9 @@ PROGRAM kpp_box_driver
   !
   ! All inputs are FLAT files (Fortran never parses JSON): het_rconst.idx is
   ! derived from gen/census.json by build_phase1.sh (line 1 = count, then one
-  ! reaction index per line).
+  ! reaction index per line), and the timeline's 147 columns are indexed BY
+  ! NAME at init against the byte-gated header (unknown or missing column ->
+  ! loud abort; see build_timeline_index).
   !
   ! Heterogeneous rows in gas mode: State_Het is left at its static zero
   ! initialization (gfortran zeroes non-initialized module variables; the
@@ -49,8 +61,31 @@ PROGRAM kpp_box_driver
   ! Update_RCONST computes is EXACTLY zero, so the integrator's internal
   ! Update_RCONST calls (ICNTRL(15) default) recompute the same zeros.
   !
+  ! Heterogeneous rows in het mode: State_Het + met are refreshed from the
+  ! timeline row BEFORE the educt pin and K fills, the 9 option-B educt
+  ! species (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC/HCl/HBr/H2O —
+  ! reservoirs external to the gas ODE in GEOS-Chem's box semantics, which
+  ! the Julia reference prescribes via HetScenario.educt_conc) are re-pinned
+  ! to their constants every tick, K_MT is transcribed from
+  ! fullchem_SulfurChemFuncs.F90:220-303 (data source rerouted to
+  ! State_Het%xArea/xRadi — the copy fullChem_SetStateHet:188-189 does in
+  ! GEOS-Chem), K_CLD(1:6)/K_MDL are copied from the Julia-exported
+  ! fallback columns (their fills live inside the unbuildable SET_SO2 /
+  ! Cloud_CH2O_MDL closure), and the het RCONST rows are left LIVE.  Pin
+  ! order per tick: State_Het + met fill -> educt pin -> K_MT/K_CLD/K_MDL
+  ! fill -> Update_RCONST(C) -> Integrate (60 s zero-order hold, the same
+  ! grid the Julia layer refreshes on; K_MT's gates read the live,
+  ! just-pinned C exactly as GEOS-Chem's once-per-timestep SulfurAqChem
+  ! does).  The educt species evolve within each 60 s step and re-pin at
+  ! the next — their output values are post-step, small drift is expected
+  ! and correct under ZOH.
+  !
   USE gckpp_Model
   USE gckpp_Initialize, ONLY: Initialize
+  ! Ars_L1k/kIIR1Ltd for the K_MT transcription (also reachable through
+  ! the gckpp_Model -> gckpp_Rates -> fullchem_RateLawFuncs USE chain;
+  ! USEd directly so the dependency is visible at the driver).
+  USE rateLawUtilFuncs, ONLY: Ars_L1k, kIIR1Ltd
 
   IMPLICIT NONE
 
@@ -59,7 +94,8 @@ PROGRAM kpp_box_driver
   INTEGER, PARAMETER :: LU_IC   = 11   ! ic_<mode>_kpp.csv
   INTEGER, PARAMETER :: LU_SLOT = 12   ! slot_j_60s.csv (stays open)
   INTEGER, PARAMETER :: LU_HET  = 13   ! het_rconst.idx
-  INTEGER, PARAMETER :: LU_TL   = 14   ! scenario/timeline.csv (header check)
+  INTEGER, PARAMETER :: LU_TL   = 14   ! scenario/timeline.csv (het: rows)
+  INTEGER, PARAMETER :: LU_EDU  = 15   ! educt_pin_kpp.csv (het only)
   INTEGER, PARAMETER :: LU_OUT  = 20   ! output state CSV
 
   !~~~ Grid constants (single source: the 60 s refresh grid of the reference)
@@ -84,10 +120,16 @@ PROGRAM kpp_box_driver
   !    take H2O through the evolving species C(ind_H2O)), so this pin is
   !    inert in gas mode but keeps the value honest for the Task-5 het mode.
   REAL(dp), PARAMETER :: BOX_H2O    = 2.955278732757439e17_dp
-  !    RELHUM/SUNCOS: t=0 anchors of the reference scenario (het-only
-  !    consumers — the RELHUM/SUNCOS-gated rows are all heterogeneous).
-  REAL(dp), PARAMETER :: BOX_RELHUM = 60.0_dp
-  REAL(dp), PARAMETER :: BOX_SUNCOS = 0.5_dp
+  !    RELHUM/SUNCOS: NO gas-mode constants — every reader of these two
+  !    globals is a heterogeneous rate function (the rh>=35 / rh>=50 gates,
+  !    Gam_HO2's humidity form, the SUNCOS>0 gate in Gam_HO2's cloud twin;
+  !    fullchem_RateLawFuncs.F90:1211/:1232/:1257/:1282/:1307/:2927/:3446-
+  !    :3447/:3542/:3569/:3593), and every one of those k's scales on a
+  !    zeroed State_Het quantity in gas mode (xArea/aLiq/KHETI_SLA = 0 ->
+  !    exact 0 — the t=0 check_het_inert pass re-proves it every run).  Gas
+  !    mode therefore leaves them at 0; het mode fills BOTH from the
+  !    timeline per tick (t=0 row: relhum=75.0, suncos=-0.45208332990700967
+  !    — the diurnal shape's pre-dawn anchor).
 
   !~~~ Solver tolerances (plan contract):
   !    ATOL = 6.02214076e5 molec/cm3 == the Julia reference abstol 1e-12
@@ -131,6 +173,69 @@ PROGRAM kpp_box_driver
   CHARACTER(LEN=64) :: nm, ic_name
   LOGICAL  :: exist
 
+  !~~~ Het mode (Task 5)
+  LOGICAL  :: is_het = .false.
+  !
+  ! Timeline column contract.  The header is byte-gated against
+  ! EXPECTED_TIMELINE_HEADER (single source with the Julia export's
+  ! KPP_TIMELINE_HEADER), and build_timeline_index() resolves every column
+  ! BY NAME into tl_col(slot) at init: an unknown header name, a duplicate,
+  ! or an unconsumed canonical slot aborts loudly.  The canonical slots are
+  ! the EXPECTED_TIMELINE_HEADER order (T_* constants below; array groups
+  ! carry a base slot + 1-based element offset).
+  INTEGER, PARAMETER :: NTL_COL = 147   ! timeline columns (byte contract)
+  INTEGER, PARAMETER :: MAX_EDUCT = 16  ! educt_pin_kpp.csv capacity
+  ! met + t
+  INTEGER, PARAMETER :: T_T=1, T_SUNCOS=2, T_RELHUM=3, T_TEMP=4, &
+                        T_NUMDEN=5, T_H2O=6
+  ! State_Het scalars / logicals (Fortran HetState member names)
+  INTEGER, PARAMETER :: T_NATSURFACE=7, T_STRATBOX=8, T_ACLAREA=9, &
+                        T_ACLRADI=10, T_ACLVOL=11, T_AICE=12, T_ALIQ=13, &
+                        T_AWATER=14          ! aWater(1:2)      base
+  INTEGER, PARAMETER :: T_BR_CONC_CLD=16, T_BR_CONC_SSA=17, T_BR_CONC_SSC=18
+  INTEGER, PARAMETER :: T_BR_OVER_CL_CLD=19, T_BR_OVER_CL_SSA=20, &
+                        T_BR_OVER_CL_SSC=21
+  INTEGER, PARAMETER :: T_CL_CONC_CLD=22, T_CL_CONC_SSA=23, T_CL_CONC_SSC=24
+  INTEGER, PARAMETER :: T_CLDFR=25, T_CLEARFR=26
+  INTEGER, PARAMETER :: T_FRAC_BR_CLDA=27, T_FRAC_BR_CLDC=28, T_FRAC_BR_CLDG=29
+  INTEGER, PARAMETER :: T_FRAC_CL_CLDA=30, T_FRAC_CL_CLDC=31, T_FRAC_CL_CLDG=32
+  INTEGER, PARAMETER :: T_FRAC_HSO3_AQ=33, T_FRAC_SALACL=34, T_FRAC_SO3_AQ=35
+  INTEGER, PARAMETER :: T_GAMMA_HO2=36, T_GAMMA_SO2_TMI=37, &
+                        T_GAMMA_SO2_H2O2=38, T_GAMMA_SO2_O3=39, &
+                        T_GAMMA_SO2_NO2=40, T_GAMMA_SO2_CH2O=41
+  INTEGER, PARAMETER :: T_KAQHMS=42, T_KAQHMS2=43
+  INTEGER, PARAMETER :: T_HBR_THETA=44, T_HCL_THETA=45
+  INTEGER, PARAMETER :: T_H_CONC_LCL=46, T_H_CONC_SSA=47, T_H_CONC_SSC=48
+  INTEGER, PARAMETER :: T_HNO3_THETA=49
+  INTEGER, PARAMETER :: T_HSO3_AQ=50, T_SO3_AQ=51, T_HSO3M=52, T_SO3MM=53, &
+                        T_TSO3_AQ=54, T_H_PLUS=55
+  INTEGER, PARAMETER :: T_KHETI_SLA=56   ! KHETI_SLA(1:11) base
+  INTEGER, PARAMETER :: T_HSO4_MOLAL=67, T_NO3_MOLAL=68, T_SO4_MOLAL=69
+  INTEGER, PARAMETER :: T_PHCLOUD=70, T_PHSSA=71   ! pHSSA(1:2) base
+  INTEGER, PARAMETER :: T_OMOC_POA=73, T_OMOC_OPOA=74, T_RICE=75, T_RLIQ=76
+  INTEGER, PARAMETER :: T_F_ACID_SSA=77, T_F_ACID_SSC=78, &
+                        T_F_ALK_SSA=79, T_F_ALK_SSC=80
+  INTEGER, PARAMETER :: T_SSA_IS_ALK=81, T_SSA_IS_ACID=82, &
+                        T_SSC_IS_ALK=83, T_SSC_IS_ACID=84
+  INTEGER, PARAMETER :: T_XAREA=85       ! xArea(1:14)      base
+  INTEGER, PARAMETER :: T_XH2O=99        ! xH2O(1:14)       base
+  INTEGER, PARAMETER :: T_XRADI=113      ! xRadi(1:14)      base
+  INTEGER, PARAMETER :: T_XVOL=127       ! xVol(1:14)       base
+  INTEGER, PARAMETER :: T_K_CLD=141      ! k_cld_1..6       base
+  INTEGER, PARAMETER :: T_K_MDL=147
+  !
+  CHARACTER(LEN=32) :: tl_canon(NTL_COL)  ! canonical names (EXPECTED order)
+  CHARACTER(LEN=32) :: tl_name            ! one header token
+  INTEGER :: tl_col(NTL_COL) = 0          ! canonical slot -> header column
+  INTEGER :: ncol_tl = 0
+  REAL(dp) :: rowbuf(NTL_COL)             ! one timeline row, header order
+  !
+  ! Educt pin table (gen/educt_pin_kpp.csv — the scenario's option-B
+  ! prescribed educt constants, KPP index order)
+  INTEGER  :: n_educt = 0
+  INTEGER  :: educt_idx(MAX_EDUCT)
+  REAL(dp) :: educt_val(MAX_EDUCT)
+
   !------------------------------------------------------------------------
   ! 0. Arguments + mode dispatch
   !------------------------------------------------------------------------
@@ -172,14 +277,13 @@ PROGRAM kpp_box_driver
   CASE ('gas')
      ! gas mode: everything this task needs is set below
   CASE ('het')
-     ! ---- het-mode seam (Task 5) ------------------------------------------
-     ! Task 5 extends this driver: IC switches to ic_het_kpp.csv, the
-     ! constant met fill below becomes per-tick timeline.csv rows (the
-     ! EXPECTED_TIMELINE_HEADER check already guards that file), and the
-     ! K-fallback columns feed the het rows instead of the zeroing.  The
-     ! tick loop, table plumbing and output writer are shared as-is.
-     PRINT *, 'ERROR: het mode is not implemented yet (planned: Task 5)'
-     STOP 1
+     ! het mode (Task 5): IC switches to ic_het_kpp.csv (the path below
+     ! already derives it from <mode>), the constant met fill becomes
+     ! per-tick timeline.csv rows, the 9 educt species re-pin every tick,
+     ! K_MT/K_CLD/K_MDL fill before Update_RCONST, and the het RCONST rows
+     ! stay LIVE (no zeroing).  The tick loop, table plumbing and output
+     ! writer are shared with gas mode.
+     is_het = .true.
   CASE DEFAULT
      PRINT *, 'ERROR: unknown mode: ', TRIM(mode), ' (expected gas|het)'
      STOP 1
@@ -259,13 +363,24 @@ PROGRAM kpp_box_driver
      het_idx(i) = idx
   ENDDO
   CLOSE(LU_HET)
-  WRITE(*,'(A,I0,A)') '  het rows: ', nhet, ' (zeroed after every Update_RCONST)'
+  IF (is_het) THEN
+     WRITE(*,'(A,I0,A)') '  het rows: ', nhet, ' (LIVE — fed from the timeline)'
+  ELSE
+     WRITE(*,'(A,I0,A)') '  het rows: ', nhet, &
+          ' (zeroed after every Update_RCONST)'
+  ENDIF
 
   !------------------------------------------------------------------------
-  ! 3. Scenario globals (gas mode: constant box)
+  ! 3. Scenario globals (gas mode: constant box; het mode: first tick fills)
   !------------------------------------------------------------------------
-  CALL fill_met_globals()   ! mode-branched: gas = constants (Task 5: timeline)
-  State_Het%TurnOffHetRates = .false.   ! plan contract (gas mode)
+  ! Gas mode pins the constant met here; het mode defers EVERYTHING to the
+  ! per-tick timeline fill (Initialize() reads no met global, so leaving
+  ! TEMP=0 here is safe — the first het_tick_fill runs before any
+  ! Update_RCONST).  Fixed State_Het members are set in both modes.
+  IF (.NOT. is_het) THEN
+     CALL fill_met_globals(BOX_TEMP, BOX_NUMDEN, BOX_H2O, 0.0_dp, 0.0_dp)
+  ENDIF
+  State_Het%TurnOffHetRates = .false.   ! plan contract (both modes)
   State_Het%AVO = 6.022140857e23_dp     ! fixed State_Het members the driver
   State_Het%PI  = 3.14159265358979d0    !   sets once at init (not scenario)
 
@@ -348,27 +463,88 @@ PROGRAM kpp_box_driver
   WRITE(*,'(A,I0,A)') '  slot-J table open: ', NSLOT, ' slot columns'
 
   !------------------------------------------------------------------------
-  ! 6. Timeline header validation (when the export artifact is present —
-  !    guards the Task-5 het path; gas mode does not consume the timeline)
+  ! 6. Timeline (het: REQUIRED, header byte-gate + per-column name index,
+  !    unit stays open for the tick rows; gas: validate-when-present only)
   !------------------------------------------------------------------------
   path = TRIM(gen_dir) // '/scenario/timeline.csv'
   INQUIRE(FILE=TRIM(path), EXIST=exist)
+  IF (is_het .AND. .NOT. exist) THEN
+     PRINT *, 'ERROR: het mode needs the scenario timeline: ', TRIM(path), &
+              ' missing (bash kpp_reference_box/build_phase1.sh export)'
+     STOP 1
+  ENDIF
   IF (exist) THEN
      OPEN(LU_TL, FILE=TRIM(path), STATUS='old', ACTION='read', IOSTAT=ios)
      IF (ios /= 0) THEN
         PRINT *, 'ERROR: cannot open ', TRIM(path); STOP 1
      ENDIF
      READ(LU_TL,'(A)') line
-     CLOSE(LU_TL)
      IF (TRIM(line) /= EXPECTED_TIMELINE_HEADER) THEN
         PRINT *, 'ERROR: scenario/timeline.csv header does not match '// &
                  'EXPECTED_TIMELINE_HEADER (drift between the Task-3 '// &
                  'export and this driver)'
         STOP 1
      ENDIF
-     WRITE(*,'(A)') '  timeline.csv header validated (147 columns)'
+     IF (is_het) THEN
+        CALL build_timeline_index(line)
+        WRITE(*,'(A,I0,A)') '  timeline.csv open: ', NTL_COL, &
+             ' columns name-indexed (het rows live)'
+     ELSE
+        CLOSE(LU_TL)
+        WRITE(*,'(A)') '  timeline.csv header validated (147 columns)'
+     ENDIF
   ELSE
      WRITE(*,'(A)') '  timeline.csv absent — header check skipped'
+  ENDIF
+
+  !------------------------------------------------------------------------
+  ! 6b. Educt pin table (het only): kpp_index,kpp_name,value — the 9
+  !     option-B educt constants, re-applied to C every tick BEFORE the
+  !     K fills / Update_RCONST
+  !------------------------------------------------------------------------
+  IF (is_het) THEN
+     path = TRIM(gen_dir) // '/educt_pin_kpp.csv'
+     INQUIRE(FILE=TRIM(path), EXIST=exist)
+     IF (.NOT. exist) THEN
+        PRINT *, 'ERROR: het mode needs the educt pin table: ', TRIM(path), &
+                 ' missing (bash kpp_reference_box/build_phase1.sh export)'
+        STOP 1
+     ENDIF
+     OPEN(LU_EDU, FILE=TRIM(path), STATUS='old', ACTION='read', IOSTAT=ios)
+     IF (ios /= 0) THEN
+        PRINT *, 'ERROR: cannot open ', TRIM(path); STOP 1
+     ENDIF
+     READ(LU_EDU,'(A)') line  ! header: kpp_index,kpp_name,value
+     DO
+        READ(LU_EDU,*,IOSTAT=ios) idx, nm, val
+        IF (ios /= 0) EXIT   ! EOF ends the table
+        IF (idx < 1 .OR. idx > NSPEC) THEN
+           PRINT *, 'ERROR: educt_pin_kpp.csv index ', idx, &
+                    ' outside 1..NSPEC=', NSPEC; STOP 1
+        ENDIF
+        IF (TRIM(nm) /= TRIM(SPC_NAMES(idx))) THEN
+           PRINT *, 'ERROR: educt_pin_kpp.csv name drift at index ', idx, &
+                    ': ', TRIM(nm), ' vs gckpp_Monitor ', &
+                    TRIM(SPC_NAMES(idx))
+           STOP 1
+        ENDIF
+        n_educt = n_educt + 1
+        IF (n_educt > MAX_EDUCT) THEN
+           PRINT *, 'ERROR: educt_pin_kpp.csv exceeds MAX_EDUCT=', MAX_EDUCT
+           STOP 1
+        ENDIF
+        educt_idx(n_educt) = idx
+        educt_val(n_educt) = val
+     ENDDO
+     CLOSE(LU_EDU)
+     IF (n_educt /= 9) THEN
+        PRINT *, 'ERROR: educt_pin_kpp.csv carries ', n_educt, &
+                 ' rows, want 9 (the option-B educt set of the frozen '// &
+                 'het reference export)'
+        STOP 1
+     ENDIF
+     WRITE(*,'(A,I0,A)') '  educt pin table: ', n_educt, &
+          ' species re-pinned per tick before the K fills'
   ENDIF
 
   !------------------------------------------------------------------------
@@ -387,7 +563,11 @@ PROGRAM kpp_box_driver
   CALL write_state_row(0)
 
   !------------------------------------------------------------------------
-  ! 8. Tick loop: slot row -> PHOTOL -> Update_RCONST -> zero het -> Integrate
+  ! 8. Tick loop
+  !    gas: slot row -> PHOTOL -> Update_RCONST -> zero het -> Integrate
+  !    het : timeline row (met + State_Het -> educt pin -> K_MT/K_CLD/
+  !          K_MDL fill) -> slot row -> PHOTOL -> Update_RCONST (het rows
+  !          LIVE) -> Integrate
   !------------------------------------------------------------------------
   ICNTRL = 0        ! zero-defaulted (Phase-0 precedent; auto-reduce inert)
   RCNTRL = 0.0_dp   ! -> integrator defaults: Rodas3, internal Update_* on
@@ -395,8 +575,7 @@ PROGRAM kpp_box_driver
   DO k = 0, ntick - 1
      t = REAL(k * DT_TICK_S, dp)
 
-     ! (het-mode seam: Task 5 refreshes met/State_Het from the timeline row
-     !  for t here; gas mode is constant — nothing to refresh)
+     IF (is_het) CALL het_tick_fill(t)
 
      READ(LU_SLOT,*,IOSTAT=ios) trow, PHOTOL(1:NSLOT)
      IF (ios /= 0) THEN
@@ -408,10 +587,12 @@ PROGRAM kpp_box_driver
      ENDIF
 
      CALL Update_RCONST(C)
-     IF (k == 0) CALL check_het_inert()
-     DO i = 1, nhet
-        RCONST(het_idx(i)) = 0.0_dp
-     ENDDO
+     IF (.NOT. is_het .AND. k == 0) CALL check_het_inert()
+     IF (.NOT. is_het) THEN
+        DO i = 1, nhet
+           RCONST(het_idx(i)) = 0.0_dp
+        ENDDO
+     ENDIF
 
      TIN  = t
      TOUT = t + REAL(DT_TICK_S, dp)
@@ -428,6 +609,8 @@ PROGRAM kpp_box_driver
         WRITE(*,'(A,I0,A)') '  t = ', NINT(TOUT), ' s integrated'
      ENDIF
   ENDDO
+  IF (is_het) CALL check_het_final_state()
+  IF (is_het) CLOSE(LU_TL)
   CLOSE(LU_SLOT)
   CLOSE(LU_OUT)
 
@@ -437,11 +620,273 @@ PROGRAM kpp_box_driver
 
 CONTAINS
 
-  SUBROUTINE fill_met_globals()
-    ! Gas mode: the constant box of the frozen reference run (see the pinned
-    ! constants at the top — every value carries its provenance there).
-    ! Task 5's het mode replaces this with per-tick timeline-driven fills.
-    TEMP            = BOX_TEMP
+  !~~~ Het-mode helpers (Task 5) — column index, per-tick fill, final check
+
+  SUBROUTINE split_csv(str, names, n)
+    ! Split a comma-delimited header line into trimmed tokens.
+    CHARACTER(LEN=*), INTENT(IN)  :: str
+    CHARACTER(LEN=*), INTENT(OUT) :: names(:)
+    INTEGER, INTENT(OUT)          :: n
+    INTEGER :: a, b
+    n = 0
+    a = 1
+    DO b = 1, LEN_TRIM(str) + 1
+       IF (b > LEN_TRIM(str) .OR. str(b:b) == ',') THEN
+          IF (b > a) THEN
+             n = n + 1
+             IF (n <= SIZE(names)) names(n) = ADJUSTL(str(a:b-1))
+          ENDIF
+          a = b + 1
+       ENDIF
+    ENDDO
+  END SUBROUTINE split_csv
+
+  SUBROUTINE build_timeline_index(header_line)
+    ! Resolve every timeline column BY NAME at init (never by position):
+    ! the canonical names come from EXPECTED_TIMELINE_HEADER itself (single
+    ! source), the header's own tokens are matched against them one by one.
+    ! Hard-fail contract: unknown header column -> abort with the name;
+    ! duplicate -> abort; any canonical slot left unconsumed -> abort.
+    CHARACTER(LEN=*), INTENT(IN) :: header_line
+    CHARACTER(LEN=32) :: hname(NTL_COL)
+    INTEGER :: p, s, found, ncanon
+    CALL split_csv(EXPECTED_TIMELINE_HEADER, tl_canon, ncanon)
+    IF (ncanon /= NTL_COL) THEN
+       PRINT *, 'ERROR: EXPECTED_TIMELINE_HEADER splits into ', ncanon, &
+                ' names, want ', NTL_COL; STOP 1
+    ENDIF
+    CALL split_csv(header_line, hname, ncol_tl)
+    IF (ncol_tl /= NTL_COL) THEN
+       PRINT *, 'ERROR: timeline header has ', ncol_tl, ' columns, want ', &
+                NTL_COL; STOP 1
+    ENDIF
+    DO p = 1, ncol_tl
+       found = 0
+       DO s = 1, NTL_COL
+          IF (TRIM(hname(p)) == TRIM(tl_canon(s))) THEN
+             found = s
+             EXIT
+          ENDIF
+       ENDDO
+       IF (found == 0) THEN
+          PRINT *, 'ERROR: timeline column ', TRIM(hname(p)), &
+                   ' is not a known column (no met/State_Het/K mapping)'
+          STOP 1
+       ENDIF
+       IF (tl_col(found) /= 0) THEN
+          PRINT *, 'ERROR: timeline column ', TRIM(hname(p)), &
+                   ' appears more than once'; STOP 1
+       ENDIF
+       tl_col(found) = p
+    ENDDO
+    DO s = 1, NTL_COL
+       IF (tl_col(s) == 0) THEN
+          PRINT *, 'ERROR: expected timeline column ', TRIM(tl_canon(s)), &
+                   ' is missing from the header'; STOP 1
+       ENDIF
+    ENDDO
+  END SUBROUTINE build_timeline_index
+
+  REAL(dp) FUNCTION tl(slot)
+    ! One canonical-slot timeline value from the current row buffer.
+    INTEGER, INTENT(IN) :: slot
+    tl = rowbuf(tl_col(slot))
+  END FUNCTION tl
+
+  SUBROUTINE het_tick_fill(t)
+    ! Per-tick het-mode fill (60 s zero-order hold, the grid the Julia
+    ! layer refreshes on): read the timeline row for t, fill the met
+    ! globals + every State_Het column, re-pin the option-B educts, then
+    ! fill K_MT (transcription) and copy the K_CLD/K_MDL fallback columns.
+    ! Runs BEFORE the slot-J read / Update_RCONST / Integrate.
+    REAL(dp), INTENT(IN) :: t
+    INTEGER :: j
+    !
+    READ(LU_TL,*,IOSTAT=ios) rowbuf(1:ncol_tl)
+    IF (ios /= 0) THEN
+       PRINT *, 'ERROR: timeline.csv: read failed at t = ', t; STOP 1
+    ENDIF
+    IF (rowbuf(tl_col(T_T)) /= t) THEN
+       PRINT *, 'ERROR: timeline.csv: row time ', rowbuf(tl_col(T_T)), &
+                ' != tick ', t
+       STOP 1
+    ENDIF
+    !
+    ! ---- (1) met globals (the timeline temp drives every derived form) ---
+    CALL fill_met_globals(tl(T_TEMP), tl(T_NUMDEN), tl(T_H2O), &
+                          tl(T_RELHUM), tl(T_SUNCOS))
+    !
+    ! ---- (2) State_Het — the 134 timeline State_Het columns, canonical
+    !          order (== the Julia KPP_STATEHET_COLS dump order); each
+    !          line names its column so the mapping audits line-by-line.
+    !          Logical columns are exported as 0.0/1.0 reals.
+    State_Het%natSurface     = tl(T_NATSURFACE)  /= 0.0_dp
+    State_Het%stratBox       = tl(T_STRATBOX)    /= 0.0_dp
+    State_Het%aClArea        = tl(T_ACLAREA)
+    State_Het%aClRadi        = tl(T_ACLRADI)
+    State_Het%aClVol         = tl(T_ACLVOL)
+    State_Het%aIce           = tl(T_AICE)
+    State_Het%aLiq           = tl(T_ALIQ)
+    State_Het%aWater(1)      = tl(T_AWATER)
+    State_Het%aWater(2)      = tl(T_AWATER + 1)
+    State_Het%Br_conc_Cld    = tl(T_BR_CONC_CLD)
+    State_Het%Br_conc_SSA    = tl(T_BR_CONC_SSA)
+    State_Het%Br_conc_SSC    = tl(T_BR_CONC_SSC)
+    State_Het%Br_over_Cl_Cld = tl(T_BR_OVER_CL_CLD)
+    State_Het%Br_over_Cl_SSA = tl(T_BR_OVER_CL_SSA)
+    State_Het%Br_over_Cl_SSC = tl(T_BR_OVER_CL_SSC)
+    State_Het%Cl_conc_Cld    = tl(T_CL_CONC_CLD)
+    State_Het%Cl_conc_SSA    = tl(T_CL_CONC_SSA)
+    State_Het%Cl_conc_SSC    = tl(T_CL_CONC_SSC)
+    State_Het%cldFr          = tl(T_CLDFR)
+    State_Het%clearFr        = tl(T_CLEARFR)
+    State_Het%frac_Br_CldA   = tl(T_FRAC_BR_CLDA)
+    State_Het%frac_Br_CldC   = tl(T_FRAC_BR_CLDC)
+    State_Het%frac_Br_CldG   = tl(T_FRAC_BR_CLDG)
+    State_Het%frac_Cl_CldA   = tl(T_FRAC_CL_CLDA)
+    State_Het%frac_Cl_CldC   = tl(T_FRAC_CL_CLDC)
+    State_Het%frac_Cl_CldG   = tl(T_FRAC_CL_CLDG)
+    State_Het%frac_HSO3_aq   = tl(T_FRAC_HSO3_AQ)
+    State_Het%frac_SALACL    = tl(T_FRAC_SALACL)
+    State_Het%frac_SO3_aq    = tl(T_FRAC_SO3_AQ)
+    State_Het%gamma_HO2      = tl(T_GAMMA_HO2)
+    State_Het%gamma_SO2_TMI  = tl(T_GAMMA_SO2_TMI)
+    State_Het%gamma_SO2_H2O2 = tl(T_GAMMA_SO2_H2O2)
+    State_Het%gamma_SO2_O3   = tl(T_GAMMA_SO2_O3)
+    State_Het%gamma_SO2_NO2  = tl(T_GAMMA_SO2_NO2)
+    State_Het%gamma_SO2_CH2O = tl(T_GAMMA_SO2_CH2O)
+    State_Het%KaqHMS         = tl(T_KAQHMS)
+    State_Het%KaqHMS2        = tl(T_KAQHMS2)
+    State_Het%HBr_theta      = tl(T_HBR_THETA)
+    State_Het%HCl_theta      = tl(T_HCL_THETA)
+    State_Het%H_conc_LCl     = tl(T_H_CONC_LCL)
+    State_Het%H_conc_SSA     = tl(T_H_CONC_SSA)
+    State_Het%H_conc_SSC     = tl(T_H_CONC_SSC)
+    State_Het%HNO3_theta     = tl(T_HNO3_THETA)
+    State_Het%HSO3_aq        = tl(T_HSO3_AQ)
+    State_Het%SO3_aq         = tl(T_SO3_AQ)
+    State_Het%HSO3m          = tl(T_HSO3M)
+    State_Het%SO3mm          = tl(T_SO3MM)
+    State_Het%TSO3_aq        = tl(T_TSO3_AQ)
+    State_Het%H_plus         = tl(T_H_PLUS)
+    DO j = 1, 11
+       State_Het%KHETI_SLA(j) = tl(T_KHETI_SLA + j - 1)
+    ENDDO
+    State_Het%HSO4_molal     = tl(T_HSO4_MOLAL)
+    State_Het%NO3_molal      = tl(T_NO3_MOLAL)
+    State_Het%SO4_molal      = tl(T_SO4_MOLAL)
+    State_Het%pHCloud        = tl(T_PHCLOUD)
+    State_Het%pHSSA(1)       = tl(T_PHSSA)
+    State_Het%pHSSA(2)       = tl(T_PHSSA + 1)
+    State_Het%OMOC_POA       = tl(T_OMOC_POA)
+    State_Het%OMOC_OPOA      = tl(T_OMOC_OPOA)
+    State_Het%rIce           = tl(T_RICE)
+    State_Het%rLiq           = tl(T_RLIQ)
+    State_Het%f_Acid_SSA     = tl(T_F_ACID_SSA)
+    State_Het%f_Acid_SSC     = tl(T_F_ACID_SSC)
+    State_Het%f_Alk_SSA      = tl(T_F_ALK_SSA)
+    State_Het%f_Alk_SSC      = tl(T_F_ALK_SSC)
+    State_Het%SSA_is_Alk     = tl(T_SSA_IS_ALK)  /= 0.0_dp
+    State_Het%SSA_is_Acid    = tl(T_SSA_IS_ACID) /= 0.0_dp
+    State_Het%SSC_is_Alk     = tl(T_SSC_IS_ALK)  /= 0.0_dp
+    State_Het%SSC_is_Acid    = tl(T_SSC_IS_ACID) /= 0.0_dp
+    DO j = 1, 14
+       State_Het%xArea(j) = tl(T_XAREA + j - 1)
+       State_Het%xH2O(j)  = tl(T_XH2O  + j - 1)
+       State_Het%xRadi(j) = tl(T_XRADI + j - 1)
+       State_Het%xVol(j)  = tl(T_XVOL  + j - 1)
+    ENDDO
+    !
+    ! ---- (3) option-B educt pin: reset the 9 prescribed educts to their
+    !          constants BEFORE any K fill / Update_RCONST (their
+    !          consumption within the 60 s step is the ZOH drift the
+    !          reference semantics accepts; the pin is what feeds the
+    !          K_MT gates and the kII folds, exactly GEOS-Chem's
+    !          external-reservoir box semantics)
+    DO j = 1, n_educt
+       C(educt_idx(j)) = educt_val(j)
+    ENDDO
+    !
+    ! ==== K_MT — fullchem_SulfurChemFuncs.F90:220-303, verbatim modulo the
+    !      data-source reroute: State_Chm%WetAeroArea/AeroRadi ->
+    !      State_Het%xArea/xRadi (the copy fullChem_SetStateHet:188-189
+    !      performs in GEOS-Chem); values here come from the Julia-exported
+    !      timeline columns.  Gates read the live, just-pinned C.
+    !      Rows 1-3: fine sea salt (SALAAL, bin 11), SulfurChemFuncs:200-251
+    !      K_MT(1): SALAAL + SO2 + O3 (SO2 limiting; /C(ind_O3) fold)
+    !      K_MT(2): SALAAL + HCl     (HCl limiting)
+    !      K_MT(3): SALAAL + HNO3    (HNO3 limiting)
+    !      Rows 4-6: coarse sea salt (SALCAL, bin 12), same gamma ladder
+    !      0.11/0.07/0.5 over SO2/HCl/HNO3, K_MT(4) adds the O3 gate +
+    !      /C(ind_O3) fold — SulfurChemFuncs:253-303
+    ! ======================================================================
+    K_MT = 0.0_dp
+    IF ( C(ind_SALAAL) > 0.1_dp ) THEN
+      IF ( C(ind_O3) > 1.0e10_dp ) K_MT(1) = kIIR1Ltd( C(ind_SO2), C(ind_SALAAL), &
+           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.11_dp, SR_MW(ind_SO2) ) ) / C(ind_O3)
+      K_MT(2) = kIIR1Ltd( C(ind_HCl), C(ind_SALAAL), &
+           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.07_dp, SR_MW(ind_HCl) ) )
+      K_MT(3) = kIIR1Ltd( C(ind_HNO3), C(ind_SALAAL), &
+           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.5_dp, SR_MW(ind_HNO3) ) )
+    END IF
+    IF ( C(ind_SALCAL) > 0.1_dp ) THEN
+      IF ( C(ind_O3) > 1.0e10_dp ) K_MT(4) = kIIR1Ltd( C(ind_SO2), C(ind_SALCAL), &
+           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.11_dp, SR_MW(ind_SO2) ) ) / C(ind_O3)
+      K_MT(5) = kIIR1Ltd( C(ind_HCl), C(ind_SALCAL), &
+           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.07_dp, SR_MW(ind_HCl) ) )
+      K_MT(6) = kIIR1Ltd( C(ind_HNO3), C(ind_SALCAL), &
+           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.5_dp, SR_MW(ind_HNO3) ) )
+    END IF
+    ! ==== end K_MT =========================================================
+    !
+    ! ---- (4) K_CLD(1:6) / K_MDL — Julia-exported fallback columns (the
+    !          fills live inside the unbuildable SET_SO2 / Cloud_CH2O_MDL
+    !          closure; the timeline columns are GeosHetRates.geos_het_k at
+    !          scenario(t) x the live solution state, pure CGS — exactly
+    !          what the Fortran module arrays consume)
+    DO j = 1, 6
+       K_CLD(j) = tl(T_K_CLD + j - 1)
+    ENDDO
+    K_MDL = tl(T_K_MDL)
+    !
+    ! ---- (5) loud guard: a non-finite K would poison the whole tick ------
+    DO j = 1, 6
+       IF (K_MT(j) /= K_MT(j) .OR. ABS(K_MT(j)) > HUGE(1.0_dp) .OR. &
+            K_CLD(j) /= K_CLD(j) .OR. ABS(K_CLD(j)) > HUGE(1.0_dp)) THEN
+          PRINT *, 'ERROR: non-finite K_MT/K_CLD(', j, ') at t = ', t
+          STOP 1
+       ENDIF
+    ENDDO
+    IF (K_MDL /= K_MDL .OR. ABS(K_MDL) > HUGE(1.0_dp)) THEN
+       PRINT *, 'ERROR: non-finite K_MDL at t = ', t; STOP 1
+    ENDIF
+  END SUBROUTINE het_tick_fill
+
+  SUBROUTINE check_het_final_state()
+    ! Final-tick het-mode validation (the het twin of gas mode's t=0
+    ! check_het_inert): after the last Integrate every species must be
+    ! finite — a NaN/Inf anywhere in C means a K array or State_Het fill
+    ! misbehaved somewhere along the run (v /= v is NaN, |v| > HUGE is Inf).
+    INTEGER :: j
+    DO j = 1, NSPEC
+       IF (C(j) /= C(j) .OR. ABS(C(j)) > HUGE(1.0_dp)) THEN
+          PRINT *, 'ERROR: species ', TRIM(SPC_NAMES(j)), &
+                   ' is NaN/Inf at the final tick (het fill misbehaved)'
+          STOP 1
+       ENDIF
+    ENDDO
+    WRITE(*,'(A,I0,A)') '  het final-tick check: all ', NSPEC, &
+         ' species finite (K arrays / State_Het behaved)'
+  END SUBROUTINE check_het_final_state
+
+  SUBROUTINE fill_met_globals(temp_in, numden_in, h2o_in, relhum_in, suncos_in)
+    ! Fill the met globals the generated Update_RCONST and the het rate
+    ! functions read, from one (T, NUMDEN, H2O, RELHUM, SUNCOS) tuple.
+    ! Gas mode: the constant box of the frozen reference run (pinned
+    ! constants at the top, RELHUM/SUNCOS inert).  Het mode: called per
+    ! tick with the timeline row's values.
+    REAL(dp), INTENT(IN) :: temp_in, numden_in, h2o_in, relhum_in, suncos_in
+    TEMP            = temp_in
     INV_TEMP        = 1.0_dp / TEMP
     SR_TEMP         = SQRT(TEMP)
     TEMP_OVER_K300  = TEMP / 300.0_dp
@@ -449,10 +894,10 @@ CONTAINS
     FOUR_R_T        = 4.0_dp * CON_R * TEMP
     FOUR_RGASLATM_T = 4.0_dp * RGASLATM_L * TEMP
     EIGHT_RSTARG_T  = 8.0_dp * RSTARG_L * TEMP
-    NUMDEN          = BOX_NUMDEN
-    H2O             = BOX_H2O
-    RELHUM          = BOX_RELHUM
-    SUNCOS          = BOX_SUNCOS
+    NUMDEN          = numden_in
+    H2O             = h2o_in
+    RELHUM          = relhum_in
+    SUNCOS          = suncos_in
   END SUBROUTINE fill_met_globals
 
   SUBROUTINE check_het_inert()
