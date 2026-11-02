@@ -151,3 +151,186 @@ def extract_comments_from_kpp(text: str) -> Tuple[Dict[str, str], Dict[str, str]
         (species_comments, reaction_comments) where each is a dict.
     """
     return extract_species_comments(text), extract_reaction_comments(text)
+
+
+# ---------------------------------------------------------------------------
+# Extended extraction (--keep-comments): leading // provenance lines, group
+# banners ({OXIDATION BY Br} standalone lines, %%%% TROP CHEM %%%% boxed
+# lines), and the file-header description block.  These layers are additive:
+# the classic extractors above keep their exact behavior so the flag-off
+# pipeline is untouched.
+# ---------------------------------------------------------------------------
+
+# A standalone {...} line is a group banner ({OXIDATION BY Br}), unless it is
+# a third-body modifier ({+M}).
+_BANNER_LINE_RE = re.compile(r'^\{([^{}]+)\}$')
+
+# A // comment whose body is framed by percent runs is a boxed banner title
+# (// %%%%%  TROP CHEM   %%%%%); border-only lines yield an empty title.
+_PERCENT_BANNER_RE = re.compile(r'^//\s*%+\s*(.*?)\s*%+\s*$')
+
+# Species statement with optional trailing comment (for banner-prefix merge)
+_SPECIES_STMT_RE = re.compile(r'^(\w+)\s*=\s*IGNORE\s*(?:;\s*\{([^{}]+)\})?\s*;?\s*$')
+
+_THIRD_BODY_RE = re.compile(r'^[+-]\s*M\s*$')
+
+
+def extract_header_comment(text: str):
+    """
+    Return the file-header description block: the leading multi-line
+    {...} block at the very top of the file, before any # directive.
+    Returns None when the file does not start with such a block.
+    """
+    lines = text.split('\n')
+    i = 0
+    # skip leading blank lines
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i >= len(lines) or not lines[i].lstrip().startswith('{'):
+        return None
+    body = [lines[i].lstrip()[1:]]  # drop the opening '{'
+    i += 1
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped == '}':
+            return '\n'.join(body).strip()
+        if stripped.startswith('#'):
+            return None  # malformed: directive before the block closed
+        body.append(lines[i])
+        i += 1
+    return None
+
+
+def extract_leading_comments(text: str) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """
+    Extract leading provenance comments and group banners.
+
+    Walks the file line by line, tracking the active group banner
+    (standalone {BANNER} lines or // %%%% TITLE %%%% boxed lines, persistent
+    until replaced) and any pending // prose since the last statement.  Each
+    statement inherits the banner (rendered as ``==== TITLE ====`` for
+    reactions, ``[TITLE]`` for species) followed by the pending prose.
+
+    Returns:
+        (species_notes, reaction_notes) — species notes are banner-prefixed
+        (merged with the trailing {comment} when present); reaction notes are
+        multi-line strings with the banner line first.  Statements with no
+        banner and no prose get no entry (the classic extractors already
+        cover trailing comments).
+    """
+    species_notes: Dict[str, str] = {}
+    reaction_notes: Dict[str, str] = {}
+    current_banner = None
+    pending_prose: list[str] = []
+    block: list[str] = []
+
+    def close_block() -> None:
+        nonlocal block
+        if block:
+            _process_statement('\n'.join(block), current_banner,
+                               pending_prose, species_notes, reaction_notes)
+            pending_prose.clear()
+            block = []
+
+    lines = text.split('\n')
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+
+        if not stripped:
+            close_block()
+        elif stripped.startswith('#'):
+            # Section directive: banners do not leak across sections.
+            close_block()
+            current_banner = None
+            pending_prose.clear()
+        elif stripped.startswith('//'):
+            close_block()
+            m = _PERCENT_BANNER_RE.match(stripped)
+            if m is not None:
+                title = m.group(1).strip()
+                if title:
+                    # Boxed banner title: supersedes pending prose.
+                    current_banner = title
+                    pending_prose.clear()
+                # Border-only lines (empty title) are ignored.
+            else:
+                prose = stripped[2:].strip()
+                if prose:
+                    pending_prose.append(prose)
+        elif (banner_m := _BANNER_LINE_RE.match(stripped)) is not None:
+            inner = banner_m.group(1)
+            if _THIRD_BODY_RE.match(inner):
+                block.append(line)  # {+M} on its own line: statement content
+            else:
+                close_block()
+                current_banner = inner.strip()
+                pending_prose.clear()
+        elif stripped.startswith('{'):
+            # Open brace without closing on this line: file-header block.
+            # Skip to the closing '}' line.
+            close_block()
+            i += 1
+            while i < len(lines) and lines[i].strip() != '}':
+                i += 1
+        else:
+            starts_new = ((stripped[0].isalpha() or stripped.startswith('<'))
+                          and not line[0].isspace()
+                          and not stripped.startswith('+'))
+            if starts_new:
+                close_block()
+            block.append(line)
+        i += 1
+    close_block()
+
+    return species_notes, reaction_notes
+
+
+def _process_statement(block_text: str, banner, prose: list[str],
+                       species_notes: Dict[str, str],
+                       reaction_notes: Dict[str, str]) -> None:
+    """Attach the active banner and pending prose to one statement."""
+    clean = re.sub(r'^<[^>]+>\s*', '', block_text.strip())
+
+    sp = _SPECIES_STMT_RE.match(clean)
+    if sp is not None:
+        name, trailing = sp.group(1), sp.group(2)
+        parts = []
+        if banner:
+            parts.append(f'[{banner}]')
+        if trailing:
+            parts.append(trailing.strip())
+        if parts:  # trailing-only is the classic extractor's job
+            species_notes[name] = ' '.join(parts)
+        return
+
+    colon_pos = _find_equation_colon(clean)
+    if colon_pos < 0:
+        return
+    equation_part = clean[:colon_pos].strip()
+    if '=' not in equation_part:
+        return
+    key = ' '.join(equation_part.split())
+    lines = ([f'==== {banner} ===='] if banner else []) + list(prose)
+    if lines:
+        reaction_notes[key] = '\n'.join(lines)
+
+
+def merge_reaction_comments(trailing: Dict[str, str],
+                            leading: Dict[str, str]) -> Dict[str, str]:
+    """
+    Merge trailing {metadata} comments with leading banner/provenance notes.
+
+    Leading content comes first (banner as the opening line); trailing
+    metadata is appended after a newline.  Keys present in only one dict
+    pass through unchanged.
+    """
+    merged = dict(trailing)
+    for key, value in leading.items():
+        if key in merged and merged[key]:
+            merged[key] = f'{value}\n{merged[key]}'
+        else:
+            merged[key] = value
+    return merged
+

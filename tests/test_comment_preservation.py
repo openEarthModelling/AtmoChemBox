@@ -99,3 +99,76 @@ class TestCommentPreservation:
 
         species_count = content.count('- name: ')
         assert 200 < species_count < 400
+
+
+class TestKeepCommentsMode:
+    """--keep-comments: banners + leading provenance land in multi-line note
+    fields, the file header lands in the YAML description, and the classic
+    flag-off output is structurally untouched."""
+
+    @pytest.fixture(scope='class')
+    def keep_on_output(self, tmp_path_factory):
+        p = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
+        if not p.exists():
+            pytest.skip("fullchem.eqn not available")
+        out = tmp_path_factory.mktemp('keep_on') / 'out.yaml'
+        from kpp_cantera_converter import convert_kpp_to_cantera
+        convert_kpp_to_cantera(str(p), str(out), keep_comments=True)
+        return out.read_text()
+
+    @pytest.fixture(scope='class')
+    def keep_off_output(self, tmp_path_factory):
+        p = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
+        if not p.exists():
+            pytest.skip("fullchem.eqn not available")
+        out = tmp_path_factory.mktemp('keep_off') / 'out.yaml'
+        from kpp_cantera_converter import convert_kpp_to_cantera
+        convert_kpp_to_cantera(str(p), str(out))
+        return out.read_text()
+
+    def test_banner_note_in_output(self, keep_on_output):
+        # fullchem.eqn groups its seasalt/cloud/HMS rows under a boxed banner
+        # that the leading extractor renders as ==== ... ====.
+        assert '==== Reactions extracted from sulfate_mod.F90 (MSL, BMY) ====' in keep_on_output
+
+    def test_multi_line_note_is_block_scalar(self, keep_on_output):
+        # Banner + provenance + trailing reference join into one note; the
+        # writer must emit multi-line values as |- block scalars, not \n
+        # escapes inside a quoted scalar.
+        assert 'note: |-' in keep_on_output
+        # e.g. the seasalt uptake row carries banner + 'Seasalt' prose line
+        idx = keep_on_output.find('==== Reactions extracted from sulfate_mod.F90')
+        preceding = keep_on_output[:idx]
+        assert 'note: |-\n' in preceding
+
+    def test_trailing_references_move_into_note(self, keep_on_output):
+        # In keep-comments mode the "Reference: ..." start comment is folded
+        # into the note field instead; the reference text itself survives.
+        assert 'Reference: ' not in keep_on_output
+        assert 'Parrella2012' in keep_on_output
+
+    def test_header_comment_lands_in_description(self, keep_on_output, keep_off_output):
+        # The {fullchem.eqn ... DESCRIPTION ...} file header is prepended to
+        # the YAML description block.
+        assert 'DESCRIPTION' in keep_on_output
+        assert 'DESCRIPTION' not in keep_off_output
+
+    def test_flag_off_has_no_banner_notes(self, keep_off_output):
+        # Byte-safety: default conversion must not emit banner notes or
+        # block-scalar notes — the classic trailing-only behavior.
+        assert '==== ' not in keep_off_output
+        assert 'note: |-' not in keep_off_output
+
+    def test_kpp_comment_key_never_written(self, keep_on_output):
+        assert 'kpp-comment' not in keep_on_output
+
+
+def test_cli_exposes_keep_comments_flag():
+    """The CLI must accept --keep-comments (default off)."""
+    import subprocess
+    import sys
+    help_text = subprocess.run(
+        [sys.executable, 'kpp_cantera_converter.py', '--help'],
+        capture_output=True, text=True, cwd=str(Path(__file__).parent.parent),
+    )
+    assert '--keep-comments' in help_text.stdout

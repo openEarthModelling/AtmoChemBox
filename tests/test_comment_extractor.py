@@ -4,6 +4,9 @@ from kpp_cantera_converter.parsers.comment_extractor import (
     extract_species_comments,
     extract_reaction_comments,
     extract_comments_from_kpp,
+    extract_header_comment,
+    extract_leading_comments,
+    merge_reaction_comments,
 )
 
 
@@ -130,3 +133,208 @@ class TestExtractCommentsFromKpp:
         species_comments, reaction_comments = extract_comments_from_kpp(text)
         assert species_comments == {'ACET': 'CH3C(O)CH3; Acetone'}
         assert 'ACET + OH = ATO2 + H2O' in reaction_comments
+
+
+# ---------------------------------------------------------------------------
+# Extended extraction (--keep-comments): leading // provenance lines, group
+# banners ({OXIDATION BY Br} standalone blocks and %%%% TROP CHEM %%%% style),
+# and the file-header description block. Snippets below are verbatim from
+# geos-chem 14.8.0 KPP/carbon/carbon.eqn and KPP/Hg/Hg.eqn.
+# ---------------------------------------------------------------------------
+
+CARBON_SNIPPET = """{ carbon.eqn
+===============================================================================
+DESCRIPTION
+===============================================================================
+
+GEOS-Chem KPP file containing species and equations for the carbon
+chemistry mechanism
+}
+
+#include atoms.kpp     { Periodic table information               }
+
+#DEFVAR
+CH4         = IGNORE;  { Active methane species                   }
+CO          = IGNORE;  { Active carbon monoxide species           }
+
+#EQUATIONS
+//
+// %%%%%%%%%%%%%%%%%%%%%%%%
+// %%%%%  TROP CHEM   %%%%%
+// %%%%%%%%%%%%%%%%%%%%%%%%
+//
+// Rate [1/s] is from JPL 1997
+CH4 + FixedOH = LCH4byOH             : 2.45d-12*EXP(-1775.0d0/TEMP)*TROP;
+//
+// Rate [1/s] is from Kirschke et al, 2013 (Nature Geosci.)
+CH4 + FixedCl = LCH4byCl             : 9.60d-12*EXP(-1360.0d0/TEMP)*TROP;
+//
+// DummyNMVOC is a placeholder species set to 1 molec/cm3.
+// This is a KPP "trick" in order to set the final CO concentration
+// to k_Trop(3) [molec/cm3/s] * dt [s], where dt is the chemistry
+// timestep.  k_Trop(3) contains externally-supplied P(CO) from NMVOC.
+DummyNMVOC    = CO    + PCOfromNMVOC : k_Trop(3);
+"""
+
+HG_SNIPPET = """{ Hg.eqn
+
+-------------------------------------------------------------------------------
+DESCRIPTION
+-------------------------------------------------------------------------------
+
+GEOS-Chem KPP Hg chemistry file containing species and equations.
+
+===============================================================================
+NOTES
+===============================================================================
+
+Comment format is
+ Species   - Molecular formula; full name
+ Equations - Date modified; Reference; Developer initials
+}
+
+#include atoms.kpp
+
+#DEFVAR
+Hg0        = IGNORE;
+HgBr       = IGNORE;
+
+#DEFFIX
+{PRESCRIBED CONCS FROM HEMCO}
+Br         = IGNORE;
+Cl         = IGNORE;
+
+#EQUATIONS
+//
+// Gas-phase reactions
+//
+{OXIDATION BY Br}
+Hg0     + Br     = HgBr :     GCARR_ab(1.46d-32, 1.86d0) * NUMDEN;
+HgBr             = Hg0 :      GCARR_abc(1.6d-9, 1.86d0, -7801.0d0) * NUMDEN;
+//
+// Heterogeneous reactions
+//
+{In liquid clouds}
+HgBrNO2 = Hg2ORGP :  Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrNO2) );
+"""
+
+
+class TestExtractHeaderComment:
+    def test_carbon_header(self):
+        header = extract_header_comment(CARBON_SNIPPET)
+        assert header is not None
+        assert 'GEOS-Chem KPP file containing species and equations for the carbon' in header
+        assert 'DESCRIPTION' in header
+
+    def test_hg_header(self):
+        header = extract_header_comment(HG_SNIPPET)
+        assert header is not None
+        assert 'GEOS-Chem KPP Hg chemistry file' in header
+        assert 'Developer initials' in header
+
+    def test_no_header_returns_none(self):
+        assert extract_header_comment('#DEFVAR\nA = IGNORE;\n') is None
+
+    def test_brace_banners_mid_file_are_not_the_header(self):
+        # The header is only the leading block before any # directive.
+        header = extract_header_comment(CARBON_SNIPPET)
+        assert header is not None
+        assert 'OXIDATION' not in header
+
+
+class TestExtractLeadingComments:
+    def test_carbon_percent_banner_and_provenance(self):
+        _, reactions = extract_leading_comments(CARBON_SNIPPET)
+        assert reactions['CH4 + FixedOH = LCH4byOH'] == (
+            '==== TROP CHEM ====\nRate [1/s] is from JPL 1997'
+        )
+
+    def test_banner_persists_across_reactions(self):
+        # No banner line between the first and second carbon equations, so the
+        # second inherits TROP CHEM.
+        _, reactions = extract_leading_comments(CARBON_SNIPPET)
+        assert reactions['CH4 + FixedCl = LCH4byCl'].startswith('==== TROP CHEM ====')
+        assert 'Kirschke et al, 2013' in reactions['CH4 + FixedCl = LCH4byCl']
+
+    def test_multi_line_provenance_joined(self):
+        _, reactions = extract_leading_comments(CARBON_SNIPPET)
+        note = reactions['DummyNMVOC = CO + PCOfromNMVOC']
+        assert note.startswith('==== TROP CHEM ====')
+        assert 'placeholder species set to 1 molec/cm3' in note
+        assert 'KPP "trick"' in note
+        assert note.count('\n') >= 4   # banner + the 4 comment lines
+
+    def test_hg_brace_banner(self):
+        _, reactions = extract_leading_comments(HG_SNIPPET)
+        assert reactions['Hg0 + Br = HgBr'] == '==== OXIDATION BY Br ===='
+
+    def test_new_banner_replaces_old(self):
+        _, reactions = extract_leading_comments(HG_SNIPPET)
+        assert reactions['HgBr = Hg0'].startswith('==== OXIDATION BY Br ====')
+        # After the "Heterogeneous reactions" banner switch, the cloud row
+        # carries the new banner (not OXIDATION BY Br).
+        assert reactions['HgBrNO2 = Hg2ORGP'].startswith('==== In liquid clouds ====')
+
+    def test_prose_before_banner_is_dropped_when_banner_arrives(self):
+        # "// Gas-phase reactions" is a plain provenance comment that arrives
+        # BEFORE the first banner; the banner line supersedes it, so the
+        # pending queue is flushed on the banner, not stuck to it.
+        _, reactions = extract_leading_comments(HG_SNIPPET)
+        assert 'Gas-phase reactions' not in reactions['Hg0 + Br = HgBr']
+
+    def test_species_section_banner_prefixes_species(self):
+        species, _ = extract_leading_comments(HG_SNIPPET)
+        assert species['Br'] == '[PRESCRIBED CONCS FROM HEMCO]'
+        assert species['Cl'] == '[PRESCRIBED CONCS FROM HEMCO]'
+
+    def test_species_banner_prefix_merges_with_trailing_comment(self):
+        text = (
+            '#DEFFIX\n{PRESCRIBED CONCS FROM HEMCO}\n'
+            'Br = IGNORE; {Br; Atomic bromine}\n'
+        )
+        species, _ = extract_leading_comments(text)
+        assert species['Br'] == '[PRESCRIBED CONCS FROM HEMCO] Br; Atomic bromine'
+
+    def test_bare_separator_lines_ignored(self):
+        text = (
+            '#EQUATIONS\n//\n// Real comment\n//\nA = B : 1.0d-11;\n'
+        )
+        _, reactions = extract_leading_comments(text)
+        assert reactions['A = B'] == 'Real comment'
+
+    def test_equation_without_comments_gets_no_entry(self):
+        text = '#EQUATIONS\nA = B : 1.0d-11;\nC = D : GCARR_ac(1.0d-12, 0.0d0);\n'
+        _, reactions = extract_leading_comments(text)
+        assert reactions == {}
+
+    def test_fullchem_real_file_leading_extraction_no_drift(self):
+        """Flag-off safety: the classic extractors must return exactly what
+        they returned before the extension (trailing style only)."""
+        from pathlib import Path
+        eqn_path = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
+        if not eqn_path.exists():
+            pytest.skip("fullchem.eqn not available")
+        text = eqn_path.read_text()
+        trailing = extract_reaction_comments(text)
+        # The leading pass finds entries too (fullchem has {...} section
+        # banners and // comments), but merge never drops trailing content.
+        _, leading = extract_leading_comments(text)
+        merged = merge_reaction_comments(trailing, leading)
+        for k, v in trailing.items():
+            assert v in merged[k]
+
+
+class TestMergeReactionComments:
+    def test_merge_leading_and_trailing(self):
+        merged = merge_reaction_comments(
+            {'A + B = C': '2023/04/18; Bates2023; KHB'},
+            {'A + B = C': '==== OXIDATION BY Br ====\nSome provenance'},
+        )
+        assert merged['A + B = C'] == (
+            '==== OXIDATION BY Br ====\nSome provenance\n2023/04/18; Bates2023; KHB'
+        )
+
+    def test_merge_disjoint_keys(self):
+        merged = merge_reaction_comments(
+            {'A = B :': 'x'}, {'C = D': 'y'})
+        assert merged == {'A = B :': 'x', 'C = D': 'y'}

@@ -19,7 +19,8 @@ def convert_kpp_to_cantera(
     save_tree: bool = False,
     save_ir: bool = False,
     convert_units: bool = False,
-    fortran_file: str = None
+    fortran_file: str = None,
+    keep_comments: bool = False
 ) -> None:
     """
     Converts a KPP chemical mechanism file to the Cantera YAML format.
@@ -32,6 +33,10 @@ def convert_kpp_to_cantera(
     :param save_ir: If True, saves the intermediate representation (dictionary) to a JSON file.
     :param convert_units: Deprecated. Units are now handled via configuration.
     :param fortran_file: Optional path to a Fortran file containing constant definitions.
+    :param keep_comments: If True, preserve leading // provenance lines and
+        group banners in multi-line reaction `note` fields and prepend the
+        file-header block to the YAML description. Flag-off keeps the classic
+        trailing-comment-only behavior byte-for-byte.
     """
     # --- Step 1: Aggregate KPP files ---
     print("Step 1: Aggregating KPP files...")
@@ -40,6 +45,21 @@ def convert_kpp_to_cantera(
     except FileNotFoundError:
         print(f"Error: Input file not found at {kpp_input_path}")
         raise
+
+    source_comment = None
+    if keep_comments:
+        from pathlib import Path as _Path
+        from .parsers.comment_extractor import (
+            extract_header_comment, extract_leading_comments, merge_reaction_comments,
+        )
+        # The aggregator strips the { filename ... } header block during
+        # aggregation, so the header is read from the raw root file.
+        source_comment = extract_header_comment(
+            _Path(kpp_input_path).read_text(encoding=encoding))
+        leading_species, leading_reactions = extract_leading_comments(kpp_content)
+        # Leading species values already fold banner + trailing text; they win.
+        species_comments = {**species_comments, **leading_species}
+        reaction_comments = merge_reaction_comments(reaction_comments, leading_reactions)
 
     output_base = Path(yaml_output_path).with_suffix('')
     if save_agg:
@@ -79,7 +99,9 @@ def convert_kpp_to_cantera(
 
     # --- Step 4: Write dictionary to Cantera YAML format ---
     print("Step 4: Generating Cantera YAML string...")
-    yaml_writer = CanteraYamlWriter()
+    yaml_writer = CanteraYamlWriter(
+        source_comment=source_comment, comments_to_note=keep_comments
+    )
     # We pass explicit units configuration (currently hardcoded as per user request for now)
     # The user said "uniformly do not convert"
     # The convert_units flag is ignored here.

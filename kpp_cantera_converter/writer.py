@@ -99,8 +99,15 @@ class CanteraYamlWriter:
     """
 
     def __init__(self, mechanism_name="gas", emit_species_thermo=True,
-                 convert_catalysts=True):
+                 convert_catalysts=True, source_comment=None,
+                 comments_to_note=False):
         self.mechanism_name = mechanism_name
+        # --keep-comments: the KPP file-header block is prepended to the YAML
+        # description, and kpp-comments (banners + provenance + references)
+        # are folded into multi-line `note` fields instead of "Reference:"
+        # start comments. Both default off — flag-off output is unchanged.
+        self.source_comment = source_comment
+        self.comments_to_note = comments_to_note
         # Batch8: per-species constant-cp thermo blocks are dead weight for
         # kinetics-only consumers; `--no-species-thermo` omits them. The phase
         # `thermo: ideal-gas` line and per-species `composition` stay in both
@@ -295,6 +302,13 @@ class CanteraYamlWriter:
             'Photolysis rates should be adjusted in the simulation code.'
         )
 
+        if self.source_comment:
+            description = ruamel.yaml.scalarstring.LiteralScalarString(
+                f'{self.source_comment}\n'
+                '-------------------------------------------------------------------------------\n'
+                + str(description)
+            )
+
         # Initialize simple thermo data (Constant Cp) for all species
         # In a real scenario, this should come from a thermo database.
         if self.emit_species_thermo:
@@ -323,7 +337,24 @@ class CanteraYamlWriter:
             # --- Copy Properties ---
             if r.get('id'): rxn['id'] = r['id']
             if r.get('duplicate'): rxn['duplicate'] = True
-            if 'note' in r: rxn['note'] = r['note']
+            if self.comments_to_note:
+                # --keep-comments: fold the kpp-comment (banner first line,
+                # then provenance, then trailing references) into a multi-line
+                # note field. Popped here so the later "Reference:" start
+                # comment path never duplicates it.
+                kpp_comment = r.pop('kpp-comment', None)
+                if kpp_comment:
+                    note_value = str(kpp_comment)
+                    if r.get('note'):
+                        note_value = f'{note_value}\n{r["note"]}'
+                    if '\n' in note_value:
+                        note_value = ruamel.yaml.scalarstring.LiteralScalarString(
+                            note_value)
+                    rxn['note'] = note_value
+                elif 'note' in r:
+                    rxn['note'] = r['note']
+            elif 'note' in r:
+                rxn['note'] = r['note']
             if r.get('negative-A'): rxn['negative-A'] = True
             
             rate_const = r['rate-constant']

@@ -152,6 +152,14 @@ def main():
                                  "both sides) to three-body M rows; recycle rows keep the full "
                                  "equation in every mode. chemmechsim: no conversion at all — "
                                  "ChemMechSim parses species on both sides natively."))
+    conv_group.add_argument("--keep-comments", action="store_true", default=False,
+                           dest="keep_comments",
+                           help=("Preserve KPP comment layers beyond the classic trailing "
+                                 "metadata: leading // provenance lines and group banners "
+                                 "({OXIDATION BY Br}, %%%% TROP CHEM %%%%) land in multi-line "
+                                 "reaction note fields, and the file-header block is prepended "
+                                 "to the YAML description. Default off — byte-identical to the "
+                                 "flag-less pipeline."))
 
     # Group: Debugging & Intermediate Outputs
     debug_group = parser.add_argument_group("Debugging & Outputs")
@@ -202,6 +210,22 @@ def main():
         with console.status("[bold green]Aggregating KPP files...", spinner="dots"):
             kpp_content, species_comments, reaction_comments = aggregate_kpp_files(input_path, encoding=encoding)
         console.print(f"[green]✔[/green] Aggregated KPP files")
+
+        # --keep-comments: additive layers (header block, leading //
+        # provenance, group banners) merged in only when the flag is set —
+        # flag-off hands the transformer exactly the classic dicts.
+        source_comment = None
+        if config.get('keep_comments'):
+            from kpp_cantera_converter.parsers.comment_extractor import (
+                extract_header_comment, extract_leading_comments, merge_reaction_comments,
+            )
+            # The aggregator strips the { filename ... } header block during
+            # aggregation, so the header is read from the raw root file.
+            source_comment = extract_header_comment(
+                Path(input_path).read_text(encoding=encoding))
+            leading_species, leading_reactions = extract_leading_comments(kpp_content)
+            species_comments = {**species_comments, **leading_species}
+            reaction_comments = merge_reaction_comments(reaction_comments, leading_reactions)
 
         # --- Step 1b: WRF-Chem dialect preprocessing (no-op for GEOS-Chem/MCM) ---
         from kpp_cantera_converter import wrf_preprocess as wp
@@ -276,7 +300,9 @@ def main():
         with console.status("[bold green]Generating Cantera YAML...", spinner="dots"):
             yaml_writer = CanteraYamlWriter(
                 emit_species_thermo=config.get('emit_species_thermo', True),
-                convert_catalysts=context.convert_catalysts
+                convert_catalysts=context.convert_catalysts,
+                source_comment=source_comment,
+                comments_to_note=config.get('keep_comments', False),
             )
             units_config = {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
             yaml_string = yaml_writer.to_yaml(cantera_dict, units=units_config)
