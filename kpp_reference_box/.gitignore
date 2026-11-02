@@ -1,0 +1,6 @@
+/build/
+/gckpp/
+/output/
+*.o
+*.mod
+*.exe
