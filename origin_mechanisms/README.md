@@ -38,11 +38,15 @@ release tag **14.5.0** (2024-11-08). Full per-file md5 verdict table:
 | fullchem | `origin_mechanisms/geoschem_14.5.0/fullchem.eqn` (+ rate laws `fullchem_RateLawFuncs.F90`; upstream root `fullchem.kpp` also vendored) | geoschem/geos-chem `KPP/fullchem/`, 14.5.0-dev (`main` @ fa0c2354f1; fullchem.eqn MATCH both tag 14.5.0 and main) | 2026-11-01 | vendored-vs-upstream: see per-file table in `geoschem_14.5.0/README.md` | `bash scripts/convert_geoschem.sh` (step 2: `scripts/geoschem_het_freeze.py`, self-gated — prints `byte-reproducible: OK`) | `mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml` (1080 rows: gas 965 + het 115; webapp-hidden) |
 | fullchem_gas | `origin_mechanisms/geoschem_14.5.0/fullchem_gas.kpp` + `fullchem_gas.eqn` (both **DERIVED in-repo** from `fullchem.eqn` by `scripts/extract_gas_phase.py`; no upstream counterpart) | derived from geoschem/geos-chem `KPP/fullchem/fullchem.eqn` | 2026-11-01 | derived; extract is byte-gated against the committed copy by the script itself | `bash scripts/convert_geoschem.sh` (step 1 gates the extract, step 3 backup-gates `scripts/geoschem_tuvx_photolysis.py`) | `mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml` + 4 TUV-x tables `julia_runner/data/photolysis_{j,solar}{,_diurnal}_geoschem.csv` |
 
-Output pins (2026-11-01, re-frozen same day after the restructure repointed the
-embedded `Source KPP:` provenance header to `origin_mechanisms/…` — chemistry
-bytes unchanged, the only diff vs the pre-restructure freeze is that one header
-line): `mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml` md5 `989fcfdb12398463395c69c776ea486a`;
-`mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml` md5 `5ef3513843f5b1609f01a6d4211e004a`.
+Output pins (re-frozen 2026-11-02 with the `--keep-comments` layers riding the
+in-process freeze path — boxed banners + `//` provenance + trailing references
+into reaction `note` fields, the fullchem.eqn DESCRIPTION/FILE HISTORY header
+into the het twins' descriptions, hosted photo rows merging KPP note + TUV-x
+channel provenance; every rate row verified byte-identical to the flag-off
+freeze by a comment-stripped byte-compare, all 4 TUV-x tables unchanged):
+`mechanisms/geoschem_14.5.0/geoschem_fullchem_het.yaml` md5 `aa7e8196c5b8f34fe5b7225c432e1748`;
+`mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml` md5 `188b03ff9036558336beea7569f6ce75`.
+Pinned by `tests/test_fullchem_freeze_comments.py`.
 
 Also vendored, not wired into any conversion row: `species_database.yml`
 (consumed by `tools/audit_geoschem_n_ledger.py`), `fullchem_SulfurChemFuncs.F90`,
@@ -72,9 +76,10 @@ assessment (upstream deltas 14.5.0 → 14.8.0, the 8 new het functions):
 | carbon | `origin_mechanisms/geoschem_14.8.0/carbon/carbon.eqn` (+ `carbon_Funcs.F90` rate laws; upstream root `carbon.kpp` also vendored) | geoschem/geos-chem `KPP/carbon/`, tag 14.8.0 (contents-API md5 MATCH ×3) | 2026-11-02 | per-file md5 table in `geoschem_14.8.0/NOTES.md` | `bash scripts/convert_carbon.sh` (byte-gated; `--keep-comments` — banner groups + `//` provenance into note fields, file header into description) | `mechanisms/geoschem_14.8.0/geoschem_carbon.yaml` (8 rows: 2 Arrhenius with the TROP toggle folded to 1 + 6 `geoschem-host-rate` slots k_Trop(1..3)/k_Strat(1..3); webapp-hidden until the Julia handler lands) |
 | Hg | `origin_mechanisms/geoschem_14.8.0/Hg/Hg.eqn` (+ rate laws `Hg_RateLawFuncs.F90`, het state `Hg_HetStateFuncs.F90`; upstream root `Hg.kpp` also vendored) | geoschem/geos-chem `KPP/Hg/`, tag 14.8.0 (contents-API md5 MATCH ×4) | 2026-11-02 | per-file md5 table in `geoschem_14.8.0/NOTES.md` | `bash scripts/convert_hg.sh` (byte-gated; `--keep-comments`) | `mechanisms/geoschem_14.8.0/geoschem_hg.yaml` (94 rows: 36 gas [5 three-body NUMDEN folds + 16 Arrhenius + 15 gc-troe-branch] + 35 `gc-het-hg` cloud rows + 23 photolysis host-J placeholders; webapp-hidden until the Julia handlers land) |
 
-Output pins (2026-11-01, first freeze):
-`mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` md5 `d4e66ca02a6f6e4f82ca2592546a600b`;
-`mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml` md5 `f7495e2f74ed2ccca54ea869ebb91d17` (re-frozen 2026-11-02: the 'Source KPP:' header picked up the `fullchem/` subfolder path; rows byte-identical).
+Output pins (re-frozen 2026-11-02 with the `--keep-comments` layers — same
+additive-only change as the 14.5.0 twins, see that family's pins):
+`mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` md5 `0cc4c8a2616091f30d3d551e96bb22a1`;
+`mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml` md5 `5226a3f3c8381f8fb39fc8076e7d886f`.
 Het census vs the 14.5.0 freeze (1080): +9 = 8 het (5 `SO2uptkby*` uptake +
 `HMSDecomp`/`HMSOxidation` so2-mp + `K_MDL` cloud-mdl) + 1 gas
 (`MDL + OH = HCOOH + HO2`); species 357 → 363; state-second-order 15 → 19.

@@ -11,7 +11,8 @@
 # --keep-comments: the carbon mechanism ships WITH its comment layers —
 # banner groups (TROP CHEM / STRAT CHEM) and // provenance land in
 # multi-line reaction note fields, the file header in the description.
-# (The fullchem/WRF/MCM families stay flag-off, byte-identical.)
+# (The fullchem twins re-froze WITH comments 2026-11-02 via the in-process
+# freeze path; the WRF/MCM families stay flag-off, byte-identical.)
 #
 # BYTE-GATE: identical contract to scripts/convert_wrf_chem.sh — convert to
 # a tmp file, replace the committed YAML only on byte-identity (cmp); drift

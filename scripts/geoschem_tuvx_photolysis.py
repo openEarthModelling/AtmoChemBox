@@ -213,15 +213,23 @@ def set_family(name: str) -> None:
 
 # The converter's photo rows come in exactly two rigid shapes (writer.py
 # 'photo' branch; the duplicate flag is appended at the row's end by the
-# writer's cross-reaction duplicate pass):
+# writer's cross-reaction duplicate pass).  Since the 2026-11-02 keep-comments
+# re-freeze a photo row may carry a note line between equation and order —
+# plain single-line, or a |- block scalar when banner + trailing reference
+# merged into a multi-line note:
 #
 #   - equation: NO2 => NO + O
+#   [    note: |-
+#   [      ==== Photolysis reactions ====
+#   [      2014/02/03; Eastham2014; SDE]
 #     order: 1
 #     rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
 #     photolysis-index: 11
-#   [   duplicate: true]
+#   [    duplicate: true]
 PHOTO_ROW_RE = re.compile(
     r"^  - equation: (.+)\n"
+    r"(?P<note>    note: (?:\|[-+]?\n(?:      .*\n)+"
+    r"|.*\n(?:      .*\n)*))?"
     r"    order: 1\n"
     r"    rate-constant: \{type: arrhenius, A: 0\.0000e\+00, b: 0\.0, Ea: 0\.0\}\n"
     r"    photolysis-index: (\d+)\n"
@@ -255,6 +263,25 @@ def convert_mech(source_kpp: str | None = None,
         source_kpp, encoding="utf-8"
     )
     kpp_content = wrf_preprocess(kpp_content)   # auto-gated: no-op for GEOS-Chem
+    # --keep-comments layers (2026-11-02 re-freeze), mirroring the CLI block
+    # in kpp_cantera_converter/__init__.py: the file header is read from the
+    # RAW source file (the aggregator strips it during aggregation), the
+    # leading banners/prose from the aggregated text.  The het twins convert
+    # fullchem.eqn itself, so their descriptions gain the upstream
+    # DESCRIPTION / FILE HISTORY header; the gas twins' root file is the
+    # two-line fullchem_gas.kpp wrapper, which carries no header block (the
+    # gas extract's provenance stays in the freeze's own description).
+    from kpp_cantera_converter.parsers.comment_extractor import (
+        extract_header_comment,
+        extract_leading_comments,
+        merge_reaction_comments,
+    )
+    source_comment = extract_header_comment(
+        open(source_kpp, encoding="utf-8").read())
+    leading_species, leading_reactions = extract_leading_comments(kpp_content)
+    species_comments = {**species_comments, **leading_species}
+    reaction_comments = merge_reaction_comments(reaction_comments,
+                                                leading_reactions)
     grammar_path = os.path.join(REPO, "kpp_cantera_converter", "KPP.lark")
     with open(grammar_path, "r", encoding="utf-8") as f:
         kpp_parser = Lark(f.read(), parser="lalr", start="program")
@@ -277,7 +304,9 @@ def convert_mech(source_kpp: str | None = None,
     # coefficients, ODE via net products-minus-reactants), and converting
     # GEOS-Chem's recycle rows (ICNOO + NO => 0.67 ICNOO + ...) silently
     # changed net stoichiometry — the runaway-N source found 2026-10-29.
-    writer = CanteraYamlWriter(emit_species_thermo=True, convert_catalysts=False)
+    writer = CanteraYamlWriter(emit_species_thermo=True, convert_catalysts=False,
+                               source_comment=source_comment,
+                               comments_to_note=True)
     units = {"length": "cm", "time": "s", "quantity": "molec",
              "activation-energy": "K"}
     return writer.to_yaml(cantera_dict, units=units)
@@ -288,18 +317,41 @@ def convert_gas() -> str:
     return convert_mech()
 
 
-def _hosted_row(equation: str, index: int, duplicate: str | None) -> str:
+def _note_text(note_block: str) -> str:
+    """Recover a note's text content from its emitted lines (the first line
+    carries the ``note:`` key — plain text or a block-scalar header — the
+    continuation lines are the 6-space-indented block body)."""
+    lines = note_block.splitlines()
+    first = lines[0][len("    note: "):]
+    body = [ln[6:] for ln in lines[1:]]
+    if first in ("|-", "|", "|+", ">-", ">", ">+"):
+        return "\n".join(body)
+    return "\n".join([first] + body)
+
+
+def _hosted_row(equation: str, index: int, duplicate: str | None,
+                prior_note: str = "") -> str:
     """One photo block rewritten as a hosted wrf-photolysis row (same
-    equation/order/duplicate; the channel assignment in a note)."""
+    equation/order/duplicate; the channel assignment in a note).  Under
+    keep-comments the row already carries a KPP note (banner + trailing
+    reference): the hosted provenance line APPENDS to it as a block scalar
+    (banner stays the first line, like every other noted row; the hosted
+    line stays greppable)."""
     info = gmap.mapping_for_index(index)
     note = (
         f"geoschem PHOTOL({index});tier={info['tier']};"
         f"method={info['scale_method']};channel={info['channel_name']};"
         f"scale={info['scale']!r}"
     )
+    if prior_note:
+        body = prior_note.splitlines() + [note]
+        note_block = ("    note: |-\n"
+                      + "".join(f"      {ln}\n" for ln in body))
+    else:
+        note_block = f"    note: {note}\n"
     block = (
         f"  - equation: {equation}\n"
-        f"    note: {note}\n"
+        f"{note_block}"
         f"    order: 1\n"
         f"    type: {EMITTED_TYPE}\n"
         f"    channels:\n"
@@ -321,8 +373,9 @@ def host_photolysis(yaml_text: str) -> tuple[str, Counter]:
     tiers: Counter = Counter()
 
     def repl(m: re.Match) -> str:
-        tiers[gmap.mapping_for_index(int(m.group(2)))["tier"]] += 1
-        return _hosted_row(m.group(1), int(m.group(2)), m.group(3))
+        tiers[gmap.mapping_for_index(int(m.group(3)))["tier"]] += 1
+        prior = _note_text(m.group("note")) if m.group("note") else ""
+        return _hosted_row(m.group(1), int(m.group(3)), m.group(4), prior)
 
     hosted, n = PHOTO_ROW_RE.subn(repl, yaml_text)
     if n != n_index:
