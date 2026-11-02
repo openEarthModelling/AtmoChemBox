@@ -191,6 +191,11 @@ print_census_and_pass() {
 
 # Task 2 precompute inputs (repo-side, read-only consumers).
 SPECIES_DB="$REPO/origin_mechanisms/geoschem_14.8.0/species_database.yml"
+# Phase-2 Task 1 vendored host closure (read-only; md5-pinned by its
+# NOTES.md table + tests/test_host_closure.py).  Linked into the box from
+# Task 2 on (compile + link only — the calls are wired in Task 4).
+HOST_CLOSURE="$REPO/origin_mechanisms/geoschem_14.8.0_host"
+HOST_CLOSURE_NF90=29
 YAML_MECH_1480="$REPO/mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml"
 J_DIURNAL_CSV="$REPO/julia_runner/data/photolysis_j_diurnal_geoschem.csv"
 PHOTO_AUDIT_CSV="$REPO/julia_runner/output/data/geoschem_fullchem_tuvx/photolysis_mapping_audit.csv"
@@ -286,7 +291,8 @@ run_export() {
 }
 
 # Task 4: gas-mode KPP box.  Assembles build_phase1/ (gckpp_1480 + gas_box +
-# the three rate/shared files from origin_mechanisms/geoschem_14.8.0), makes,
+# the three rate/shared files from origin_mechanisms/geoschem_14.8.0 + the
+# phase-2 host closure tree into host/ with species_database.yml), makes,
 # runs the box under srun, asserts the output CSV, and finishes with the
 # observational ATOL×10 sensitivity sub-run (6 h) — no gate on the latter.
 PHASE1_BUILD="$BOX_DIR/build_phase1"
@@ -315,15 +321,30 @@ assemble_gas() {
   [ -s "$GEN_STAGE/ic_gas_kpp.csv" ] || \
     die "gas: gen/ic_gas_kpp.csv missing — run: bash $0 export (Task 3 IC join) first"
   [ -s "$FROZEN_GAS_CSV" ] || die "gas: frozen Julia reference missing: $FROZEN_GAS_CSV"
+  [ -d "$HOST_CLOSURE/Headers" ] && [ -d "$HOST_CLOSURE/GeosUtil" ] || \
+    die "assemble: host closure missing at $HOST_CLOSURE (Task 1 artifact)"
   rm -rf "$PHASE1_BUILD"
-  mkdir -p "$PHASE1_BUILD"
+  mkdir -p "$PHASE1_BUILD/host"
   cp "$GCKPP_DIR"/gckpp_*.F90 "$PHASE1_BUILD/"
-  cp "$BOX_DIR/gas_box/kpp_box_driver.F90" "$BOX_DIR/gas_box/Makefile" "$PHASE1_BUILD/"
+  cp "$BOX_DIR/gas_box/kpp_box_driver.F90" "$BOX_DIR/gas_box/Makefile" \
+     "$BOX_DIR/gas_box/host_link_stubs.F90" "$PHASE1_BUILD/"
   cp "$REPO/origin_mechanisms/geoschem_14.8.0/rateLawUtilFuncs.F90" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/commonIncludeVars.H" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_RateLawFuncs.F90" \
      "$PHASE1_BUILD/"
-  echo "assemble: build_phase1/ populated (13 gckpp + driver + Makefile + 3 rate/shared files)"
+  # Host closure (phase-2 Task 2): byte-faithful copy of the vendored tree
+  # into host/{GeosUtil,Headers}/ — the Makefile's HOSTSRC group compiles it
+  # with its own flags (-DFASTJX only, classic fp=4) and links the objects;
+  # nothing calls it yet (Task 4 wires the calls).  species_database.yml is
+  # the runtime input of species_database_mod::LOAD_SPECIES_DATABASE, staged
+  # next to the exe (run cwd) for the same later tasks.
+  cp -R "$HOST_CLOSURE/GeosUtil" "$HOST_CLOSURE/Headers" "$PHASE1_BUILD/host/"
+  cp "$SPECIES_DB" "$PHASE1_BUILD/species_database.yml"
+  local nhost
+  nhost="$(find "$PHASE1_BUILD/host" -name '*.F90' | wc -l)"
+  [ "$nhost" -eq "$HOST_CLOSURE_NF90" ] || \
+    die "assemble: host closure copy has ${nhost} .F90 files, want ${HOST_CLOSURE_NF90} (drift in $HOST_CLOSURE?)"
+  echo "assemble: build_phase1/ populated (13 gckpp + driver + Makefile + 3 rate/shared files + ${nhost}-file host closure + species_database.yml)"
 }
 
 build_gas() {
