@@ -410,6 +410,13 @@ run_gas_box() {
             "$GEN_STAGE/census.json")
     [ "$ncol" -eq "$nspec" ] || {
       echo "ASSERT FAIL: species columns = $ncol, want census nspec $nspec"; failed=1; }
+    # Canonical product md5 gate (plan Global Constraint): the only byte-level
+    # drift detector for the Phase-1 gas reference trajectory — self-enforced
+    # here (final-review Important 1; was a manual gate before).
+    local gas_md5
+    gas_md5="$(md5_of "$GAS_BOX_CSV")"
+    [ "$gas_md5" = "a5c729bab22c9546e1e775264e527c1c" ] || {
+      echo "ASSERT FAIL: gas box_states.csv md5 drift (got $gas_md5, want a5c729bab22c9546e1e775264e527c1c)"; failed=1; }
     echo "assertions: rows=$nrows species_columns=$ncol NaN/Inf matches=$nnan"
   else
     echo "ASSERT FAIL: $GAS_BOX_CSV was not written"; failed=1
@@ -495,7 +502,7 @@ run_het_box() {
   t0=$(date +%s)
   ( cd "$PHASE1_BUILD" && \
     srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe het ../gen \
-         ../output/het_1480_phase2/box_states.csv ) \
+         "$HET_BOX_CSV" ) \
     > "$HET_RUN_LOG" 2>&1 || rc=$?
   t1=$(date +%s)
   rc="${rc:-0}"
