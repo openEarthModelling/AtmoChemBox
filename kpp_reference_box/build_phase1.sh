@@ -9,10 +9,11 @@
 #   precompute   parse gckpp_1480/ (Task 2): gen/species_table.csv +
 #          census.json (parse_gckpp.py) + gen/slot_j_60s.csv (slot_j_table.py,
 #          5761 x 60 s rows x 177 slot columns).  Requires a prior `gen`.
-#   gas | het | figs | all    accepted names for the later tasks; gas/het/all
-#          now REUSE run_precompute() as their first step (Task 2 wiring),
-#          het/all additionally run run_export() (Task 3), and all still
-#          exit "not implemented" for the box parts those tasks own.
+#   gas | het | figs | all    accepted names for the later tasks; gas (Task 4)
+#          reuses run_precompute() then assembles build_phase1/, makes, and
+#          runs the box under srun with output assertions + the observational
+#          ATOL sensitivity sub-run; het additionally runs run_export()
+#          (Task 3) and still exits "not implemented" for its own box part.
 #   export   standalone Task 3 step: het_box.jl --export-scenario srun run
 #          (timeline/IC/educt/K-fallback dump into gen/scenario/) + the
 #          parse_gckpp.py --join-ic IC join into gen/.  Requires a prior
@@ -280,16 +281,158 @@ run_export() {
   echo "EXPORT PASS (gen/scenario/{timeline.csv [${nrows} rows],ic_het.csv,educt_pin.csv} + gen/{ic_gas_kpp.csv,ic_het_kpp.csv,educt_pin_kpp.csv})"
 }
 
+# Task 4: gas-mode KPP box.  Assembles build_phase1/ (gckpp_1480 + gas_box +
+# the three rate/shared files from origin_mechanisms/geoschem_14.8.0), makes,
+# runs the box under srun, asserts the output CSV, and finishes with the
+# observational ATOL×10 sensitivity sub-run (6 h) — no gate on the latter.
+PHASE1_BUILD="$BOX_DIR/build_phase1"
+GAS_OUT_DIR="$BOX_DIR/output/gas_1480"
+GAS_BOX_CSV="$GAS_OUT_DIR/box_states.csv"
+GAS_RUN_LOG="$GAS_OUT_DIR/run_gas.log"
+GAS_ATOL_CSV="$GAS_OUT_DIR/box_states_atol10_6h.csv"
+FROZEN_GAS_CSV="$REPO/julia_runner/output/data/geoschem_fullchem_tuvx_1480/box_states_diurnal.csv"
+
+# Flat het-RCONST index table for the Fortran driver (Fortran never parses
+# JSON): line 1 = count, then one reaction index per line, from census.json.
+derive_het_idx() {
+  python3 - "$GEN_STAGE/census.json" "$GEN_STAGE/het_rconst.idx" <<'PY'
+import json, sys
+with open(sys.argv[1]) as fh:
+    het = json.load(fh)["het_rconst"]
+with open(sys.argv[2], "w") as fh:
+    fh.write(f"{len(het)}\n")
+    for i in het:
+        fh.write(f"{i}\n")
+PY
+  echo "gen/het_rconst.idx derived: $(head -1 "$GEN_STAGE/het_rconst.idx") indices"
+}
+
+assemble_gas() {
+  [ -s "$GEN_STAGE/ic_gas_kpp.csv" ] || \
+    die "gas: gen/ic_gas_kpp.csv missing — run: bash $0 export (Task 3 IC join) first"
+  [ -s "$FROZEN_GAS_CSV" ] || die "gas: frozen Julia reference missing: $FROZEN_GAS_CSV"
+  rm -rf "$PHASE1_BUILD"
+  mkdir -p "$PHASE1_BUILD"
+  cp "$GCKPP_DIR"/gckpp_*.F90 "$PHASE1_BUILD/"
+  cp "$BOX_DIR/gas_box/kpp_box_driver.F90" "$BOX_DIR/gas_box/Makefile" "$PHASE1_BUILD/"
+  cp "$REPO/origin_mechanisms/geoschem_14.8.0/rateLawUtilFuncs.F90" \
+     "$REPO/origin_mechanisms/geoschem_14.8.0/commonIncludeVars.H" \
+     "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_RateLawFuncs.F90" \
+     "$PHASE1_BUILD/"
+  echo "assemble: build_phase1/ populated (13 gckpp + driver + Makefile + 3 rate/shared files)"
+}
+
+build_gas() {
+  ( cd "$PHASE1_BUILD" && make ) > "$PHASE1_BUILD/make.log" 2>&1 || {
+    tail -30 "$PHASE1_BUILD/make.log" >&2 || true
+    die "gas: make failed (full log: $PHASE1_BUILD/make.log)"
+  }
+  [ -x "$PHASE1_BUILD/kpp_box_driver.exe" ] || die "gas: make produced no kpp_box_driver.exe"
+  echo "build: kpp_box_driver.exe ready"
+}
+
+run_gas_box() {
+  run_precompute
+  derive_het_idx
+  assemble_gas
+  build_gas
+  mkdir -p "$GAS_OUT_DIR"
+  # Clear this run's outputs first: assertions below must only ever see
+  # artifacts produced by THIS run (Phase-0 lesson, commit 6333b43).
+  rm -f "$GAS_BOX_CSV" "$GAS_RUN_LOG" "$GAS_ATOL_CSV"
+
+  local t0 t1 rc
+  t0=$(date +%s)
+  ( cd "$PHASE1_BUILD" && \
+    srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe gas ../gen ../output/gas_1480/box_states.csv ) \
+    > "$GAS_RUN_LOG" 2>&1 || rc=$?
+  t1=$(date +%s)
+  rc="${rc:-0}"
+  echo "gas run wall time: $((t1 - t0)) s"
+
+  # ---- assertions (brief Step 2) ------------------------------------------
+  local failed=0 nrows ncol nnan
+  [ "$rc" -eq 0 ] || { echo "ASSERT FAIL: srun exit code $rc"; failed=1; }
+  grep -q 'DRIVER COMPLETE' "$GAS_RUN_LOG" || {
+    echo "ASSERT FAIL: DRIVER COMPLETE banner missing (see $GAS_RUN_LOG)"; failed=1; }
+  if [ -f "$GAS_BOX_CSV" ]; then
+    nrows=$(( $(wc -l < "$GAS_BOX_CSV") - 1 ))
+    [ "$nrows" -eq 577 ] || {
+      echo "ASSERT FAIL: box_states.csv has $nrows data rows, want 577"; failed=1; }
+    # time column bitwise vs the frozen Julia reference (both 0.0,600.0,...,345600.0)
+    if ! diff <(tail -n +2 "$GAS_BOX_CSV"  | cut -d, -f1) \
+              <(tail -n +2 "$FROZEN_GAS_CSV" | cut -d, -f1) > "$GAS_OUT_DIR/time_col.diff" 2>&1; then
+      echo "ASSERT FAIL: time column differs from the frozen reference:" \
+           "(see $GAS_OUT_DIR/time_col.diff)"; failed=1
+    else
+      echo "time column: bitwise equal to frozen reference (577 rows)"
+    fi
+    nnan=$(grep -c 'NaN\|Inf' "$GAS_BOX_CSV" || true)
+    [ "$nnan" -eq 0 ] || {
+      echo "ASSERT FAIL: $nnan NaN/Inf matches in box_states.csv"; failed=1; }
+    ncol=$(awk -F, 'NR==1{print NF-1}' "$GAS_BOX_CSV")
+    local nspec
+    nspec=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["nspec"])' \
+            "$GEN_STAGE/census.json")
+    [ "$ncol" -eq "$nspec" ] || {
+      echo "ASSERT FAIL: species columns = $ncol, want census nspec $nspec"; failed=1; }
+    echo "assertions: rows=$nrows species_columns=$ncol NaN/Inf matches=$nnan"
+  else
+    echo "ASSERT FAIL: $GAS_BOX_CSV was not written"; failed=1
+  fi
+  [ "$failed" -eq 0 ] || {
+    echo "--- last 20 lines of $GAS_RUN_LOG ---" >&2
+    tail -20 "$GAS_RUN_LOG" >&2 || true
+    die "gas run assertions failed"
+  }
+
+  # ---- ATOL×10 sensitivity spot-check (observational, NO gate) ------------
+  echo "--- ATOL x10 sensitivity (6 h sub-run, observational) ---"
+  ( cd "$PHASE1_BUILD" && \
+    srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe gas ../gen \
+         ../output/gas_1480/box_states_atol10_6h.csv 21600 10.0 ) \
+    >> "$GAS_RUN_LOG" 2>&1 || die "gas: ATOL sensitivity sub-run exited nonzero"
+  python3 - "$GAS_BOX_CSV" "$GAS_ATOL_CSV" <<'PY'
+import csv, sys
+
+def state(path, t):
+    with open(path) as fh:
+        r = csv.reader(fh)
+        hdr = next(r)
+        for row in r:
+            if row[0] == t:
+                return {k: float(v) for k, v in zip(hdr[1:], row[1:])}
+    sys.exit(f"t={t} row not found in {path}")
+
+base = state(sys.argv[1], "21600.0")   # main run, pinned ATOL
+sens = state(sys.argv[2], "21600.0")   # ATOL x10
+diffs = []
+for k, vb in base.items():
+    if vb > 1.0e6:  # molec/cm3 floor: skip structural zeros / IC-void species
+        diffs.append((abs(sens[k] - vb) / vb, k, vb, sens[k]))
+diffs.sort(reverse=True)
+print(f"ATOL x10 @ t=21600 s: {len(diffs)} species above 1e6 floor")
+for rel, k, vb, va in diffs[:5]:
+    print(f"  {k:10s} base={vb:.6e} atol10={va:.6e} rel={rel:.3e}")
+print(f"max end-state relative difference: {diffs[0][0]:.3e} ({diffs[0][1]})"
+      if diffs else "no species above floor")
+PY
+  echo "GAS RUN PASS (577 rows, time column bitwise-equal, 0 NaN/Inf," \
+       "$ncol species columns; wall $((t1 - t0)) s)"
+}
+
 usage() {
   cat <<EOF
 usage: bash $0 <subcommand>
   gen    build pinned KPP ${PINNED_KPP_TAG} + (re)generate gckpp_1480/ (md5-gated)  [Task 1]
   precompute   parse gckpp_1480 -> gen/{species_table.csv,census.json,slot_j_60s.csv}  [Task 2]
   export het_box --export-scenario instrumented run -> gen/scenario/ + IC join  [Task 3]
-  gas    gas box vs Julia ChemMechSim — box part pending (precompute wired)  [Task 4]
+  gas    assemble + make + srun the gas-mode KPP box vs the frozen Julia gas
+         reference (assertions + ATOL sensitivity; needs a prior export for
+         gen/ic_gas_kpp.csv)  [Task 4]
   het    het box — export wired; box part pending  [Task 5]
   figs   comparison figures — pending  [Task 6]
-  all    gen + precompute + export + gas + het + figs (box/figs parts pending)
+  all    gen + precompute + export + gas + het + figs (het/figs parts pending)
 EOF
 }
 
@@ -308,12 +451,7 @@ main() {
       run_export
       ;;
     gas)
-      # Task 4: assemble build_phase1/, compile, and run the box via
-      #   srun -c 1 --mem=2G ./gas_box.exe ...
-      # run_precompute is the Task-2 step this subcommand reuses; the box
-      # assembly on top of it is what the later tasks implement.
-      run_precompute
-      die "subcommand 'gas': box assembly not implemented yet (planned: Task 4)"
+      run_gas_box
       ;;
     het)
       run_precompute
@@ -330,7 +468,8 @@ main() {
       print_census_and_pass
       run_precompute
       run_export
-      die "subcommand 'all': gas/het box + figs not implemented yet (planned: Tasks 4-6)"
+      run_gas_box
+      die "subcommand 'all': het box + figs not implemented yet (planned: Tasks 5-6)"
       ;;
     *)
       usage >&2

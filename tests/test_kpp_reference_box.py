@@ -1,10 +1,11 @@
 """Offline structural tests for kpp_reference_box/ (Phase-0 smoke, Task 3).
 
-These pin the *layout* of the KPP reference box, not its behavior: the box run
-itself is ``bash kpp_reference_box/build_and_smoke.sh`` (network + srun, run
-manually — see kpp_reference_box/README.md).  Everything here stays offline:
-plain file-system reads plus one ``git ls-files`` subprocess call into the
-local index.  No gfortran, no curl, no Slurm.
+These pin the *layout* of the KPP reference box, not its behavior: the box runs
+themselves are ``bash kpp_reference_box/build_and_smoke.sh`` and ``bash
+kpp_reference_box/build_phase1.sh gas`` (network + srun, run manually — see
+kpp_reference_box/README.md).  Everything here stays offline: plain
+file-system reads plus ``git ls-files`` subprocess calls into the local
+index.  No gfortran, no curl, no Slurm.
 
 What each test guards, against which drift:
 
@@ -34,8 +35,18 @@ What each test guards, against which drift:
   dirs (``kpp_dist/``, ``gckpp_1480/``, ``gen/``, ``build_phase1/``) are
   gitignored and absent from the git index — KPP dist and generated gckpp
   code never enter git.
+- ``test_gas_box_driver_source_contracts``  — Phase-1 Task 4: the gas-mode
+  driver carries the pinned call contracts (``Update_RCONST(C)``, the ATOL
+  literal ``6.02214076e5``, the ``Integrate(`` call shape, the gas|het mode
+  dispatch); the Makefile links the two rate files and keeps
+  ``commonIncludeVars.H`` at the build site.
+- ``test_phase1_gas_path_wired``  — ``build_phase1.sh gas`` no longer exits
+  "not implemented": it derives the flat het index table, runs the box under
+  ``srun --ntasks=1 -c 1 --mem=2G``, and ends in the ``GAS RUN PASS``
+  assertion banner.
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -146,3 +157,47 @@ def test_phase1_gitignore_covers_generated():
         f"phase-1 generated/cache dirs must not be tracked, "
         f"git ls-files said:\n{tracked}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase-1 Task 4: gas-mode box (driver + Makefile + build_phase1.sh gas path)
+# ---------------------------------------------------------------------------
+
+def test_gas_box_driver_source_contracts():
+    # gas_box/kpp_box_driver.F90 与 Makefile 存在;driver 源含 Update_RCONST(C)、
+    # ATOL 字面量 6.02214076e5、Integrate( 调用形状、gas|het 模式分发;
+    # Makefile 含 3 个速率/共享文件名(fullchem_RateLawFuncs.F90、
+    # rateLawUtilFuncs.F90、commonIncludeVars.H)
+    driver = BOX / "gas_box" / "kpp_box_driver.F90"
+    makefile = BOX / "gas_box" / "Makefile"
+    for path in (driver, makefile):
+        assert path.is_file(), f"missing: {path}"
+        assert path.stat().st_size > 0, f"empty: {path}"
+
+    src = driver.read_text(encoding="utf-8")
+    assert "Update_RCONST(C)" in src, "driver must call Update_RCONST(C) per tick"
+    assert "6.02214076e5" in src, "driver must pin the ATOL literal 6.02214076e5"
+    assert re.search(r"CALL\s+Integrate\s*\(", src), \
+        "driver must carry the Phase-0 Integrate( call shape"
+    assert re.search(r"SELECT\s+CASE\s*\(\s*TRIM\s*\(\s*mode\s*\)\s*\)", src), \
+        "driver must dispatch on argv(1) mode (gas now, het: Task 5)"
+
+    mk = makefile.read_text(encoding="utf-8")
+    for rate_file in ("fullchem_RateLawFuncs.F90", "rateLawUtilFuncs.F90",
+                      "commonIncludeVars.H"):
+        assert rate_file in mk, f"Makefile no longer links {rate_file}"
+
+
+def test_phase1_gas_path_wired():
+    # build_phase1.sh 的 gas 路径已实现:从 census.json 派生扁平 het 索引表、
+    # srun --ntasks=1 -c 1 --mem=2G 运行盒子、断言后打印 GAS RUN PASS
+    script = (BOX / "build_phase1.sh").read_text(encoding="utf-8")
+
+    assert "not implemented yet (planned: Task 4)" not in script
+    assert "derive_het_idx" in script
+    assert 'het_rconst.idx' in script
+    assert "srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe gas" in script
+    assert "GAS RUN PASS" in script
+    # assertions of the brief Step 2 live in the script
+    for token in ("-eq 577", "NaN\\|Inf", "time column"):
+        assert token in script, f"gas path lost the '{token}' assertion"
