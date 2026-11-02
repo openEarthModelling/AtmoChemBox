@@ -115,6 +115,9 @@ assemble() {
   cp "$BOX_DIR"/samples/* "$BOX_DIR/build/"
   local f rel
   for f in $GCKPP_FILES; do cp "$BOX_DIR/gckpp/$f.F90" "$BOX_DIR/build/"; done
+  # The 3 files below are the only build inputs outside the md5 table; their
+  # equivalence to an upstream self-build rests on the 8/9 md5 agreement with
+  # upstream @858cf1cb (fullchem_SulfurChemFuncs.F90 differs, but is not compiled).
   cp "$ORIGIN/fullchem_RateLawFuncs.F90" \
      "$ORIGIN/rateLawUtilFuncs.F90" \
      "$ORIGIN/commonIncludeVars.H" \
@@ -132,6 +135,10 @@ build() {
 
 run_and_assert() {
   mkdir -p "$BOX_DIR/output"
+  # Remove any previous run's logs first: the Fortran driver exits 0 on several
+  # error paths (bare STOP) without writing beijing_smoke.log, so assertions
+  # B/C must only ever see logs produced by THIS run.
+  rm -f "$BOX_DIR/output/beijing_smoke.log" "$BOX_DIR/output/run_stdout.log"
   local rc=0
   ( cd "$BOX_DIR/build" && \
     srun -c 1 --mem=2G ./kpp_standalone.exe "$SAMPLE" ../output/beijing_smoke.log \
