@@ -1,0 +1,183 @@
+description: |-
+  carbon.eqn
+  ===============================================================================
+  DESCRIPTION
+  ===============================================================================
+
+  GEOS-Chem KPP file containing species and equations for the carbon
+  chemistry mechanism
+
+  ===============================================================================
+  FILE HISTORY
+  ===============================================================================
+
+  v14.1.0 (release TBD)
+  ---------------------
+  (1) Initial version (MSL)
+  -------------------------------------------------------------------------------
+  Mechanism converted from KPP.
+  Units: {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
+  Note: 'hv' is removed from reactants as it is not a mass species.
+  Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
+  Photolysis rates should be adjusted in the simulation code.
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+  - name: gas
+    thermo: ideal-gas
+    kinetics: gas
+    species: [CH4, CO, CO2, DummyCH4strat, DummyCH4trop, DummyNMVOC, FixedCl, FixedOH, H2O, LCH4byCl, LCH4byOH, LCH4inStrat, LCObyOH, LCOinStrat, M, N2, O2, PCOfromCH4, PCOfromNMVOC, PROD]
+    explicit-third-body-duplicates: mark-duplicate
+species:
+  - name: CH4  # Active methane species
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CO  # Active carbon monoxide species
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CO2  # Active carbon dioxide species
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: DummyCH4strat  # Dummy placeholder for CH4   reactant
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: DummyCH4trop  # Dummy placeholder for CH4   reactant
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: DummyNMVOC  # Dummy placeholder for NMVOC reactant
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: FixedCl  # Externally-supplied Cl concentration
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: FixedOH  # Externally-supplied OH concentration
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: H2O
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: LCH4byCl  # Dummy spc to track loss of CH4 by Cl
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: LCH4byOH  # Dummy spc to track loss of CH4 by OH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: LCH4inStrat  # Dummy spc to track loss of CH4 in strat
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: LCObyOH  # Dummy spc to track loss of CO  by OH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: LCOinStrat  # Dummy spc to track loss of CO  in strat
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: M
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PCOfromCH4  # Tracks P(CO) from CH4   for diagnostics
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PCOfromNMVOC  # Tracks P(CO) from NMVOC for diagnostics
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PROD
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# R1: CH4 + FixedOH = LCH4byOH
+# Original Rate Expression: 2.45d-12*EXP(-1775.0d0/TEMP)*TROP
+# Expanded Rate Expression: 2.45e-12*TROP*exp(-1775.0/T)
+  - equation: CH4 + FixedOH => LCH4byOH
+    note: |-
+      ==== TROP CHEM ====
+      Rate [1/s] is from JPL 1997
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 2.4500e-12
+      b: 0.0
+      Ea: 1775.0
+# R2: CH4 + FixedCl = LCH4byCl
+# Original Rate Expression: 9.60d-12*EXP(-1360.0d0/TEMP)*TROP
+# Expanded Rate Expression: 9.6e-12*TROP*exp(-1360.0/T)
+  - equation: CH4 + FixedCl => LCH4byCl
+    note: |-
+      ==== TROP CHEM ====
+      Rate [1/s] is from Kirschke et al, 2013 (Nature Geosci.)
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 9.6000e-12
+      b: 0.0
+      Ea: 1360.0
+# R3: DummyCH4trop = CO + PCOfromCH4
+# Original Rate Expression: k_Trop(1)
+# Expanded Rate Expression: K_TROP_1
+  - equation: DummyCH4trop => CO + PCOfromCH4
+    note: |-
+      ==== TROP CHEM ====
+      Rate k_Trop(1) [1/s] is set to HEMCO-supplied P(CO) from CH4
+    order: 1
+    type: geoschem-host-rate
+    slot: k_Trop(1)
+# R4: CO + FixedOH = LCObyOH
+# Original Rate Expression: k_Trop(2)
+# Expanded Rate Expression: K_TROP_2
+  - equation: CO + FixedOH => LCObyOH
+    note: |-
+      ==== TROP CHEM ====
+      Rate k_trop(2) [1/s] is the output of rate law function GC_OHCO
+    order: 2
+    type: geoschem-host-rate
+    slot: k_Trop(2)
+# R5: DummyNMVOC = CO + PCOfromNMVOC
+# Original Rate Expression: k_Trop(3)
+# Expanded Rate Expression: K_TROP_3
+  - equation: DummyNMVOC => CO + PCOfromNMVOC
+    note: |-
+      ==== TROP CHEM ====
+      DummyNMVOC is a placeholder species set to 1 molec/cm3.
+      This is a KPP "trick" in order to set the final CO concentration
+      to k_Trop(3) [molec/cm3/s] * dt [s], where dt is the chemistry
+      timestep.  k_Trop(3) contains externally-supplied P(CO) from NMVOC.
+    order: 1
+    type: geoschem-host-rate
+    slot: k_Trop(3)
+# R6: CH4 = LCH4inStrat
+# Original Rate Expression: k_Strat(1)
+# Expanded Rate Expression: K_STRAT_1
+  - equation: CH4 => LCH4inStrat
+    note: |-
+      ==== STRAT CHEM ====
+      Rate k_Strat(1) [1/s] is set to HEMCO-supplied loss of CH4 by OH
+    order: 1
+    type: geoschem-host-rate
+    slot: k_Strat(1)
+# R7: DummyCH4strat = CO
+# Original Rate Expression: k_Strat(2)
+# Expanded Rate Expression: K_STRAT_2
+  - equation: DummyCH4strat => CO
+    note: |-
+      ==== STRAT CHEM ====
+      DummyCH4 is a placeholder species set to 1 molec/cm3.
+      This is a KPP "trick" in order to set the final CO concentration
+      to k_Strat(2) [molec/cm3/s] * dt [s], where dt is the chemistry
+      timestep.  k_Strat(2) contains externally-supplied strat P(CO).
+    order: 1
+    type: geoschem-host-rate
+    slot: k_Strat(2)
+# R8: CO = LCOinStrat
+# Original Rate Expression: k_Strat(3)
+# Expanded Rate Expression: K_STRAT_3
+  - equation: CO => LCOinStrat
+    note: |-
+      ==== STRAT CHEM ====
+      Rate k_Strat(3) [1/s] is set to HEMCO-supplied stratospheric loss of CO
+    order: 1
+    type: geoschem-host-rate
+    slot: k_Strat(3)

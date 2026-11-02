@@ -73,6 +73,11 @@ class RateEquationSolver:
         self.H2O = symbols('H2O', real=True, positive=True) # Water Vapor
         self.RO2 = symbols('RO2', real=True, positive=True) # Peroxy Radicals Sum
         self.SUN = symbols('SUN', real=True, positive=True) # Sunlight Intensity
+        # TROP: carbon-mechanism 0/1 troposphere toggle multiplying rate
+        # expressions (carbon.eqn `A*exp(c/T)*TROP`). Folded to 1 — the SUN
+        # precedent — so the rows detect as plain Arrhenius; the stratospheric
+        # regime is carried by the separate k_Strat host slots (default 0).
+        self.TROP = symbols('TROP', real=True)
 
         # Detector chains bound once to this solver's symbol environment.
         # Dispatch order is the explicit contract from rate_detectors
@@ -134,6 +139,7 @@ class RateEquationSolver:
                 'H2O': self.H2O,
                 'RO2': self.RO2,
                 'SUN': self.SUN,
+                'TROP': self.TROP,
                 'EXP': exp,
                 'LOG': log,
                 'LOG10': lambda x: log(x)/log(10), # Conversion to natural log
@@ -193,8 +199,8 @@ class RateEquationSolver:
         
         expr = self.definitions[var_name]
         
-        base_vars = {self.T, self.M, self.H2O, self.RO2, self.SUN, 
-                     symbols('N2'), symbols('O2')}
+        base_vars = {self.T, self.M, self.H2O, self.RO2, self.SUN,
+                     self.TROP, symbols('N2'), symbols('O2')}
         
         # Don't expand N2 and O2 back to M, keep them distinct if needed, 
         # though standard env defines them as fraction of M.
@@ -541,6 +547,12 @@ class RateEquationSolver:
         Handles multi-term expressions (e.g., A + B) as separate reaction channels.
         """
         channels = []
+
+        # Fold the carbon-mechanism TROP toggle to 1 before detection so
+        # `A*exp(c/T)*TROP` reads as plain Arrhenius (SUN-precedent; the
+        # modifier path would otherwise promote TROP into the equation).
+        if expr.has(self.TROP):
+            expr = expr.xreplace({self.TROP: sympy.Integer(1)})
 
         # 1. Complex Match (Explicit Third Body interactions)
         # Checks if the expression implies a specific collider interaction globally

@@ -57,6 +57,9 @@ EXPECTED_FUNCTIONS = [
     # Native Arrhenius (folded / promoted)
     "GC_RO2HO2_aca", "GC_RO2NO_A1_ac", "GC_RO2NO_B1_ac",
     "ARRPLUS_ade", "ARRPLUS_abde",
+    # carbon mechanism host slots (HEMCO-supplied array elements, not
+    # chemistry — see origin_mechanisms/geoschem_14.8.0/NOTES.md)
+    "K_TROP", "K_STRAT",
 ]
 
 CLASS_OF = {
@@ -77,8 +80,8 @@ CLASS_OF = {
 
 
 class TestRegistryCompleteness:
-    def test_registry_has_all_32_gas_functions(self):
-        assert len(EXPECTED_FUNCTIONS) == 32
+    def test_registry_has_all_34_gas_functions(self):
+        assert len(EXPECTED_FUNCTIONS) == 34
         for name in EXPECTED_FUNCTIONS:
             assert name in REGISTRY, f"{name} missing from REGISTRY"
 
@@ -103,6 +106,38 @@ class TestRegistryCompleteness:
         classes = set(CLASS_OF.values())
         assert classes == {"gc-troe-branch", "gc-jpl", "gc-rational-M",
                            "gc-arr-mobius", "gc-ho2ho2", "gc-tunneling-plus"}
+
+
+class TestHostRateSlots:
+    """K_TROP/K_STRAT (carbon mechanism): HEMCO-supplied array elements used
+    as KPP rate expressions. Pure host-slot placeholders — no physics to
+    recompute; the runtime resolves the slot value from the scenario
+    (default 0 → structural zero), isomorphic to WRF's wrf-photolysis
+    J-channel placeholders."""
+
+    def test_slot_schema(self):
+        for i in (1, 2, 3):
+            out = lookup_function("K_TROP", [float(i)])
+            assert out == {"cantera_type": "custom-rate",
+                           "class": "geoschem-host-rate",
+                           "slot": f"k_Trop({i})"}
+            out = lookup_function("K_STRAT", [float(i)])
+            assert out == {"cantera_type": "custom-rate",
+                           "class": "geoschem-host-rate",
+                           "slot": f"k_Strat({i})"}
+
+    def test_case_insensitive_lookup(self):
+        # carbon.eqn spells the calls lowercase-first: k_Trop(1), k_Strat(3)
+        out = lookup_function("k_Trop", [1.0])
+        assert out["slot"] == "k_Trop(1)"
+        out = lookup_function("k_Strat", [3.0])
+        assert out["slot"] == "k_Strat(3)"
+
+    def test_registry_entries(self):
+        for name in ("K_TROP", "K_STRAT"):
+            entry = REGISTRY[name]
+            assert entry.cantera_type == "custom-rate"
+            assert entry.arg_names == ["index"]
 
 
 # ── Schema evaluators (the CLAUDE.md contract, re-implemented here) ───

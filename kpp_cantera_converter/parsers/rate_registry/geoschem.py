@@ -499,6 +499,26 @@ def _extract_tunplus(args):
     return _custom_rate("gc-tunneling-plus", ["a0", "b0", "c0", "d0", "e0"], args)
 
 
+def _extract_k_trop(args):
+    """k_Trop(1..3): carbon-mechanism HEMCO host slots, not chemistry.
+
+    The arrays are filled each step by carbon_ComputeRateConstants
+    (carbon_Funcs.F90): k_Trop(1) = P(CO)|CH4 flux, k_Trop(2) = GC_OHCO()
+    closed form, k_Trop(3) = P(CO)|NMVOC flux. Pure scenario inputs at
+    runtime (default 0 -> structural zero), isomorphic to WRF's
+    wrf-photolysis J-channel placeholders.
+    """
+    return {"cantera_type": "custom-rate", "class": "geoschem-host-rate",
+            "slot": f"k_Trop({int(args[0])})"}
+
+
+def _extract_k_strat(args):
+    """k_Strat(1..3): carbon-mechanism stratospheric host slots (HEMCO
+    loss-rate fields), same placeholder contract as k_Trop."""
+    return {"cantera_type": "custom-rate", "class": "geoschem-host-rate",
+            "slot": f"k_Strat({int(args[0])})"}
+
+
 # ---------------------------------------------------------------------------
 # Registration
 # ---------------------------------------------------------------------------
@@ -540,6 +560,10 @@ def _register_geoschem_functions():
     # Frozen schemas (2)
     REGISTRY["GC_HO2HO2_acac"] = GCRateFunction("GC_HO2HO2_acac", ["a0", "c0", "a1", "c1"], "custom-rate", extract_params=_extract_gc_ho2ho2)
     REGISTRY["TUNPLUS_abcde"] = GCRateFunction("TUNPLUS_abcde", ["a0", "b0", "c0", "d0", "e0"], "custom-rate", extract_params=_extract_tunplus)
+    # carbon mechanism host slots (2) — HEMCO-supplied array elements used
+    # directly as KPP rate expressions; outside the 6-class taxonomy
+    REGISTRY["K_TROP"] = GCRateFunction("K_TROP", ["index"], "custom-rate", extract_params=_extract_k_trop)
+    REGISTRY["K_STRAT"] = GCRateFunction("K_STRAT", ["index"], "custom-rate", extract_params=_extract_k_strat)
 
 
 _register_geoschem_functions()

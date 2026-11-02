@@ -81,3 +81,46 @@ All five work items above are done; the 14.8.0 family is fully wired:
 
 Index row + output pins: `origin_mechanisms/README.md` §"GEOS-Chem
 fullchem — geoschem_14.8.0".
+
+---
+
+# carbon mechanism — vendored 2026-11-02
+
+The carbon mechanism (CH4/CO budget tracking, replaced the retired CH4/CO2/
+tagCO simulations in 14.1.0) — `KPP/carbon/` upstream, vendored read-only:
+
+| file | upstream (geoschem/geos-chem tag `14.8.0`, path `KPP/carbon/`) | md5 | verdict |
+|---|---|---|---|
+| `carbon.eqn` | `KPP/carbon/carbon.eqn` | `7560f93b4d09b047bd38fa485550cf19` | MATCH (contents-API base64 md5) |
+| `carbon.kpp` | `KPP/carbon/carbon.kpp` | `3fcdc4e89fa26d0856ca9977c6ab3c81` | MATCH |
+| `carbon_Funcs.F90` | `KPP/carbon/carbon_Funcs.F90` | `11e2c1987faf93595a40bf6b0b1ab0ff` | MATCH |
+
+`atoms.kpp`/`commonIncludeVars.H` are the already-vendored shared copies
+(14.8.0 family). The mechanism is TINY: 15 species (10 `#DEFVAR` diagnostics
++ 5 `#DEFFIX` prescribed/placeholder) and 8 equations in two banner groups
+(TROP CHEM 5 / STRAT CHEM 3).
+
+Conversion shape (no fullchem-style extract needed — zero het rows):
+
+- The conversion feeds `carbon.eqn` directly (the grammar still chokes on
+  `#MINVERSION` in the `carbon.kpp` root — the known pre-existing CLI
+  `.kpp` limitation, irrelevant here).
+- 2 inline Arrhenius rows `A·exp(c/T)·TROP`: the `TROP` 0/1 troposphere
+  toggle is folded to 1 (SUN-precedent — documented in the YAML description;
+  the strat regime is carried by the separate k_Strat slots, which default 0).
+- 6 host-slot rows `k_Trop(1..3)` / `k_Strat(1..3)`: the rates are NOT
+  chemistry — the arrays are filled each step by
+  `carbon_ComputeRateConstants` from HEMCO host fields (P(CO) fluxes,
+  diurnal OH factor, strat loss rates). Converted as `custom-rate` class
+  `geoschem-host-rate` carrying the slot name (isomorphic to WRF's
+  `wrf-photolysis` J-channel placeholders); scenario inputs at runtime,
+  default 0 → structural zero. `k_Trop(2)` = the `GC_OHCO()` closed form
+  (JPL 15-10 Troe-sum, carbon_Funcs.F90 :432-480) is documented on the row
+  note but stays a host slot — faithful to the KPP file, where the row
+  references only the array element.
+- The `#DEFFIX` species (FixedOH/FixedCl externally supplied;
+  DummyCH4trop/DummyCH4strat/DummyNMVOC set to 1 molec/cm3 by the driver —
+  the KPP "trick" for production-rate rows) stay ordinary species in the
+  YAML; their prescribed values are box-scenario side (educt_conc /
+  xinit_defaults), same treatment as the het option-B prescribed educts.
+

@@ -148,10 +148,14 @@ def mech_family(name: str) -> str:
 #: box mechanism the worker offers.  The two 14.8.0 freezes
 #: (geoschem_fullchem_{het,tuvx}_1480) are paper artifacts of the 14.8.0
 #: upgrade — not webapp-official until the crosswalk/X_INIT defaults
-#: cover the 6 new multiphase species.
+#: cover the 6 new multiphase species.  ``geoschem_carbon`` (2026-11-02)
+#: is frozen but its 6 ``geoschem-host-rate`` slot rows have no Julia
+#: runtime handler yet (ChemMechSim can't lower them) — unhide when the
+#: handler lands.
 WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2",
                        "geoschem_fullchem_het_1480",
-                       "geoschem_fullchem_tuvx_1480")
+                       "geoschem_fullchem_tuvx_1480",
+                       "geoschem_carbon")
 
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:
