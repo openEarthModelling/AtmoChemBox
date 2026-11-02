@@ -16,9 +16,9 @@ the KPP call site (gamma literal + ``SR_MW`` species reference), so the
 extractor is call-site driven — no hand-authored per-function table
 (the K_MT/UPTAKE_TABLE pattern) is needed; only the MW lookup is tabulated.
 
-Ground truth: ``origin_mechanisms/geoschem_14.8.0/Hg_RateLawFuncs.F90``
+Ground truth: ``origin_mechanisms/geoschem_14.8.0/Hg/Hg_RateLawFuncs.F90``
 (CloudHet_Hg :67, both wrappers :121/:139),
-``Hg_HetStateFuncs.F90`` (Hg_SetStateHet: cloudBox = InTroposphere OR
+``Hg/Hg_HetStateFuncs.F90`` (Hg_SetStateHet: cloudBox = InTroposphere OR
 T >= 258 OR CLDF >= 1e-3; ClearFr = 1 - CldFr; fracInorgAer = 1 -
 fracOrgAer), ``rateLawUtilFuncs.F90`` (Ars_L1k :77, SafeDiv :459),
 ``Hg.eqn`` :114-:149 (the 36 call sites), ``GeosCore/species_database.yml``

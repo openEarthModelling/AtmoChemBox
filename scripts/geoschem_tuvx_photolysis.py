@@ -163,7 +163,8 @@ FAMILIES = {
     },
     "geoschem_14.8.0": {
         "source_kpp": os.path.join(
-            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem_gas.kpp"
+            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem",
+            "fullchem_gas.kpp",
         ),
         "out_yaml": os.path.join(
             REPO, "mechanisms", "geoschem_14.8.0",
@@ -174,7 +175,7 @@ FAMILIES = {
             "  geoschem_fullchem_tuvx_1480 (box-suite mechanism): GEOS-Chem\n"
             "  fullchem v14.8.0 gas-phase mechanism, photolysis hosted on the\n"
             "  168-channel TUV-x table.\n"
-            "  Source KPP: origin_mechanisms/geoschem_14.8.0/fullchem_gas.kpp (gas-only\n"
+            "  Source KPP: origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_gas.kpp (gas-only\n"
             "  extract).\n"
             "  Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;\n"
             "  j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are\n"

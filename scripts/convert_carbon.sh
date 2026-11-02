@@ -5,7 +5,7 @@
 #
 # Command (the one the committed YAML was frozen with):
 #   python3 kpp_cantera_converter.py \
-#       origin_mechanisms/geoschem_14.8.0/carbon.eqn \
+#       origin_mechanisms/geoschem_14.8.0/carbon/carbon.eqn \
 #       -o mechanisms/geoschem_14.8.0/geoschem_carbon.yaml --keep-comments
 #
 # --keep-comments: the carbon mechanism ships WITH its comment layers —
@@ -23,7 +23,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ORIGIN="origin_mechanisms/geoschem_14.8.0/carbon.eqn"
+ORIGIN="origin_mechanisms/geoschem_14.8.0/carbon/carbon.eqn"
 OUT="mechanisms/geoschem_14.8.0/geoschem_carbon.yaml"
 
 if [[ ! -f "$ORIGIN" ]]; then

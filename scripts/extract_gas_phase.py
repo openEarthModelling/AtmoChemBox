@@ -20,6 +20,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ORIGIN_DIR = REPO_ROOT / "origin_mechanisms" / "geoschem_14.5.0"
 
+# Where each family's fullchem sources live inside its origin dir:
+# geoschem_14.5.0 is a single-mechanism family (flat); geoschem_14.8.0
+# carries three mechanisms in per-mechanism subdirs (fullchem/, carbon/,
+# Hg/) mirroring upstream KPP/<mechanism>/.
+FULLCHEM_SUBDIR = {
+    "geoschem_14.5.0": "",
+    "geoschem_14.8.0": "fullchem",
+}
+
 # Patterns that identify heterogeneous (non-gas-phase) reactions
 HETEROGENEOUS_PATTERNS = [
     "K_MT(",       # Mass-transfer (aerosol uptake)
@@ -193,7 +202,8 @@ if __name__ == "__main__":
         default=None,
         help=(
             "Input fullchem.eqn file path "
-            "(default: origin_mechanisms/<family>/fullchem.eqn)"
+            "(default: origin_mechanisms/<family>/<fullchem "
+            "subdir>/fullchem.eqn)"
         ),
     )
     parser.add_argument(
@@ -201,11 +211,16 @@ if __name__ == "__main__":
         default=None,
         help=(
             "Output gas-phase-only file path "
-            "(default: origin_mechanisms/<family>/fullchem_gas.eqn)"
+            "(default: origin_mechanisms/<family>/<fullchem "
+            "subdir>/fullchem_gas.eqn)"
         ),
     )
     args = parser.parse_args()
-    origin = REPO_ROOT / "origin_mechanisms" / args.family
+    if args.family not in FULLCHEM_SUBDIR:
+        raise SystemExit(
+            f"unknown family {args.family!r} (have {sorted(FULLCHEM_SUBDIR)})")
+    origin = (REPO_ROOT / "origin_mechanisms" / args.family
+              / FULLCHEM_SUBDIR[args.family])
     inp = Path(args.input) if args.input else origin / "fullchem.eqn"
     outp = Path(args.output) if args.output else origin / "fullchem_gas.eqn"
     extract(inp, outp)

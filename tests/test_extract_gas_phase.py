@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 FULLCHEM_EQN = Path("origin_mechanisms/geoschem_14.5.0/fullchem.eqn")
-FULLCHEM_EQN_1480 = Path("origin_mechanisms/geoschem_14.8.0/fullchem.eqn")
+FULLCHEM_EQN_1480 = Path("origin_mechanisms/geoschem_14.8.0/fullchem/fullchem.eqn")
 
 # Patterns that indicate non-gas-phase reactions (cloud/aerosol/sulfur)
 HETEROGENEOUS_PATTERNS = [

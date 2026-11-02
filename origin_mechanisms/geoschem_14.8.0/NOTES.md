@@ -91,9 +91,9 @@ tagCO simulations in 14.1.0) — `KPP/carbon/` upstream, vendored read-only:
 
 | file | upstream (geoschem/geos-chem tag `14.8.0`, path `KPP/carbon/`) | md5 | verdict |
 |---|---|---|---|
-| `carbon.eqn` | `KPP/carbon/carbon.eqn` | `7560f93b4d09b047bd38fa485550cf19` | MATCH (contents-API base64 md5) |
-| `carbon.kpp` | `KPP/carbon/carbon.kpp` | `3fcdc4e89fa26d0856ca9977c6ab3c81` | MATCH |
-| `carbon_Funcs.F90` | `KPP/carbon/carbon_Funcs.F90` | `11e2c1987faf93595a40bf6b0b1ab0ff` | MATCH |
+| `carbon/carbon.eqn` | `KPP/carbon/carbon.eqn` | `7560f93b4d09b047bd38fa485550cf19` | MATCH (contents-API base64 md5) |
+| `carbon/carbon.kpp` | `KPP/carbon/carbon.kpp` | `3fcdc4e89fa26d0856ca9977c6ab3c81` | MATCH |
+| `carbon/carbon_Funcs.F90` | `KPP/carbon/carbon_Funcs.F90` | `11e2c1987faf93595a40bf6b0b1ab0ff` | MATCH |
 
 `atoms.kpp`/`commonIncludeVars.H` are the already-vendored shared copies
 (14.8.0 family). The mechanism is TINY: 15 species (10 `#DEFVAR` diagnostics
@@ -134,16 +134,16 @@ Shah et al. 2021 scheme) — `KPP/Hg/` upstream, vendored read-only:
 
 | file | upstream (geoschem/geos-chem tag `14.8.0`, path `KPP/Hg/`) | md5 | verdict |
 |---|---|---|---|
-| `Hg.eqn` | `KPP/Hg/Hg.eqn` | `a880d3acc7de67515f50b0027ef2da63` | MATCH (contents-API base64 md5) |
-| `Hg.kpp` | `KPP/Hg/Hg.kpp` | `cbe5c7105a4fc35b70be1368f58f68c6` | MATCH |
-| `Hg_RateLawFuncs.F90` | `KPP/Hg/Hg_RateLawFuncs.F90` | `7866ab1b1c2c67ac33972485bae74267` | MATCH |
-| `Hg_HetStateFuncs.F90` | `KPP/Hg/Hg_HetStateFuncs.F90` | `fa3aa65004ff12a6abcffe3ee7f46aea` | MATCH |
+| `Hg/Hg.eqn` | `KPP/Hg/Hg.eqn` | `a880d3acc7de67515f50b0027ef2da63` | MATCH (contents-API base64 md5) |
+| `Hg/Hg.kpp` | `KPP/Hg/Hg.kpp` | `cbe5c7105a4fc35b70be1368f58f68c6` | MATCH |
+| `Hg/Hg_RateLawFuncs.F90` | `KPP/Hg/Hg_RateLawFuncs.F90` | `7866ab1b1c2c67ac33972485bae74267` | MATCH |
+| `Hg/Hg_HetStateFuncs.F90` | `KPP/Hg/Hg_HetStateFuncs.F90` | `fa3aa65004ff12a6abcffe3ee7f46aea` | MATCH |
 
 Census (pinned against the KPP-generated `gckpp_Rates.F90` at the same
 tag — RCONST 94): 27 `#DEFVAR` + 11 `#DEFFIX` species; 94 reactions =
 36 gas (13 Br-oxidation + 12 Cl + 11 OH) + 35 cloud + 23 photolysis
 (PHOTOL 4-14, 15-21, 23-27 — one `{HgCl2 + hv ... PHOTOL(5);}` row is
-commented out upstream at Hg.eqn:174, and the Inorg cloud block has NO
+commented out upstream at Hg/Hg.eqn:174, and the Inorg cloud block has NO
 `HgCl2` twin: 18 Org + 17 Inorg rows — both upstream reality, not
 converter gaps).
 

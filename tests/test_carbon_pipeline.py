@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 CARBON_EQN = (Path(__file__).parent.parent / 'origin_mechanisms'
-              / 'geoschem_14.8.0' / 'carbon.eqn')
+              / 'geoschem_14.8.0' / 'carbon' / 'carbon.eqn')
 
 
 def _has_species(yaml_text, name):

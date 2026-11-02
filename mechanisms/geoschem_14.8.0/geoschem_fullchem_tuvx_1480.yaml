@@ -7,7 +7,7 @@ description: |-
   geoschem_fullchem_tuvx_1480 (box-suite mechanism): GEOS-Chem
   fullchem v14.8.0 gas-phase mechanism, photolysis hosted on the
   168-channel TUV-x table.
-  Source KPP: origin_mechanisms/geoschem_14.8.0/fullchem_gas.kpp (gas-only
+  Source KPP: origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_gas.kpp (gas-only
   extract).
   Photolysis mapping: scripts/geoschem_tuvx_mapping.py GC_TUVX_MAP (3 tiers;
   j2j reference CLOUD_J/v2025-01 FJX_j2j.dat).  All 177 PHOTOL(N) rows are

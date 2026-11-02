@@ -16,7 +16,7 @@ import pytest
 from kpp_cantera_converter import convert_kpp_to_cantera
 
 HG_EQN = (Path(__file__).parent.parent
-          / "origin_mechanisms" / "geoschem_14.8.0" / "Hg.eqn")
+          / "origin_mechanisms" / "geoschem_14.8.0" / "Hg" / "Hg.eqn")
 
 
 @pytest.fixture(scope="module")

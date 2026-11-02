@@ -196,10 +196,11 @@ FAMILIES = {
     },
     "geoschem_14.8.0": {
         "source_eqn": os.path.join(
-            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem.eqn"
+            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem",
+            "fullchem.eqn",
         ),
         "source_f90": os.path.join(
-            REPO, "origin_mechanisms", "geoschem_14.8.0",
+            REPO, "origin_mechanisms", "geoschem_14.8.0", "fullchem",
             "fullchem_RateLawFuncs.F90",
         ),
         "out_yaml": os.path.join(

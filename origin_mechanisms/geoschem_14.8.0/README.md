@@ -1,22 +1,41 @@
-# GEOS-Chem fullchem mechanism — vendored upstream sources (14.8.0)
+# GEOS-Chem 14.8.0 mechanisms — vendored upstream sources
 
-Upstream: https://github.com/geoschem/geos-chem (KPP mechanism under `KPP/fullchem/`,
-species database under `run/shared/species_database.yml`).
+Upstream: https://github.com/geoschem/geos-chem (KPP mechanisms under
+`KPP/<mechanism>/`, species database under `run/shared/species_database.yml`).
+
+## Layout (2026-11-02 subfolder split)
+
+The 14.8.0 family carries THREE mechanisms, one per-mechanism subfolder
+mirroring upstream `KPP/<mechanism>/`; shared files stay at the family root:
+
+```
+geoschem_14.8.0/
+  fullchem/   fullchem.eqn + rate laws (fullchem_{RateLaw,SulfurChem,HetState,
+              AutoReduce}Funcs.F90) + fullchem.kpp + the DERIVED gas-only
+              extract (fullchem_gas.{eqn,kpp} — scripts/extract_gas_phase.py)
+  carbon/     carbon.eqn + carbon_Funcs.F90 + carbon.kpp
+  Hg/         Hg.eqn + Hg_RateLawFuncs.F90 + Hg_HetStateFuncs.F90 + Hg.kpp
+  (root)      atoms.kpp, commonIncludeVars.H, rateLawUtilFuncs.F90 (shared
+              across all three mechanisms), species_database.yml
+```
+
+(The single-mechanism geoschem_14.5.0 family stays flat — no subfolders.)
 
 ## Provenance
 
 This directory is the exact **release tag 14.8.0** (published 2026-09-15,
-tag commit `a4551f9442183bb572b23e9c2d362e2d34420d3a`). All 10 files were
-fetched 2026-11-01 via the GitHub contents API at `ref=14.8.0` and are
-byte-identical to the tag by construction (base64 `content` written verbatim).
+tag commit `a4551f9442183bb572b23e9c2d362e2d34420d3a`). All 10 fullchem files
+were fetched 2026-11-01 via the GitHub contents API at `ref=14.8.0` and are
+byte-identical to the tag by construction (base64 `content` written verbatim);
+carbon (×3) and Hg (×4) files were vendored 2026-11-02 the same way
+(per-file md5 verdicts in NOTES.md).
 
-**NOT wired into any conversion row** (2026-11-01 status): the frozen outputs
-under `mechanisms/geoschem_14.5.0/` still convert from
-`origin_mechanisms/geoschem_14.5.0/`. Vendoring 14.8.0 is the first step of the
-14.8.0 upgrade assessment — conversion requires new registry entries (see
-NOTES.md) before the pipeline can be pointed here.
+Wired conversion rows (see `origin_mechanisms/README.md`): fullchem →
+`geoschem_fullchem_{het,tuvx}_1480.yaml`, carbon → `geoschem_carbon.yaml`,
+Hg → `geoschem_hg.yaml` (all under `mechanisms/geoschem_14.8.0/`).
 
-## Per-file md5s (2026-11-01)
+## Per-file md5s (2026-11-01; paths predate the subfolder split — fullchem
+mechanism files now live under `fullchem/`)
 
 ```
 40d252aa1d553613314561c50e944847  commonIncludeVars.H

@@ -8,8 +8,8 @@ the emitted ``het-params`` schema and recomputes k against a transcription of
 the Fortran body (strict ``rel=1e-12, abs=0.0`` — see the pytest.approx abs
 hole gotcha in CLAUDE.md).
 
-Ground truth: ``origin_mechanisms/geoschem_14.8.0/Hg_RateLawFuncs.F90`` (both
-wrappers + CloudHet_Hg), ``Hg_HetStateFuncs.F90`` (Hg_SetStateHet: cloudBox =
+Ground truth: ``origin_mechanisms/geoschem_14.8.0/Hg/Hg_RateLawFuncs.F90`` (both
+wrappers + CloudHet_Hg), ``Hg/Hg_HetStateFuncs.F90`` (Hg_SetStateHet: cloudBox =
 InTroposphere OR T>=258 OR CLDF>=1e-3; fracInorgAer = 1 - fracOrgAer),
 ``rateLawUtilFuncs.F90`` (SafeDiv :459, Ars_L1k :77 — via the Python
 contract ``het_utils.ars_l1k``), ``GeosCore/species_database.yml`` (every Hg
