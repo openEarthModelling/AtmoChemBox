@@ -7,11 +7,14 @@ PROGRAM kpp_box_driver
   ! SAME 60 s refresh grid as the frozen Julia ChemMechSim reference run:
   !
   !   per 60 s tick : [het only] read the scenario/timeline.csv row for t ->
-  !                   fill SUNCOS/RELHUM/TEMP/NUMDEN/H2O + every State_Het
-  !                   column the eqn-called het functions read -> re-pin the
-  !                   9 option-B educt species to their prescribed constants
-  !                   -> fill K_MT (SulfurChemFuncs transcription) and copy
-  !                   the K_CLD(1:6)/K_MDL fallback columns;
+  !                   fill the met globals + pin the 6 option-B AEROSOL
+  !                   educts (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC) ->
+  !                   host_fill_tick (glue: State_Met/State_Chm from the
+  !                   timeline + Species%Conc identity from C) -> run the
+  !                   REAL Fortran het chain (ConvertAlkToEquiv ->
+  !                   SulfurAqChem fills K_MT -> SulfurCldChem/SET_SO2
+  !                   fills K_CLD/K_MDL -> fupdateHOBr/HOCl=1 ->
+  !                   fullChem_SetStateHet owns State_Het);
   !                   then (both modes) read the slot_j_60s.csv row for t ->
   !                   PHOTOL(1:177); CALL Update_RCONST(C); [gas only] zero
   !                   the heterogeneous RCONST rows (gen/het_rconst.idx, flat
@@ -61,35 +64,72 @@ PROGRAM kpp_box_driver
   ! Update_RCONST computes is EXACTLY zero, so the integrator's internal
   ! Update_RCONST calls (ICNTRL(15) default) recompute the same zeros.
   !
-  ! Heterogeneous rows in het mode: State_Het + met are refreshed from the
-  ! timeline row BEFORE the educt pin and K fills, the 9 option-B educt
-  ! species (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC/HCl/HBr/H2O —
-  ! reservoirs external to the gas ODE in GEOS-Chem's box semantics, which
-  ! the Julia reference prescribes via HetScenario.educt_conc) are re-pinned
-  ! to their constants every tick, K_MT is transcribed from
-  ! fullchem_SulfurChemFuncs.F90:220-303 (data source rerouted to
-  ! State_Het%xArea/xRadi — the Julia-exported timeline columns standing
-  ! in for State_Chm%WetAeroArea/AeroRadi, the same surfaces the Julia
-  ! GeosKMT reads (common.jl:204); NOT a copy fullChem_SetStateHet
-  ! performs: :188 fills xArea with the DRY AeroArea and the WetAeroArea
-  ! copy at :191 lands in H%wetArea — only the xRadi half :189 is the
-  ! same member), K_CLD(1:6)/K_MDL are copied from the Julia-exported
-  ! fallback columns (their fills live inside the unbuildable SET_SO2 /
-  ! Cloud_CH2O_MDL closure), and the het RCONST rows are left LIVE.  Pin
-  ! order per tick: State_Het + met fill -> educt pin -> K_MT/K_CLD/K_MDL
-  ! fill -> Update_RCONST(C) -> Integrate (60 s zero-order hold, the same
-  ! grid the Julia layer refreshes on; K_MT's gates read the live,
-  ! just-pinned C exactly as GEOS-Chem's once-per-timestep SulfurAqChem
-  ! does).  The educt species evolve within each 60 s step and re-pin at
-  ! the next — their output values are post-step, small drift is expected
-  ! and correct under ZOH.
+  ! Heterogeneous rows in het mode (phase-2 Task 4): the REAL Fortran het
+  ! chain runs every tick, replacing the Phase-1 manual State_Het fill,
+  ! the K_MT transcription, and the K_CLD/K_MDL timeline playback.  Chain
+  ! order per tick (verbatim per the brief; mirrors fullchem_mod.F90's
+  ! Set_Sulfur_Chem_Rates + SetStateHet sequence :920-:989, and its own
+  ! REMARKS :2800-2805 — the sulfur rates must run BEFORE SetStateHet so
+  ! the HSO3_aq/SO3_aq SET_SO2 populates are available to it; :911-:916 —
+  ! gridbox values before the rates):
+  !     pin 6 -> host_fill_tick -> fullchem_ConvertAlkToEquiv ->
+  !     fullchem_SulfurAqChem (fills K_MT) -> fullchem_SulfurCldChem
+  !     (SET_SO2 fills K_CLD/K_MDL; its size_res output is IGNORED — the
+  !     TRUE branch would call fullchem_HetDropChem, a path the box never
+  !     takes; delta-table item) -> fupdateHOBr/HOCl = 1 ->
+  !     fullChem_SetStateHet (owns State_Het).
+  ! The amended controller ruling: pin-6 comes BEFORE host_fill_tick —
+  ! the chain's gates read Species%Conc, the fill's identity mapping
+  ! propagates the C pins into Species, and fill-then-pin would leave a
+  ! stale Species for the tick.  Educt pinning is narrowed to the 6
+  ! AEROSOL reservoirs (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC —
+  ! external to the gas ODE in GEOS-Chem's box semantics, prescribed in
+  ! the Julia reference via HetScenario.educt_conc); HCl/HBr/H2O are
+  ! RELEASED to the evolving state (H2O is a KPP VAR, ind_H2O=358 <
+  ! NFIXST=360).  The timeline h2o column keeps feeding the gckpp global
+  ! H2O rate symbol EXACTLY as before — only the C(ind_H2O) pin is
+  ! removed.  Classic restores C's SALAAL/SALCAL post-Integrate
+  ! (ConvertEquivToAlk, fullchem_mod.F90:1382); the box deliberately does
+  ! NOT — the next tick's pin restores both, so between ConvertAlkToEquiv
+  ! and the next pin the state (and the output rows) carries the
+  ! equivalents-scaled value.  fullchem_InitSulfurChem runs once at init:
+  ! without it SET_SO2's module id_H2O2/id_SO2 stay 0 and its
+  ! "IF (id_H2O2 < 0 .or. id_SO2 < 0) RETURN" guard does NOT trip on 0
+  ! (Spc(0) would read out of bounds instead).  The 14 SetStateHet id_*
+  ! arguments are DATABASE ModelIds (Ind_ lookups, classic
+  ! fullchem_mod.F90:3596-:3614), NOT KPP ind_* — DSTbin1-7 are database
+  ! species that never became KPP species (their Species%Conc stays 0,
+  ! matching a dust-free scenario box; the glue registers them plus
+  ! NH3/NH4/pFe/SALA/SALC in the advected set so the chain's id_* lookups
+  ! and SET_SO2's unguarded Spc reads resolve — ruling B, 2026-11-03).
+  ! HENRY_K0/HENRY_CR are FILLED by the glue (classic fullchem_mod.F90
+  ! :3726-3734 parity, ruling C): the chain's CALC_KH hard-fails RC=-999
+  ! on K0=0 — the Fortran has NO fallback (the "MACOEFF limit" behavior
+  ! is Julia GeosHetRates semantics, not this chain).  Host inputs that
+  ! stay degenerate (disclosed): the Ate* block (AteAeropH/AteIONIC/
+  ! AteBisulfate/AteNitrate/AteSulfate/AteAeroH2O) = 0 -> the chain
+  ! computes from its own state instead.  These differ from the Julia
+  ! timeline playback by design — Task 6 compares.
   !
   USE gckpp_Model
   USE gckpp_Initialize, ONLY: Initialize
-  ! Ars_L1k/kIIR1Ltd for the K_MT transcription (also reachable through
-  ! the gckpp_Model -> gckpp_Rates -> fullchem_RateLawFuncs USE chain;
-  ! USEd directly so the dependency is visible at the driver).
-  USE rateLawUtilFuncs, ONLY: Ars_L1k, kIIR1Ltd
+  ! Phase-2 Task 4: the real Fortran het chain.  The glue module owns the
+  ! host state objects (constructed once in host_state_init, filled per
+  ! tick by host_fill_tick); fullchem_SulfurChemFuncs / _HetStateFuncs
+  ! are the real mechanism-side entry points (staged from
+  ! origin_mechanisms/geoschem_14.8.0/fullchem/ by build_phase1.sh and
+  ! compiled alongside their mechanism-family sibling
+  ! fullchem_RateLawFuncs).
+  USE kpp_box_host_glue, ONLY: host_state_init, host_fill_tick,           &
+                               Input_Opt, State_Chm, State_Met,           &
+                               State_Grid, State_Diag
+  USE fullchem_SulfurChemFuncs, ONLY: fullchem_InitSulfurChem,            &
+                               fullchem_ConvertAlkToEquiv,                &
+                               fullchem_SulfurAqChem,                     &
+                               fullchem_SulfurCldChem
+  USE fullchem_HetStateFuncs, ONLY: fullChem_SetStateHet
+  USE State_Chm_Mod, ONLY: Ind_     ! species-database ModelId lookup
+  USE ErrCode_Mod,   ONLY: GC_SUCCESS
 
   IMPLICIT NONE
 
@@ -235,10 +275,34 @@ PROGRAM kpp_box_driver
   REAL(dp) :: rowbuf(NTL_COL)             ! one timeline row, header order
   !
   ! Educt pin table (gen/educt_pin_kpp.csv — the scenario's option-B
-  ! prescribed educt constants, KPP index order)
+  ! prescribed educt constants, KPP index order).  Task 4 narrows the
+  ! pinning to the 6 AEROSOL educts; the 3 GAS educts the Phase-1 driver
+  ! also pinned (HCl/HBr/H2O) are RELEASED to the evolving state.  The
+  ! export artifact still carries all 9 rows, so the loader CLASSIFIES
+  ! every row against these two tables and aborts on anything unknown.
   INTEGER  :: n_educt = 0
   INTEGER  :: educt_idx(MAX_EDUCT)
   REAL(dp) :: educt_val(MAX_EDUCT)
+  INTEGER, PARAMETER :: N_PIN_AER = 6, N_PIN_REL = 3
+  CHARACTER(LEN=8), PARAMETER :: PIN_AER_NAME(N_PIN_AER) =                &
+       (/ 'SALAAL ', 'SALCAL ', 'SALACL ', 'SALCCL ', 'BrSALA ',          &
+          'BrSALC ' /)
+  CHARACTER(LEN=8), PARAMETER :: PIN_REL_NAME(N_PIN_REL) =                &
+       (/ 'HCl    ', 'HBr    ', 'H2O    ' /)
+  INTEGER  :: n_released = 0
+  !
+  ! Real-chain state (Task 4): canonical-order timeline row handed to the
+  ! glue, the chain return code, SulfurCldChem's ignored HetDropChem gate,
+  ! and the 14 SetStateHet id_* DATABASE ModelIds (call order:
+  ! DSTbin1-7, pFe, SALA, SALAAL, SALC, SALCAL, SO2, SO4).
+  REAL(dp) :: tlcan(NTL_COL)
+  INTEGER  :: chain_rc
+  LOGICAL  :: size_res_ignored
+  INTEGER  :: ssh_id(14)
+  CHARACTER(LEN=8), PARAMETER :: ssh_name(14) =                           &
+       (/ 'DSTbin1', 'DSTbin2', 'DSTbin3', 'DSTbin4', 'DSTbin5',          &
+          'DSTbin6', 'DSTbin7', 'pFe    ', 'SALA   ', 'SALAAL ',          &
+          'SALC   ', 'SALCAL ', 'SO2    ', 'SO4    ' /)
 
   !------------------------------------------------------------------------
   ! 0. Arguments + mode dispatch
@@ -281,12 +345,13 @@ PROGRAM kpp_box_driver
   CASE ('gas')
      ! gas mode: everything this task needs is set below
   CASE ('het')
-     ! het mode (Task 5): IC switches to ic_het_kpp.csv (the path below
-     ! already derives it from <mode>), the constant met fill becomes
-     ! per-tick timeline.csv rows, the 9 educt species re-pin every tick,
-     ! K_MT/K_CLD/K_MDL fill before Update_RCONST, and the het RCONST rows
-     ! stay LIVE (no zeroing).  The tick loop, table plumbing and output
-     ! writer are shared with gas mode.
+     ! het mode (phase-2 Task 4): IC switches to ic_het_kpp.csv (the path
+     ! below already derives it from <mode>), the constant met fill becomes
+     ! per-tick timeline.csv rows, the 6 aerosol educts re-pin every tick
+     ! (pre-fill), the real Fortran het chain fills K_MT/K_CLD/K_MDL and
+     ! State_Het before Update_RCONST, and the het RCONST rows stay LIVE
+     ! (no zeroing).  The tick loop, table plumbing and output writer are
+     ! shared with gas mode.
      is_het = .true.
   CASE DEFAULT
      PRINT *, 'ERROR: unknown mode: ', TRIM(mode), ' (expected gas|het)'
@@ -335,6 +400,45 @@ PROGRAM kpp_box_driver
   ENDIF
   CLOSE(LU_SPEC)
   WRITE(*,'(A,I0,A)') '  species table: ', NSPEC, ' rows -> MW/SR_MW filled'
+
+  !------------------------------------------------------------------------
+  ! 1b. Host chain init (het only): construct the glue host state ONCE,
+  !     resolve the chain's database ids.  The species database is the
+  !     staged family copy (species_database.yml) in the run directory —
+  !     assemble_gas stages it beside the executable.
+  !------------------------------------------------------------------------
+  IF (is_het) THEN
+     INQUIRE(FILE='species_database.yml', EXIST=exist)
+     IF (.NOT. exist) THEN
+        PRINT *, 'ERROR: het mode needs species_database.yml in the ',   &
+                 'run directory (staged by build_phase1.sh assemble_gas)'
+        STOP 1
+     ENDIF
+     CALL host_state_init('species_database.yml')
+
+     ! Resolve SET_SO2's module ids once (fullchem_InitSulfurChem): the
+     ! "IF (id_H2O2 < 0 .or. id_SO2 < 0) RETURN" guard does NOT trip on
+     ! the 0 default, so skipping this would read Spc(0) out of bounds.
+     CALL fullchem_InitSulfurChem(chain_rc)
+     IF (chain_rc /= GC_SUCCESS) THEN
+        PRINT *, 'ERROR: fullchem_InitSulfurChem failed, RC=', chain_rc
+        STOP 1
+     ENDIF
+
+     ! The 14 fullChem_SetStateHet id_* arguments are DATABASE ModelIds
+     ! (classic resolves them via Ind_ too, fullchem_mod.F90:3596-:3614),
+     ! NOT KPP ind_* indices.
+     DO i = 1, 14
+        ssh_id(i) = Ind_( TRIM(ssh_name(i)) )
+        IF (ssh_id(i) <= 0) THEN
+           PRINT *, 'ERROR: SetStateHet id species missing from the ',   &
+                    'species database: ', TRIM(ssh_name(i))
+           STOP 1
+        ENDIF
+     ENDDO
+     WRITE(*,'(A,I0,A)') '  host chain init: ', 14,                       &
+          ' SetStateHet db ids resolved; InitSulfurChem done'
+  ENDIF
 
   !------------------------------------------------------------------------
   ! 2. Heterogeneous RCONST index table (flat form of census het_rconst)
@@ -502,9 +606,14 @@ PROGRAM kpp_box_driver
   ENDIF
 
   !------------------------------------------------------------------------
-  ! 6b. Educt pin table (het only): kpp_index,kpp_name,value — the 9
-  !     option-B educt constants, re-applied to C every tick BEFORE the
-  !     K fills / Update_RCONST
+  ! 6b. Educt pin table (het only): kpp_index,kpp_name,value — Task 4
+  !     narrows the pinning to the 6 AEROSOL educts (SALAAL/SALCAL/
+  !     SALACL/SALCCL/BrSALA/BrSALC); HCl/HBr/H2O are RELEASED to the
+  !     evolving state (H2O is a KPP VAR, ind_H2O=358 < NFIXST=360).  The
+  !     export still carries all 9 rows (the Julia export artifact), so
+  !     every row is CLASSIFIED against the two name tables — anything
+  !     unknown aborts (silent re-classification would change the pinned
+  !     set without a trace).
   !------------------------------------------------------------------------
   IF (is_het) THEN
      path = TRIM(gen_dir) // '/educt_pin_kpp.csv'
@@ -532,23 +641,39 @@ PROGRAM kpp_box_driver
                     TRIM(SPC_NAMES(idx))
            STOP 1
         ENDIF
-        n_educt = n_educt + 1
-        IF (n_educt > MAX_EDUCT) THEN
-           PRINT *, 'ERROR: educt_pin_kpp.csv exceeds MAX_EDUCT=', MAX_EDUCT
+        IF (ANY(PIN_AER_NAME == TRIM(nm))) THEN
+           IF (ANY(educt_idx(1:n_educt) == idx)) THEN
+              PRINT *, 'ERROR: educt_pin_kpp.csv duplicate row for ',    &
+                       TRIM(nm)
+              STOP 1
+           ENDIF
+           n_educt = n_educt + 1
+           IF (n_educt > MAX_EDUCT) THEN
+              PRINT *, 'ERROR: educt_pin_kpp.csv exceeds MAX_EDUCT=',    &
+                       MAX_EDUCT
+              STOP 1
+           ENDIF
+           educt_idx(n_educt) = idx
+           educt_val(n_educt) = val
+        ELSE IF (ANY(PIN_REL_NAME == TRIM(nm))) THEN
+           n_released = n_released + 1
+        ELSE
+           PRINT *, 'ERROR: educt_pin_kpp.csv row not in the 6-pin or ', &
+                    '3-release tables: ', TRIM(nm)
            STOP 1
         ENDIF
-        educt_idx(n_educt) = idx
-        educt_val(n_educt) = val
      ENDDO
      CLOSE(LU_EDU)
-     IF (n_educt /= 9) THEN
-        PRINT *, 'ERROR: educt_pin_kpp.csv carries ', n_educt, &
-                 ' rows, want 9 (the option-B educt set of the frozen '// &
-                 'het reference export)'
+     IF (n_educt /= N_PIN_AER .OR. n_released /= N_PIN_REL) THEN
+        PRINT *, 'ERROR: educt_pin_kpp.csv classified ', n_educt,        &
+                 ' pinned + ', n_released, ' released rows, want ',      &
+                 N_PIN_AER, ' + ', N_PIN_REL, ' (the option-B educt ',   &
+                 'set of the frozen het reference export)'
         STOP 1
      ENDIF
-     WRITE(*,'(A,I0,A)') '  educt pin table: ', n_educt, &
-          ' species re-pinned per tick before the K fills'
+     WRITE(*,'(A,I0,A)') '  educt pin table: ', n_educt,                 &
+          ' aerosol educts pinned per tick (pre-fill); ' //              &
+          'HCl/HBr/H2O released to the evolving state'
   ENDIF
 
   !------------------------------------------------------------------------
@@ -569,9 +694,10 @@ PROGRAM kpp_box_driver
   !------------------------------------------------------------------------
   ! 8. Tick loop
   !    gas: slot row -> PHOTOL -> Update_RCONST -> zero het -> Integrate
-  !    het : timeline row (met + State_Het -> educt pin -> K_MT/K_CLD/
-  !          K_MDL fill) -> slot row -> PHOTOL -> Update_RCONST (het rows
-  !          LIVE) -> Integrate
+  !    het : timeline row -> met fill + pin 6 + host fill + the real chain
+  !          (ConvertAlkToEquiv -> SulfurAqChem -> SulfurCldChem ->
+  !          SetStateHet; all inside het_tick_fill) -> slot row -> PHOTOL
+  !          -> Update_RCONST (het rows LIVE) -> Integrate
   !------------------------------------------------------------------------
   ICNTRL = 0        ! zero-defaulted (Phase-0 precedent; auto-reduce inert)
   RCNTRL = 0.0_dp   ! -> integrator defaults: Rodas3, internal Update_* on
@@ -631,16 +757,16 @@ CONTAINS
     CHARACTER(LEN=*), INTENT(IN)  :: str
     CHARACTER(LEN=*), INTENT(OUT) :: names(:)
     INTEGER, INTENT(OUT)          :: n
-    INTEGER :: a, b
+    INTEGER :: ia, ib   ! (renamed: don't shadow anything at host scope)
     n = 0
-    a = 1
-    DO b = 1, LEN_TRIM(str) + 1
-       IF (b > LEN_TRIM(str) .OR. str(b:b) == ',') THEN
-          IF (b > a) THEN
+    ia = 1
+    DO ib = 1, LEN_TRIM(str) + 1
+       IF (ib > LEN_TRIM(str) .OR. str(ib:ib) == ',') THEN
+          IF (ib > ia) THEN
              n = n + 1
-             IF (n <= SIZE(names)) names(n) = ADJUSTL(str(a:b-1))
+             IF (n <= SIZE(names)) names(n) = ADJUSTL(str(ia:ib-1))
           ENDIF
-          a = b + 1
+          ia = ib + 1
        ENDIF
     ENDDO
   END SUBROUTINE split_csv
@@ -697,176 +823,132 @@ CONTAINS
     tl = rowbuf(tl_col(slot))
   END FUNCTION tl
 
-  SUBROUTINE het_tick_fill(t)
+  SUBROUTINE het_tick_fill(t_tick)
     ! Per-tick het-mode fill (60 s zero-order hold, the grid the Julia
     ! layer refreshes on): read the timeline row for t, fill the met
-    ! globals + every State_Het column, re-pin the option-B educts, then
-    ! fill K_MT (transcription) and copy the K_CLD/K_MDL fallback columns.
+    ! globals, pin the 6 aerosol educts, hand the row + state to the glue
+    ! (host_fill_tick: State_Met/State_Chm from the timeline, Species
+    ! identity from the just-pinned C), then run the REAL Fortran het
+    ! chain in the classic order (fullchem_mod.F90 :920-:989; its REMARKS
+    ! :2800-:2805 pin rates-before-SetStateHet, :911-:916 gridbox-values-
+    ! before-rates):
+    !   pin 6 -> host_fill_tick -> ConvertAlkToEquiv -> SulfurAqChem
+    !   (K_MT) -> SulfurCldChem/SET_SO2 (K_CLD/K_MDL) -> fupdateHOBr/
+    !   HOCl = 1 -> fullChem_SetStateHet (owns State_Het).
     ! Runs BEFORE the slot-J read / Update_RCONST / Integrate.
-    REAL(dp), INTENT(IN) :: t
-    INTEGER :: j
+    REAL(dp), INTENT(IN) :: t_tick
+    INTEGER :: j, s
     !
     READ(LU_TL,*,IOSTAT=ios) rowbuf(1:ncol_tl)
     IF (ios /= 0) THEN
-       PRINT *, 'ERROR: timeline.csv: read failed at t = ', t; STOP 1
+       PRINT *, 'ERROR: timeline.csv: read failed at t = ', t_tick; STOP 1
     ENDIF
-    IF (rowbuf(tl_col(T_T)) /= t) THEN
+    IF (rowbuf(tl_col(T_T)) /= t_tick) THEN
        PRINT *, 'ERROR: timeline.csv: row time ', rowbuf(tl_col(T_T)), &
-                ' != tick ', t
+                ' != tick ', t_tick
        STOP 1
     ENDIF
     !
-    ! ---- (1) met globals (the timeline temp drives every derived form) ---
+    ! ---- (1) met globals (the timeline temp drives every derived form).
+    !          The Set_Kpp_GridBox_Values analog: fullchem_mod's own
+    !          REMARKS (:911-:916) put the gridbox values BEFORE the
+    !          sulfur rates that read them.
     CALL fill_met_globals(tl(T_TEMP), tl(T_NUMDEN), tl(T_H2O), &
                           tl(T_RELHUM), tl(T_SUNCOS))
     !
-    ! ---- (2) State_Het — the 134 timeline State_Het columns, canonical
-    !          order (== the Julia KPP_STATEHET_COLS dump order); each
-    !          line names its column so the mapping audits line-by-line.
-    !          Logical columns are exported as 0.0/1.0 reals.
-    State_Het%natSurface     = tl(T_NATSURFACE)  /= 0.0_dp
-    State_Het%stratBox       = tl(T_STRATBOX)    /= 0.0_dp
-    State_Het%aClArea        = tl(T_ACLAREA)
-    State_Het%aClRadi        = tl(T_ACLRADI)
-    State_Het%aClVol         = tl(T_ACLVOL)
-    State_Het%aIce           = tl(T_AICE)
-    State_Het%aLiq           = tl(T_ALIQ)
-    State_Het%aWater(1)      = tl(T_AWATER)
-    State_Het%aWater(2)      = tl(T_AWATER + 1)
-    State_Het%Br_conc_Cld    = tl(T_BR_CONC_CLD)
-    State_Het%Br_conc_SSA    = tl(T_BR_CONC_SSA)
-    State_Het%Br_conc_SSC    = tl(T_BR_CONC_SSC)
-    State_Het%Br_over_Cl_Cld = tl(T_BR_OVER_CL_CLD)
-    State_Het%Br_over_Cl_SSA = tl(T_BR_OVER_CL_SSA)
-    State_Het%Br_over_Cl_SSC = tl(T_BR_OVER_CL_SSC)
-    State_Het%Cl_conc_Cld    = tl(T_CL_CONC_CLD)
-    State_Het%Cl_conc_SSA    = tl(T_CL_CONC_SSA)
-    State_Het%Cl_conc_SSC    = tl(T_CL_CONC_SSC)
-    State_Het%cldFr          = tl(T_CLDFR)
-    State_Het%clearFr        = tl(T_CLEARFR)
-    State_Het%frac_Br_CldA   = tl(T_FRAC_BR_CLDA)
-    State_Het%frac_Br_CldC   = tl(T_FRAC_BR_CLDC)
-    State_Het%frac_Br_CldG   = tl(T_FRAC_BR_CLDG)
-    State_Het%frac_Cl_CldA   = tl(T_FRAC_CL_CLDA)
-    State_Het%frac_Cl_CldC   = tl(T_FRAC_CL_CLDC)
-    State_Het%frac_Cl_CldG   = tl(T_FRAC_CL_CLDG)
-    State_Het%frac_HSO3_aq   = tl(T_FRAC_HSO3_AQ)
-    State_Het%frac_SALACL    = tl(T_FRAC_SALACL)
-    State_Het%frac_SO3_aq    = tl(T_FRAC_SO3_AQ)
-    State_Het%gamma_HO2      = tl(T_GAMMA_HO2)
-    State_Het%gamma_SO2_TMI  = tl(T_GAMMA_SO2_TMI)
-    State_Het%gamma_SO2_H2O2 = tl(T_GAMMA_SO2_H2O2)
-    State_Het%gamma_SO2_O3   = tl(T_GAMMA_SO2_O3)
-    State_Het%gamma_SO2_NO2  = tl(T_GAMMA_SO2_NO2)
-    State_Het%gamma_SO2_CH2O = tl(T_GAMMA_SO2_CH2O)
-    State_Het%KaqHMS         = tl(T_KAQHMS)
-    State_Het%KaqHMS2        = tl(T_KAQHMS2)
-    State_Het%HBr_theta      = tl(T_HBR_THETA)
-    State_Het%HCl_theta      = tl(T_HCL_THETA)
-    State_Het%H_conc_LCl     = tl(T_H_CONC_LCL)
-    State_Het%H_conc_SSA     = tl(T_H_CONC_SSA)
-    State_Het%H_conc_SSC     = tl(T_H_CONC_SSC)
-    State_Het%HNO3_theta     = tl(T_HNO3_THETA)
-    State_Het%HSO3_aq        = tl(T_HSO3_AQ)
-    State_Het%SO3_aq         = tl(T_SO3_AQ)
-    State_Het%HSO3m          = tl(T_HSO3M)
-    State_Het%SO3mm          = tl(T_SO3MM)
-    State_Het%TSO3_aq        = tl(T_TSO3_AQ)
-    State_Het%H_plus         = tl(T_H_PLUS)
-    DO j = 1, 11
-       State_Het%KHETI_SLA(j) = tl(T_KHETI_SLA + j - 1)
-    ENDDO
-    State_Het%HSO4_molal     = tl(T_HSO4_MOLAL)
-    State_Het%NO3_molal      = tl(T_NO3_MOLAL)
-    State_Het%SO4_molal      = tl(T_SO4_MOLAL)
-    State_Het%pHCloud        = tl(T_PHCLOUD)
-    State_Het%pHSSA(1)       = tl(T_PHSSA)
-    State_Het%pHSSA(2)       = tl(T_PHSSA + 1)
-    State_Het%OMOC_POA       = tl(T_OMOC_POA)
-    State_Het%OMOC_OPOA      = tl(T_OMOC_OPOA)
-    State_Het%rIce           = tl(T_RICE)
-    State_Het%rLiq           = tl(T_RLIQ)
-    State_Het%f_Acid_SSA     = tl(T_F_ACID_SSA)
-    State_Het%f_Acid_SSC     = tl(T_F_ACID_SSC)
-    State_Het%f_Alk_SSA      = tl(T_F_ALK_SSA)
-    State_Het%f_Alk_SSC      = tl(T_F_ALK_SSC)
-    State_Het%SSA_is_Alk     = tl(T_SSA_IS_ALK)  /= 0.0_dp
-    State_Het%SSA_is_Acid    = tl(T_SSA_IS_ACID) /= 0.0_dp
-    State_Het%SSC_is_Alk     = tl(T_SSC_IS_ALK)  /= 0.0_dp
-    State_Het%SSC_is_Acid    = tl(T_SSC_IS_ACID) /= 0.0_dp
-    DO j = 1, 14
-       State_Het%xArea(j) = tl(T_XAREA + j - 1)
-       State_Het%xH2O(j)  = tl(T_XH2O  + j - 1)
-       State_Het%xRadi(j) = tl(T_XRADI + j - 1)
-       State_Het%xVol(j)  = tl(T_XVOL  + j - 1)
-    ENDDO
-    !
-    ! ---- (3) option-B educt pin: reset the 9 prescribed educts to their
-    !          constants BEFORE any K fill / Update_RCONST (their
-    !          consumption within the 60 s step is the ZOH drift the
-    !          reference semantics accepts; the pin is what feeds the
-    !          K_MT gates and the kII folds, exactly GEOS-Chem's
-    !          external-reservoir box semantics)
+    ! ---- (2) pin the 6 aerosol educts BEFORE host_fill_tick (amended
+    !          controller ruling): the chain's gates read Species%Conc and
+    !          the fill's identity mapping carries C into Species —
+    !          fill-then-pin would leave a stale Species for the tick.
+    !          Their consumption within the 60 s step is the ZOH drift
+    !          the reference semantics accepts (GEOS-Chem's external-
+    !          reservoir box semantics).
     DO j = 1, n_educt
        C(educt_idx(j)) = educt_val(j)
     ENDDO
     !
-    ! ==== K_MT — fullchem_SulfurChemFuncs.F90:220-303, verbatim modulo the
-    !      data-source reroute: State_Chm%WetAeroArea/AeroRadi ->
-    !      State_Het%xArea/xRadi, filled from the Julia-exported timeline
-    !      columns (the same surfaces the Julia GeosKMT reads,
-    !      common.jl:204) — a role stand-in, NOT a copy
-    !      fullChem_SetStateHet performs: :188 fills xArea with the DRY
-    !      AeroArea, the WetAeroArea copy at :191 lands in H%wetArea,
-    !      only the xRadi half (:189) is the same member.  Gates read the
-    !      live, just-pinned C.
-    !      Rows 1-3: fine sea salt (SALAAL, bin 11), SulfurChemFuncs:200-251
-    !      K_MT(1): SALAAL + SO2 + O3 (SO2 limiting; /C(ind_O3) fold)
-    !      K_MT(2): SALAAL + HCl     (HCl limiting)
-    !      K_MT(3): SALAAL + HNO3    (HNO3 limiting)
-    !      Rows 4-6: coarse sea salt (SALCAL, bin 12), same gamma ladder
-    !      0.11/0.07/0.5 over SO2/HCl/HNO3, K_MT(4) adds the O3 gate +
-    !      /C(ind_O3) fold — SulfurChemFuncs:253-303
-    ! ======================================================================
-    K_MT = 0.0_dp
-    IF ( C(ind_SALAAL) > 0.1_dp ) THEN
-      IF ( C(ind_O3) > 1.0e10_dp ) K_MT(1) = kIIR1Ltd( C(ind_SO2), C(ind_SALAAL), &
-           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.11_dp, SR_MW(ind_SO2) ) ) / C(ind_O3)
-      K_MT(2) = kIIR1Ltd( C(ind_HCl), C(ind_SALAAL), &
-           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.07_dp, SR_MW(ind_HCl) ) )
-      K_MT(3) = kIIR1Ltd( C(ind_HNO3), C(ind_SALAAL), &
-           Ars_L1k( State_Het%xArea(11), State_Het%xRadi(11), 0.5_dp, SR_MW(ind_HNO3) ) )
-    END IF
-    IF ( C(ind_SALCAL) > 0.1_dp ) THEN
-      IF ( C(ind_O3) > 1.0e10_dp ) K_MT(4) = kIIR1Ltd( C(ind_SO2), C(ind_SALCAL), &
-           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.11_dp, SR_MW(ind_SO2) ) ) / C(ind_O3)
-      K_MT(5) = kIIR1Ltd( C(ind_HCl), C(ind_SALCAL), &
-           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.07_dp, SR_MW(ind_HCl) ) )
-      K_MT(6) = kIIR1Ltd( C(ind_HNO3), C(ind_SALCAL), &
-           Ars_L1k( State_Het%xArea(12), State_Het%xRadi(12), 0.5_dp, SR_MW(ind_HNO3) ) )
-    END IF
-    ! ==== end K_MT =========================================================
-    !
-    ! ---- (4) K_CLD(1:6) / K_MDL — Julia-exported fallback columns (the
-    !          fills live inside the unbuildable SET_SO2 / Cloud_CH2O_MDL
-    !          closure; the timeline columns are GeosHetRates.geos_het_k at
-    !          scenario(t) x the live solution state, pure CGS — exactly
-    !          what the Fortran module arrays consume)
-    DO j = 1, 6
-       K_CLD(j) = tl(T_K_CLD + j - 1)
+    ! ---- (3) host state (glue): timeline row in CANONICAL slot order
+    !          (rowbuf is header order; host_fill_tick indexes tl by
+    !          canonical T_* slot) + Species%Conc identity from the
+    !          just-pinned C.  Also fills State_Chm%KHETI_SLA from the
+    !          timeline KHETI_SLA_1..11 columns (T3 handoff item 1) so
+    !          SetStateHet's copy at :811 sees them.
+    DO s = 1, NTL_COL
+       tlcan(s) = rowbuf(tl_col(s))
     ENDDO
-    K_MDL = tl(T_K_MDL)
+    CALL host_fill_tick(tlcan, C)
     !
-    ! ---- (5) loud guard: a non-finite K would poison the whole tick ------
+    ! ---- (4) the real chain.  ConvertAlkToEquiv scales C(ind_SALAAL)/
+    !          C(ind_SALCAL) to equivalents IN THE C VECTOR ONLY —
+    !          Species%Conc keeps the pre-conversion values (classic
+    !          parity: SET_SO2 and SetStateHet's f_Alk read the
+    !          unconverted Species).  Classic restores C post-Integrate
+    !          (ConvertEquivToAlk, fullchem_mod.F90:1382); the box
+    !          deliberately does NOT — the next tick's pin restores both.
+    CALL fullchem_ConvertAlkToEquiv()
+
+    CALL fullchem_SulfurAqChem( I=1,          J=1,          L=1,         &
+         Input_Opt=Input_Opt, State_Chm=State_Chm,                       &
+         State_Grid=State_Grid, State_Met=State_Met, RC=chain_rc )
+    IF (chain_rc /= GC_SUCCESS) THEN
+       PRINT *, 'ERROR: fullchem_SulfurAqChem failed, RC=', chain_rc,    &
+            ' at t = ', t_tick
+       STOP 1
+    ENDIF
+
+    ! SulfurCldChem -> SET_SO2 fills K_CLD(1:6)/K_MDL.  size_res comes
+    ! back OUT and is IGNORED: its TRUE branch would call
+    ! fullchem_HetDropChem, a path the box never takes (delta-table item).
+    CALL fullchem_SulfurCldChem( I=1,         J=1,         L=1,          &
+         Input_Opt=Input_Opt, State_Chm=State_Chm,                       &
+         State_Diag=State_Diag, State_Grid=State_Grid,                   &
+         State_Met=State_Met, size_res=size_res_ignored, RC=chain_rc )
+    IF (chain_rc /= GC_SUCCESS) THEN
+       PRINT *, 'ERROR: fullchem_SulfurCldChem (SET_SO2) failed, RC=',   &
+            chain_rc, ' at t = ', t_tick
+       STOP 1
+    ENDIF
+
+    ! fupdateHOBr/HOCl = 1 right after the cloud sulfur chem (classic
+    ! fullchem_mod.F90 :966-:967) so SetStateHet's HBr/HCl theta folds
+    ! see the fresh-update flag.
+    State_Chm%fupdateHOBr(1,1,1) = 1.0
+    State_Chm%fupdateHOCl(1,1,1) = 1.0
+
+    ! SetStateHet owns State_Het from now on (the Phase-1 manual column
+    ! fill is deleted).  H is the gckpp_Global State_Het the generated
+    ! Update_RCONST reads.
+    CALL fullChem_SetStateHet( I=1,          J=1,          L=1,          &
+         id_DSTbin1=ssh_id(1),  id_DSTbin2=ssh_id(2),                    &
+         id_DSTbin3=ssh_id(3),  id_DSTbin4=ssh_id(4),                    &
+         id_DSTbin5=ssh_id(5),  id_DSTbin6=ssh_id(6),                    &
+         id_DSTbin7=ssh_id(7),  id_pFe=ssh_id(8),                        &
+         id_SALA=ssh_id(9),     id_SALAAL=ssh_id(10),                    &
+         id_SALC=ssh_id(11),    id_SALCAL=ssh_id(12),                    &
+         id_SO2=ssh_id(13),     id_SO4=ssh_id(14),                       &
+         Input_Opt=Input_Opt, State_Chm=State_Chm,                       &
+         State_Met=State_Met, H=State_Het, RC=chain_rc )
+    IF (chain_rc /= GC_SUCCESS) THEN
+       PRINT *, 'ERROR: fullChem_SetStateHet failed, RC=', chain_rc,     &
+            ' at t = ', t_tick
+       STOP 1
+    ENDIF
+    !
+    ! ---- (5) loud guard: a non-finite K would poison the whole tick.
+    !          The arrays are CHAIN-owned now (SulfurAqChem -> K_MT,
+    !          SET_SO2 -> K_CLD/K_MDL), so this validates the chain's
+    !          output incl. its degenerate-input paths (the glue fills
+    !          HENRY_K0/CR from the species database — ruling C — while
+    !          the Ate* block stays 0 in the box — disclosed).
     DO j = 1, 6
        IF (K_MT(j) /= K_MT(j) .OR. ABS(K_MT(j)) > HUGE(1.0_dp) .OR. &
             K_CLD(j) /= K_CLD(j) .OR. ABS(K_CLD(j)) > HUGE(1.0_dp)) THEN
-          PRINT *, 'ERROR: non-finite K_MT/K_CLD(', j, ') at t = ', t
+          PRINT *, 'ERROR: non-finite K_MT/K_CLD(', j, ') at t = ', t_tick
           STOP 1
        ENDIF
     ENDDO
     IF (K_MDL /= K_MDL .OR. ABS(K_MDL) > HUGE(1.0_dp)) THEN
-       PRINT *, 'ERROR: non-finite K_MDL at t = ', t; STOP 1
+       PRINT *, 'ERROR: non-finite K_MDL at t = ', t_tick; STOP 1
     ENDIF
   END SUBROUTINE het_tick_fill
 

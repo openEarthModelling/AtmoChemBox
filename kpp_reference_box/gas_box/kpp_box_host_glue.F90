@@ -20,9 +20,13 @@
 ! drift apart silently).  temp_c(:) is the KPP species vector C(1:NSPEC)
 ! in molec/cm3 (gckpp dp kind).
 !
-! The closure compiles classic fp=4 (NO USE_REAL8 — Task-1 gate), so every
-! host State field stores single precision: dp -> fp assignments below
-! round at ~1e-7 rel, which the dump test's 1e-6 gates cover by design.
+! The closure compiles at the CLASSIC-DEFAULT fp=8 (-DUSE_REAL8 in HOSTOPT
+! since Task 4, controller ruling 2026-11-03): upstream GC-ConfigureClassic
+! .cmake:56 sets USE_REAL8 ON, and the Fortran het chain files pass host
+! actuals into REAL(dp) dummies, which gfortran rejects at fp=4.  dp -> fp
+! assignments below are therefore exact (both 8-byte); the dump test's 1e-6
+! gates remain as conservative upper bounds.  (Task 1's fp=4 claim was an
+! external-statement error, corrected with the Task-4 probe evidence.)
 !
 ! Species unit contract (T3 review ruling 2026-11-03, remedy A):
 ! State_Chm%Species stores MOLEC/CM3 IDENTITY from the KPP vector —
@@ -38,9 +42,11 @@
 ! NOT filled here (each a deliberate, disclosed omission):
 !   - State_Chm%KHETI_SLA: classic computes it in GeosCore/ucx_mod.F90
 !     (outside the vendored closure); fullChem_SetStateHet only COPIES
-!     State_Chm%KHETI_SLA(I,J,L,1:11) into State_Het (:811).  The driver
-!     (Task 4) owns setting it from the timeline KHETI_SLA_1..11 columns
-!     before the SetStateHet call.
+!     State_Chm%KHETI_SLA(I,J,L,1:11) into State_Het (:811).  FILLED HERE
+!     since Task 4 (T3-review handoff item 1, preferred home: one more
+!     State_Chm field from tl, so the t0 program gets it for free): the 11
+!     timeline KHETI_SLA_1..11 columns, applied before the chain runs so
+!     the SetStateHet copy at :811 sees them.
 !   - State_Chm%QQ3D: allocated only under #ifdef LUO_WETDEP (undefined
 !     here — the pointer stays unassociated).  The SET_SO2 dereference is
 !     SWITCH-gated, Is_QQ3D = (LWETD .or. LCONV) (SulfurChemFuncs
@@ -53,8 +59,11 @@
 !     SulfurCldChem), not the glue.
 !   - State_Diag: no live deref in any entry file (only a commented
 !     History block) — a default-initialized DgnState is the minimal body.
-!   - HENRY_K0/HENRY_CR (gckpp_Global): zero in the box build; only the
-!     L2G functions in SetStateHet read them (Task 4/5 scope).
+!   - HENRY_K0/HENRY_CR (gckpp_Global): FILLED HERE since Task 4 (ruling C,
+!     2026-11-03): classic fullchem_mod.F90:3726-3734 parity — the species-
+!     database Henry constants pushed into the gckpp arrays in
+!     host_state_init.  CALC_KH hard-fails RC=-999 on K0=0, so the gckpp
+!     zero default would abort SetStateHet at t=0.
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 MODULE kpp_box_host_glue
@@ -62,6 +71,7 @@ MODULE kpp_box_host_glue
   USE GcKpp_Precision,    ONLY: dp
   USE GcKpp_Parameters,   ONLY: NSPEC
   USE GcKpp_Monitor,      ONLY: SPC_NAMES      ! species names live in Monitor
+  USE gckpp_Global,       ONLY: HENRY_K0, HENRY_CR  ! filled here (ruling C)
   USE Precision_Mod,      ONLY: fp, f4
   USE PhysConstants,      ONLY: AIRMW, AVO, RSTARG
   USE CMN_Size_Mod,       ONLY: NDUST, NAER
@@ -93,6 +103,7 @@ MODULE kpp_box_host_glue
   INTEGER, PARAMETER :: T_XAREA=85    ! xArea(1:14) base
   INTEGER, PARAMETER :: T_XH2O=99     ! xH2O(1:14)  base
   INTEGER, PARAMETER :: T_XRADI=113   ! xRadi(1:14) base
+  INTEGER, PARAMETER :: T_KHETI_SLA=56  ! KHETI_SLA_1..11 base (slots 56-66)
 
   ! Aerosol bin count: NDUST(7) + NAER(7) = State_Chm%nAeroType as
   ! allocated by Init_State_Chm under ITS_A_FULLCHEM_SIM — also the
@@ -161,16 +172,27 @@ CONTAINS
     Input_Opt%SpcDatabaseFile = TRIM( species_db_path )
 
     !------------------------------------------------------------------
-    ! 2. Advected set = the KPP species (classic fullchem semantics: the
-    !    transported tracers ARE the mechanism species).  Required before
-    !    Init_State_Chm: Init_Species_Database counts Is_Advected via
-    !    ANY(AdvectSpc_Name == name), and Init_Mapping_Vectors errors
-    !    'No advected species specified!' when nAdvect == 0.
+    ! 2. Advected set = the KPP species PLUS 12 chain-only database
+    !    species (ruling B, 2026-11-03): DSTbin1-7, NH3, NH4, pFe, SALA,
+    !    SALC.  The Fortran het chain resolves its id_* DB ModelIds
+    !    (SetStateHet needs DSTbin1-7/pFe/SALA/SALC) and SET_SO2 reads
+    !    Spc(id_SO4s)/Spc(id_HMS)/Spc(id_NH4)/Spc(id_NH3) UNGUARDED —
+    !    unregistered ids stay -1 and the first Spc(-1) read segfaults.
+    !    These 12 are never KPP species, so they never touch the ODE
+    !    state; registering them only widens SpcData/SpcDictLocal.
+    !    Required before Init_State_Chm: Init_Species_Database counts
+    !    Is_Advected via ANY(AdvectSpc_Name == name), and
+    !    Init_Mapping_Vectors errors 'No advected species specified!'
+    !    when nAdvect == 0.
     !------------------------------------------------------------------
-    Input_Opt%N_ADVECT = NSPEC
+    Input_Opt%N_ADVECT = NSPEC + 12
     DO K = 1, NSPEC
        Input_Opt%AdvectSpc_Name(K) = TRIM( SPC_NAMES(K) )
     ENDDO
+    Input_Opt%AdvectSpc_Name(NSPEC+1:NSPEC+12) =                          &
+       (/ 'DSTbin1', 'DSTbin2', 'DSTbin3', 'DSTbin4', 'DSTbin5',          &
+          'DSTbin6', 'DSTbin7', 'NH3    ', 'NH4    ', 'pFe    ',          &
+          'SALA   ', 'SALC   ' /)
 
     !------------------------------------------------------------------
     ! 3. Grid: minimal single-box body.  Init_State_Grid zeroes/registers
@@ -232,6 +254,18 @@ CONTAINS
                    'species database: ', TRIM( SPC_NAMES(K) )
           STOP 1
        ENDIF
+    ENDDO
+
+    !------------------------------------------------------------------
+    ! 6. Classic fullchem_mod.F90:3726-3734 parity (ruling C, 2026-11-03):
+    !    push the species-DB Henry constants into the gckpp arrays.  The
+    !    chain's CALC_KH hard-fails (RC=-999) on K0=0 — there is NO
+    !    fallback in the Fortran — so the gckpp zero default would abort
+    !    SetStateHet at its first CALC_KH call.
+    !------------------------------------------------------------------
+    DO K = 1, NSPEC
+       HENRY_K0(K) = State_Chm%SpcData(dbid(K))%Info%Henry_K0
+       HENRY_CR(K) = State_Chm%SpcData(dbid(K))%Info%Henry_CR
     ENDDO
 
     glue_initialized = .TRUE.
@@ -317,6 +351,16 @@ CONTAINS
     State_Chm%OMOC_POA (1,1) = REAL( tl(T_OMOC_POA), KIND=fp ) ! OMOC_POA col
     State_Chm%OMOC_OPOA(1,1) = REAL( tl(T_OMOC_OPOA), KIND=fp )! OMOC_OPOA col
 
+    ! KHETI_SLA (Task-4 handoff item 1, preferred home): classic computes
+    ! these 11 PSC-uptake probabilities in GeosCore/ucx_mod.F90, outside the
+    ! vendored closure; fullChem_SetStateHet only COPIES State_Chm%KHETI_SLA
+    ! into State_Het (:811).  Fill from the timeline KHETI_SLA_1..11 columns
+    ! so the copy sees them — the same 11 values the pre-Task-4 driver wrote
+    ! straight into State_Het.
+    DO N = 1, 11
+       State_Chm%KHETI_SLA(1,1,1,N) = REAL( tl(T_KHETI_SLA+N-1), KIND=fp )
+    ENDDO
+
     ! Chain-owned outputs, zeroed defensively pre-chain (SET_SO2 writes
     ! isCloud/pHCloud/HPlusCloud/HSO3_aq/SO3_aq/FeIII_A/MnII_A/...;
     ! SetStateHet rewrites FeIII_A/MnII_A/AMAX):
@@ -344,8 +388,9 @@ CONTAINS
     ! v/v reading (the :508 CVF) belongs to fullchem_HetDropChem — a path
     ! the box never calls.
     !     Species(dbid(k))%Conc(1,1,1) = temp_c(k)
-    ! The dp -> fp=4 assignment rounds once (rel ~1e-7), inside the dump
-    ! test's 1e-6 gate.
+    ! dp and fp are both 8-byte under -DUSE_REAL8 (ruling A), so the
+    ! assignment is exact; the dump test's 1e-6 gate stays as a
+    ! conservative upper bound.
     !------------------------------------------------------------------
     DO K = 1, NSPEC
        State_Chm%Species(dbid(K))%Conc(1,1,1) = temp_c(K)

@@ -327,24 +327,33 @@ assemble_gas() {
   mkdir -p "$PHASE1_BUILD/host"
   cp "$GCKPP_DIR"/gckpp_*.F90 "$PHASE1_BUILD/"
   cp "$BOX_DIR/gas_box/kpp_box_driver.F90" "$BOX_DIR/gas_box/Makefile" \
-     "$BOX_DIR/gas_box/host_link_stubs.F90" "$PHASE1_BUILD/"
+     "$BOX_DIR/gas_box/host_link_stubs.F90" "$BOX_DIR/gas_box/kpp_box_host_glue.F90" \
+     "$BOX_DIR/gas_box/host_state_dump.F90" "$PHASE1_BUILD/"
   cp "$REPO/origin_mechanisms/geoschem_14.8.0/rateLawUtilFuncs.F90" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/commonIncludeVars.H" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_RateLawFuncs.F90" \
      "$PHASE1_BUILD/"
+  # Real het chain entry points (phase-2 Task 4, T3-review handoff item 2):
+  # the two mechanism-side files the het-mode driver calls per tick.  Staged
+  # read-only copies from origin_mechanisms (the build never edits them).
+  cp "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_HetStateFuncs.F90" \
+     "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_SulfurChemFuncs.F90" \
+     "$PHASE1_BUILD/"
   # Host closure (phase-2 Task 2): byte-faithful copy of the vendored tree
   # into host/{GeosUtil,Headers}/ — the Makefile's HOSTSRC group compiles it
-  # with its own flags (-DFASTJX only, classic fp=4) and links the objects;
-  # nothing calls it yet (Task 4 wires the calls).  species_database.yml is
-  # the runtime input of species_database_mod::LOAD_SPECIES_DATABASE, staged
-  # next to the exe (run cwd) for the same later tasks.
+  # with its own flags (-DFASTJX -DUSE_REAL8, the classic-default fp=8;
+  # ruling 2026-11-03) and links the objects;
+  # since Task 4 the het-mode driver calls into it every tick (glue + the
+  # real chain).  species_database.yml is the runtime input of
+  # species_database_mod::LOAD_SPECIES_DATABASE, staged next to the exe
+  # (run cwd) for host_state_init.
   cp -R "$HOST_CLOSURE/GeosUtil" "$HOST_CLOSURE/Headers" "$PHASE1_BUILD/host/"
   cp "$SPECIES_DB" "$PHASE1_BUILD/species_database.yml"
   local nhost
   nhost="$(find "$PHASE1_BUILD/host" -name '*.F90' | wc -l)"
   [ "$nhost" -eq "$HOST_CLOSURE_NF90" ] || \
     die "assemble: host closure copy has ${nhost} .F90 files, want ${HOST_CLOSURE_NF90} (drift in $HOST_CLOSURE?)"
-  echo "assemble: build_phase1/ populated (13 gckpp + driver + Makefile + 3 rate/shared files + ${nhost}-file host closure + species_database.yml)"
+  echo "assemble: build_phase1/ populated (13 gckpp + driver + Makefile + glue/dump + 3 rate/shared files + 2 het chain files + ${nhost}-file host closure + species_database.yml)"
 }
 
 build_gas() {
@@ -493,8 +502,8 @@ run_het_box() {
     echo "ASSERT FAIL: DRIVER COMPLETE banner missing (see $HET_RUN_LOG)"; failed=1; }
   grep -q 'timeline.csv open: 147 columns name-indexed' "$HET_RUN_LOG" || {
     echo "ASSERT FAIL: timeline name-index banner missing"; failed=1; }
-  grep -q 'educt pin table: 9 species' "$HET_RUN_LOG" || {
-    echo "ASSERT FAIL: educt pin table banner missing (want 9 species)"; failed=1; }
+  grep -q 'educt pin table: 6' "$HET_RUN_LOG" || {
+    echo "ASSERT FAIL: educt pin table banner missing (want 6 aerosol educts)"; failed=1; }
   if [ -f "$HET_BOX_CSV" ]; then
     nrows=$(( $(wc -l < "$HET_BOX_CSV") - 1 ))
     [ "$nrows" -eq 577 ] || {
@@ -604,8 +613,9 @@ usage: bash $0 <subcommand>
   gas    assemble + make + srun the gas-mode KPP box vs the frozen Julia gas
          reference (assertions + ATOL sensitivity; needs a prior export for
          gen/ic_gas_kpp.csv)  [Task 4]
-  het    assemble + make + srun the het-mode KPP box (scenario timeline fill,
-         educt pinning, K_MT transcription, K_CLD/K_MDL fallback) vs the
+  het    assemble + make + srun the het-mode KPP box (scenario timeline +
+         host state fill, 6-aerosol-educt pinning, the real Fortran het
+         chain for K_MT/K_CLD/K_MDL + State_Het) vs the
          frozen Julia het reference; needs a prior export for
          gen/scenario/timeline.csv + gen/{ic_het_kpp,educt_pin_kpp}.csv  [Task 5]
   figs   KPP-vs-ChemMechSim comparison figures + delta CSVs from the two box

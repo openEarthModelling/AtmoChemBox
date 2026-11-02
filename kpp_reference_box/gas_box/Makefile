@@ -14,21 +14,30 @@
 # EXPECTED_TIMELINE_HEADER literal on ONE physical line (the Task-3 test
 # regex captures a single quoted literal).
 #
-# fullchem_AutoReduceFuncs.F90 / fullchem_HetStateFuncs.F90 are NOT linked:
-# nothing in the gckpp_1480 + rate-law closure references them (Phase-0
-# precedent; see the Task-4 report if that ever changes).
+# fullchem_AutoReduceFuncs.F90 is NOT linked (nothing references it).
+# Since phase-2 Task 4, fullchem_HetStateFuncs.F90 and
+# fullchem_SulfurChemFuncs.F90 ARE staged and linked: the driver calls the
+# real het chain per tick (fullChem_SetStateHet; fullchem_InitSulfurChem /
+# ConvertAlkToEquiv / SulfurAqChem / SulfurCldChem) through the glue-built
+# host state.  build_phase1.sh assemble_gas stages both from
+# origin_mechanisms/geoschem_14.8.0/fullchem/.
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 # Host closure (phase-2 Task 2): every object under host/ (29 files, copied
 # byte-faithful from the read-only origin_mechanisms/geoschem_14.8.0_host/
-# tree by build_phase1.sh) is linked into kpp_box_driver.exe but NOT yet
-# CALLED — wiring the calls is Task 4; gas-mode output must stay
-# byte-identical through this change.  The closure carries its own flag set
-# (HOSTOPT), NOT FOPT: it reproduces the Task-1 standalone compile gate
-# (host_closure_check.sh) — macro set -DFASTJX ONLY (switches
-# phot_container_mod's Cldj_Cmn_Mod USE to the in-tree CMN_FJX_MOD), classic
-# GNU set -std=legacy -fno-range-check at -O1, and NO USE_REAL8 (classic
-# 14.8.0 fp stays 4-byte — do not "fix" this).  Compile-order seam: the three
+# tree by build_phase1.sh) is linked into kpp_box_driver.exe; since Task 4
+# the het-mode driver calls into it every tick through the glue + the real
+# chain, while gas-mode output stays byte-identical.  The closure carries
+# its own flag set
+# (HOSTOPT), NOT FOPT: it mirrors the Task-1 standalone compile gate
+# (host_closure_check.sh) — macro set -DFASTJX (switches
+# phot_container_mod's Cldj_Cmn_Mod USE to the in-tree CMN_FJX_MOD) plus
+# -DUSE_REAL8 (controller ruling 2026-11-03: upstream
+# GC-ConfigureClassic.cmake:56 defaults classic to fp=8, and the Fortran
+# het chain passes host actuals into REAL(dp) dummies, which gfortran
+# rejects at fp=4 — Task 1's "classic fp stays 4-byte" claim was an
+# external-statement error), classic GNU set -std=legacy -fno-range-check
+# at -O1.  Compile-order seam: the three
 # files that USE gckpp modules (state_chm_mod / state_diag_mod /
 # species_database_mod) get explicit prerequisites on gckpp_Parameters.o /
 # gckpp_Monitor.o below — their .mod files must exist first; the rest of the
@@ -39,9 +48,10 @@ FC   = gfortran
 FOPT = -cpp -O2 -ffree-line-length-none
 LIBS =
 
-# Host closure flags (see header comment): -DFASTJX only, classic legacy
-# semantics, fp=4.  -Ihost per the Task-2 brief (mods/includes under host/).
-HOSTOPT = -cpp -DFASTJX -std=legacy -ffree-line-length-none \
+# Host closure flags (see header comment): -DFASTJX -DUSE_REAL8 (classic-
+# default fp=8, ruling 2026-11-03), classic legacy semantics.
+# -Ihost per the Task-2 brief (mods/includes under host/).
+HOSTOPT = -cpp -DFASTJX -DUSE_REAL8 -std=legacy -ffree-line-length-none \
           -fno-range-check -O1 -Ihost
 
 GENOBJ = gckpp_Precision.o  gckpp_Parameters.o    gckpp_Global.o
@@ -115,17 +125,27 @@ STUBOBJ = host_link_stubs.o
 # OptInput/MetState/ChmState construction + per-tick fill) and
 # host_state_dump.F90 (pytest helper program).  Compiled with HOSTOPT — they
 # USE host modules and the gckpp-seam mods, so the flag/macro set must match
-# the closure's.  ADDITIVE ONLY: neither object joins ALLOBJ, so the default
-# `make` still builds exactly kpp_box_driver.exe with the pre-Task-3 inputs
-# (gas md5 gate).  Task 4 wires the glue into the driver and folds it into
-# ALLOBJ.  The dump links the gckpp seam objects (Parameters/Monitor —
-# USEd by the glue and state_chm_mod) + Precision + the host closure + the
-# CLEANUP stub.
+# the closure's.  Since Task 4 the glue object joins ALLOBJ (the driver
+# USEs it in het mode); the dump stays OUT of ALLOBJ — the default `make`
+# builds only kpp_box_driver.exe.  The dump links the gckpp seam objects
+# (Parameters/Monitor — USEd by the glue and state_chm_mod) + Precision +
+# Global (the glue's HENRY_K0/CR fill since ruling C) + the host closure +
+# the CLEANUP stub.
 GLUEOBJ = kpp_box_host_glue.o
 DUMPOBJ = host_state_dump.o
 
+# Real het chain entry points (phase-2 Task 4): the two mechanism-side
+# files the driver calls per tick (fullChem_SetStateHet;
+# fullchem_InitSulfurChem / ConvertAlkToEquiv / SulfurAqChem /
+# SulfurCldChem).  Compiled with FOPT like their mechanism-family siblings
+# (fullchem_RateLawFuncs / rateLawUtilFuncs); prerequisites spell out the
+# module-USE order across BOTH flag sets (host .mods + gckpp .mods).
+HETSRC = fullchem_HetStateFuncs.F90 fullchem_SulfurChemFuncs.F90
+HETOBJ = fullchem_HetStateFuncs.o   fullchem_SulfurChemFuncs.o
+
 ALLOBJ = $(GENOBJ) $(JACOBJ) $(FUNOBJ) $(UTLOBJ) $(LAOBJ) \
-         $(INIOBJ) $(INTOBJ) $(MODOBJ) $(MAINOBJ) $(HOSTOBJ) $(STUBOBJ)
+         $(INIOBJ) $(INTOBJ) $(MODOBJ) $(MAINOBJ) $(HOSTOBJ) $(STUBOBJ) \
+         $(GLUEOBJ) $(HETOBJ)
 
 all: exe
 
@@ -133,15 +153,16 @@ exe: $(ALLOBJ)
 	$(FC) $(FOPT) $(ALLOBJ) $(LIBS) -o kpp_box_driver.exe
 
 # pytest helper target (tests/test_host_state_dump.py drives this): build
-# host_state_dump.exe.  NOT part of `all` — assemble_gas does not stage the
-# glue sources until Task 4 extends it, and a plain `make` must keep
-# building only the box driver.  The alias is .PHONY so make's built-in
+# host_state_dump.exe.  NOT part of `all` — a plain `make` keeps building
+# only the box driver (the dump is staged by assemble_gas since Task 4
+# but stays out of ALLOBJ).  The alias is .PHONY so make's built-in
 # `%: %.o` link rule cannot chain host_state_dump.o into a stray binary.
 .PHONY: host_state_dump
 host_state_dump: host_state_dump.exe
 
+# gckpp_Global.o since ruling C: the glue USEs it (HENRY_K0/HENRY_CR fill).
 host_state_dump.exe: $(DUMPOBJ) $(GLUEOBJ) gckpp_Precision.o \
-                     gckpp_Parameters.o gckpp_Monitor.o \
+                     gckpp_Parameters.o gckpp_Global.o gckpp_Monitor.o \
                      $(HOSTOBJ) $(STUBOBJ)
 	$(FC) $(HOSTOPT) $^ -o $@
 
@@ -197,7 +218,35 @@ gckpp_Integrator.o: gckpp_Integrator.F90 $(GENOBJ) gckpp_Function.o \
 
 kpp_box_driver.o: kpp_box_driver.F90 gckpp_Model.o gckpp_Initialize.o \
                   gckpp_Integrator.o gckpp_Rates.o gckpp_Global.o \
-                  gckpp_Parameters.o gckpp_Monitor.o
+                  gckpp_Parameters.o gckpp_Monitor.o \
+                  kpp_box_host_glue.o fullchem_HetStateFuncs.o \
+                  fullchem_SulfurChemFuncs.o host/Headers/state_chm_mod.o \
+                  host/Headers/errcode_mod.o
+	$(FC) $(FOPT) -c $<
+
+# Real het chain entry points (phase-2 Task 4; see the HETOBJ comment):
+# module USEs span the host closure (ErrCode/Input_Opt/PhysConstants/
+# Precision/Species/State_Chm/State_Diag/State_Grid/State_Met, Henry_Mod,
+# Time_Mod) and the gckpp seam (Parameters/Precision/Global,
+# rateLawUtilFuncs, fullchem_RateLawFuncs).
+fullchem_HetStateFuncs.o: fullchem_HetStateFuncs.F90 \
+        host/Headers/errcode_mod.o host/Headers/input_opt_mod.o \
+        host/Headers/physconstants.o host/Headers/precision_mod.o \
+        host/Headers/species_mod.o host/Headers/state_chm_mod.o \
+        host/Headers/state_met_mod.o host/GeosUtil/henry_mod.o \
+        gckpp_Parameters.o gckpp_Precision.o gckpp_Global.o \
+        rateLawUtilFuncs.o
+	$(FC) $(FOPT) -c $<
+
+fullchem_SulfurChemFuncs.o: fullchem_SulfurChemFuncs.F90 \
+        host/GeosUtil/error_mod.o host/GeosUtil/time_mod.o \
+        host/Headers/errcode_mod.o host/Headers/input_opt_mod.o \
+        host/Headers/physconstants.o host/Headers/precision_mod.o \
+        host/Headers/species_mod.o host/Headers/state_chm_mod.o \
+        host/Headers/state_diag_mod.o host/Headers/state_grid_mod.o \
+        host/Headers/state_met_mod.o \
+        gckpp_Parameters.o gckpp_Precision.o gckpp_Global.o \
+        rateLawUtilFuncs.o fullchem_RateLawFuncs.o
 	$(FC) $(FOPT) -c $<
 
 # kpp_box_driver USEs gckpp_Model (which pulls the whole closure); compile
@@ -228,7 +277,7 @@ kpp_box_host_glue.o: kpp_box_host_glue.F90 \
         host/Headers/precision_mod.o host/Headers/state_chm_mod.o \
         host/Headers/state_diag_mod.o host/Headers/state_grid_mod.o \
         host/Headers/state_met_mod.o host/Headers/taggeddiaglist_mod.o \
-        gckpp_Parameters.o gckpp_Monitor.o gckpp_Precision.o
+        gckpp_Parameters.o gckpp_Global.o gckpp_Monitor.o gckpp_Precision.o
 	$(FC) $(HOSTOPT) -c $<
 
 host_state_dump.o: host_state_dump.F90 kpp_box_host_glue.o \

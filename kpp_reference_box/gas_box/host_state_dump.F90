@@ -258,7 +258,10 @@ PROGRAM host_state_dump
   CALL check( State_Chm%MnII_AMAX(1,1,1),  'Chm%MnII_AMAX' )
   CALL check( State_Chm%SSAlk(1,1,1,1),    'Chm%SSAlk1' )
   CALL check( State_Chm%SSAlk(1,1,1,2),    'Chm%SSAlk2' )
-  CALL check( State_Chm%STATE_PSC(1,1,1),  'Chm%STATE_PSC' )
+  ! STATE_PSC is the one REAL(f4) State_Chm member (hardcoded f4 in
+  ! state_chm_mod, NOT fp): widen losslessly 4->8 byte for check() under
+  ! the fp8 closure (ruling A, 2026-11-03).
+  CALL check( REAL(State_Chm%STATE_PSC(1,1,1), KIND=fp),  'Chm%STATE_PSC' )
   DO n = 1, 11
      WRITE( nm, '(A,I0)' ) 'Chm%KHETI_SLA(', n
      CALL check( State_Chm%KHETI_SLA(1,1,1,n), TRIM(nm)//')' )

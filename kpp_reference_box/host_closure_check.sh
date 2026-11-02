@@ -23,11 +23,13 @@
 #   Init_Phot_Container, is never called.  FASTJX is referenced by no other
 #   closure file (verified by grep over the vendored tree).
 #
-# NO USE_REAL8: classic 14.8.0 compiles with 4-byte fp — verified at tag
-# 14.8.0: neither the GCClassic superproject CMakeLists nor the geos-chem
-# classic CMake path defines USE_REAL8 (it only appears inside the
-# GCHP/MAPL3 block).  Keeping it undefined reproduces classic precision
-# semantics.
+# -DUSE_REAL8 (controller ruling 2026-11-03, Task 4): classic 14.8.0
+# compiles at the 8-byte default — GC-ConfigureClassic.cmake:56 sets
+# `USE_REAL8 ON CACHE BOOL`, and the Fortran het chain files
+# (fullchem_HetStateFuncs/SulfurChemFuncs) pass host actuals into
+# REAL(dp) dummies, which gfortran rejects at fp=4.  The earlier claim
+# that classic stays 4-byte (root CMakeLists grep) missed the
+# GC-ConfigureClassic include that sets the cache default.
 #
 # gckpp .mod seam (compile-time, not link-time)
 # ---------------------------------------------
@@ -55,7 +57,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 HOST_DIR="$REPO/origin_mechanisms/geoschem_14.8.0_host"
 GCKPP_DIR="$REPO/kpp_reference_box/gckpp_1480"
 FC="${FC:-gfortran}"
-FFLAGS="-cpp -DFASTJX -std=legacy -ffree-line-length-none -fno-range-check -O1"
+FFLAGS="-cpp -DFASTJX -DUSE_REAL8 -std=legacy -ffree-line-length-none -fno-range-check -O1"
 
 [ -d "$HOST_DIR" ] || { echo "ERROR: no host closure at $HOST_DIR" >&2; \
                          echo "  run: python3 kpp_reference_box/extract_host_closure.py" >&2; exit 2; }
