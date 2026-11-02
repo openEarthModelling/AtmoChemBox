@@ -38,10 +38,11 @@ order BoxCore applies.
 
 j_scale = 1.0 and NO cap are literal facts of the 14.8.0 reference run:
 j_scale is hard-pinned 1.0 at the BoxCore call site
-(julia_runner/drivers/het_box.jl:300, `j_scale = 1.0`) and the 1480
-mechanism YAMLs carry no photolysis cap keys (grep -c cap -> 0; BoxCore
-skips the min() unless a cap is set, `isnan(ph.kin.cap) || ...`), so no
-capping is implemented here either.
+(julia_runner/drivers/het_box.jl:612, `j_scale = 1.0`) and the 1480
+mechanism YAMLs carry no photolysis cap keys (a key-level grep for
+`cap:` over both freezes counts 0; BoxCore skips the min() unless a cap
+is set, `isnan(ph.kin.cap) || ...`), so no capping is implemented here
+either.
 """
 
 import argparse

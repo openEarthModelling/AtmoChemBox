@@ -23,7 +23,6 @@ FC   = gfortran
 FOPT = -cpp -O2 -ffree-line-length-none
 LIBS =
 
-GENSRC = gckpp_Precision.F90 gckpp_Parameters.F90 gckpp_Global.F90
 GENOBJ = gckpp_Precision.o  gckpp_Parameters.o    gckpp_Global.o
 
 FUNSRC = gckpp_Function.F90

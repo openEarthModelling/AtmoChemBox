@@ -36,7 +36,9 @@ Real input formats (pinned against the actual generation, Task 2):
   (e.g. ``75.10``, not 75.1).  A species with NO MW entry is a census gap
   and exits 1 — EXCEPT ledger/diagnostic trackers (the L*|P* prod/loss
   pattern; they never take part in the KMT/uptake SR_MW reads), which are
-  registered (empty mw_g cell + stdout note) but do not fail.
+  registered (mw_g 0.0 + stdout note — 0.0, never an empty cell: the
+  Fortran consumer's list-directed read would treat one as a missing
+  value and swallow the next record) but do not fail.
 - the YAML mechanism (default: the 14.8.0 tuvx freeze; the het freeze has
   the identical species set) supplies the other side of the species diff:
   kpp_only = in KPP only (the solidified real run: the 7 L*/P* prod/loss
@@ -223,7 +225,7 @@ def main(gckpp_dir, out_dir, yaml_mech, species_db):
                                      params["NREACT"])
 
     # MW join (case-insensitive).  Missing MW is a census gap: fatal unless
-    # the species is an L*|P* ledger tracker (registered, empty mw_g).
+    # the species is an L*|P* ledger tracker (registered, mw_g 0.0).
     mw = parse_species_mw(Path(species_db))
     gaps_fatal = []
     gaps_ledger = []
@@ -234,7 +236,13 @@ def main(gckpp_dir, out_dir, yaml_mech, species_db):
             table_rows.append((index, name, mw[key]))
         elif LEDGER_NAME_RE.match(name):
             gaps_ledger.append(name)
-            table_rows.append((index, name, ""))
+            # "0.0", never "" — a trailing empty cell is a missing value
+            # to the driver's list-directed READ(LU_SPEC,*) idx, nm,
+            # mw_val, which then consumes the NEXT record's index as the
+            # MW and silently swallows a row.  0.0 is safe: ledger
+            # trackers are diagnostic species with no reactions, so
+            # MW/SR_MW are never read for them.
+            table_rows.append((index, name, "0.0"))
         else:
             gaps_fatal.append(name)
 

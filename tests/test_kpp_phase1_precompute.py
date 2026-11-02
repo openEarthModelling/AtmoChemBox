@@ -158,7 +158,7 @@ def test_species_table_mw(tmp_path):
                      yaml_mech=yaml_mech, species_db=db)
     rows = list(csv.DictReader((out / "species_table.csv").open()))
     # 1..NSPEC rows in KPP (ind_) order — here LCO carries the registered
-    # ledger MW gap, so its mw_g cell is empty but the row survives.
+    # ledger MW gap, so its mw_g cell is 0.0 but the row survives.
     assert [int(r["kpp_index"]) for r in rows] == [1, 2, 3, 4, 5, 6]
     assert [r["kpp_name"] for r in rows] == ["A3O2", "CO", "NO", "H2",
                                              "N2", "LCO"]
@@ -167,11 +167,33 @@ def test_species_table_mw(tmp_path):
     # Anchor-merged entry (CO: << : *COproperties) and quoted-name entry.
     assert rows[1]["mw_g"] == "28.01"
     assert rows[2]["mw_g"] == "30.01"
-    assert rows[5]["mw_g"] == ""
+    assert rows[5]["mw_g"] == "0.0"
     # Census carries the first-generation numbers from gckpp_Parameters.
     census = json.loads((out / "census.json").read_text())
     assert census["nspec"] == 6
     assert census["nreact"] == 891
+
+
+def test_species_table_mw_gap_writes_zero(tmp_path):
+    """A ledger species with no MW entry writes mw_g 0.0 — NEVER an empty
+    trailing cell.  The Fortran consumer (kpp_box_driver.F90 species-table
+    read, ``READ(LU_SPEC,*) idx, nm, mw_val``) is list-directed: an empty
+    third field counts as a missing value, so the read silently consumes
+    the NEXT record's index as the MW and swallows that row.  0.0 is inert
+    — ledger trackers are diagnostic species with no reactions, so MW/
+    SR_MW are never read for them.
+    """
+    gckpp, db, yaml_mech = build_gckpp_dir(tmp_path)
+    out = tmp_path / "gen"
+    out.mkdir()
+    parse_gckpp.main(gckpp_dir=gckpp, out_dir=out,
+                     yaml_mech=yaml_mech, species_db=db)
+    lines = (out / "species_table.csv").read_text().splitlines()
+    # LCO (ledger pattern, no MW entry in the fixture DB): numeric 0.0
+    # third field, row present.
+    assert "6,LCO,0.0" in lines
+    # Never a trailing empty field on ANY row.
+    assert not [ln for ln in lines if ln.endswith(",")]
 
 
 # ---------------------------------------------------------------------------

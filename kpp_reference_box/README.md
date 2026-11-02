@@ -168,7 +168,11 @@ both 行按 |log10 ratio| 降序(比值为 inf 或 KPP 恰 0 而 Julia>0 的行�
   K_MT 块(:220-303;SALAAL/SALCAL >0.1 门、bin 11/12 的 xArea/xRadi、
   γ 阶梯 0.11/0.07/0.5、K_MT(1)/(4) 的 O3>1e10 门 + /C(ind_O3) 折叠),
   唯一改写是数据源改道注释(State_Chm%WetAeroArea/AeroRadi →
-  State_Het%xArea/xRadi,即 fullChem_SetStateHet:188-189 所做的拷贝);
+  State_Het%xArea/xRadi,取 Julia 导出的 timeline 列,即 Julia 侧 GeosKMT
+  所读的同一 xArea/xRadi(common.jl:204)——是角色顶替而非
+  fullChem_SetStateHet 的拷贝::188 把干 AeroArea 拷入 xArea,湿
+  WetAeroArea 的拷贝在 :191 落到 H%wetArea,只有 xRadi 半边(:189)
+  是同一成员);
   `Ars_L1k`/`kIIR1Ltd` 显式 USE 自 rateLawUtilFuncs。
 - **H2(KPP FIXED 物种)**:gckpp NFIX=3(H2/N2/O2,ind 360-362)从不
   积分,KPP 盒子按 IC join 保持 H2=0;转换后的 YAML 机制积分它(光化学

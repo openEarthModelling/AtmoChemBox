@@ -68,8 +68,12 @@ PROGRAM kpp_box_driver
   ! the Julia reference prescribes via HetScenario.educt_conc) are re-pinned
   ! to their constants every tick, K_MT is transcribed from
   ! fullchem_SulfurChemFuncs.F90:220-303 (data source rerouted to
-  ! State_Het%xArea/xRadi — the copy fullChem_SetStateHet:188-189 does in
-  ! GEOS-Chem), K_CLD(1:6)/K_MDL are copied from the Julia-exported
+  ! State_Het%xArea/xRadi — the Julia-exported timeline columns standing
+  ! in for State_Chm%WetAeroArea/AeroRadi, the same surfaces the Julia
+  ! GeosKMT reads (common.jl:204); NOT a copy fullChem_SetStateHet
+  ! performs: :188 fills xArea with the DRY AeroArea and the WetAeroArea
+  ! copy at :191 lands in H%wetArea — only the xRadi half :189 is the
+  ! same member), K_CLD(1:6)/K_MDL are copied from the Julia-exported
   ! fallback columns (their fills live inside the unbuildable SET_SO2 /
   ! Cloud_CH2O_MDL closure), and the het RCONST rows are left LIVE.  Pin
   ! order per tick: State_Het + met fill -> educt pin -> K_MT/K_CLD/K_MDL
@@ -809,9 +813,13 @@ CONTAINS
     !
     ! ==== K_MT — fullchem_SulfurChemFuncs.F90:220-303, verbatim modulo the
     !      data-source reroute: State_Chm%WetAeroArea/AeroRadi ->
-    !      State_Het%xArea/xRadi (the copy fullChem_SetStateHet:188-189
-    !      performs in GEOS-Chem); values here come from the Julia-exported
-    !      timeline columns.  Gates read the live, just-pinned C.
+    !      State_Het%xArea/xRadi, filled from the Julia-exported timeline
+    !      columns (the same surfaces the Julia GeosKMT reads,
+    !      common.jl:204) — a role stand-in, NOT a copy
+    !      fullChem_SetStateHet performs: :188 fills xArea with the DRY
+    !      AeroArea, the WetAeroArea copy at :191 lands in H%wetArea,
+    !      only the xRadi half (:189) is the same member.  Gates read the
+    !      live, just-pinned C.
     !      Rows 1-3: fine sea salt (SALAAL, bin 11), SulfurChemFuncs:200-251
     !      K_MT(1): SALAAL + SO2 + O3 (SO2 limiting; /C(ind_O3) fold)
     !      K_MT(2): SALAAL + HCl     (HCl limiting)
