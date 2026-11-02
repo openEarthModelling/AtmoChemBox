@@ -166,6 +166,22 @@ host_state_dump.exe: $(DUMPOBJ) $(GLUEOBJ) gckpp_Precision.o \
                      $(HOSTOBJ) $(STUBOBJ)
 	$(FC) $(HOSTOPT) $^ -o $@
 
+# pytest helper target (phase-2 Task 5, tests/test_host_t0_parity.py):
+# build t0_rate_check.exe — the t=0 rate-parity gate.  Read-compute-write
+# (no Integrate): links the glue + the REAL het chain entry points
+# (HETOBJ) + their rate-law deps, the gckpp seam (Parameters/Precision/
+# Global [K_MT/K_CLD/K_MDL, met globals]/Monitor/Initialize) and the host
+# closure.  NO integrator/Jacobian objects.  .PHONY for the same reason
+# as host_state_dump above.
+.PHONY: t0_rate_check
+t0_rate_check: t0_rate_check.exe
+
+t0_rate_check.exe: t0_rate_check.o $(GLUEOBJ) gckpp_Precision.o \
+                   gckpp_Parameters.o gckpp_Global.o gckpp_Monitor.o \
+                   gckpp_Initialize.o rateLawUtilFuncs.o \
+                   fullchem_RateLawFuncs.o $(HETOBJ) $(HOSTOBJ) $(STUBOBJ)
+	$(FC) $(HOSTOPT) $^ -o $@
+
 clean:
 	rm -f *.o *.mod *.exe host/GeosUtil/*.o host/Headers/*.o
 
@@ -282,6 +298,15 @@ kpp_box_host_glue.o: kpp_box_host_glue.F90 \
 
 host_state_dump.o: host_state_dump.F90 kpp_box_host_glue.o \
         host/Headers/state_chm_mod.o gckpp_Parameters.o gckpp_Precision.o
+	$(FC) $(HOSTOPT) -c $<
+
+# t=0 rate-parity program (phase-2 Task 5): USEs the gckpp seam
+# (Global/Parameters/Monitor/Initialize), the glue, and the two real het
+# chain modules (which bring the host closure mods with them).
+t0_rate_check.o: t0_rate_check.F90 kpp_box_host_glue.o \
+        fullchem_HetStateFuncs.o fullchem_SulfurChemFuncs.o \
+        host/Headers/state_chm_mod.o gckpp_Parameters.o gckpp_Precision.o \
+        gckpp_Global.o gckpp_Monitor.o gckpp_Initialize.o
 	$(FC) $(HOSTOPT) -c $<
 
 host/GeosUtil/error_mod.o: host/GeosUtil/timers_mod.o \
