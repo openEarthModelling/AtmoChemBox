@@ -5,10 +5,13 @@
 #   gen    fetch/cache the KPP 3.5.0 dist tarball -> build bin/kpp -> stage the
 #          14.8.0 fullchem mechanism from origin_mechanisms (read-only) ->
 #          run kpp -> collect gckpp_*.F90 into gckpp_1480/ -> per-file md5
-#          gate -> print census.  Implemented in THIS task (Task 1).
-#   gas | het | figs | all    accepted names for the later tasks (Task 2/3/5);
-#          they exit "not implemented yet in this task" so later tasks extend
-#          this dispatch instead of restructuring it.
+#          gate -> print census.  Implemented in Task 1.
+#   precompute   parse gckpp_1480/ (Task 2): gen/species_table.csv +
+#          census.json (parse_gckpp.py) + gen/slot_j_60s.csv (slot_j_table.py,
+#          5761 x 60 s rows x 177 slot columns).  Requires a prior `gen`.
+#   gas | het | figs | all    accepted names for the later tasks; gas/het/all
+#          now REUSE run_precompute() as their first step (Task 2 wiring) and
+#          still exit "not implemented" for the box parts those tasks own.
 #
 # gen only compiles (dist build + code generation = ordinary compiles, run
 # directly in the shell).  The later box RUNS go through Slurm per cluster
@@ -176,14 +179,57 @@ print_census_and_pass() {
   echo "GEN PASS (NSPEC=${nspec}, NREACT=${nreact}, ${nfiles} gckpp files)"
 }
 
+# Task 2 precompute inputs (repo-side, read-only consumers).
+SPECIES_DB="$REPO/origin_mechanisms/geoschem_14.8.0/species_database.yml"
+YAML_MECH_1480="$REPO/mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml"
+J_DIURNAL_CSV="$REPO/julia_runner/data/photolysis_j_diurnal_geoschem.csv"
+PHOTO_AUDIT_CSV="$REPO/julia_runner/output/data/geoschem_fullchem_tuvx/photolysis_mapping_audit.csv"
+
+require_gckpp_1480() {
+  local f
+  for f in gckpp_Parameters.F90 gckpp_Rates.F90; do
+    [ -f "$GCKPP_DIR/$f" ] || \
+      die "precompute: no $f in $(basename "$GCKPP_DIR")/ — run: bash $0 gen"
+  done
+}
+
+# Task 2: parse the generated gckpp + fold the slot-J table into gen/.
+# Reused as the first implemented step of gas|het|all (later tasks keep it
+# and append the box assembly on top).  Regenerates all three outputs on
+# every call (idempotent; gen_gckpp wipes gen/ on its own runs).
+run_precompute() {
+  require_gckpp_1480
+  local f
+  for f in "$SPECIES_DB" "$YAML_MECH_1480" "$J_DIURNAL_CSV" "$PHOTO_AUDIT_CSV"; do
+    [ -f "$f" ] || die "precompute: input file missing: $f"
+  done
+  python3 "$BOX_DIR/precompute/parse_gckpp.py" \
+    --gckpp-dir "$GCKPP_DIR" --out-dir "$GEN_STAGE" \
+    --yaml-mech "$YAML_MECH_1480" --species-db "$SPECIES_DB"
+  python3 "$BOX_DIR/precompute/slot_j_table.py" \
+    --j-csv "$J_DIURNAL_CSV" --audit-csv "$PHOTO_AUDIT_CSV" \
+    --out-csv "$GEN_STAGE/slot_j_60s.csv"
+  # Output gate: the three driver-consumable artifacts + the pinned slot
+  # table shape (5761 data rows = 0..345600 s inclusive at 60 s).
+  local nrows
+  for f in species_table.csv census.json slot_j_60s.csv; do
+    [ -s "$GEN_STAGE/$f" ] || die "precompute: $GEN_STAGE/$f missing/empty"
+  done
+  nrows="$(($(wc -l < "$GEN_STAGE/slot_j_60s.csv") - 1))"
+  [ "$nrows" -eq 5761 ] || \
+    die "precompute: slot_j_60s.csv has ${nrows} data rows, want 5761"
+  echo "PRECOMPUTE PASS (species_table.csv + census.json + slot_j_60s.csv [${nrows} rows] in $(basename "$GEN_STAGE")/)"
+}
+
 usage() {
   cat <<EOF
 usage: bash $0 <subcommand>
-  gen    build pinned KPP ${PINNED_KPP_TAG} + (re)generate gckpp_1480/ (md5-gated)  [this task]
-  gas    gas box vs Julia ChemMechSim — Task 2 (not implemented yet in this task)
-  het    het box — Task 3 (not implemented yet in this task)
-  figs   comparison figures — Task 5 (not implemented yet in this task)
-  all    gen + gas + het + figs (not implemented yet in this task)
+  gen    build pinned KPP ${PINNED_KPP_TAG} + (re)generate gckpp_1480/ (md5-gated)  [Task 1]
+  precompute   parse gckpp_1480 -> gen/{species_table.csv,census.json,slot_j_60s.csv}  [Task 2]
+  gas    gas box vs Julia ChemMechSim — box part pending (precompute wired)  [Task 4]
+  het    het box — box part pending (precompute wired)  [Task 5]
+  figs   comparison figures — pending  [Task 6]
+  all    gen + precompute + gas + het + figs (box/figs parts pending)
 EOF
 }
 
@@ -195,19 +241,31 @@ main() {
       gen_gckpp
       print_census_and_pass
       ;;
+    precompute)
+      run_precompute
+      ;;
     gas)
-      # Task 2: assemble build_phase1/, compile, and run the box via
+      # Task 4: assemble build_phase1/, compile, and run the box via
       #   srun -c 1 --mem=2G ./gas_box.exe ...
-      die "subcommand 'gas' is not implemented yet in this task (planned: Task 2)"
+      # run_precompute is the Task-2 step this subcommand reuses; the box
+      # assembly on top of it is what the later tasks implement.
+      run_precompute
+      die "subcommand 'gas': box assembly not implemented yet (planned: Task 4)"
       ;;
     het)
-      die "subcommand 'het' is not implemented yet in this task (planned: Task 3)"
+      run_precompute
+      die "subcommand 'het': box assembly not implemented yet (planned: Task 5)"
       ;;
     figs)
-      die "subcommand 'figs' is not implemented yet in this task (planned: Task 5)"
+      die "subcommand 'figs' is not implemented yet (planned: Task 6)"
       ;;
     all)
-      die "subcommand 'all' is not implemented yet in this task (planned: Tasks 2-5)"
+      fetch_dist
+      build_kpp
+      gen_gckpp
+      print_census_and_pass
+      run_precompute
+      die "subcommand 'all': gas/het box + figs not implemented yet (planned: Tasks 4-6)"
       ;;
     *)
       usage >&2
