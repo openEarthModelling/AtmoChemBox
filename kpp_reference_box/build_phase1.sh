@@ -14,7 +14,10 @@
 #          run the box under srun with output assertions (gas adds the
 #          observational ATOL sensitivity sub-run; het preconditions on the
 #          Task-3 export artifacts and adds report-only observational
-#          prints); figs (Task 6) pending.
+#          prints); figs (Task 6) draws the KPP-vs-ChemMechSim comparison
+#          figures + delta CSVs from the two box outputs and the two frozen
+#          Julia references (python3 directly — plotting/pytest are ordinary
+#          tooling, not scientific compute; no srun).
 #   export   standalone Task 3 step: het_box.jl --export-scenario srun run
 #          (timeline/IC/educt/K-fallback dump into gen/scenario/) + the
 #          parse_gckpp.py --join-ic IC join into gen/.  Requires a prior
@@ -543,6 +546,34 @@ PY
        "$ncol species columns; wall $((t1 - t0)) s)"
 }
 
+# Task 6: KPP-vs-ChemMechSim comparison figures + delta CSVs.  Runs
+# python3 tools/plot_kpp_vs_chemmechsim.py (both modes) directly — plotting
+# is ordinary analysis tooling, not scientific compute (repo convention: no
+# srun for figures/pytest).  Preconditions on the two box outputs, the two
+# frozen Julia references and gen/census.json (the delta-side cross-check).
+FIGS_ROOT="$REPO/julia_runner/output/figs"
+
+run_figs() {
+  local f failed=0
+  for f in "$GAS_BOX_CSV" "$HET_BOX_CSV" "$FROZEN_GAS_CSV" "$FROZEN_HET_CSV" \
+           "$GEN_STAGE/census.json"; do
+    [ -s "$f" ] || die "figs: $f missing — run: bash $0 gas / het (and export) first"
+  done
+  python3 "$REPO/tools/plot_kpp_vs_chemmechsim.py"
+  python3 "$REPO/tools/plot_kpp_vs_chemmechsim.py" --linear
+  for f in png/figure_kpp_vs_chemmechsim_gas.png \
+           png/figure_kpp_vs_chemmechsim_gas_linear.png \
+           png/figure_kpp_vs_chemmechsim_het.png \
+           png/figure_kpp_vs_chemmechsim_het_linear.png \
+           artifacts/figure_kpp_vs_chemmechsim_gas_delta.csv \
+           artifacts/figure_kpp_vs_chemmechsim_het_delta.csv; do
+    [ -s "$FIGS_ROOT/$f" ] || {
+      echo "ASSERT FAIL: figs: $FIGS_ROOT/$f not written"; failed=1; }
+  done
+  [ "$failed" -eq 0 ] || die "figs run assertions failed"
+  echo "FIGS PASS (4 figure groups png/svg/pdf + 2 delta CSVs in julia_runner/output/figs/)"
+}
+
 usage() {
   cat <<EOF
 usage: bash $0 <subcommand>
@@ -556,8 +587,10 @@ usage: bash $0 <subcommand>
          educt pinning, K_MT transcription, K_CLD/K_MDL fallback) vs the
          frozen Julia het reference; needs a prior export for
          gen/scenario/timeline.csv + gen/{ic_het_kpp,educt_pin_kpp}.csv  [Task 5]
-  figs   comparison figures — pending  [Task 6]
-  all    gen + precompute + export + gas + het (figs pending)
+  figs   KPP-vs-ChemMechSim comparison figures + delta CSVs from the two box
+         outputs and the two frozen Julia references (python3, no srun;
+         needs prior gas + het + precompute)  [Task 6]
+  all    gen + precompute + export + gas + het + figs
 EOF
 }
 
@@ -582,7 +615,7 @@ main() {
       run_het_box
       ;;
     figs)
-      die "subcommand 'figs' is not implemented yet (planned: Task 6)"
+      run_figs
       ;;
     all)
       fetch_dist
@@ -593,7 +626,7 @@ main() {
       run_export
       run_gas_box
       run_het_box
-      die "subcommand 'all': figs not implemented yet (planned: Task 6)"
+      run_figs
       ;;
     *)
       usage >&2

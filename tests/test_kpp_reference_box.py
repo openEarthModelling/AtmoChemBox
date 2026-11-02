@@ -44,6 +44,25 @@ What each test guards, against which drift:
   "not implemented": it derives the flat het index table, runs the box under
   ``srun --ntasks=1 -c 1 --mem=2G``, and ends in the ``GAS RUN PASS``
   assertion banner.
+- ``test_kpp_vs_chemmechsim_figure_script_present``  — Phase-1 Task 6: the
+  comparison-figure script exists and carries the pinned panel lists
+  (GAS_PANELS / HET_PANELS), the ``kpp_states_for`` loader (no NA fold on
+  the KPP side — the box writes CGS natively), the ``--linear`` twin flag,
+  and the validated Okabe-Ito colour pair.
+- ``test_kpp_vs_chemmechsim_delta_header_contract``  — the delta CSV column
+  contract, ordered: ``species,side,end_julia,end_kpp,ratio_kpp_julia``
+  (single-side ledger rows and both-floor 0/0 rows leave the ratio empty),
+  with the side sets cross-checked against ``gen/census.json``.
+- ``test_phase1_figs_path_wired``  — ``build_phase1.sh figs`` runs the plot
+  script directly under python3 (both modes, NO srun — plotting is ordinary
+  tooling, not scientific compute), gates the 6 written products, ends in
+  ``FIGS PASS``, and ``all`` now finishes with ``run_figs``.
+- ``test_readme_documents_phase1_closeout``  — the README carries the
+  Phase-1 closeout: full-pipeline usage (every subcommand banner), the
+  three data flows (KPP outputs ES13.6 / frozen Julia references folded
+  ×NA / Task-3 export), the deviation record (K_CLD/K_MDL export fallback,
+  K_MT transcription provenance, educt semantics, the H2 FIXED-species
+  structural gap), and the toolchain versions (bison/flex/gfortran/KPP tag).
 """
 
 import re
@@ -201,3 +220,91 @@ def test_phase1_gas_path_wired():
     # assertions of the brief Step 2 live in the script
     for token in ("-eq 577", "NaN\\|Inf", "time column"):
         assert token in script, f"gas path lost the '{token}' assertion"
+
+
+# ---------------------------------------------------------------------------
+# Phase-1 Task 6: comparison figures + delta CSVs (closeout)
+# ---------------------------------------------------------------------------
+
+def test_kpp_vs_chemmechsim_figure_script_present():
+    # tools/plot_kpp_vs_chemmechsim.py 存在且含 GAS_PANELS/HET_PANELS/
+    # --linear/kpp_states_for、模板验证过的 Okabe-Ito 色对、两条钉版面板表
+    # (gas 12 头条物种 + het 水相 8/卤素 4)
+    fig = BOX.parent / "tools" / "plot_kpp_vs_chemmechsim.py"
+    assert fig.is_file(), f"missing: {fig}"
+    assert fig.stat().st_size > 0
+    src = fig.read_text(encoding="utf-8")
+
+    for token in ("GAS_PANELS", "HET_PANELS", "kpp_states_for"):
+        assert token in src, f"figure script lost '{token}'"
+    assert "--linear" in src, "figure script must ship the --linear twin flag"
+    assert '"#0072B2"' in src and '"#D55E00"' in src, \
+        "figure script must keep the validated Okabe-Ito pair (Julia/KPP)"
+    # the pinned panel lists (verbatim fragments of the brief's literals)
+    assert '"OH", "HO2", "H2O2", "CH2O"' in src
+    assert '"SO2", "H2O2", "O3", "CH2O"' in src
+    assert '"BrNO3", "HOBr", "Br2", "HCl"' in src
+    # the KPP side is already molec/cm3 — the loader must NOT fold NA
+    # (the Julia side folds inside the reused states_for)
+    assert "NA = 6.02214076e17" not in src, \
+        "kpp_states_for must not fold NA — the KPP box writes CGS natively"
+
+
+def test_kpp_vs_chemmechsim_delta_header_contract():
+    # delta CSV 列契约(有序):species,side,end_julia,end_kpp,ratio_kpp_julia;
+    # side 集与 gen/census.json 交叉核对;排序 |log10 ratio| 降序 + 单侧行殿后
+    src = (BOX.parent / "tools" / "plot_kpp_vs_chemmechsim.py").read_text(
+        encoding="utf-8")
+    assert '["species", "side", "end_julia", "end_kpp", "ratio_kpp_julia"]' in src, \
+        "delta CSV header drifted from the brief's column contract"
+    assert "cross_check_census" in src, \
+        "delta writer must cross-check side sets against gen/census.json"
+    assert 'figure_kpp_vs_chemmechsim_{tag}_delta.csv' in src
+
+
+def test_phase1_figs_path_wired():
+    # build_phase1.sh figs 已实现:python3 直跑图脚本两次(默认 + --linear,
+    # 不走 srun——绘图非科学计算,仓库惯例)、门控 6 个产物、FIGS PASS;
+    # all 以 run_figs 收尾(不再 die)
+    script = (BOX / "build_phase1.sh").read_text(encoding="utf-8")
+
+    assert "not implemented" not in script, \
+        "no subcommand may still exit 'not implemented' (Phase-1 complete)"
+    assert 'python3 "$REPO/tools/plot_kpp_vs_chemmechsim.py"' in script
+    assert script.count('python3 "$REPO/tools/plot_kpp_vs_chemmechsim.py"') == 2, \
+        "figs must run both the default and the --linear invocation"
+    figs_block = script.split("run_figs()")[1].split("\n}\n")[0]
+    assert "srun" not in figs_block, \
+        "figs is python3-only (plotting is not scientific compute)"
+    for token in ("figure_kpp_vs_chemmechsim_gas.png",
+                  "figure_kpp_vs_chemmechsim_gas_linear.png",
+                  "figure_kpp_vs_chemmechsim_het.png",
+                  "figure_kpp_vs_chemmechsim_het_linear.png",
+                  "figure_kpp_vs_chemmechsim_gas_delta.csv",
+                  "figure_kpp_vs_chemmechsim_het_delta.csv",
+                  "FIGS PASS"):
+        assert token in script, f"figs path lost the '{token}' product/gate"
+    assert "run_het_box\n      run_figs" in script, \
+        "'all' must finish with run_figs after run_het_box"
+
+
+def test_readme_documents_phase1_closeout():
+    # README Phase-1 收尾段:全流程用法(六个 PASS 横幅)、三份数据流
+    # (ES13.6 加载、×NA 折算、Task-3 导出)、偏差记录(K_CLD/K_MDL 兜底、
+    # K_MT 转录溯源、educt 语义、H2 FIXED 结构差)、工具链版本
+    readme = (BOX / "README.md").read_text(encoding="utf-8")
+
+    for banner in ("GEN PASS", "PRECOMPUTE PASS", "EXPORT PASS",
+                   "GAS RUN PASS", "HET RUN PASS", "FIGS PASS"):
+        assert banner in readme, f"README closeout missing '{banner}'"
+    for token in ("ES13.6", "kpp_states_for", "6.02214076e17",
+                  "timeline.csv", "educt_pin_kpp.csv", "census.json",
+                  "ratio_kpp_julia"):
+        assert token in readme, f"README data-flow section missing '{token}'"
+    for token in ("K_CLD/K_MDL", "K_MT", "fullchem_SulfurChemFuncs.F90",
+                  "State_Chm", "educt", "H2"):
+        assert token in readme, f"README deviation record missing '{token}'"
+    for token in ("bison 3.8.2", "flex 2.6.4", "gfortran 12.2.0", "v3.5.0"):
+        assert token in readme, f"README toolchain version missing '{token}'"
+    assert "未实现" not in readme, \
+        "no subcommand may still be documented as unimplemented"
