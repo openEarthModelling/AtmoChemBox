@@ -111,6 +111,19 @@ HOSTOBJ = $(HOSTSRC:.F90=.o)
 # compiled with the host flag set because it USEs host modules.
 STUBOBJ = host_link_stubs.o
 
+# Host-state glue (phase-2 Task 3): kpp_box_host_glue.F90 (module: real
+# OptInput/MetState/ChmState construction + per-tick fill) and
+# host_state_dump.F90 (pytest helper program).  Compiled with HOSTOPT — they
+# USE host modules and the gckpp-seam mods, so the flag/macro set must match
+# the closure's.  ADDITIVE ONLY: neither object joins ALLOBJ, so the default
+# `make` still builds exactly kpp_box_driver.exe with the pre-Task-3 inputs
+# (gas md5 gate).  Task 4 wires the glue into the driver and folds it into
+# ALLOBJ.  The dump links the gckpp seam objects (Parameters/Monitor —
+# USEd by the glue and state_chm_mod) + Precision + the host closure + the
+# CLEANUP stub.
+GLUEOBJ = kpp_box_host_glue.o
+DUMPOBJ = host_state_dump.o
+
 ALLOBJ = $(GENOBJ) $(JACOBJ) $(FUNOBJ) $(UTLOBJ) $(LAOBJ) \
          $(INIOBJ) $(INTOBJ) $(MODOBJ) $(MAINOBJ) $(HOSTOBJ) $(STUBOBJ)
 
@@ -118,6 +131,19 @@ all: exe
 
 exe: $(ALLOBJ)
 	$(FC) $(FOPT) $(ALLOBJ) $(LIBS) -o kpp_box_driver.exe
+
+# pytest helper target (tests/test_host_state_dump.py drives this): build
+# host_state_dump.exe.  NOT part of `all` — assemble_gas does not stage the
+# glue sources until Task 4 extends it, and a plain `make` must keep
+# building only the box driver.  The alias is .PHONY so make's built-in
+# `%: %.o` link rule cannot chain host_state_dump.o into a stray binary.
+.PHONY: host_state_dump
+host_state_dump: host_state_dump.exe
+
+host_state_dump.exe: $(DUMPOBJ) $(GLUEOBJ) gckpp_Precision.o \
+                     gckpp_Parameters.o gckpp_Monitor.o \
+                     $(HOSTOBJ) $(STUBOBJ)
+	$(FC) $(HOSTOPT) $^ -o $@
 
 clean:
 	rm -f *.o *.mod *.exe host/GeosUtil/*.o host/Headers/*.o
@@ -191,6 +217,22 @@ host/%.o: host/%.F90
 
 host_link_stubs.o: host_link_stubs.F90 host/Headers/errcode_mod.o \
                    host/Headers/input_opt_mod.o
+	$(FC) $(HOSTOPT) -c $<
+
+# Host-state glue (phase-2 Task 3; see the GLUEOBJ comment): the glue module
+# USEs the gckpp seam (Parameters/Monitor via state_chm_mod, plus its own
+# NSPEC/SPC_NAMES/dp), the host mods it drives, and the constants modules.
+kpp_box_host_glue.o: kpp_box_host_glue.F90 \
+        host/Headers/CMN_SIZE_mod.o host/Headers/errcode_mod.o \
+        host/Headers/input_opt_mod.o host/Headers/physconstants.o \
+        host/Headers/precision_mod.o host/Headers/state_chm_mod.o \
+        host/Headers/state_diag_mod.o host/Headers/state_grid_mod.o \
+        host/Headers/state_met_mod.o host/Headers/taggeddiaglist_mod.o \
+        gckpp_Parameters.o gckpp_Monitor.o gckpp_Precision.o
+	$(FC) $(HOSTOPT) -c $<
+
+host_state_dump.o: host_state_dump.F90 kpp_box_host_glue.o \
+        host/Headers/state_chm_mod.o gckpp_Parameters.o gckpp_Precision.o
 	$(FC) $(HOSTOPT) -c $<
 
 host/GeosUtil/error_mod.o: host/GeosUtil/timers_mod.o \
