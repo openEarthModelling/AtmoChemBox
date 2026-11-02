@@ -58,7 +58,7 @@ FC="${FC:-gfortran}"
 FFLAGS="-cpp -DFASTJX -std=legacy -ffree-line-length-none -fno-range-check -O1"
 
 [ -d "$HOST_DIR" ] || { echo "ERROR: no host closure at $HOST_DIR" >&2; \
-                         echo "  run: python3 kpp_reference_box/gen/extract_host_closure.py" >&2; exit 2; }
+                         echo "  run: python3 kpp_reference_box/extract_host_closure.py" >&2; exit 2; }
 command -v "$FC" >/dev/null 2>&1 || { echo "ERROR: $FC not found" >&2; exit 2; }
 
 BUILD="$(mktemp -d /tmp/host_closure_check.XXXXXX)"

@@ -6,8 +6,5 @@
 *.exe
 /kpp_dist/
 /gckpp_1480/
-/gen/*
-# Phase-2 Task 1: the host-closure extraction script is a tracked tool, not
-# generated staging (everything else under gen/ stays ignored).
-!/gen/extract_host_closure.py
+/gen/
 /build_phase1/

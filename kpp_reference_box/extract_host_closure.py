@@ -273,7 +273,7 @@ def build_notes(
     add("- Upstream repo: %s" % UPSTREAM_URL)
     add("- Upstream tag:  %s (clone git-describe: `%s`)" % (UPSTREAM_TAG, tag))
     add(
-        "- Extracted:     %s by `kpp_reference_box/gen/extract_host_closure.py`"
+        "- Extracted:     %s by `kpp_reference_box/extract_host_closure.py`"
         % today
     )
     add(

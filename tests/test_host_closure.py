@@ -1,11 +1,11 @@
 """Task 1 (kpp-box phase 2): vendored GEOS-Chem 14.8.0 host closure.
 
-Guards the artifacts produced by kpp_reference_box/gen/extract_host_closure.py:
+Guards the artifacts produced by kpp_reference_box/extract_host_closure.py:
 
 - origin_mechanisms/geoschem_14.8.0_host/   the vendored closure tree
   (byte-identical copies from the local geos-chem tag-14.8.0 shallow clone,
   mirroring upstream relative paths) + NOTES.md provenance
-- kpp_reference_box/gen/extract_host_closure.py   the extraction script
+- kpp_reference_box/extract_host_closure.py   the extraction script
   (BFS over the USE/module closure of the two KPP-side entry files)
 - kpp_reference_box/host_closure_check.sh   the standalone compile gate
 
@@ -23,7 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 HOST_DIR = REPO / "origin_mechanisms" / "geoschem_14.8.0_host"
 NOTES = HOST_DIR / "NOTES.md"
-EXTRACT = REPO / "kpp_reference_box" / "gen" / "extract_host_closure.py"
+EXTRACT = REPO / "kpp_reference_box" / "extract_host_closure.py"
 CHECK_SH = REPO / "kpp_reference_box" / "host_closure_check.sh"
 
 # Machine-parsed md5 table rows in NOTES.md: "<32 hex>  <relative path>".
