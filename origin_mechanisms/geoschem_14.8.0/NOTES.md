@@ -124,3 +124,64 @@ Conversion shape (no fullchem-style extract needed — zero het rows):
   YAML; their prescribed values are box-scenario side (educt_conc /
   xinit_defaults), same treatment as the het option-B prescribed educts.
 
+
+---
+
+# Hg mechanism — vendored 2026-11-02
+
+The mercury mechanism (Hg⁰/Hgᴵᴵ redox chemistry, Holmes et al. 2019 +
+Shah et al. 2021 scheme) — `KPP/Hg/` upstream, vendored read-only:
+
+| file | upstream (geoschem/geos-chem tag `14.8.0`, path `KPP/Hg/`) | md5 | verdict |
+|---|---|---|---|
+| `Hg.eqn` | `KPP/Hg/Hg.eqn` | `a880d3acc7de67515f50b0027ef2da63` | MATCH (contents-API base64 md5) |
+| `Hg.kpp` | `KPP/Hg/Hg.kpp` | `cbe5c7105a4fc35b70be1368f58f68c6` | MATCH |
+| `Hg_RateLawFuncs.F90` | `KPP/Hg/Hg_RateLawFuncs.F90` | `7866ab1b1c2c67ac33972485bae74267` | MATCH |
+| `Hg_HetStateFuncs.F90` | `KPP/Hg/Hg_HetStateFuncs.F90` | `fa3aa65004ff12a6abcffe3ee7f46aea` | MATCH |
+
+Census (pinned against the KPP-generated `gckpp_Rates.F90` at the same
+tag — RCONST 94): 27 `#DEFVAR` + 11 `#DEFFIX` species; 94 reactions =
+36 gas (13 Br-oxidation + 12 Cl + 11 OH) + 35 cloud + 23 photolysis
+(PHOTOL 4-14, 15-21, 23-27 — one `{HgCl2 + hv ... PHOTOL(5);}` row is
+commented out upstream at Hg.eqn:174, and the Inorg cloud block has NO
+`HgCl2` twin: 18 Org + 17 Inorg rows — both upstream reality, not
+converter gaps).
+
+Conversion shape (feed `Hg.eqn` directly, `--keep-comments`):
+
+- **Gas rows (36)**: `GCARR_ab(...)·NUMDEN` association rows alias NUMDEN→M
+  and detect as native three-body (5 rows, `Hg0 + Br + M => HgBr + M`);
+  16 plain/GCARR Arrhenius; 15 `GCJPLPR_abab` → `gc-troe-branch` (plain
+  mode, the registry's existing family).
+- **Cloud rows (35)**: family 9 `gc-het-hg` — BOTH wrappers
+  (`Het_HgIIP_Org`/`Het_HgIIP_Inorg`) share one kernel, `CloudHet_Hg`
+  (Hg_RateLawFuncs.F90 :67-119, the Holmes 2019 entrainment-limited cloud
+  uptake: in-cloud `Ars_L1k` resistor in series with a 3600·ClearFr/CldFr
+  entrainment resistor), multiplied by `fracOrgAer` / `fracInorgAer`
+  (=1−fracOrgAer); gated on `cloudBox` (Hg_SetStateHet: InTroposphere ∨
+  T≥258 ∨ CLDF≥1e-3). Unlike the fullchem het families the physics rides
+  IN the KPP call site (`0.1d0` γ literal + `SR_MW(ind_X)` species
+  reference), so the extractor is call-site driven
+  (`parsers/rate_registry/het_hg.py`) — only the MW lookup is tabulated
+  (`HET_MW_HG`; every Hg species deliberately carries MW_g = 200.59 via
+  the species_database.yml `Hg_CHEM_PROP` anchor, "Use mol wt of atomic
+  Hg"; mercury_mod.F90:3832 takes srMw = √MW_g). Per-row `het-params`:
+  `function`/`product`/`gamma`/`mw`/`mw-species`.
+- **Photolysis rows (23)**: Hg's channels are NOT in the frozen TUV-x
+  table (168 fullchem channels) → they ship as raw `photo` placeholders
+  (A=0 arrhenius + `photolysis-index: N`) — host-supplied J, isomorphic
+  to WRF's `wrf-photolysis` and carbon's `geoschem-host-rate` slots. The
+  first raw photo rows in any frozen YAML.
+- **Comments**: banner groups (`{OXIDATION BY Br/Cl/OH}`, `{In liquid
+  clouds}`, photolysis `{Br}/{Cl}/{OH}/{ORG}`) land in reaction `note`
+  fields; the `{PRESCRIBED CONCS FROM HEMCO}` DEFFIX banner prefixes its
+  species entries.
+
+Python contract: `tests/test_het_hg_params.py` (schema + Fortran recompute
+of the CloudHet_Hg kernel over 12 cloud states, strict `rel=1e-12,
+abs=0.0`); e2e: `tests/test_hg_pipeline.py`. No Julia runtime yet —
+`gc-het-hg` + host-J photolysis handlers pending (webapp-hidden until
+then, like carbon).
+
+Index row: `origin_mechanisms/README.md` §"GEOS-Chem
+fullchem — geoschem_14.8.0".

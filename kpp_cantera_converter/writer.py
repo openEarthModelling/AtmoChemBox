@@ -507,10 +507,14 @@ class CanteraYamlWriter:
             if eq_counts.get(r.get('equation', ''), 0) > 1:
                 r['duplicate'] = True
 
-        # Append HetState schema to description if heterogeneous reactions are present
-        has_het = any('het-params' in r for r in final_reactions)
-        if has_het:
-            het_schema = (
+        # Append HetState schema to description if heterogeneous reactions
+        # are present — family-aware: the fullchem uptake/halide/K_MT/K_CLD
+        # families share one field list; gc-het-hg (the Hg mechanism's cloud
+        # rows) has its own Holmes-2019 kernel fields.
+        het_schema = ""
+        if any('het-params' in r and r.get('type') != 'gc-het-hg'
+               for r in final_reactions):
+            het_schema += (
                 "\n"
                 "HetState external fields required for heterogeneous reactions:\n"
                 "  NUMDEN: float [molec/cm3] — Air number density\n"
@@ -531,6 +535,24 @@ class CanteraYamlWriter:
                 "  SSA_is_Chloride: bool — Whether SSA contains chloride\n"
                 "  frac_Br_Cld: float — Fraction of Br in cloud\n"
             )
+        if any(r.get('type') == 'gc-het-hg' for r in final_reactions):
+            # Het_HgIIP_Org/Inorg -> CloudHet_Hg (Hg_RateLawFuncs.F90) field
+            # list — Hg_SetStateHet fills these from the host state.
+            het_schema += (
+                "\n"
+                "HetState external fields required for heterogeneous reactions (gc-het-hg):\n"
+                "  cloudBox: bool — cloudy grid box (InTroposphere OR T>=258 OR CLDF>=1e-3)\n"
+                "  CldFr: float [1] — cloud fraction (clamped 0..1)\n"
+                "  ClearFr: float [1] — 1 - CldFr\n"
+                "  aLiq: float [cm2/cm3] — liquid cloud surface area\n"
+                "  aIce: float [cm2/cm3] — ice cloud surface area\n"
+                "  rLiq: float [cm] — liquid cloud droplet radius\n"
+                "  fracOrgAer: float [1] — Hg(II) fraction to organic aerosol\n"
+                "  fracInorgAer: float [1] — Hg(II) fraction to inorganic aerosol (1 - fracOrgAer)\n"
+                "  NUMDEN: float [molec/cm3] — Air number density\n"
+                "  T: float [K] — temperature (Ars_L1k diffusion term)\n"
+            )
+        if het_schema:
             description = ruamel.yaml.scalarstring.LiteralScalarString(
                 str(description) + het_schema
             )

@@ -70,6 +70,7 @@ assessment (upstream deltas 14.5.0 → 14.8.0, the 8 new het functions):
 | fullchem | `origin_mechanisms/geoschem_14.8.0/fullchem.eqn` (+ rate laws `fullchem_RateLawFuncs.F90`, `fullchem_SulfurChemFuncs.F90`, `fullchem_HetStateFuncs.F90`; upstream root `fullchem.kpp` also vendored) | geoschem/geos-chem `KPP/fullchem/`, tag 14.8.0 (`a4551f9442`) | 2026-11-01 | tag-exact by construction (contents-API fetch at ref) | `bash scripts/convert_geoschem.sh geoschem_14.8.0` (step 2: `scripts/geoschem_het_freeze.py`, self-gated) | `mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` (1089 rows: gas 966 + het 123; webapp-hidden) |
 | fullchem_gas | `origin_mechanisms/geoschem_14.8.0/fullchem_gas.kpp` + `fullchem_gas.eqn` (both **DERIVED in-repo** from `fullchem.eqn` by `scripts/extract_gas_phase.py --family geoschem_14.8.0`; no upstream counterpart) | derived from geoschem/geos-chem `KPP/fullchem/fullchem.eqn` | 2026-11-01 | derived; extract is byte-gated against the committed copy by the script itself | `bash scripts/convert_geoschem.sh geoschem_14.8.0` (step 1 gates the extract, step 3 backup-gates `scripts/geoschem_tuvx_photolysis.py`) | `mechanisms/geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml` (966 rows) |
 | carbon | `origin_mechanisms/geoschem_14.8.0/carbon.eqn` (+ `carbon_Funcs.F90` rate laws; upstream root `carbon.kpp` also vendored) | geoschem/geos-chem `KPP/carbon/`, tag 14.8.0 (contents-API md5 MATCH ×3) | 2026-11-02 | per-file md5 table in `geoschem_14.8.0/NOTES.md` | `bash scripts/convert_carbon.sh` (byte-gated; `--keep-comments` — banner groups + `//` provenance into note fields, file header into description) | `mechanisms/geoschem_14.8.0/geoschem_carbon.yaml` (8 rows: 2 Arrhenius with the TROP toggle folded to 1 + 6 `geoschem-host-rate` slots k_Trop(1..3)/k_Strat(1..3); webapp-hidden until the Julia handler lands) |
+| Hg | `origin_mechanisms/geoschem_14.8.0/Hg.eqn` (+ rate laws `Hg_RateLawFuncs.F90`, het state `Hg_HetStateFuncs.F90`; upstream root `Hg.kpp` also vendored) | geoschem/geos-chem `KPP/Hg/`, tag 14.8.0 (contents-API md5 MATCH ×4) | 2026-11-02 | per-file md5 table in `geoschem_14.8.0/NOTES.md` | `bash scripts/convert_hg.sh` (byte-gated; `--keep-comments`) | `mechanisms/geoschem_14.8.0/geoschem_hg.yaml` (94 rows: 36 gas [5 three-body NUMDEN folds + 16 Arrhenius + 15 gc-troe-branch] + 35 `gc-het-hg` cloud rows + 23 photolysis host-J placeholders; webapp-hidden until the Julia handlers land) |
 
 Output pins (2026-11-01, first freeze):
 `mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480.yaml` md5 `d4e66ca02a6f6e4f82ca2592546a600b`;
@@ -159,15 +160,17 @@ when that intermediate is absent (bootstrap/pinned-install path).
 
 ## Output census and gating
 
-- `mechanisms/` holds **37 YAMLs = 32 webapp-visible + 5 hidden**, one per
-  family subdir (`geoschem_14.5.0/` 2, `geoschem_14.8.0/` 3,
+- `mechanisms/` holds **38 YAMLs = 32 webapp-visible + 6 hidden**, one per
+  family subdir (`geoschem_14.5.0/` 2, `geoschem_14.8.0/` 4,
   `wrf_chem_v4.8.0/` 30, `mcm_v3.3.1/` 2;
   `webapp/app.py::WEBAPP_HIDDEN_MECHS` = `geoschem_fullchem_het`,
   `geoschem_fullchem_het_1480`, `geoschem_fullchem_tuvx_1480`,
-  `mcm_isoprene_converted_v2`, `geoschem_carbon` — the webapp worker cannot
-  lower the het freezes, the 1480 pair is pending crosswalk/X_INIT coverage
-  for its 6 new species, and carbon's 6 `geoschem-host-rate` slot rows have
-  no Julia runtime handler yet; no stray top-level YAMLs;
+  `mcm_isoprene_converted_v2`, `geoschem_carbon`, `geoschem_hg` — the webapp
+  worker cannot lower the het freezes, the 1480 pair is pending
+  crosswalk/X_INIT coverage for its 6 new species, carbon's 6
+  `geoschem-host-rate` slot rows and Hg's 35 `gc-het-hg` rows + 23 host-J
+  photolysis placeholders have no Julia runtime handler yet; no stray
+  top-level YAMLs;
   the census is pinned by `tests/test_scenario.py`.
 - Gate semantics per family script:
   - `convert_wrf_chem.sh` — pure byte gate (`cmp`) per mechanism; drift exits 1.

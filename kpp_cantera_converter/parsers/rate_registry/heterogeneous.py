@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from .base import GCRateFunction, REGISTRY
 from .het_halide import _make_halide_extractor
+from .het_hg import make_hg_registry_entry
 from .het_k_mt import make_k_mt_registry_entry
 from .het_uptake import _make_uptake_extractor
 
@@ -140,11 +141,19 @@ _HET_CLOUD_MDL_FUNCTIONS: frozenset[str] = frozenset({
     "K_MDL",
 })
 
+# Hg mechanism (14.8.0): Holmes 2019 entrainment-limited cloud uptake onto
+# organic / inorganic Hg(II) aerosol — call-site driven (gamma literal +
+# SR_MW(ind_X); the HET_MW_HG lookup lives in het_hg.py).
+_HET_HG_FUNCTIONS: frozenset[str] = frozenset({
+    "Het_HgIIP_Org",
+    "Het_HgIIP_Inorg",
+})
+
 # Union of all heterogeneous function names — consumed by het_reaction_classifier
 # to avoid maintaining a duplicate list.
 ALL_HET_FUNCTION_NAMES: frozenset[str] = (
     _HET_UPTAKE_FUNCTIONS | _HET_HALIDE_FUNCTIONS | _HET_SINGLETON_FUNCTIONS
-    | _SO2_MP_FUNCTIONS | _HET_CLOUD_MDL_FUNCTIONS
+    | _SO2_MP_FUNCTIONS | _HET_CLOUD_MDL_FUNCTIONS | _HET_HG_FUNCTIONS
 )
 
 
@@ -257,3 +266,10 @@ REGISTRY["K_MDL"] = GCRateFunction(
     cantera_type="custom-rate",
     extract_params=_extract_k_mdl,
 )
+
+# Family 9 (Hg mechanism, 14.8.0): entrainment-limited cloud uptake onto
+# organic/inorganic Hg(II) aerosol -> gc-het-hg.  Call-site driven (the KPP
+# call carries the physics: gamma literal + SR_MW(ind_X)); the MW lookup
+# and kernel contract live in het_hg.py.
+for _name in _HET_HG_FUNCTIONS:
+    REGISTRY[_name] = make_hg_registry_entry(_name)

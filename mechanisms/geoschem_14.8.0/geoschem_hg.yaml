@@ -1,0 +1,1294 @@
+description: |
+  Hg.eqn
+
+  -------------------------------------------------------------------------------
+  DESCRIPTION
+  -------------------------------------------------------------------------------
+
+  GEOS-Chem KPP Hg chemistry file containing species and equations.
+
+  ===============================================================================
+  NOTES
+  ===============================================================================
+
+  Comment format is
+   Species   - Molecular formula; full name
+   Equations - Date modified; Reference; Developer initials
+  -------------------------------------------------------------------------------
+  Mechanism converted from KPP.
+  Units: {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
+  Note: 'hv' is removed from reactants as it is not a mass species.
+  Note: 'SUN' factor is assumed to be 1.0 for the base rates. 
+  Photolysis rates should be adjusted in the simulation code.
+  HetState external fields required for heterogeneous reactions (gc-het-hg):
+    cloudBox: bool — cloudy grid box (InTroposphere OR T>=258 OR CLDF>=1e-3)
+    CldFr: float [1] — cloud fraction (clamped 0..1)
+    ClearFr: float [1] — 1 - CldFr
+    aLiq: float [cm2/cm3] — liquid cloud surface area
+    aIce: float [cm2/cm3] — ice cloud surface area
+    rLiq: float [cm] — liquid cloud droplet radius
+    fracOrgAer: float [1] — Hg(II) fraction to organic aerosol
+    fracInorgAer: float [1] — Hg(II) fraction to inorganic aerosol (1 - fracOrgAer)
+    NUMDEN: float [molec/cm3] — Air number density
+    T: float [K] — temperature (Ars_L1k diffusion term)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+  - name: gas
+    thermo: ideal-gas
+    kinetics: gas
+    species: [Br, BrO, CH4, CO, Cl, ClO, H2O, HO2, Hg0, Hg2ClP, Hg2ORGP, HgBr, HgBr2, HgBrBrO, HgBrClO, HgBrHO2, HgBrNO2, HgBrO, HgBrOH, HgCl, HgCl2, HgClBr, HgClBrO, HgClClO, HgClHO2, HgClNO2, HgClO, HgClOH, HgOH, HgOHBrO, HgOHClO, HgOHHO2, HgOHNO2, HgOHO, HgOHOH, M, N2, NO, NO2, O2, O3, OH, PROD]
+    explicit-third-body-duplicates: mark-duplicate
+species:
+  - name: Br  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: BrO  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CH4  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: CO  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: Cl  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: ClO  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: H2O
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HO2  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: Hg0
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: Hg2ClP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: Hg2ORGP
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBr
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBr2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrBrO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrClO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrHO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgBrOH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgCl
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgCl2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClBr
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClBrO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClClO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClHO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgClOH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHBrO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHClO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHHO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHNO2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHO
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: HgOHOH
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: M
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: N2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: NO2  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O2
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: O3  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: OH  # [PRESCRIBED CONCS FROM HEMCO]
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+  - name: PROD
+    composition: {}
+    thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+# R1: Hg0 + Br = HgBr
+# Original Rate Expression: GCARR_ab(1.46d-32, 1.86d0) * NUMDEN
+# Expanded Rate Expression: M*GCARR_AB(1.46e-32, 1.86)
+  - equation: Hg0 + Br + M => HgBr + M
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: three-body
+    rate-constant:
+      A: 5.9129e-28
+      b: -1.86
+      Ea: 0.0
+# R2: HgBr = Hg0
+# Original Rate Expression: GCARR_abc(1.6d-9, 1.86d0, -7801.0d0) * NUMDEN
+# Expanded Rate Expression: M*GCARR_ABC(1.6e-9, 1.86, -7801.0)
+  - equation: HgBr + M => Hg0 + M
+    note: ==== OXIDATION BY Br ====
+    order: 1
+    type: three-body
+    rate-constant:
+      A: 6.4799e-05
+      b: -1.86
+      Ea: 7801.0
+# R3: HgBr + Br = Hg0
+# Original Rate Expression: 3.9d-11
+# Expanded Rate Expression: 3.90000000000000e-11
+  - equation: HgBr + Br => Hg0
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.9000e-11
+      b: 0.0
+      Ea: 0.0
+# R4: HgBr + NO2 = Hg0
+# Original Rate Expression: 3.0d-12
+# Expanded Rate Expression: 3.00000000000000e-12
+  - equation: HgBr + NO2 => Hg0
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-12
+      b: 0.0
+      Ea: 0.0
+# R5: HgBr + NO2 = HgBrNO2
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 1.2d-10, 1.90d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 1.2e-10, 1.9, 0.6)
+  - equation: HgBr + NO2 => HgBrNO2
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 1.2e-10
+    high-b: -1.9
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R6: HgBr + HO2 = HgBrHO2
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgBr + HO2 => HgBrHO2
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R7: HgBr + ClO = HgBrClO
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgBr + ClO => HgBrClO
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R8: HgBr + BrO = HgBrBrO
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgBr + BrO => HgBrBrO
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R9: HgBr + OH = HgBrOH
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgBr + OH => HgBrOH
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R10: HgBr + Br = HgBr2
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgBr + Br => HgBr2
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R11: HgBrO + CH4 = HgBrOH
+# Original Rate Expression: GCARR_ac(4.1d-12, -856.0d0)
+# Expanded Rate Expression: GCARR_AC(4.1e-12, -856.0)
+  - equation: HgBrO + CH4 => HgBrOH
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.1000e-12
+      b: 0.0
+      Ea: 856.0
+# R12: HgBrO + CO = HgBr
+# Original Rate Expression: GCARR_ac(6.0d-11, -550.0d0)
+# Expanded Rate Expression: GCARR_AC(6.0e-11, -550.0)
+  - equation: HgBrO + CO => HgBr
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0000e-11
+      b: 0.0
+      Ea: 550.0
+# R13: HgBr + O3 = HgBrO
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgBr + O3 => HgBrO
+    note: ==== OXIDATION BY Br ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R14: Hg0 + Cl = HgCl
+# Original Rate Expression: GCARR_ac(2.25d-33, 680.0d0) * NUMDEN
+# Expanded Rate Expression: M*GCARR_AC(2.25e-33, 680.0)
+  - equation: Hg0 + Cl + M => HgCl + M
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    type: three-body
+    rate-constant:
+      A: 2.2500e-33
+      b: 0.0
+      Ea: -680.0
+# R15: HgCl + Cl = Hg0
+# Original Rate Expression: 3.9d-11
+# Expanded Rate Expression: 3.90000000000000e-11
+  - equation: HgCl + Cl => Hg0
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.9000e-11
+      b: 0.0
+      Ea: 0.0
+# R16: HgCl + NO2 = Hg0
+# Original Rate Expression: 3.0d-12
+# Expanded Rate Expression: 3.00000000000000e-12
+  - equation: HgCl + NO2 => Hg0
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-12
+      b: 0.0
+      Ea: 0.0
+# R17: HgCl + NO2 = HgClNO2
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 1.2d-10, 1.90d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 1.2e-10, 1.9, 0.6)
+  - equation: HgCl + NO2 => HgClNO2
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 1.2e-10
+    high-b: -1.9
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R18: HgCl + HO2 = HgClHO2
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgCl + HO2 => HgClHO2
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R19: HgCl + ClO = HgClClO
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgCl + ClO => HgClClO
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R20: HgCl + BrO = HgClBrO
+# Original Rate Expression: GCJPLPR_abab(4.3d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.3e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgCl + BrO => HgClBrO
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.3e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R21: HgCl + Br = HgClBr
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgCl + Br => HgClBr
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R22: HgCl + OH = HgClOH
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgCl + OH => HgClOH
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R23: HgCl + O3 = HgClO
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgCl + O3 => HgClO
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R24: HgClO + CH4 = HgClOH
+# Original Rate Expression: GCARR_ac(4.1d-12, -856.0d0)
+# Expanded Rate Expression: GCARR_AC(4.1e-12, -856.0)
+  - equation: HgClO + CH4 => HgClOH
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.1000e-12
+      b: 0.0
+      Ea: 856.0
+# R25: HgClO + CO = HgCl
+# Original Rate Expression: GCARR_ac(6.0d-11, -550.0d0)
+# Expanded Rate Expression: GCARR_AC(6.0e-11, -550.0)
+  - equation: HgClO + CO => HgCl
+    note: ==== OXIDATION BY Cl ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0000e-11
+      b: 0.0
+      Ea: 550.0
+# R26: Hg0 + OH = HgOH
+# Original Rate Expression: GCARR_ac(3.34d-33, 43.0d0) * NUMDEN
+# Expanded Rate Expression: M*GCARR_AC(3.34e-33, 43.0)
+  - equation: Hg0 + OH + M => HgOH + M
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: three-body
+    rate-constant:
+      A: 3.3400e-33
+      b: 0.0
+      Ea: -43.0
+# R27: HgOH = Hg0
+# Original Rate Expression: GCARR_ac(1.22d-9, -5720.0d0) * NUMDEN
+# Expanded Rate Expression: M*GCARR_AC(1.22e-9, -5720.0)
+  - equation: HgOH + M => Hg0 + M
+    note: ==== OXIDATION BY OH ====
+    order: 1
+    type: three-body
+    rate-constant:
+      A: 1.2200e-09
+      b: 0.0
+      Ea: 5720.0
+# R28: HgOH + NO2 = HgOHNO2
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 1.2E-10, 1.90d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 1.2e-10, 1.9, 0.6)
+  - equation: HgOH + NO2 => HgOHNO2
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 1.2e-10
+    high-b: -1.9
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R29: HgOH + HO2 = HgOHHO2
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgOH + HO2 => HgOHHO2
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R30: HgOH + ClO = HgOHClO
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgOH + ClO => HgOHClO
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R31: HgOH + BrO = HgOHBrO
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgOH + BrO => HgOHBrO
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R32: HgOH + Br = HgBrOH
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgOH + Br => HgBrOH
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R33: HgOH + OH = HgOHOH
+# Original Rate Expression: GCJPLPR_abab(4.1d-30, 5.9d0, 6.9d-11, 2.40d0, 0.6d0)
+# Expanded Rate Expression: GCJPLPR_ABAB(4.1e-30, 5.9, 6.9e-11, 2.4, 0.6)
+  - equation: HgOH + OH => HgOHOH
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    type: gc-troe-branch
+    mode: plain
+    family: GCJPLPR_abab
+    low-A: 4.1e-30
+    low-b: -5.9
+    low-Ea: 0.0
+    high-A: 6.9e-11
+    high-b: -2.4
+    high-Ea: 0.0
+    Fc: 0.6
+    N: 1.0
+# R34: HgOH + O3 = HgOHO
+# Original Rate Expression: 3.0d-11
+# Expanded Rate Expression: 3.00000000000000e-11
+  - equation: HgOH + O3 => HgOHO
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 3.0000e-11
+      b: 0.0
+      Ea: 0.0
+# R35: HgOHO + CH4 = HgOHOH
+# Original Rate Expression: GCARR_ac(4.1d-12, -856.0d0)
+# Expanded Rate Expression: GCARR_AC(4.1e-12, -856.0)
+  - equation: HgOHO + CH4 => HgOHOH
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 4.1000e-12
+      b: 0.0
+      Ea: 856.0
+# R36: HgOHO + CO = HgOH
+# Original Rate Expression: GCARR_ac(6.0d-11, -550.0d0)
+# Expanded Rate Expression: GCARR_AC(6.0e-11, -550.0)
+  - equation: HgOHO + CO => HgOH
+    note: ==== OXIDATION BY OH ====
+    order: 2
+    rate-constant:
+      type: arrhenius
+      A: 6.0000e-11
+      b: 0.0
+      Ea: 550.0
+# R37: HgBrNO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrNO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBRNO2)
+  - equation: HgBrNO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrNO2
+# R38: HgBrHO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrHO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBRHO2)
+  - equation: HgBrHO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrHO2
+# R39: HgBrOH = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrOH ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBROH)
+  - equation: HgBrOH => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrOH
+# R40: HgBrBrO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrBrO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBRBRO)
+  - equation: HgBrBrO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrBrO
+# R41: HgBrClO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrClO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBRCLO)
+  - equation: HgBrClO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrClO
+# R42: HgBr2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBr2  ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGBR2)
+  - equation: HgBr2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBr2
+# R43: HgClNO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClNO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLNO2)
+  - equation: HgClNO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClNO2
+# R44: HgClHO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClHO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLHO2)
+  - equation: HgClHO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClHO2
+# R45: HgClOH = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClOH ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLOH)
+  - equation: HgClOH => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClOH
+# R46: HgClBrO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClBrO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLBRO)
+  - equation: HgClBrO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClBrO
+# R47: HgClClO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClClO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLCLO)
+  - equation: HgClClO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClClO
+# R48: HgClBr = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgClBr ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCLBR)
+  - equation: HgClBr => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClBr
+# R49: HgCl2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgCl2  ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGCL2)
+  - equation: HgCl2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgCl2
+# R50: HgOHNO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgOHNO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGOHNO2)
+  - equation: HgOHNO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHNO2
+# R51: HgOHHO2 = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgOHHO2) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGOHHO2)
+  - equation: HgOHHO2 => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHHO2
+# R52: HgOHOH = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgOHOH ) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGOHOH)
+  - equation: HgOHOH => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHOH
+# R53: HgOHBrO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgOHBrO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGOHBRO)
+  - equation: HgOHBrO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHBrO
+# R54: HgOHClO = Hg2ORGP
+# Original Rate Expression: Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgOHClO) )
+# Expanded Rate Expression: HET_HGIIP_ORG(STATE_HET, 0.1, SR_MW_IND_HGOHCLO)
+  - equation: HgOHClO => Hg2ORGP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Org
+      product: organic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHClO
+# R55: HgBrNO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBrNO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBRNO2)
+  - equation: HgBrNO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrNO2
+# R56: HgBrHO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBrHO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBRHO2)
+  - equation: HgBrHO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrHO2
+# R57: HgBrOH = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBrOH ) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBROH)
+  - equation: HgBrOH => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrOH
+# R58: HgBrBrO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBrBrO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBRBRO)
+  - equation: HgBrBrO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrBrO
+# R59: HgBrClO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBrClO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBRCLO)
+  - equation: HgBrClO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBrClO
+# R60: HgBr2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgBr2  ) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGBR2)
+  - equation: HgBr2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgBr2
+# R61: HgClNO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClNO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLNO2)
+  - equation: HgClNO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClNO2
+# R62: HgClHO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClHO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLHO2)
+  - equation: HgClHO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClHO2
+# R63: HgClOH = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClOH ) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLOH)
+  - equation: HgClOH => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClOH
+# R64: HgClBrO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClBrO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLBRO)
+  - equation: HgClBrO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClBrO
+# R65: HgClClO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClClO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLCLO)
+  - equation: HgClClO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClClO
+# R66: HgClBr = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgClBr ) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGCLBR)
+  - equation: HgClBr => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgClBr
+# R67: HgOHNO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgOHNO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGOHNO2)
+  - equation: HgOHNO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHNO2
+# R68: HgOHHO2 = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgOHHO2) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGOHHO2)
+  - equation: HgOHHO2 => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHHO2
+# R69: HgOHOH = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgOHOH ) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGOHOH)
+  - equation: HgOHOH => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHOH
+# R70: HgOHBrO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgOHBrO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGOHBRO)
+  - equation: HgOHBrO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHBrO
+# R71: HgOHClO = Hg2ClP
+# Original Rate Expression: Het_HgIIP_Inorg( State_Het, 0.1d0, SR_MW(ind_HgOHClO) )
+# Expanded Rate Expression: HET_HGIIP_INORG(STATE_HET, 0.1, SR_MW_IND_HGOHCLO)
+  - equation: HgOHClO => Hg2ClP
+    note: ==== In liquid clouds ====
+    order: 1
+    type: gc-het-hg
+    het-params:
+      function: Het_HgIIP_Inorg
+      product: inorganic
+      gamma: 0.1
+      mw: 200.59
+      mw-species: HgOHClO
+# R72: NO2 = NO + O3
+# Original Rate Expression: PHOTOL(25)
+# Expanded Rate Expression: PHOTOL_25
+  - equation: NO2 => NO + O3
+    note: Photolysis reactions
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 25
+# R73: BrO = Br + O3
+# Original Rate Expression: PHOTOL(26)
+# Expanded Rate Expression: PHOTOL_26
+  - equation: BrO => Br + O3
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 26
+# R74: ClO = Cl + O3
+# Original Rate Expression: PHOTOL(27)
+# Expanded Rate Expression: PHOTOL_27
+  - equation: ClO => Cl + O3
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 27
+# R75: HgBr = Hg0 + Br
+# Original Rate Expression: PHOTOL(4)
+# Expanded Rate Expression: PHOTOL_4
+  - equation: HgBr => Hg0 + Br
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 4
+# R76: HgBrNO2 = 0.9 HgBrO + 0.1 HgBr + 0.9 NO + 0.1 NO2
+# Original Rate Expression: PHOTOL(7)
+# Expanded Rate Expression: PHOTOL_7
+  - equation: HgBrNO2 => 0.9 HgBrO + 0.1 HgBr + 0.9 NO + 0.1 NO2
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 7
+# R77: HgBrHO2 = 0.25 HgBrO + 0.67 Hg0 + 0.07 HgBr + 0.01 HgBrOH + 0.67 Br + 0.74 HO2 + 0.26 OH
+# Original Rate Expression: PHOTOL(8)
+# Expanded Rate Expression: PHOTOL_8
+  - equation: HgBrHO2 => 0.25 HgBrO + 0.67 Hg0 + 0.07 HgBr + 0.01 HgBrOH + 0.67 Br + 0.74 HO2 + 0.26 OH
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 8
+# R78: HgBrOH = 0.49 Hg0 + 0.35 HgOH + 0.15 HgBr + 0.01 HgBrOH + 0.85 Br + 0.65 OH
+# Original Rate Expression: PHOTOL(9)
+# Expanded Rate Expression: PHOTOL_9
+  - equation: HgBrOH => 0.49 Hg0 + 0.35 HgOH + 0.15 HgBr + 0.01 HgBrOH + 0.85 Br + 0.65 OH
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 9
+# R79: HgBr2 = 0.4 Hg0 + 0.6 HgBr + 1.4 Br
+# Original Rate Expression: PHOTOL(10)
+# Expanded Rate Expression: PHOTOL_10
+  - equation: HgBr2 => 0.4 Hg0 + 0.6 HgBr + 1.4 Br
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 10
+# R80: HgBrBrO = Hg0 + BrO
+# Original Rate Expression: PHOTOL(11)
+# Expanded Rate Expression: PHOTOL_11
+  - equation: HgBrBrO => Hg0 + BrO
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 11
+# R81: HgBrClO = Hg0 + Cl + Br
+# Original Rate Expression: PHOTOL(12)
+# Expanded Rate Expression: PHOTOL_12
+  - equation: HgBrClO => Hg0 + Cl + Br
+    note: ==== Br ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 12
+# R82: HgClNO2 = 0.9 HgClO + 0.1 HgCl + 0.9 NO + 0.1 NO2
+# Original Rate Expression: PHOTOL(14)
+# Expanded Rate Expression: PHOTOL_14
+  - equation: HgClNO2 => 0.9 HgClO + 0.1 HgCl + 0.9 NO + 0.1 NO2
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 14
+# R83: HgClHO2 = 0.25 HgClO + 0.67 Hg0 + 0.07 HgCl + 0.01 HgClOH + 0.67 Cl + 0.74 HO2 + 0.26 OH
+# Original Rate Expression: PHOTOL(15)
+# Expanded Rate Expression: PHOTOL_15
+  - equation: HgClHO2 => 0.25 HgClO + 0.67 Hg0 + 0.07 HgCl + 0.01 HgClOH + 0.67 Cl + 0.74 HO2 + 0.26 OH
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 15
+# R84: HgClOH = 0.49 Hg0 + 0.35 HgOH + 0.15 HgCl + 0.01 HgClOH + 0.85 Cl + 0.65 OH
+# Original Rate Expression: PHOTOL(16)
+# Expanded Rate Expression: PHOTOL_16
+  - equation: HgClOH => 0.49 Hg0 + 0.35 HgOH + 0.15 HgCl + 0.01 HgClOH + 0.85 Cl + 0.65 OH
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 16
+# R85: HgClBr = HgCl + Br
+# Original Rate Expression: PHOTOL(17)
+# Expanded Rate Expression: PHOTOL_17
+  - equation: HgClBr => HgCl + Br
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 17
+# R86: HgClBrO = HgCl + BrO
+# Original Rate Expression: PHOTOL(18)
+# Expanded Rate Expression: PHOTOL_18
+  - equation: HgClBrO => HgCl + BrO
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 18
+# R87: HgClClO = HgCl + ClO
+# Original Rate Expression: PHOTOL(19)
+# Expanded Rate Expression: PHOTOL_19
+  - equation: HgClClO => HgCl + ClO
+    note: ==== Cl ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 19
+# R88: HgOH = Hg0 + OH
+# Original Rate Expression: PHOTOL(6)
+# Expanded Rate Expression: PHOTOL_6
+  - equation: HgOH => Hg0 + OH
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 6
+# R89: HgOHNO2 = 0.9 HgOHO + 0.1 HgOH + 0.9 NO + 0.1 NO2
+# Original Rate Expression: PHOTOL(20)
+# Expanded Rate Expression: PHOTOL_20
+  - equation: HgOHNO2 => 0.9 HgOHO + 0.1 HgOH + 0.9 NO + 0.1 NO2
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 20
+# R90: HgOHHO2 = 0.25 HgOHO + 0.67 Hg0 + 0.07 HgOH + 0.01 HgOHOH + 0.67 Cl + 0.74 HO2 + 0.26 OH
+# Original Rate Expression: PHOTOL(21)
+# Expanded Rate Expression: PHOTOL_21
+  - equation: HgOHHO2 => 0.25 HgOHO + 0.67 Hg0 + 0.07 HgOH + 0.01 HgOHOH + 0.67 Cl + 0.74 HO2 + 0.26 OH
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 21
+# R91: HgOHOH = Hg0 + 2 OH
+# Original Rate Expression: PHOTOL(5)
+# Expanded Rate Expression: PHOTOL_5
+  - equation: HgOHOH => Hg0 + 2 OH
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 5
+# R92: HgOHBrO = HgOH + BrO
+# Original Rate Expression: PHOTOL(23)
+# Expanded Rate Expression: PHOTOL_23
+  - equation: HgOHBrO => HgOH + BrO
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 23
+# R93: HgOHClO = HgOH + ClO
+# Original Rate Expression: PHOTOL(24)
+# Expanded Rate Expression: PHOTOL_24
+  - equation: HgOHClO => HgOH + ClO
+    note: ==== OH ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 24
+# R94: Hg2ORGP = Hg0
+# Original Rate Expression: PHOTOL(13)
+# Expanded Rate Expression: PHOTOL_13
+  - equation: Hg2ORGP => Hg0
+    note: ==== ORG ====
+    order: 1
+    rate-constant: {type: arrhenius, A: 0.0000e+00, b: 0.0, Ea: 0.0}
+    photolysis-index: 13

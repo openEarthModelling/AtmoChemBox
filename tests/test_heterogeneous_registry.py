@@ -94,10 +94,18 @@ SO2_MP_FUNCTIONS = [
     "HMSOxidation",
 ]
 
+# Hg mechanism (14.8.0): Holmes 2019 entrainment-limited cloud uptake onto
+# organic / inorganic Hg(II) aerosol (gc-het-hg, het_hg.py)
+HET_HG_FUNCTIONS = [
+    "Het_HgIIP_Org",
+    "Het_HgIIP_Inorg",
+]
+
 ALL_HETEROGENEOUS_FUNCTIONS = (
     HET_UPTAKE_FUNCTIONS
     + HET_HALIDE_FUNCTIONS
     + SO2_MP_FUNCTIONS
+    + HET_HG_FUNCTIONS
     + ["N2O5_InorgOrg", "EpoxUptkGamma", "K_MT", "K_CLD", "K_MDL"]
 )
 
@@ -122,6 +130,10 @@ class TestHetRegistryCompleteness:
 
     def test_so2_mp_functions_registered(self):
         for name in SO2_MP_FUNCTIONS:
+            assert name in REGISTRY, f"{name} missing from REGISTRY"
+
+    def test_hg_functions_registered(self):
+        for name in HET_HG_FUNCTIONS:
             assert name in REGISTRY, f"{name} missing from REGISTRY"
 
     def test_all_heterogeneous_are_custom_rate_type(self):

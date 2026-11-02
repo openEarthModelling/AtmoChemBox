@@ -216,6 +216,17 @@ HgBr             = Hg0 :      GCARR_abc(1.6d-9, 1.86d0, -7801.0d0) * NUMDEN;
 //
 {In liquid clouds}
 HgBrNO2 = Hg2ORGP :  Het_HgIIP_Org( State_Het, 0.1d0, SR_MW(ind_HgBrNO2) );
+
+//
+// Photolysis reactions
+//
+NO2     + hv = NO + O3 :                 PHOTOL(25);
+BrO     + hv = Br + O3 :                 PHOTOL(26);
+
+{Cl}
+{HgCl2   + hv = Hg0 + 2Cl :               PHOTOL(5);}
+HgClNO2 + hv = 0.9HgClO + 0.1HgCl +
+ 0.9NO + 0.1NO2 :                        PHOTOL(14);
 """
 
 
@@ -282,6 +293,42 @@ class TestExtractLeadingComments:
         _, reactions = extract_leading_comments(HG_SNIPPET)
         assert 'Gas-phase reactions' not in reactions['Hg0 + Br = HgBr']
 
+    def test_commented_out_equation_braces_are_not_a_banner(self):
+        # Hg.eqn :174 comments out a whole EQUATION with braces:
+        #   {HgCl2   + hv = Hg0 + 2Cl :               PHOTOL(5);}
+        # A braced statement containing an equation (`=` before the `:` rate
+        # separator) is a commented-out reaction, NOT a section banner — it
+        # must not replace the pending {Cl} banner or leak into any note.
+        _, reactions = extract_leading_comments(HG_SNIPPET)
+        note = reactions['HgClNO2 + hv = 0.9HgClO + 0.1HgCl + 0.9NO + 0.1NO2']
+        assert note == '==== Cl ===='
+
+    def test_consumed_banner_reset_by_new_heading_block(self):
+        # Once statements have CONSUMED a banner, a fresh // heading block
+        # opens a NEW group — the heading prose must not be stamped with the
+        # stale banner (Hg.eqn's photolysis rows used to inherit
+        # "==== In liquid clouds ====").  Prose arriving BEFORE any
+        # statement (carbon's banner+reference layout) keeps the banner.
+        text = (
+            '#EQUATIONS\n{In liquid clouds}\nA = B : 1.0d-11;\n'
+            '\n//\n// Photolysis reactions\n//\nC + hv = D : PHOTOL(1);\n'
+        )
+        _, reactions = extract_leading_comments(text)
+        assert reactions['C + hv = D'] == 'Photolysis reactions'
+
+    def test_hg_photolysis_rows_not_stamped_with_cloud_banner(self):
+        _, reactions = extract_leading_comments(HG_SNIPPET)
+        assert reactions['NO2 + hv = NO + O3'] == 'Photolysis reactions'
+        # rows after the heading carry no stale banner either
+        assert 'BrO + hv = Br + O3' not in reactions
+
+    def test_unconsumed_banner_kept_for_prose(self):
+        # Regression pin: prose immediately after the banner (zero statements
+        # between) still merges banner+prose (carbon's TROP CHEM layout).
+        text = '#EQUATIONS\n{TROP CHEM}\n// Rate from JPL 1997\nA = B : 1.0d-11;\n'
+        _, reactions = extract_leading_comments(text)
+        assert reactions['A = B'] == '==== TROP CHEM ====\nRate from JPL 1997'
+
     def test_species_section_banner_prefixes_species(self):
         species, _ = extract_leading_comments(HG_SNIPPET)
         assert species['Br'] == '[PRESCRIBED CONCS FROM HEMCO]'
@@ -311,17 +358,21 @@ class TestExtractLeadingComments:
         """Flag-off safety: the classic extractors must return exactly what
         they returned before the extension (trailing style only)."""
         from pathlib import Path
+        from kpp_cantera_converter.parsers.comment_extractor import (
+            _normalize_equation_key)
         eqn_path = Path(__file__).parent.parent / 'origin_mechanisms' / 'geoschem_14.5.0' / 'fullchem.eqn'
         if not eqn_path.exists():
             pytest.skip("fullchem.eqn not available")
         text = eqn_path.read_text()
         trailing = extract_reaction_comments(text)
         # The leading pass finds entries too (fullchem has {...} section
-        # banners and // comments), but merge never drops trailing content.
+        # banners and // comments), but merge never drops trailing content
+        # (keys normalize to the transformer's rendering — see
+        # TestMergeReactionComments.test_hv_stripped_from_keys).
         _, leading = extract_leading_comments(text)
         merged = merge_reaction_comments(trailing, leading)
         for k, v in trailing.items():
-            assert v in merged[k]
+            assert v in merged[_normalize_equation_key(k)]
 
 
 class TestMergeReactionComments:
@@ -338,3 +389,35 @@ class TestMergeReactionComments:
         merged = merge_reaction_comments(
             {'A = B :': 'x'}, {'C = D': 'y'})
         assert merged == {'A = B :': 'x', 'C = D': 'y'}
+
+    def test_hv_stripped_from_keys(self):
+        # The transformer's kpp_equation_str drops hv (not a mass species),
+        # so extractor keys written `+ hv` must normalize to match: without
+        # this, photolysis rows never receive their notes (Hg's 23 PHOTOL
+        # rows, fullchem's photo block).
+        merged = merge_reaction_comments(
+            {'NO2 + hv = NO + O3': '2014/02/03; Eastham2014; SDE'},
+            {'NO2 + hv = NO + O3': 'Photolysis reactions'})
+        assert merged == {
+            'NO2 = NO + O3':
+                'Photolysis reactions\n2014/02/03; Eastham2014; SDE',
+        }
+
+    def test_coefficient_forms_normalized_to_transformer_rendering(self):
+        # format_species renders '2.000O' as '2 O' and glued decimals
+        # '0.9HgBrO' as '0.9 HgBrO' — extractor keys carry the raw text.
+        merged = merge_reaction_comments(
+            {'O2 + hv = 2.000O': 'ref'},
+            {'O2 + hv = 2.000O': 'banner'})
+        assert merged == {'O2 = 2 O': 'banner\nref'}
+        merged = merge_reaction_comments(
+            {'HgBrNO2 + hv = 0.9HgBrO + 0.1HgBr': 'ref'}, {})
+        assert merged == {'HgBrNO2 = 0.9 HgBrO + 0.1 HgBr': 'ref'}
+
+    def test_unparseable_keys_pass_through_unchanged(self):
+        # Anything the term parser cannot read (WRF net-consumption
+        # dialect, stray punctuation) keeps its key verbatim — safe no-op.
+        merged = merge_reaction_comments({'A + B = C - D': 'x'}, {})
+        assert 'A + B = C - D' in merged
+        merged = merge_reaction_comments({'A = B :': 'x'}, {})
+        assert merged == {'A = B :': 'x'}

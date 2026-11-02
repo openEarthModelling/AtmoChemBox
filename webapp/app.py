@@ -151,11 +151,14 @@ def mech_family(name: str) -> str:
 #: cover the 6 new multiphase species.  ``geoschem_carbon`` (2026-11-02)
 #: is frozen but its 6 ``geoschem-host-rate`` slot rows have no Julia
 #: runtime handler yet (ChemMechSim can't lower them) — unhide when the
-#: handler lands.
+#: handler lands.  ``geoschem_hg`` (2026-11-02) likewise: its 35
+#: ``gc-het-hg`` rows and 23 host-J photolysis placeholders have no Julia
+#: runtime handlers yet.
 WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2",
                        "geoschem_fullchem_het_1480",
                        "geoschem_fullchem_tuvx_1480",
-                       "geoschem_carbon")
+                       "geoschem_carbon",
+                       "geoschem_hg")
 
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:
