@@ -145,6 +145,8 @@ SALASO3/SALCSO2/SALCSO3;kpp_only 7:LCH4/LCO/LOX/PCO/PH2O2/POX/PSO4);
 both 行按 |log10 ratio| 降序(比值为 inf 或 KPP 恰 0 而 Julia>0 的行按
 "无穷偏差"置顶;双侧同底 0/0 的行 ratio 留空沉底),单侧行列在最后
 (只报在场一侧末值,ratio 留空)。
+Phase-2 起(下节)het 对的数据源与产物改用 `het_1480_phase2` / `_phase2`
+后缀,gas 对与列契约不变。
 
 ## Phase-1 偏差记录(对照结论,全程无阈值、无 pass/fail 门)
 
@@ -178,6 +180,117 @@ both 行按 |log10 ratio| 降序(比值为 inf 或 KPP 恰 0 而 Julia>0 的行�
   积分,KPP 盒子按 IC join 保持 H2=0;转换后的 YAML 机制积分它(光化学
   产生累积到 ~1.4e11 molec/cm³)—— gas delta 表置顶的 H2 ratio 0 即此
   结构性差异(N2/O2 两侧同为常数缓冲,不受影响)。
+
+## Phase-2:真 Fortran het 链逐 tick 驱动(2026-11-03,Task 6 收尾)
+
+Phase-1 的 het 盒子把 K_CLD/K_MDL 当作 Julia 导出 timeline 的回放、9 个 option-B
+educt 全钉;Phase-2(Task 4/5)把两者都换成真链:每 60 s tick 在盒子内跑真实的
+GEOS-Chem Fortran het 链,educt 钉扎收窄到 6 个气溶胶储库。产物落位(Task-6
+preflight 裁决):het 4 天重跑在 `output/het_1480_phase2/`(Phase-1 的回放运行
+留在 `output/het_1480/`,盘上保留、已被取代),对照图与 delta CSV 用
+`_phase2` 后缀;gas 对产物名不变。
+
+### 每 tick 调用序(`gas_box/kpp_box_driver.F90` 的 `het_tick_fill`)
+
+timeline 行 → met globals(temp/numden/h2o/relhum/suncos)→ **钉 6** 气溶胶
+educt(**钉在 host_fill_tick 之前**——链的门读 Species%Conc,glue 的恒等映射把
+C 的钉值带进 Species,先填后钉会给这个 tick 留一个陈旧 Species)→
+`host_fill_tick`(glue:State_Met/State_Chm + Species%Conc 恒等 +
+KHETI_SLA_1..11)→ `fullchem_ConvertAlkToEquiv` → `fullchem_SulfurAqChem`
+(填 K_MT)→ `fullchem_SulfurCldChem`/SET_SO2(填 K_CLD/K_MDL)→
+fupdateHOBr/HOCl=1 → `fullChem_SetStateHet`(拥有 State_Het)→ 非有限 K 守卫
+→ slot-J → `Update_RCONST`(het 行活)→ `Integrate`(60 s)。初始化跑一次
+`fullchem_InitSulfurChem`(否则 SET_SO2 的模块 id_H2O2/id_SO2 为 0,其
+`< 0` 守卫不触发而越界读 Spc(0))。链序逐字对照 classic
+`fullchem_mod.F90` 的 Set_Sulfur_Chem_Rates + SetStateHet 序列(:920-:989,
+REMARKS :2800-:2805 定"硫速率在 SetStateHet 前"、:911-:916 定"格点值在
+速率前")。
+
+### 钉 6 / 释放 3
+
+- **钉**(每 tick 首 re-pin,ZOH):SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC
+  —— GEOS-Chem 盒语义中外在于气体 ODE 的气溶胶/卤化物储库,Julia 参考以
+  `HetScenario.educt_conc` 全时处方;
+- **释放**(活状态):HCl/HBr/H2O(H2O 是 KPP VAR,ind 358 < NFIXST 360;
+  timeline 的 h2o 列继续喂 gckpp 全局 H2O 速率符号,只去掉 C(ind_H2O) 钉);
+  导出表仍带全部 9 行,驱动按 6 钉/3 释放两张名单分类,名单外行即中止;
+- `ConvertAlkToEquiv` 只在 C 向量内换算当量,Species%Conc 保持换算前值
+  (classic 一致:SET_SO2/SetStateHet 的 f_Alk 读未换算值);classic 在
+  Integrate 后以 ConvertEquivToAlk 复原(:1382),盒子刻意不复原 —— 下一
+  tick 的钉会复原,代价是输出行携带当量换算后的值。
+
+### Phase-2 重跑(2026-11-03,均经 `build_phase1.sh` 门控重跑)
+
+- **gas 4 天**:`GAS RUN PASS`(577 行、时间列逐位、0 NaN/Inf、362 列,
+  wall 6 s);`output/gas_1480/box_states.csv` md5
+  `a5c729bab22c9546e1e775264e527c1c` 复验不变 —— 气体路径零改动;
+- **het 4 天(真链)**:`HET RUN PASS`(同族断言 + "educt pin table: 6"
+  横幅,wall 15 s);t=0 SO2 种子 9.850929e+09 与 ic_het 一致(rel 1.1e-8,
+  ES13.6 舍入);其余 4 个钉扎 educt 的步末 ZOH 漂移小(SALACL 3.6e-5、
+  SALCCL 1.0e-4、BrSALC 8.7e-3、BrSALA 1.5e-2);
+- **图 + delta**:`julia_runner/output/figs/png/
+  figure_kpp_vs_chemmechsim_het_phase2{,_linear}.png`(svg/pdf + 对齐 QA 在
+  `figs/artifacts/`,log 轴各配 `--linear` 孪生,仓库规矩)+
+  `figs/artifacts/figure_kpp_vs_chemmechsim_het_phase2_delta.csv`
+  (355 both + 8 yaml_only + 7 kpp_only 行);均 gitignore 内盘上产物。
+
+### Phase-2 delta 表(已知偏离 + 4 天实测;发现,非失败,无阈值/门)
+
+末态对照(molec/cm³,t = 96 h;完整表在 delta CSV):
+
+| 物种 | Julia 末态 | KPP 末态 | KPP/Julia | 主归因 |
+|---|---|---|---|---|
+| O3 | 8.46e11 | 1.78e11 | 0.21 | 卤素爆发轨迹分歧(见下) |
+| HMS | 1.17e5 | 27.6 | 2.4e-4 | K_CLD 三输入差(条 4) |
+| SO4 | 5.56e9 | 9.84e9 | 1.77 | S(IV) 产物分配不同(条 2/4) |
+| PSO4AQ | 1.26e9 | 4.14e7 | 3.3e-2 | 同上 |
+| PSO4MP | 0 | 9.79e9 | inf | KaqHMS 链内推导 vs Julia 处方 0(条 2) |
+| Br2 | 4.21e8 | 4.26e7 | 0.101 | 轨迹分歧(Phase-1 为 2.6e-4,收敛一个量级以上) |
+| HCl | 2.13e6 | 5.62e9 | 2.6e3 | 释放后活演化,净增长(条 3) |
+| HBr | 7.36e8 | 2.23e8 | 0.303 | 同上 |
+| SO2 | 耗尽(-1.7e-20) | 耗尽(1.7e-6) | — | 9.85e9 种子双侧耗尽 |
+
+已知偏离清单:
+
+1. **fullchem_HetDropChem 未调用**:`SulfurCldChem` 的 `size_res` 出参被忽略
+   —— 其 TRUE 分支会调 HetDropChem(Yuen 1996 硫酸盐云滴沉降,size-resolved),
+   盒子永不走该路径,size_res 丢弃。
+2. **K_MDL/KaqHMS 的 Julia 文档化偏离**:Julia `GeosCloudMDL` 取纯闭式,
+   Fortran 在 SET_SO2 单体门内计算(t=0 fortran/julia 比值实测 0.5606,
+   `tests/test_host_t0_parity.py` 报告无门);KaqHMS Julia 为 scenario 钉值
+   (het 场景 0)而 Fortran 链在 SetHetState 的 AEROSOL 通道内推导(NO×0.7、
+   AEROSOL H⁺,非 K_CLD(5) 的云孪生)—— 故 KPP 盒子的 HMS 通道活
+   (PSO4MP 9.79e9 / LHMSMP 3.4e-4 / PHMSMP),Julia het 参考三者恒 0。
+3. **K_MT/HBr 释放后的新差异**:HCl/HBr/H2O 释放为活状态后,K_MT 行与卤素
+   循环改由活储库驱动:HCl 末 5.62e9(峰 5.71e9,净增自 SALACL/SALCCL 卤化物
+   通道)vs Julia 活 HCl 示踪耗至 2.13e6;HBr 峰 1.20e10(42.8 h)后落
+   2.23e8 vs Julia 末 7.36e8。
+4. **K_CLD 三输入差**(T5 裁决 2026-11-03):H⁺ 链内 GET_HPLUS 离子平衡
+   (实测 pH 3.04 → 1e-3 mol/L)vs Julia 处方 1e-4;过渡金属 0(无尘盒,
+   DSTbin1-7/pFe 为数据库物种不入 KPP)vs 处方 MnII 1e-6/FeIII 5e-6;LWC
+   链推导(aLiq·AIRDEN·1e-3/cldFr,实测 2.3698e-8)vs 处方 3.0e-7。timeline
+   的 `k_cld_*` 列是 Julia 处方情景值,故行 1-5 设计性偏离(t=0 rel 实测
+   0.882/0.996/1.000/0.999/0.890);行 6(SET_SO2 局部 KaqHMS2·FC/[SO2],
+   不依赖 H⁺/LWC/金属)16 位匹配(rel 0.0)—— 接线/顺序/单位的硬钉。
+5. **SALA/SALC f_Alk 酸支路在 conc 0**(T4 裁决 B):SALA/SALC 是 chain-only
+   数据库物种(glue 把它们连同 NH3/NH4/pFe/DSTbin1-7 注册进 advected 集,
+   使链的 id_* 查找与 SET_SO2 的未门控 Spc 读解析),盒子无种子、conc 恒 0,
+   SetStateHet 的 f_Alk 酸支路在此状态下走 0。
+6. **SALAAL/SALCAL 近总碱度消耗**(4 天实测;T4 600 s 冒烟曾见容差级负值):
+   两储库每个 60 s 步内被消耗到 ~0 —— 末态 SALCAL 0.892(钉 1e9)、SALAAL
+   0.0182(钉 4e8),≥9 个量级;前 ~10 h 有 60(SALCAL)/34(SALAAL)个负样本
+   (最低 −1.57e2 / −1.54e0,均远低于 ATOL 6.02e5,符号不受求解器约束),
+   之后回正;每 tick 的 re-pin 恢复储库,输出行捕捉的是步末耗竭态(且携带
+   ConvertAlkToEquiv 当量换算)。
+
+**轨迹形态**:前 24 h 两栈 O3 一致到 ~1%(t=6 h ratio 1.008、t=24 h
+0.995);此后 KPP 的挥发性卤素储库(条 3)驱动更强的 Cl/Br 激活 —— BrO 峰
+2.39e9(53.3 h)vs Julia 0.86e9,Cl2 峰 8.07e7(28.2 h)vs 2.78e6 —— 卤素
+催化 O3 消耗把 KPP O3 在 55.5 h 压到 5.86e8(Julia 全程 ≥8.46e11),day 2
+起两轨迹分岔放大(NO 末 1.8e9×、N2O5 5.1e8× 等极端 ratio 皆是该分岔的
+下游,不是速率级分歧)。这与既记的"分岔放大 + 钉 6(非 9)"根因一致:
+字节级轨迹不可达,rate 级对照(t=0 parity 门 + K_CLD(6)/KHETI_SLA 硬钉)
+才是可达目标。
 
 ## 工具链版本(宿主实测)
 

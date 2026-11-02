@@ -463,7 +463,13 @@ PY
 # frozen Julia het reference grid, no NaN/Inf, 362 species) and finish with
 # HET RUN PASS; the t=0 SO2-seed and educt end-state prints are
 # observational only (record in the report, no gate).
-HET_OUT_DIR="$BOX_DIR/output/het_1480"
+#
+# Phase-2 Task 6 preflight ruling: the Phase-2 het rerun (real Fortran het
+# chain per tick, pin-6/release-3) lands in output/het_1480_phase2/ — the
+# Phase-1 het run at output/het_1480/ (K_CLD/K_MDL timeline playback, pin-9)
+# stays on disk as the superseded Phase-1 record, and the Task-6 comparison
+# figures/delta CSV carry the _phase2 suffix.
+HET_OUT_DIR="$BOX_DIR/output/het_1480_phase2"
 HET_BOX_CSV="$HET_OUT_DIR/box_states.csv"
 HET_RUN_LOG="$HET_OUT_DIR/run_het.log"
 FROZEN_HET_CSV="$REPO/julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_het.csv"
@@ -489,7 +495,7 @@ run_het_box() {
   t0=$(date +%s)
   ( cd "$PHASE1_BUILD" && \
     srun --ntasks=1 -c 1 --mem=2G ./kpp_box_driver.exe het ../gen \
-         ../output/het_1480/box_states.csv ) \
+         ../output/het_1480_phase2/box_states.csv ) \
     > "$HET_RUN_LOG" 2>&1 || rc=$?
   t1=$(date +%s)
   rc="${rc:-0}"
@@ -593,15 +599,15 @@ run_figs() {
   python3 "$REPO/tools/plot_kpp_vs_chemmechsim.py" --linear
   for f in png/figure_kpp_vs_chemmechsim_gas.png \
            png/figure_kpp_vs_chemmechsim_gas_linear.png \
-           png/figure_kpp_vs_chemmechsim_het.png \
-           png/figure_kpp_vs_chemmechsim_het_linear.png \
+           png/figure_kpp_vs_chemmechsim_het_phase2.png \
+           png/figure_kpp_vs_chemmechsim_het_phase2_linear.png \
            artifacts/figure_kpp_vs_chemmechsim_gas_delta.csv \
-           artifacts/figure_kpp_vs_chemmechsim_het_delta.csv; do
+           artifacts/figure_kpp_vs_chemmechsim_het_phase2_delta.csv; do
     [ -s "$FIGS_ROOT/$f" ] || {
       echo "ASSERT FAIL: figs: $FIGS_ROOT/$f not written"; failed=1; }
   done
   [ "$failed" -eq 0 ] || die "figs run assertions failed"
-  echo "FIGS PASS (4 figure groups png/svg/pdf + 2 delta CSVs in julia_runner/output/figs/)"
+  echo "FIGS PASS (4 figure groups png/svg/pdf + 2 delta CSVs in julia_runner/output/figs/; het pair = Phase-2 rerun, _phase2 stems)"
 }
 
 usage() {
@@ -616,7 +622,9 @@ usage: bash $0 <subcommand>
   het    assemble + make + srun the het-mode KPP box (scenario timeline +
          host state fill, 6-aerosol-educt pinning, the real Fortran het
          chain for K_MT/K_CLD/K_MDL + State_Het) vs the
-         frozen Julia het reference; needs a prior export for
+         frozen Julia het reference; output lands in output/het_1480_phase2/
+         (Phase-2 ruling; Phase-1's timeline-playback run stays at
+         output/het_1480/); needs a prior export for
          gen/scenario/timeline.csv + gen/{ic_het_kpp,educt_pin_kpp}.csv  [Task 5]
   figs   KPP-vs-ChemMechSim comparison figures + delta CSVs from the two box
          outputs and the two frozen Julia references (python3, no srun;

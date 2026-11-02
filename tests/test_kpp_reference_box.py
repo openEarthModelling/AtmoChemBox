@@ -278,10 +278,10 @@ def test_phase1_figs_path_wired():
         "figs is python3-only (plotting is not scientific compute)"
     for token in ("figure_kpp_vs_chemmechsim_gas.png",
                   "figure_kpp_vs_chemmechsim_gas_linear.png",
-                  "figure_kpp_vs_chemmechsim_het.png",
-                  "figure_kpp_vs_chemmechsim_het_linear.png",
+                  "figure_kpp_vs_chemmechsim_het_phase2.png",
+                  "figure_kpp_vs_chemmechsim_het_phase2_linear.png",
                   "figure_kpp_vs_chemmechsim_gas_delta.csv",
-                  "figure_kpp_vs_chemmechsim_het_delta.csv",
+                  "figure_kpp_vs_chemmechsim_het_phase2_delta.csv",
                   "FIGS PASS"):
         assert token in script, f"figs path lost the '{token}' product/gate"
     assert "run_het_box\n      run_figs" in script, \

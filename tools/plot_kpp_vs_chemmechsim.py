@@ -1,29 +1,41 @@
 #!/usr/bin/env python3
-"""Figures: the Phase-1 KPP reference box vs the frozen ChemMechSim (Julia)
-references — the gas and het pairs of the SAME 4-day TUV-x diurnal box, plus
-the complete end-state delta tables (Phase-1 closeout, 2026-11-02).
+"""Figures: the KPP reference box vs the frozen ChemMechSim (Julia)
+references — the gas pair (Phase-1, unchanged) and the het pair of the SAME
+4-day TUV-x diurnal box, plus the complete end-state delta tables.
 
 Two figures per invocation, 3 x 4 panels each:
-  gas  the 12 headline gas-phase species (the figure_geoschem_het_vs_gas set)
-  het  the aqueous-sulfur 8 + halogen 4 species the het rows move
+  gas        the 12 headline gas-phase species (figure_geoschem_het_vs_gas set)
+  het_phase2 the aqueous-sulfur 8 + halogen 4 species the het rows move, on
+             the Phase-2 het rerun (2026-11-03): the box now drives the REAL
+             Fortran het chain per 60 s tick (ConvertAlkToEquiv ->
+             SulfurAqChem fills K_MT -> SulfurCldChem/SET_SO2 fills
+             K_CLD/K_MDL -> SetStateHet owns State_Het), pins only the 6
+             aerosol educts and leaves HCl/HBr/H2O to the evolving state —
+             superseding Phase-1's K_CLD/K_MDL timeline playback + pin-9.
 
 Both stacks solve the identical problem instance — same ICs (the Task-3 IC
 join), same met (timeline T/NUMDEN/H2O), same photolysis (the 60 s slot-J
 table precomputed from the reference run's own TUV-x forcing) — so this is a
 direct cross-validation of two independent rate-law stacks: the KPP 3.5.0
-Fortran box (gckpp_1480 + origin fullchem_RateLawFuncs) vs the converted
-YAML mechanism in ChemMechSim (Julia).
+Fortran box (gckpp_1480 + origin fullchem_RateLawFuncs + the real host-side
+het chain) vs the converted YAML mechanism in ChemMechSim (Julia).
 
 Figure contract:
 1. Core conclusion: gas pair — the two stacks agree to ~1e-4 end-state
    relative on every headline species (solver-tolerance scale; part of the
    residual is the ATOL floor, x10 sensitivity 9.6e-5, and the slot-J
-   table's %.6e precision floor ~5e-7).  het pair — O3 1.23x / HMS 0.32x /
-   Br2 3e-4x / SO2 exhausted on both sides: the two design-recorded
-   semantics (K_CLD/K_MDL copied from the Julia-exported timeline, frozen
-   at Julia's trajectory; intra-tick educt drain + re-pin zero-order-hold
-   vs Julia's prescribed educt concentrations) — documented deviations
-   verified against the origin Fortran, no thresholds or gates anywhere.
+   table's %.6e precision floor ~5e-7).  het pair (Phase-2) — O3 agrees
+   to ~1% through day 1 (t=24 h ratio 0.995), then the trajectories
+   bifurcate: the released HCl/HBr reservoirs drive a stronger halogen
+   activation (BrO peak 2.4e9 vs 0.9e9) that crashes KPP O3 to 5.9e8 at
+   55.5 h (Julia stays >= 8.5e11); end states O3 0.21x / HMS 2.4e-4x /
+   Br2 0.10x / SO2 exhausted on both sides.  The residual gaps are the
+   documented chain-vs-Julia deviations (K_CLD three input gaps: H+
+   ion-balance vs prescribed, metals 0 vs prescribed, derived vs
+   prescribed LWC; K_MDL pure closed form vs in-gate coupling; KaqHMS
+   chain-derived vs prescribed 0; fullchem_HetDropChem never called;
+   SALA/SALC f_Alk at conc 0) amplified by that divergence — documented
+   in kpp_reference_box/README.md Phase-2, no thresholds or gates.
 2. Evidence chain: one species per panel, two traces; the companion delta
    CSV (artifacts/) is the complete gap table — every species in either
    state vector, end-state values + KPP/Julia ratios, biggest movers first
@@ -43,14 +55,16 @@ store mol/m3 and fold x NA inside states_for (reused, not reinvented);
 species names differ only by case within the intersection, so both sides
 join lowercase (Task-3 precedent).
 
-Input:  kpp_reference_box/output/{gas_1480,het_1480}/box_states.csv (KPP side)
+Input:  kpp_reference_box/output/{gas_1480,het_1480_phase2}/box_states.csv
+        (KPP side; het_1480_phase2 = the Phase-2 real-chain rerun — Phase-1's
+        timeline-playback run stays at output/het_1480/ on disk, superseded)
         julia_runner/output/data/geoschem_fullchem_tuvx_1480/box_states_diurnal.csv
         julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_het.csv
         julia_runner/data/photolysis_solar_diurnal_geoschem.csv (night bands)
         kpp_reference_box/gen/census.json (side-set cross-check)
-Output: julia_runner/output/figs/png/figure_kpp_vs_chemmechsim_{gas,het}{,_linear}.png
+Output: julia_runner/output/figs/png/figure_kpp_vs_chemmechsim_{gas,het_phase2}{,_linear}.png
         (svg/pdf + alignment QA in figs/artifacts/)
-        julia_runner/output/figs/artifacts/figure_kpp_vs_chemmechsim_{gas,het}_delta.csv
+        julia_runner/output/figs/artifacts/figure_kpp_vs_chemmechsim_{gas,het_phase2}_delta.csv
 """
 
 import argparse
@@ -84,13 +98,16 @@ CENSUS = os.path.join(BOX, "gen", "census.json")
 DAYS = 4.0                     # must match the box driver horizon
 
 # (tag, KPP box_states.csv, frozen Julia reference (mech, fname)); the
-# panel set per tag is PANELS below.
+# panel set per tag is PANELS below.  The het tag carries the _phase2
+# suffix so the figure/delta stems land at
+# figure_kpp_vs_chemmechsim_het_phase2* (Phase-2 Task-6 fixed artifact
+# paths); the KPP side is the Phase-2 rerun at output/het_1480_phase2/.
 PAIRS = [
     ("gas",
      os.path.join(BOX, "output", "gas_1480", "box_states.csv"),
      ("geoschem_fullchem_tuvx_1480", "box_states_diurnal.csv")),
-    ("het",
-     os.path.join(BOX, "output", "het_1480", "box_states.csv"),
+    ("het_phase2",
+     os.path.join(BOX, "output", "het_1480_phase2", "box_states.csv"),
      ("geoschem_fullchem_het_1480", "box_states_diurnal_het.csv")),
 ]
 
@@ -101,7 +118,7 @@ GAS_PANELS = ["OH", "HO2", "H2O2", "CH2O", "NO", "NO2", "N2O5", "HNO3",
               "O3", "HNO2", "MPAN", "GLYX"]
 HET_PANELS = ["SO2", "H2O2", "O3", "CH2O", "SO4", "HMS", "PSO4AQ", "OH",
               "BrNO3", "HOBr", "Br2", "HCl"]
-PANELS = {"gas": GAS_PANELS, "het": HET_PANELS}
+PANELS = {"gas": GAS_PANELS, "het_phase2": HET_PANELS}
 
 JULIA_COLOR = "#0072B2"        # blue = the frozen reference hue it is in
 KPP_COLOR = "#D55E00"          # every existing comparison figure; vermillion
@@ -126,11 +143,13 @@ NOTES = {
         "end-state residuals ~1e-4 (O3 0.99992, OH 1.00028); the ATOL floor "
         "(x10 sensitivity 9.6e-5) + the slot-J table's %.6e floor share it",
     ],
-    "het": [
-        "gas box + the het rows live; KPP re-pins the 9 option-B educts per "
-        "60 s tick (intra-tick drain) and copies K_CLD/K_MDL from the export",
-        "timeline — the Br2/HMS/O3 gaps are these documented semantics plus "
-        "trajectory divergence (SO2 exhausts on both sides); no gates",
+    "het_phase2": [
+        "gas box + het rows live through the REAL Fortran chain "
+        "(ConvertAlkToEquiv -> SulfurAqChem -> SulfurCldChem -> SetStateHet) "
+        "per 60 s tick; 6 aerosol educts re-pinned, HCl/HBr/H2O evolve",
+        "O3 agrees ~1% through day 1, then the released-halogen trajectories "
+        "bifurcate (KPP O3 min 5.9e8 @ 55.5 h vs Julia >= 8.5e11); documented "
+        "K_CLD/K_MDL/HetDropChem input gaps; no gates",
     ],
 }
 
