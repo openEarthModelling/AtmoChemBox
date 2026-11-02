@@ -4,3 +4,7 @@
 *.o
 *.mod
 *.exe
+/kpp_dist/
+/gckpp_1480/
+/gen/
+/build_phase1/

@@ -63,4 +63,35 @@ git 外(`.gitignore` 六模式 `/build/` `/gckpp/` `/output/` `*.o` `*.mod` `*.e
   多步盒子 + 逐行 k 审计),与 Julia ChemMechSim 交叉验证;
 - 沿用本目录 `build/` 组装与 gckpp 下载缓存模式。
 
+## Phase-1 用法 — `gen`(Task 1 已实现)
+
+```bash
+# 首次运行需联网下载 KPP dist(本机直连 GitHub 受限,先设代理):
+export https_proxy=http://127.0.0.1:7892 http_proxy=http://127.0.0.1:7892
+bash kpp_reference_box/build_phase1.sh gen
+
+# dist tarball 已缓存后重跑,全程离线:
+bash kpp_reference_box/build_phase1.sh gen
+```
+
+- 流程:`PINNED_KPP_TAG=v3.5.0` → 取
+  `https://api.github.com/repos/KineticPreProcessor/KPP/tarball/3.5.0`
+  (上游 tag 无 `v` 前缀,URL 由常量去 `v` 派生;GitHub tarball 字节不稳,
+  不钉 tarball 级 md5)缓存到 `kpp_dist/kpp-3.5.0.tar.gz`(存在即跳过下载)
+  → 解包 `src/ && make` 出 `bin/kpp` → staging `gen/` 自只读的
+  `origin_mechanisms/geoschem_14.8.0/` 拷入 `fullchem.kpp`/`fullchem.eqn`/
+  `atoms.kpp`(fullchem.eqn `#include atoms.kpp`;`#INLINE F90_GLOBAL` 引用的
+  `commonIncludeVars.H` 是生成码的编译期依赖,生成时不需要)→ 以 **`gckpp.kpp`
+  为根**运行 kpp(KPP 的模块名/文件名随根名,上游 KPP-Standalone 同款约定,
+  直接用 fullchem.kpp 会生成 `MODULE fullchem_*`,下游 driver 无法消费)
+  → 收集 `gckpp_*.F90` 到 `gckpp_1480/`,逐文件 md5 门控(首跑空表打印待固化,
+  固化后硬校验;篡改生成文件会被重新生成自愈,篡改表内 md5 则 FAIL)
+  → 打印 census;
+- 期望末行 `GEN PASS (NSPEC=362, NREACT=1067, 13 gckpp files)`
+  (首代 census 记录值,非断言;Task 2 组装编译用);
+- `gen` 只有编译,不走 Slurm;后续 `gas|het|figs|all` 子命令为本任务占位
+  (调用即报"未实现"),盒子运行届时走 `srun -c 1 --mem=2G`;
+- 生成/缓存目录 `kpp_dist/` `gckpp_1480/` `gen/` `build_phase1/` 均在
+  `.gitignore`,KPP dist 与生成码永不进 git。
+
 离线结构测试:`tests/test_kpp_reference_box.py`(不触网、不 srun)。
