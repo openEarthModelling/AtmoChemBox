@@ -6,6 +6,12 @@ by build_phase1.sh `gen`) and writes into the gitignored gen/ dir:
   species_table.csv   kpp_index,kpp_name,mw_g  (1..NSPEC, KPP order)
   census.json         {"nspec","nreact","het_rconst","yaml_only","kpp_only"}
 
+With --join-ic SCENARIO_DIR (Phase-1 Task 3; requires the two artifacts
+above to already exist) it instead joins the het_box.jl --export-scenario
+tables onto the KPP species table, writing ic_het_kpp.csv, ic_gas_kpp.csv
+(SO2 row zeroed — the gas reference run carries no SO2 seed) and
+educt_pin_kpp.csv, each ``kpp_index,kpp_name,value`` in KPP order.
+
 Real input formats (pinned against the actual generation, Task 2):
 
 - gckpp_Parameters.F90: ``INTEGER, PARAMETER :: NSPEC = 362`` /
@@ -262,9 +268,126 @@ def main(gckpp_dir, out_dir, yaml_mech, species_db):
     return census
 
 
+# ---------------------------------------------------------------------------
+# IC join (Phase-1 Task 3): the Julia --export-scenario tables -> KPP index
+# ---------------------------------------------------------------------------
+
+IC_VALUE_HEADER = "species,value_molec_cm3"
+KPP_VALUE_HEADER = "kpp_index,kpp_name,value"
+
+
+def read_value_csv(path):
+    """{name: raw value string} from a species,value CSV (Julia export)."""
+    out = {}
+    lines = Path(path).read_text().splitlines()
+    if not lines or lines[0] != IC_VALUE_HEADER:
+        sys.exit(f"parse_gckpp: {path} header must be '{IC_VALUE_HEADER}', "
+                 f"got '{lines[0] if lines else '<empty>'}'")
+    for line in lines[1:]:
+        name, _, value = line.partition(",")
+        if not value:
+            sys.exit(f"parse_gckpp: malformed row in {path}: {line!r}")
+        out[name] = value
+    return out
+
+
+def join_ic(scenario_dir, species_table, out):
+    """Join the Julia-exported IC/educt tables onto the KPP species table.
+
+    Inputs (kpp_reference_box/gen/scenario/, produced by het_box.jl
+    --export-scenario): ic_het.csv + educt_pin.csv (species,value_molec_cm3,
+    YAML species names).  ``species_table`` (Task 2's gen/species_table.csv,
+    with census.json beside it) supplies the KPP side; the join is
+    case-insensitive on names.
+
+    Outputs (into ``out``): ic_het_kpp.csv, ic_gas_kpp.csv (the same IC with
+    the SO2 seed row zeroed — the gas reference run's X_INIT carries no SO2),
+    educt_pin_kpp.csv — each ``kpp_index,kpp_name,value`` in KPP order, the
+    raw value strings passed through verbatim.
+
+    Join integrity (exit 1 on drift — a silent zero would corrupt the
+    reference-box IC): IC names matching no KPP species must be EXACTLY
+    census.json's yaml_only list, KPP species carrying no IC exactly its
+    kpp_only list (ledger species, which start at 0), and every educt name
+    must match a KPP species outright.
+    """
+    scenario_dir = Path(scenario_dir)
+    species_table = Path(species_table)
+    out = Path(out)
+    census = json.loads((species_table.parent / "census.json").read_text())
+
+    kpp_rows = []  # (index, name) in table order
+    for line in species_table.read_text().splitlines()[1:]:
+        index, name, _mw = line.split(",")
+        kpp_rows.append((int(index), name))
+    kpp_by_upper = {name.upper(): (index, name) for index, name in kpp_rows}
+
+    ic = read_value_csv(scenario_dir / "ic_het.csv")
+    educt = read_value_csv(scenario_dir / "educt_pin.csv")
+
+    ic_unmatched = sorted(n for n in ic if n.upper() not in kpp_by_upper)
+    want_yaml_only = {n.upper() for n in census["yaml_only"]}
+    if {n.upper() for n in ic_unmatched} != want_yaml_only:
+        sys.stderr.write(
+            f"parse_gckpp: join_ic IC names matching no KPP species "
+            f"{ic_unmatched} != census yaml_only "
+            f"{sorted(census['yaml_only'])} — the export and the species "
+            f"table disagree (exit 1, never a silent zero)\n")
+        sys.exit(1)
+
+    matched_upper = {n.upper() for n in ic}
+    kpp_unmatched = sorted(name for _, name in kpp_rows
+                           if name.upper() not in matched_upper)
+    want_kpp_only = {n.upper() for n in census["kpp_only"]}
+    if {n.upper() for n in kpp_unmatched} != want_kpp_only:
+        sys.stderr.write(
+            f"parse_gckpp: join_ic KPP species carrying no IC "
+            f"{kpp_unmatched} != census kpp_only "
+            f"{sorted(census['kpp_only'])} — a name drift would silently "
+            f"zero a real tracer (exit 1)\n")
+        sys.exit(1)
+
+    educt_unmatched = sorted(n for n in educt if n.upper() not in kpp_by_upper)
+    if educt_unmatched:
+        sys.stderr.write(f"parse_gckpp: join_ic educt names matching no KPP "
+                         f"species: {', '.join(educt_unmatched)} (exit 1 — "
+                         f"educt pinning is unconditional)\n")
+        sys.exit(1)
+
+    def write_kpp_value_csv(path, values, so2_zero=False):
+        with path.open("w", newline="") as fh:
+            fh.write(KPP_VALUE_HEADER + "\n")
+            for index, name in kpp_rows:
+                key = name.upper()
+                if so2_zero and key == "SO2":
+                    value = "0.0"
+                else:
+                    value = values.get(key, "0.0")
+                fh.write(f"{index},{name},{value}\n")
+
+    write_kpp_value_csv(out / "ic_het_kpp.csv",
+                        {n.upper(): v for n, v in ic.items()})
+    write_kpp_value_csv(out / "ic_gas_kpp.csv",
+                        {n.upper(): v for n, v in ic.items()}, so2_zero=True)
+    # educt rows: KPP index order over the matched educt species
+    educt_upper = {n.upper(): v for n, v in educt.items()}
+    educt_rows = sorted((kpp_by_upper[n.upper()] for n in educt))
+    with (out / "educt_pin_kpp.csv").open("w", newline="") as fh:
+        fh.write(KPP_VALUE_HEADER + "\n")
+        for index, name in educt_rows:
+            fh.write(f"{index},{name},{educt_upper[name.upper()]}\n")
+
+    print(f"join_ic: {len(kpp_rows)} KPP species x IC "
+          f"({len(ic)} exported, {len(ic_unmatched)} yaml_only, "
+          f"{len(kpp_unmatched)} kpp_only zero-filled) -> "
+          f"{out}/ic_{{gas,het}}_kpp.csv; educt_pin {len(educt)} species "
+          f"-> {out}/educt_pin_kpp.csv")
+    return 0
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--gckpp-dir", required=True,
+    ap.add_argument("--gckpp-dir",
                     help="dir holding the generated gckpp_*.F90")
     ap.add_argument("--out-dir", required=True,
                     help="output dir (gen/) for species_table.csv + census.json")
@@ -272,5 +395,16 @@ if __name__ == "__main__":
                     help="Cantera YAML mechanism for the species diff")
     ap.add_argument("--species-db", default=str(DEFAULT_SPECIES_DB),
                     help="GEOS-Chem species_database.yml (MW_g source)")
+    ap.add_argument("--join-ic", metavar="SCENARIO_DIR", default=None,
+                    help="join gen/scenario IC/educt tables (ic_het.csv + "
+                         "educt_pin.csv) onto --out-dir/species_table.csv -> "
+                         "ic_{gas,het}_kpp.csv + educt_pin_kpp.csv; skips "
+                         "gckpp parsing (the Task 2 artifacts must exist)")
     args = ap.parse_args()
-    main(args.gckpp_dir, args.out_dir, args.yaml_mech, args.species_db)
+    if args.join_ic is not None:
+        join_ic(args.join_ic, Path(args.out_dir) / "species_table.csv",
+                args.out_dir)
+    else:
+        if not args.gckpp_dir:
+            ap.error("--gckpp-dir is required unless --join-ic is given")
+        main(args.gckpp_dir, args.out_dir, args.yaml_mech, args.species_db)

@@ -2,6 +2,8 @@
 # the kpp-cantera-converter_geoschem repository).
 #
 #   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
+#          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
+#                                       Task 3 — see the export block below)
 #
 # <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
@@ -196,9 +198,224 @@ function so2mp_scenario()
         KaqHMS = 3.6e-7, KaqHMS2 = 1.08e-21)
 end
 
+# ═════════════════════════════════════════════════════════════════════════════
+# KPP reference-box export (Phase-1 Task 3, kpp-cantera-converter_geoschem
+# kpp_reference_box/) — everything below this bar exists ONLY for the
+# --export-scenario mode; without the flag the driver behaves exactly as
+# before (same scenario, same solve, same outputs).
+#
+# The Fortran KPP box (Task 4/5) cannot compute the time-varying scenario
+# itself, so the reference driver exports it on the SAME 60 s grid the het
+# layer refreshes on (semantic parity by construction: the Fortran box only
+# ever consumes tables this export produces):
+#
+#   timeline.csv   t_s,suncos,relhum,temp,numden,h2o, <State_Het inputs>,
+#                  k_cld_1..6,k_mdl — 5761 rows (0:60:345600 s; explicit
+#                  t=0 dump, mirroring the layer's explicit t=0 parameter
+#                  pass, then one row per refresh tick).  State_Het columns
+#                  are Fortran field names in HetState declaration order
+#                  (commonIncludeVars.H), arrays flattened name_i; the set
+#                  is the fields the eqn-called het functions actually READ
+#                  (derived by tests/test_kpp_phase1_export.py from the
+#                  origin Fortran).  NOT exported: TurnOffHetRates (the
+#                  driver hard-sets .false.) and the constants PI/AVO (set
+#                  once at init).  k_cld/k_mdl = GeosHetRates.geos_het_k at
+#                  scenario(t) and the live solution state — the PURE-CGS
+#                  Fortran-reference evaluator (NOT symbolic_rate, which
+#                  applies the ODE unit fold; the Fortran K_CLD/K_MDL
+#                  module arrays consume CGS k) — because the K_CLD/K_MDL
+#                  fills live inside the unbuildable SET_SO2 (recorded
+#                  design deviation: these families validate solver+unit+
+#                  scenario consistency, their transcription is backed by
+#                  the Julia recompute suite).
+#   ic_het.csv     species,value_molec_cm3 (YAML names) — u0 AFTER the SO2
+#                  0.4 ppb het-mode seed; the gas IC is the same table with
+#                  SO2 zeroed (parse_gckpp.join_ic).
+#   educt_pin.csv  the scenario's prescribed option-B educt constants.
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""(timeline column, HetScenario field, array index | 0) — the State_Het
+mapping table (design-decision 7): rename rules aWater(2) ↔
+AWATER_FINE/AWATER_COARSE and pHSSA(2) ↔ phSSA1/phSSA2, shape rules the
+flattened KHETI_SLA(11)/xArea(14)/xRadi(14)/xH2O(14)/xVol(14)."""
+const KPP_STATEHET_COLS = (
+    ("natSurface", :natSurface, 0),
+    ("stratBox", :stratBox, 0),
+    ("aClArea", :aClArea, 0),
+    ("aClRadi", :aClRadi, 0),
+    ("aClVol", :aClVol, 0),
+    ("aIce", :aIce, 0),
+    ("aLiq", :aLiq, 0),
+    ("aWater_1", :AWATER_FINE, 0),
+    ("aWater_2", :AWATER_COARSE, 0),
+    ("Br_conc_Cld", :Br_conc_Cld, 0),
+    ("Br_conc_SSA", :Br_conc_SSA, 0),
+    ("Br_conc_SSC", :Br_conc_SSC, 0),
+    ("Br_over_Cl_Cld", :Br_over_Cl_Cld, 0),
+    ("Br_over_Cl_SSA", :Br_over_Cl_SSA, 0),
+    ("Br_over_Cl_SSC", :Br_over_Cl_SSC, 0),
+    ("Cl_conc_Cld", :Cl_conc_Cld, 0),
+    ("Cl_conc_SSA", :Cl_conc_SSA, 0),
+    ("Cl_conc_SSC", :Cl_conc_SSC, 0),
+    ("cldFr", :CldFr, 0),
+    ("clearFr", :ClearFr, 0),
+    ("frac_Br_CldA", :frac_Br_CldA, 0),
+    ("frac_Br_CldC", :frac_Br_CldC, 0),
+    ("frac_Br_CldG", :frac_Br_CldG, 0),
+    ("frac_Cl_CldA", :frac_Cl_CldA, 0),
+    ("frac_Cl_CldC", :frac_Cl_CldC, 0),
+    ("frac_Cl_CldG", :frac_Cl_CldG, 0),
+    ("frac_HSO3_aq", :frac_HSO3_aq, 0),
+    ("frac_SALACL", :frac_SALACL, 0),
+    ("frac_SO3_aq", :frac_SO3_aq, 0),
+    ("gamma_HO2", :gamma_HO2, 0),
+    ("gamma_SO2_TMI", :gamma_SO2_TMI, 0),
+    ("gamma_SO2_H2O2", :gamma_SO2_H2O2, 0),
+    ("gamma_SO2_O3", :gamma_SO2_O3, 0),
+    ("gamma_SO2_NO2", :gamma_SO2_NO2, 0),
+    ("gamma_SO2_CH2O", :gamma_SO2_CH2O, 0),
+    ("KaqHMS", :KaqHMS, 0),
+    ("KaqHMS2", :KaqHMS2, 0),
+    ("HBr_theta", :HBr_theta, 0),
+    ("HCl_theta", :HCl_theta, 0),
+    ("H_conc_LCl", :H_conc_lCl, 0),
+    ("H_conc_SSA", :H_conc_SSA, 0),
+    ("H_conc_SSC", :H_conc_SSC, 0),
+    ("HNO3_theta", :HNO3_theta, 0),
+    ("HSO3_aq", :HSO3_aq, 0),
+    ("SO3_aq", :SO3_aq, 0),
+    ("HSO3m", :HSO3m, 0),
+    ("SO3mm", :SO3mm, 0),
+    ("TSO3_aq", :TSO3_aq, 0),
+    ("H_plus", :H_PLUS, 0),
+    ("KHETI_SLA_1", :KHETI_SLA, 1),
+    ("KHETI_SLA_2", :KHETI_SLA, 2),
+    ("KHETI_SLA_3", :KHETI_SLA, 3),
+    ("KHETI_SLA_4", :KHETI_SLA, 4),
+    ("KHETI_SLA_5", :KHETI_SLA, 5),
+    ("KHETI_SLA_6", :KHETI_SLA, 6),
+    ("KHETI_SLA_7", :KHETI_SLA, 7),
+    ("KHETI_SLA_8", :KHETI_SLA, 8),
+    ("KHETI_SLA_9", :KHETI_SLA, 9),
+    ("KHETI_SLA_10", :KHETI_SLA, 10),
+    ("KHETI_SLA_11", :KHETI_SLA, 11),
+    ("HSO4_molal", :HSO4_molal, 0),
+    ("NO3_molal", :NO3_molal, 0),
+    ("SO4_molal", :SO4_molal, 0),
+    ("pHCloud", :phCloud, 0),
+    ("pHSSA_1", :phSSA1, 0),
+    ("pHSSA_2", :phSSA2, 0),
+    ("OMOC_POA", :OMOC_POA, 0),
+    ("OMOC_OPOA", :OMOC_OPOA, 0),
+    ("rIce", :rIce, 0),
+    ("rLiq", :rLiq, 0),
+    ("f_Acid_SSA", :f_Acid_SSA, 0),
+    ("f_Acid_SSC", :f_Acid_SSC, 0),
+    ("f_Alk_SSA", :f_Alk_SSA, 0),
+    ("f_Alk_SSC", :f_Alk_SSC, 0),
+    ("SSA_is_Alk", :SSA_is_Alk, 0),
+    ("SSA_is_Acid", :SSA_is_Acid, 0),
+    ("SSC_is_Alk", :SSC_is_Alk, 0),
+    ("SSC_is_Acid", :SSC_is_Acid, 0),
+    ("xArea_1", :xArea, 1),
+    ("xArea_2", :xArea, 2),
+    ("xArea_3", :xArea, 3),
+    ("xArea_4", :xArea, 4),
+    ("xArea_5", :xArea, 5),
+    ("xArea_6", :xArea, 6),
+    ("xArea_7", :xArea, 7),
+    ("xArea_8", :xArea, 8),
+    ("xArea_9", :xArea, 9),
+    ("xArea_10", :xArea, 10),
+    ("xArea_11", :xArea, 11),
+    ("xArea_12", :xArea, 12),
+    ("xArea_13", :xArea, 13),
+    ("xArea_14", :xArea, 14),
+    ("xH2O_1", :xH2O, 1),
+    ("xH2O_2", :xH2O, 2),
+    ("xH2O_3", :xH2O, 3),
+    ("xH2O_4", :xH2O, 4),
+    ("xH2O_5", :xH2O, 5),
+    ("xH2O_6", :xH2O, 6),
+    ("xH2O_7", :xH2O, 7),
+    ("xH2O_8", :xH2O, 8),
+    ("xH2O_9", :xH2O, 9),
+    ("xH2O_10", :xH2O, 10),
+    ("xH2O_11", :xH2O, 11),
+    ("xH2O_12", :xH2O, 12),
+    ("xH2O_13", :xH2O, 13),
+    ("xH2O_14", :xH2O, 14),
+    ("xRadi_1", :xRadi, 1),
+    ("xRadi_2", :xRadi, 2),
+    ("xRadi_3", :xRadi, 3),
+    ("xRadi_4", :xRadi, 4),
+    ("xRadi_5", :xRadi, 5),
+    ("xRadi_6", :xRadi, 6),
+    ("xRadi_7", :xRadi, 7),
+    ("xRadi_8", :xRadi, 8),
+    ("xRadi_9", :xRadi, 9),
+    ("xRadi_10", :xRadi, 10),
+    ("xRadi_11", :xRadi, 11),
+    ("xRadi_12", :xRadi, 12),
+    ("xRadi_13", :xRadi, 13),
+    ("xRadi_14", :xRadi, 14),
+    ("xVol_1", :xVol, 1),
+    ("xVol_2", :xVol, 2),
+    ("xVol_3", :xVol, 3),
+    ("xVol_4", :xVol, 4),
+    ("xVol_5", :xVol, 5),
+    ("xVol_6", :xVol, 6),
+    ("xVol_7", :xVol, 7),
+    ("xVol_8", :xVol, 8),
+    ("xVol_9", :xVol, 9),
+    ("xVol_10", :xVol, 10),
+    ("xVol_11", :xVol, 11),
+    ("xVol_12", :xVol, 12),
+    ("xVol_13", :xVol, 13),
+    ("xVol_14", :xVol, 14),
+)
+
+"""Single-source timeline header (tests/test_kpp_phase1_export.py extracts
+this literal; the Fortran driver's EXPECTED_TIMELINE_HEADER must be
+byte-equal).  Column order == the dump order — kpp_export_wiring asserts the
+literal and the table agree at every export run."""
+const KPP_TIMELINE_HEADER = "t_s,suncos,relhum,temp,numden,h2o,natSurface,stratBox,aClArea,aClRadi,aClVol,aIce,aLiq,aWater_1,aWater_2,Br_conc_Cld,Br_conc_SSA,Br_conc_SSC,Br_over_Cl_Cld,Br_over_Cl_SSA,Br_over_Cl_SSC,Cl_conc_Cld,Cl_conc_SSA,Cl_conc_SSC,cldFr,clearFr,frac_Br_CldA,frac_Br_CldC,frac_Br_CldG,frac_Cl_CldA,frac_Cl_CldC,frac_Cl_CldG,frac_HSO3_aq,frac_SALACL,frac_SO3_aq,gamma_HO2,gamma_SO2_TMI,gamma_SO2_H2O2,gamma_SO2_O3,gamma_SO2_NO2,gamma_SO2_CH2O,KaqHMS,KaqHMS2,HBr_theta,HCl_theta,H_conc_LCl,H_conc_SSA,H_conc_SSC,HNO3_theta,HSO3_aq,SO3_aq,HSO3m,SO3mm,TSO3_aq,H_plus,KHETI_SLA_1,KHETI_SLA_2,KHETI_SLA_3,KHETI_SLA_4,KHETI_SLA_5,KHETI_SLA_6,KHETI_SLA_7,KHETI_SLA_8,KHETI_SLA_9,KHETI_SLA_10,KHETI_SLA_11,HSO4_molal,NO3_molal,SO4_molal,pHCloud,pHSSA_1,pHSSA_2,OMOC_POA,OMOC_OPOA,rIce,rLiq,f_Acid_SSA,f_Acid_SSC,f_Alk_SSA,f_Alk_SSC,SSA_is_Alk,SSA_is_Acid,SSC_is_Alk,SSC_is_Acid,xArea_1,xArea_2,xArea_3,xArea_4,xArea_5,xArea_6,xArea_7,xArea_8,xArea_9,xArea_10,xArea_11,xArea_12,xArea_13,xArea_14,xH2O_1,xH2O_2,xH2O_3,xH2O_4,xH2O_5,xH2O_6,xH2O_7,xH2O_8,xH2O_9,xH2O_10,xH2O_11,xH2O_12,xH2O_13,xH2O_14,xRadi_1,xRadi_2,xRadi_3,xRadi_4,xRadi_5,xRadi_6,xRadi_7,xRadi_8,xRadi_9,xRadi_10,xRadi_11,xRadi_12,xRadi_13,xRadi_14,xVol_1,xVol_2,xVol_3,xVol_4,xVol_5,xVol_6,xVol_7,xVol_8,xVol_9,xVol_10,xVol_11,xVol_12,xVol_13,xVol_14,k_cld_1,k_cld_2,k_cld_3,k_cld_4,k_cld_5,k_cld_6,k_mdl"
+
+_kpp_statehet_val(sc::HetScenario, f::Symbol, i::Int) =
+    i == 0 ? Float64(getproperty(sc, f)) : getproperty(sc, f)[i]
+
+"""Derived header (prefix + State_Het table + K fallback) — must equal the
+KPP_TIMELINE_HEADER literal (drift = the table and the literal diverged)."""
+_kpp_derived_header() = join(vcat(["t_s", "suncos", "relhum", "temp", "numden",
+                                   "h2o"],
+                                  collect(first.(KPP_STATEHET_COLS)),
+                                  ["k_cld_1", "k_cld_2", "k_cld_3", "k_cld_4",
+                                   "k_cld_5", "k_cld_6", "k_mdl"]), ",")
+
+"""Append one timeline row.  Monotonic-tick guard: the explicit t=0 dump,
+the per-tick callback rows and the explicit final t_end row bookend the
+grid exactly once each (a repeated/zero-length callback step must not
+double-dump)."""
+function kpp_dump_row!(io, last_t::Base.RefValue{Float64}, t::Float64,
+                       sc::HetScenario, c::Dict{String,Float64},
+                       h2o_cgs::Float64, kclds, mdl_kin)
+    t <= last_t[] && return nothing
+    last_t[] = t
+    print(io, repr(round(Int, t)), ',', sc.SUNCOS, ',', sc.RELHUM, ',',
+          sc.T, ',', sc.NUMDEN, ',', h2o_cgs)
+    for (_, f, i) in KPP_STATEHET_COLS
+        print(io, ',', _kpp_statehet_val(sc, f, i))
+    end
+    for kin in kclds
+        print(io, ',', geos_het_k(kin, sc, c))
+    end
+    println(io, ',', geos_het_k(mdl_kin, sc, c))
+    return nothing
+end
+
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp] [--export-scenario <dir>]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
@@ -206,13 +423,28 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
     const MODE = length(ARGS) >= 4 ? ARGS[4] : "diurnal"
     const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
+    # --export-scenario <dir> (ARGS[6]/[7]): the instrumented re-run — same
+    # scenario and solve, plus the same-grid dump (see the export bar above).
+    # Without the flag nothing below changes (purely additive mode).
+    const EXPORT_DIR = if length(ARGS) >= 6 && ARGS[6] == "--export-scenario"
+        length(ARGS) == 7 || error(usage, " — --export-scenario needs <dir>")
+        ARGS[7]
+    else
+        length(ARGS) <= 5 || error(usage)
+        nothing
+    end
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het", "so2mp") ||
         error("het_box: scenario must be zero|het|so2mp, got '$SCEN'")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
     const SRC = find_mech_yaml(MECH_NAME)
-    const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
+    # Export runs divert solve outputs under the export dir — the frozen
+    # reference CSVs in output/data/<mech>/ are comparison targets and must
+    # never be rewritten (the sole sanctioned instrumented re-run).
+    const OUTDIR = EXPORT_DIR === nothing ?
+        joinpath(@__DIR__, "..", "output", "data", MECH_NAME) :  # data/figs split
+        EXPORT_DIR
     mkpath(OUTDIR)
 
     println("loading ", basename(SRC), " ...")
@@ -285,6 +517,86 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # driver builds the layer and hands it to BoxCore, nothing else.
     layer = scenario === nothing ? nothing :
             geos_het_layer(lb; scenario = scenario)
+
+    # —— --export-scenario wiring (additive; skips entirely without the flag)
+    timeline_io = nothing
+    kpp_last_t = Ref(-1.0)
+    if EXPORT_DIR !== nothing
+        scenario === nothing &&
+            error("--export-scenario needs a live het scenario (zero mode has nothing to export)")
+        kclds = [h.kin for h in lb.hets if h.kin isa GeosKCld]
+        mdl_kins = [h.kin for h in lb.hets if h.kin isa GeosCloudMDL]
+        length(kclds) == 6 ||
+            error("export: want exactly 6 GeosKCld rows, got ", length(kclds))
+        length(mdl_kins) == 1 ||
+            error("export: want exactly 1 GeosCloudMDL row, got ", length(mdl_kins))
+        [k.index for k in kclds] == collect(1:6) ||
+            error("export: GeosKCld rows are not K_CLD(1..6) in YAML reaction order")
+        _kpp_derived_header() == KPP_TIMELINE_HEADER ||
+            error("export: KPP_TIMELINE_HEADER literal drifted from KPP_STATEHET_COLS")
+        # the dumped c dict mirrors the layer's own state read (same names,
+        # same mol/m³ -> molec/cm³ fold); the K fallback columns ride
+        # geos_het_k — pure CGS, the Fortran module-array contract
+        kpp_X = GeosHetRates.ODE_X
+        kpp_scen_at = scenario isa Function ? scenario : (_ -> scenario)
+        kpp_cspecies = geos_het_c_species(lb.hets)
+        kpp_uidx = Dict(String(getname(u)) => i
+                        for (i, u) in enumerate(unknowns(lb.sys)))
+        haskey(kpp_uidx, "H2O") ||
+            error("export: H2O is not a state unknown — cannot dump the h2o column")
+        # positional-state c (the per-tick callback + the final solve row):
+        # mirrors the layer's own read — unknowns positions, mol/m³ ->
+        # molec/cm³ fold
+        kpp_c = u -> Dict{String,Float64}(nm => u[kpp_uidx[nm]] * kpp_X
+                                          for nm in kpp_cspecies
+                                          if haskey(kpp_uidx, nm))
+        # name-dict c (the t=0 dump over build_u0's Dict, before any solve)
+        kpp_c0 = d -> Dict{String,Float64}(nm => d[nm] * kpp_X
+                                           for nm in kpp_cspecies
+                                           if haskey(d, nm))
+        timeline_io = open(joinpath(EXPORT_DIR, "timeline.csv"), "w")
+        println(timeline_io, KPP_TIMELINE_HEADER)
+        # explicit t=0 dump (DiscreteCallbacks first fire at the END of the
+        # first grid step — same construction as the layer's init pass)
+        kpp_dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
+                      kpp_c0(u0), u0["H2O"] * kpp_X, kclds, mdl_kins[1])
+        open(joinpath(EXPORT_DIR, "ic_het.csv"), "w") do fh
+            println(fh, "species,value_molec_cm3")
+            for nm in sort!(collect(keys(u0)))
+                println(fh, nm, ",", u0[nm] * kpp_X)
+            end
+        end
+        open(joinpath(EXPORT_DIR, "educt_pin.csv"), "w") do fh
+            println(fh, "species,value_molec_cm3")
+            for nm in sort!(collect(keys(base_scen.educt_conc)))
+                println(fh, nm, ",", base_scen.educt_conc[nm])
+            end
+        end
+        @printf("  export: timeline %d cols; ic_het %d species; educt_pin %d species\n",
+                length(split(KPP_TIMELINE_HEADER, ",")), length(u0),
+                length(base_scen.educt_conc))
+        # wrap the layer callback: original refresh FIRST, then the dump on
+        # the SAME DiscreteCallback (the layer's own condition/grid) — every
+        # dumped row is exactly the state the refresh just consumed
+        orig_cb = layer.cb
+        layer = (init = layer.init,
+                 cb = DiscreteCallback(orig_cb.condition,
+                                       integ -> (orig_cb.affect!(integ);
+                                                 kpp_dump_row!(timeline_io,
+                                                               kpp_last_t,
+                                                               integ.t,
+                                                               kpp_scen_at(integ.t),
+                                                               kpp_c(integ.u),
+                                                               integ.u[kpp_uidx["H2O"]] * kpp_X,
+                                                               kclds,
+                                                               mdl_kins[1]);
+                                                 nothing);
+                                       save_positions = (false, false)),
+                 tstops = layer.tstops)
+        println("  export mode: solve outputs divert under ", EXPORT_DIR,
+                " (frozen reference CSVs untouched)")
+    end
+
     if layer === nothing
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
     elseif scenario isa Function
@@ -301,6 +613,21 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                    jtable = jt, progress = nothing,
                                    het_layer = layer)
     @printf("  solved in %.1f s\n", t_sol)
+
+    if timeline_io !== nothing
+        # the solver may return control at t_end without a final callback
+        # fire — emit the last tick from the final solution row so the grid
+        # is exactly 0:60:t_end (5761 rows for the 4-day run)
+        if kpp_last_t[] < T_END - 0.5
+            kpp_dump_row!(timeline_io, kpp_last_t, r.t[end],
+                          kpp_scen_at(r.t[end]), kpp_c(r.u[end, :]),
+                          r.u[end, kpp_uidx["H2O"]] * kpp_X, kclds, mdl_kins[1])
+        end
+        close(timeline_io)
+        @printf("  export: timeline %d rows (0:60:%d s) -> %s\n",
+                round(Int, kpp_last_t[] ÷ 60.0) + 1, round(Int, T_END),
+                joinpath(EXPORT_DIR, "timeline.csv"))
+    end
 
     print_summary(r; watch = ["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP",
                               "CH2O", "H2O2", "HNO3", "N2O5", "SO2", "SO4",

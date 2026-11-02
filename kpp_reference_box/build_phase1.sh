@@ -10,8 +10,13 @@
 #          census.json (parse_gckpp.py) + gen/slot_j_60s.csv (slot_j_table.py,
 #          5761 x 60 s rows x 177 slot columns).  Requires a prior `gen`.
 #   gas | het | figs | all    accepted names for the later tasks; gas/het/all
-#          now REUSE run_precompute() as their first step (Task 2 wiring) and
-#          still exit "not implemented" for the box parts those tasks own.
+#          now REUSE run_precompute() as their first step (Task 2 wiring),
+#          het/all additionally run run_export() (Task 3), and all still
+#          exit "not implemented" for the box parts those tasks own.
+#   export   standalone Task 3 step: het_box.jl --export-scenario srun run
+#          (timeline/IC/educt/K-fallback dump into gen/scenario/) + the
+#          parse_gckpp.py --join-ic IC join into gen/.  Requires a prior
+#          `precompute` (species_table.csv + census.json are join inputs).
 #
 # gen only compiles (dist build + code generation = ordinary compiles, run
 # directly in the shell).  The later box RUNS go through Slurm per cluster
@@ -221,15 +226,70 @@ run_precompute() {
   echo "PRECOMPUTE PASS (species_table.csv + census.json + slot_j_60s.csv [${nrows} rows] in $(basename "$GEN_STAGE")/)"
 }
 
+# Task 3: instrumented re-run of the frozen het reference solve.  SAME 4-day
+# diurnal het solve as the frozen reference, plus a --export-scenario dump:
+# timeline.csv (scenario + State_Het + k_cld/k_mdl fallback columns on the
+# 60 s refresh grid), ic_het.csv and educt_pin.csv — everything the Fortran
+# KPP box (Tasks 4/5) cannot compute itself.  Export mode diverts ALL solve
+# outputs under gen/scenario/ and the md5 guard below proves the frozen
+# reference products in julia_runner/output/ were untouched.
+CMS_PROJECT="${CMS_PROJECT:-/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl}"
+EXPORT_DIR="$GEN_STAGE/scenario"
+FROZEN_OUT="$REPO/julia_runner/output/data/geoschem_fullchem_het_1480"
+
+run_export() {
+  [ -d "$CMS_PROJECT" ] || die "export: ChemMechSim project dir missing: $CMS_PROJECT (override: CMS_PROJECT=<dir> bash $0 ...)"
+  require_gckpp_1480
+  local f
+  for f in species_table.csv census.json; do
+    [ -s "$GEN_STAGE/$f" ] || die "export: $GEN_STAGE/$f missing — run: bash $0 precompute"
+  done
+  [ -d "$FROZEN_OUT" ] || die "export: frozen reference output dir missing: $FROZEN_OUT"
+  # md5 snapshot of the frozen reference products, taken BEFORE the run so a
+  # pre-existing drift is not blamed on the export; re-checked after.
+  local before_sig after_sig nrows
+  before_sig="$( cd "$FROZEN_OUT" && md5sum ./*.csv ./*.log 2>/dev/null || true )"
+  rm -rf "$EXPORT_DIR"
+  mkdir -p "$EXPORT_DIR"
+  if ! srun -c 1 --mem=2G julia --project="$CMS_PROJECT" \
+       "$REPO/julia_runner/drivers/het_box.jl" \
+       geoschem_fullchem_het_1480 4.0 rodas5p diurnal het \
+       --export-scenario "$EXPORT_DIR" \
+       > "$EXPORT_DIR/run_export.log" 2>&1; then
+    tail -30 "$EXPORT_DIR/run_export.log" >&2 || true
+    die "export: het_box --export-scenario exited nonzero (full log: $EXPORT_DIR/run_export.log)"
+  fi
+  # Output gate: the three export artifacts + timeline shape (5761 data
+  # rows = explicit t=0 row + one row per 60 s tick through 345600 s).
+  for f in timeline.csv ic_het.csv educt_pin.csv; do
+    [ -s "$EXPORT_DIR/$f" ] || die "export: $EXPORT_DIR/$f missing/empty"
+  done
+  nrows="$(($(wc -l < "$EXPORT_DIR/timeline.csv") - 1))"
+  [ "$nrows" -eq 5761 ] || \
+    die "export: timeline.csv has ${nrows} data rows, want 5761"
+  # Join the IC/educt tables onto the KPP species table (case-insensitive;
+  # any unmatched-name drift off the census exception lists exits 1).
+  python3 "$BOX_DIR/precompute/parse_gckpp.py" \
+    --join-ic "$EXPORT_DIR" --out-dir "$GEN_STAGE"
+  for f in ic_gas_kpp.csv ic_het_kpp.csv educt_pin_kpp.csv; do
+    [ -s "$GEN_STAGE/$f" ] || die "export: $GEN_STAGE/$f missing/empty"
+  done
+  after_sig="$( cd "$FROZEN_OUT" && md5sum ./*.csv ./*.log 2>/dev/null || true )"
+  [ "$after_sig" = "$before_sig" ] || \
+    die "export: frozen reference products DRIFTED — $FROZEN_OUT changed during the export run"
+  echo "EXPORT PASS (gen/scenario/{timeline.csv [${nrows} rows],ic_het.csv,educt_pin.csv} + gen/{ic_gas_kpp.csv,ic_het_kpp.csv,educt_pin_kpp.csv})"
+}
+
 usage() {
   cat <<EOF
 usage: bash $0 <subcommand>
   gen    build pinned KPP ${PINNED_KPP_TAG} + (re)generate gckpp_1480/ (md5-gated)  [Task 1]
   precompute   parse gckpp_1480 -> gen/{species_table.csv,census.json,slot_j_60s.csv}  [Task 2]
+  export het_box --export-scenario instrumented run -> gen/scenario/ + IC join  [Task 3]
   gas    gas box vs Julia ChemMechSim — box part pending (precompute wired)  [Task 4]
-  het    het box — box part pending (precompute wired)  [Task 5]
+  het    het box — export wired; box part pending  [Task 5]
   figs   comparison figures — pending  [Task 6]
-  all    gen + precompute + gas + het + figs (box/figs parts pending)
+  all    gen + precompute + export + gas + het + figs (box/figs parts pending)
 EOF
 }
 
@@ -244,6 +304,9 @@ main() {
     precompute)
       run_precompute
       ;;
+    export)
+      run_export
+      ;;
     gas)
       # Task 4: assemble build_phase1/, compile, and run the box via
       #   srun -c 1 --mem=2G ./gas_box.exe ...
@@ -254,6 +317,7 @@ main() {
       ;;
     het)
       run_precompute
+      run_export
       die "subcommand 'het': box assembly not implemented yet (planned: Task 5)"
       ;;
     figs)
@@ -265,6 +329,7 @@ main() {
       gen_gckpp
       print_census_and_pass
       run_precompute
+      run_export
       die "subcommand 'all': gas/het box + figs not implemented yet (planned: Tasks 4-6)"
       ;;
     *)
