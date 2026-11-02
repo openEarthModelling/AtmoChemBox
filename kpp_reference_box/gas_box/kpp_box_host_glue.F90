@@ -24,15 +24,29 @@
 ! host State field stores single precision: dp -> fp assignments below
 ! round at ~1e-7 rel, which the dump test's 1e-6 gates cover by design.
 !
+! Species unit contract (T3 review ruling 2026-11-03, remedy A):
+! State_Chm%Species stores MOLEC/CM3 IDENTITY from the KPP vector —
+!     Species(dbid(k))%Conc(1,1,1) = temp_c(k)
+! The classic chemistry block runs Species%Conc in molec/cm3 (converted in
+! place by Convert_Spc_Units before chemistry: fullchem_mod.F90 :429
+! comment / :898 / :944), and both driven entry points execute inside that
+! block: SET_SO2 multiplies Conc by CNVFAC = 1e3*AIRMW/(RHO*AVO)
+! !mcl/cm3->v/v (SulfurChemFuncs :1024; SO20 = Conc*CNVFAC :1025) and
+! divides K_CLD(6) by raw Conc (:1394).  The CVF factor at :508 belongs to
+! fullchem_HetDropChem — a path the box never calls.
+!
 ! NOT filled here (each a deliberate, disclosed omission):
 !   - State_Chm%KHETI_SLA: classic computes it in GeosCore/ucx_mod.F90
 !     (outside the vendored closure); fullChem_SetStateHet only COPIES
 !     State_Chm%KHETI_SLA(I,J,L,1:11) into State_Het (:811).  The driver
 !     (Task 4) owns setting it from the timeline KHETI_SLA_1..11 columns
 !     before the SetStateHet call.
-!   - State_Chm%QQ3D: allocated/dereferenced only under #ifdef LUO_WETDEP
-!     (not defined) — the pointer stays unassociated; filling it would
-!     segfault, and no live entry reads it.
+!   - State_Chm%QQ3D: allocated only under #ifdef LUO_WETDEP (undefined
+!     here — the pointer stays unassociated).  The SET_SO2 dereference is
+!     SWITCH-gated, Is_QQ3D = (LWETD .or. LCONV) (SulfurChemFuncs
+!     :1048-:1054): both switches are pinned .FALSE. in host_state_init,
+!     which is what makes the unassociated pointer safe — flipping either
+!     switch in a LUO_WETDEP build would segfault.  Do not fill QQ3D.
 !   - State_Chm%HSO3_AQ/SO3_AQ/FeIII_A/... *chain outputs*: SET_SO2 and
 !     SetStateHet own them; host_fill_tick zeroes them pre-chain only.
 !   - State_Chm%fupdateHOBr/HOCl: set by the Task-4 chain (post-
@@ -253,9 +267,11 @@ CONTAINS
     numden = REAL( tl(T_NUMDEN), KIND=fp )
 
     ! AIRDEN [kg/m3] = AIRNUMDEN * 1e3 * AIRMW / AVO — dry-air density by
-    ! ideal gas on the same numden.  This EXACTLY inverts SET_SO2's
-    ! CVFAC = 1e3*AIRMW/(AIRDEN*AVO) (molec/cm3 -> v/v), so the v/v
-    ! species mapping below is self-consistent by construction.
+    ! ideal gas on the same numden.  SET_SO2 applies its own CNVFAC =
+    ! 1e3*AIRMW/(AIRDEN*AVO) (:1024) to convert the molec/cm3 species
+    ! concentrations to v/v where it needs them; deriving AIRDEN from the
+    ! same numden makes that conversion exactly C/AIRNUMDEN (to fp
+    ! rounding).
     airden = numden * 1.0e3_fp * AIRMW / AVO
 
     State_Met%AIRNUMDEN(1,1,1) = numden
@@ -320,15 +336,19 @@ CONTAINS
     Input_Opt%GAMMA_HO2 = REAL( tl(T_GAMMA_HO2), KIND=fp )
 
     !------------------------------------------------------------------
-    ! Species concentrations — State_Chm%Species carries VOLUME MIXING
-    ! RATIO (SulfurChemFuncs.F90:508 CVF comment), so:
-    !     Species(dbid)%Conc(1,1,1) = C(k) / AIRNUMDEN.
-    ! The dp division rounds once into fp=4 storage (rel ~1e-7); AIRNUMDEN
-    ! here is the same fp=4 value stored above.
+    ! Species concentrations — MOLEC/CM3 IDENTITY (T3 review ruling
+    ! 2026-11-03, remedy A): classic runs the chemistry block with
+    ! Species%Conc in molec/cm3 (Convert_Spc_Units converts in place,
+    ! fullchem_mod.F90 :429/:898/:944); SET_SO2 multiplies Conc by its own
+    ! CNVFAC (:1024-:1025) and divides K_CLD(6) by raw Conc (:1394).  The
+    ! v/v reading (the :508 CVF) belongs to fullchem_HetDropChem — a path
+    ! the box never calls.
+    !     Species(dbid(k))%Conc(1,1,1) = temp_c(k)
+    ! The dp -> fp=4 assignment rounds once (rel ~1e-7), inside the dump
+    ! test's 1e-6 gate.
     !------------------------------------------------------------------
     DO K = 1, NSPEC
-       State_Chm%Species(dbid(K))%Conc(1,1,1) =                        &
-            temp_c(K) / State_Met%AIRNUMDEN(1,1,1)
+       State_Chm%Species(dbid(K))%Conc(1,1,1) = temp_c(K)
     ENDDO
 
   END SUBROUTINE host_fill_tick

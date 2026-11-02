@@ -13,9 +13,12 @@ no srun per the task ruling), feeding
 
 and asserts the stdout contract from the task brief:
 
-- ``SO2_v/v == C_SO2/numden`` recomputed here from the two CSVs
-  (rel <= 1e-6; the closure compiles classic fp=4, so Species%Conc /
-  AIRNUMDEN storage sets a ~1.2e-7 rounding floor the tolerance must cover)
+- ``SO2_conc == C_SO2`` read straight from the IC CSV — the IDENTITY
+  mapping: Species%Conc stores molec/cm3 (classic chemistry-block units;
+  T3 review ruling 2026-11-03, remedy A — SET_SO2's CNVFAC at
+  SulfurChemFuncs:1024 multiplies Conc expecting molec/cm3, and K_CLD(6)
+  at :1394 divides the raw Conc), rel <= 1e-6 with the closure's fp=4
+  storage setting a ~1.2e-7 rounding floor
 - ``FRLAND == 0`` (constructed marine sea-salt scenario value)
 - the 6 logical Input_Opt switches + 2 Do_SulfateMod flags printed with
   verbatim-matched values; GAMMA_HO2 (the 7th switch) is per-tick from the
@@ -119,13 +122,17 @@ def dump_stdout():
     return run.stdout
 
 
-def test_so2_vv_matches_ic_over_numden(dump_stdout):
-    # Review-focus 1: the v/v mapping pinned by CSV arithmetic.  State_Chm
-    # species carry v/v = C/AIRNUMDEN (SET_SO2's CNVFAC inverts exactly the
-    # constructed AIRDEN), so the printed SO2 v/v must equal the IC SO2
-    # number density divided by the timeline numden column.
-    got = _num_after(dump_stdout, "SO2_v/v=")
-    want = _ic()["SO2"] / _timeline_t0()["numden"]
+def test_so2_conc_identity_molec_cm3(dump_stdout):
+    # Review-focus 1: the unit mapping pinned by CSV arithmetic.  State_Chm
+    # species carry MOLEC/CM3 IDENTITY from the KPP vector (T3 review
+    # ruling 2026-11-03, remedy A: the classic chemistry block runs
+    # Species%Conc in molec/cm3 — Convert_Spc_Units, fullchem_mod.F90
+    # :429/:898/:944; SET_SO2's CNVFAC :1024 multiplies Conc expecting
+    # molec/cm3 and K_CLD(6) :1394 divides the raw Conc; the :508 CVF is
+    # HetDropChem's, a path never called).  The printed SO2 concentration
+    # must equal the IC CSV value; only the fp=4 storage rounds it.
+    got = _num_after(dump_stdout, "SO2_conc=")
+    want = _ic()["SO2"]
     assert abs(got - want) / want <= 1e-6
 
 

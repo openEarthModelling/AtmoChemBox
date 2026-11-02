@@ -8,7 +8,9 @@
 !   - gen/ic_het_kpp.csv (het-mode IC, molec/cm3),
 ! and prints a stable stdout contract the test asserts against:
 !
-!   SO2_v/v= <fp4 value>        <- must equal C_SO2/numden from the CSVs
+!   SO2_conc= <fp4 value>       <- must equal C_SO2 from the IC CSV
+!                                 (molec/cm3 identity mapping; classic
+!                                 chemistry-block units)
 !   FRLAND= <fp4 value>         <- constructed 0.0 (marine box)
 !   SWITCH ITS_A_FULLCHEM_SIM=T ... the 6 logical switches + 2 Do_SulfateMod
 !   SWITCH GAMMA_HO2= <fp4>     <- 7th switch, per-tick from the timeline
@@ -186,7 +188,7 @@ PROGRAM host_state_dump
      STOP 1
   ENDIF
 
-  PRINT '(A,ES22.14)', 'SO2_v/v=', State_Chm%Species(id_so2)%Conc(1,1,1)
+  PRINT '(A,ES22.14)', 'SO2_conc=', State_Chm%Species(id_so2)%Conc(1,1,1)
   PRINT '(A,ES13.6)',  'FRLAND=',  State_Met%FRLAND(1,1)
 
   PRINT '(A,L1)', 'SWITCH ITS_A_FULLCHEM_SIM=',   Input_Opt%ITS_A_FULLCHEM_SIM
@@ -256,6 +258,7 @@ PROGRAM host_state_dump
   CALL check( State_Chm%MnII_AMAX(1,1,1),  'Chm%MnII_AMAX' )
   CALL check( State_Chm%SSAlk(1,1,1,1),    'Chm%SSAlk1' )
   CALL check( State_Chm%SSAlk(1,1,1,2),    'Chm%SSAlk2' )
+  CALL check( State_Chm%STATE_PSC(1,1,1),  'Chm%STATE_PSC' )
   DO n = 1, 11
      WRITE( nm, '(A,I0)' ) 'Chm%KHETI_SLA(', n
      CALL check( State_Chm%KHETI_SLA(1,1,1,n), TRIM(nm)//')' )
