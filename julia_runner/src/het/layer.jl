@@ -13,11 +13,17 @@ the tracer; P4's SO2uptkby* rows the same, educt-limiting fold).  The
 PRESCRIBED educts (option B) are scenario values, NOT state reads.
 P4: GeosCloudMDL reads CH2O + MDL (the SafeDiv yield ratio — no
 mw_species-style uptake); GeosSo2MP reads NOTHING (pure scenario-param
-passthrough).  Derived from the loaded laws — no name guessing;
+passthrough).  Gap 3 (statechain seam, 2026-11-03): the base list also
+carries SO4/SO4s/HMS/HCl/HNO3/HCOOH/ACTA — the SET_SO2 state-derivation
+chain's reads (box-constant tracers with no KPP reactions of their own);
+NOT SALACL/SALCCL again — the chain reads those reservoirs through
+HetScenario.educt_conc (they stay in the base list for the N2O5 reactor
+only).  Derived from the loaded laws — no name guessing;
 absent-from-state names are simply missing from c (the kernels' own
 get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
 function geos_het_c_species(hets)
-    names = String["O3", "NIT", "SALACL", "NITs", "SALCCL"]
+    names = String["O3", "NIT", "SALACL", "NITs", "SALCCL",
+                   "SO4", "SO4s", "HMS", "HCl", "HNO3", "HCOOH", "ACTA"]
     for h in hets
         if h.kin isa GeosKCld
             # no mw_species — its state reads are SO2 only (the entry gate's
@@ -37,6 +43,22 @@ function geos_het_c_species(hets)
     return unique(names)
 end
 
+"""    scenario_applier(scenario) -> (t, c) -> HetScenario
+
+Normalize `geos_het_layer`'s scenario into a 2-arg applier: a constant
+`HetScenario` ignores both args; a 1-arg Function `t -> HetScenario`
+(the time-interpolated form) is wrapped ignoring `c`; a 2-arg Function
+`(t, c) -> HetScenario` (the statechain seam — `c` the refresh walk's
+species concentrations [molec/cm³]) passes through verbatim.  Arity
+dispatch is `hasmethod(scenario, Tuple{Float64, Dict{String,Float64}})`:
+an anonymous `(t, c) -> ...` closure has untyped parameters, so the
+concrete 2-tuple query is true for it and false for `t -> sc`."""
+function scenario_applier(scenario)
+    scenario isa Function || return (_, _) -> scenario
+    hasmethod(scenario, Tuple{Float64, Dict{String,Float64}}) && return scenario
+    return (t, _) -> scenario(t)
+end
+
 """    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
 
 The gc-het refresh layer, owned by the LAW module (any driver can host it;
@@ -45,9 +67,12 @@ GeosHetUptake / GeosKMT / GeosKCld / GeosSo2MP / GeosCloudMDL rows
 (BoxCore.load_and_lower(...;
 het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,GeosSo2MP,GeosCloudMDL}))
 and a scenario — a
-`HetScenario` (constant) or a
+`HetScenario` (constant), a
 Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
-per tick) — builds the whole zero-order-hold protocol over the parameters
+per tick), or a 2-arg Function `(t, c) -> HetScenario` (the statechain
+seam — `c` the per-tick species concentrations [molec/cm³]; all three
+forms normalized by `scenario_applier`) — builds the whole zero-order-hold
+protocol over the parameters
 symbolic_rate minted (shared walk with `_row_plan`; scenario inputs, branchy
 γ values, gate factors, cloud scalars, reactor parts, k_K1 folds, and the
 K_CLD chain's ~29 shared intermediates):
@@ -71,7 +96,7 @@ function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
         error("geos_het_layer: no gc-het rows in the lowered box — load ",
               "with het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,",
               "GeosSo2MP,GeosCloudMDL}")
-    scen_at = scenario isa Function ? scenario : (_ -> scenario)
+    scen_at = scenario_applier(scenario)
     sys = lb.sys
     cspecies = geos_het_c_species(lb.hets)
     uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
@@ -100,13 +125,13 @@ function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     init = function (u0)
         c0 = Dict{String,Float64}(nm => u0[nm] * X
                                   for nm in cspecies if haskey(u0, nm))
-        sc0 = scen_at(0.0)
+        sc0 = scen_at(0.0, c0)
         return [row.sym => row.fn(sc0, c0) for row in setters]
     end
     apply! = function (integ)
         c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
                                  for nm in cspecies if haskey(uidx, nm))
-        sc = scen_at(integ.t)     # once per tick — time-interpolated scenario
+        sc = scen_at(integ.t, c)  # once per tick — scenario evaluated at (t, c)
         for row in setters
             row.set(integ, row.fn(sc, c))
         end

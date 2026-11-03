@@ -15,6 +15,7 @@ const RSTARG       = 8.31446              # J/(mol·K) — EIGHT_RSTARG_T (SI)
 const RGASLATM     = 8.206e-2             # L·atm/(mol·K) — FOUR_RGASLATM_T
 const R_LBAR       = RSTARG / 100.0       # L·bar/(mol·K) — FOUR_R_T (H_X is M/bar)
 const AVO          = 6.022140857e23       # molec/mol
+const AIRMW_GEOS   = 28.9644              # g/mol dry air (physconstants.F90:26)
 
 # ChemMechSim lowers the ODE in mol/m³ and _mass_action is a pure product
 # ∏c^ν, so a CGS row constant multiplying an order-N mass action must carry
@@ -198,6 +199,16 @@ Base.@kwdef struct HetScenario
         "SALAAL" => 0.0,
         "SALCAL" => 0.0,
     )
+    # ——— Gap-3 statechain fields (2026-11-03; the SET_SO2 derivation inputs) —
+    # QL is the State_Met grid-box liquid water content [kg H₂O/kg air] the
+    # state-derivation chain consumes — explicitly NOT aLiq, which stays the
+    # liquid cloud SURFACE AREA [cm²/cm³] the cloud kernels read (terms.jl:255,
+    # kernels.jl:81).  Default 1e-6 is a documented placeholder.
+    QL::Float64 = 1.0e-6
+    # box-constant tracer concentrations [molec/cm³] the chain reads as
+    # aerosol/aqueous-phase inputs (SO4, SO4s, HMS, HCl, HNO3, …) — species
+    # that have no KPP reactions of their own; an absent key reads 0
+    chain_conc::Dict{String,Float64} = Dict()
 end
 
 _surface(sc::HetScenario, i::Int) =
