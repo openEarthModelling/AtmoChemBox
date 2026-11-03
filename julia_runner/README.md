@@ -249,7 +249,7 @@ no Julia runtime yet):
 
 ```
 srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> \
-  julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal [zero|het]
+  julia_runner/drivers/het_box.jl geoschem_fullchem_het 4 rodas5p diurnal [zero|het|so2mp|state]
 ```
 
 `zero` = the zero-perturbation regression (key species ≤2.2e-4 vs the gas
@@ -262,8 +262,45 @@ and RELHUM on a diurnal shape (mean 60 %, amplitude 30 %, pre-dawn max
 04:00 / afternoon min 16:00, crossing CRITRH=35 for ≈2.4 h around the
 min → the 26 rh≥35-gated rows shut off on dry afternoons, the rh-step γ
 row flips at 50 %).  T and NUMDEN stay constant, matching the box's
-fixed-T/fixed-P kinetic convention; Gap 3 will source aerosol water/pH/
-halides from the state.
+fixed-T/fixed-P kinetic convention; the `state` mode below is the Gap-3
+answer — it sources cloud water/pH/metals from the box state itself.
+
+**Gap 3 (2026-11-03): `state` mode — the SET_SO2 state-derivation chain in
+the scenario seam.**  `src/het/statechain.jl` (pure functions; the exported
+capstone is `statechain(sc, c)::HetScenario`) transcribes the derivation
+map of `docs/kpp_box_phase2_het_derivation_chain.md` §3 — in-cloud LWC
+(`max(0, QL·AIRDEN)·1e-3/FC`, AIRDEN from NUMDEN via AVO = 6.022140857e23
+and AIRMW_GEOS = 28.9644), the ten ion-balance inputs, Mn/Fe metals
+(Fe 3.5 % of dust, Mn = Fe/50, the day/night Fe(III) split), and the
+GET_HPLUS cloud-pH Newton (SCF:1658-1876 over its own k/dk equilibrium
+family :1890-3114 + CaCO3_PRECIP :3129-3179 — a constant set deliberately
+NEVER unified with kcld.jl's AQCHEM_SO2 one; the Fortran carries two).
+`state` plugs it into the refresh layer's 2-arg scenario form
+(`scenario_applier`): base = the prescribed scenario + the so2mp
+gamma_SO2_* literals + `QL = 1e-6` kg/kg, `scenario = (t, c) ->
+statechain(base_at(t), c)` — LWC/phCloud/MnII/FeIII/KaqHMS/KaqHMS2 derive
+per 60 s tick from the live box state [molec/cm³], the base literals
+surviving only as the SET_SO2 gate-OFF fallback (the Fortran's
+previous-tick isomorphism).  Chain-only tracers (DSTbin1-7, NH3/NH4,
+SALA/SALC, pFe) ride `HetScenario.chain_conc`, merged UNDER the live
+state dict (state wins, missing key → 0); SALACL/SALCCL stay prescribed
+(`educt_conc`, option B); HCl is a state read.  t=0 oracle vs the
+real-Fortran archive (`kpp_reference_box/output/host_t0_rates.csv`):
+K_CLD(1..5) rel ≤ 2.4e-8 (gate 1e-5), K_CLD(6) rel 0.0 bit-exact,
+KaqHMS/KaqHMS2 rel 0.0 — derived 3.5325e-11 / 1.0733e-25, i.e. 10191× /
+10062× below the so2mp literals (3.6e-7 / 1.08e-21): those assume aerosol
+pH 4, while the KPP box closure never fills AteAeropH → h_a = 1 mol/L —
+both values correct in their own frames (artifact-true vs assumed-pH4;
+so2mp stays frozen, real aerosol pH is Gap 4).  Run
+`... het_box.jl geoschem_fullchem_het_1480 4 rodas5p diurnal state` →
+`box_states_diurnal_state.csv`; the 4-day comparison (state as a third
+trace beside het and KPP) is `python tools/plot_kpp_vs_chemmechsim.py
+--gap3` (+ `--linear`).  Known limitation: `--export-scenario` + `state`
+is unsupported — the export's 1-arg scenario call hits the 2-arg
+statechain closure and fails loudly (MethodError, never silent);
+`zero`/`het`/`so2mp` are unchanged.  The statechain suite
+`test/test_statechain.jl` (seam / met+ions / metals / k-dk / Newton /
+L2 t=0 oracle / the (t,c) c-dict pin) runs under the same `srun` pattern.
 
 ```
 srun -c 8 --mem=16G julia --threads 8 --project=<ChemMechSim> julia_runner/test/test_geos_het_rates.jl
