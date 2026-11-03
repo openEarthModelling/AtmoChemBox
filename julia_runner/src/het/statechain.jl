@@ -6,7 +6,8 @@
 # (2026-11-03); SCF = origin_mechanisms/geoschem_14.8.0/fullchem/
 # fullchem_SulfurChemFuncs.F90 (the real-Fortran reference box drives these
 # same lines per tick — see docs/kpp_box_phase2_het_derivation_chain.md §3).
-# Nothing here is exported.
+# Task 4 adds the composition capstone `statechain(sc, c)` — the one symbol
+# exported from this shard.
 # ═════════════════════════════════════════════════════════════════════════════
 
 """AIRDEN [kg air/m³] on the scenario's NUMDEN — the glue isomorphism
@@ -600,4 +601,71 @@ function get_hplus(P_atm::Float64, T::Float64, LWC::Float64, ions;
         end
     end
     return 10.0^(-newpH)                          # SCF:1874
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The composition capstone — Gap 3 Task 4 (2026-11-03).  Exported.
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""    statechain(sc, c) -> HetScenario
+
+The SET_SO2 state-derivation chain composed: segments ①-④ applied to a
+base scenario against the per-tick state dict `c` [molec/cm³] — the layer
+refresh's own read, so `(t, c) -> statechain(sc_base, c)` is the intended
+seam use (scenario_applier's 2-arg arity).
+
+Gate — the SET_SO2 entry gate (SCF:1078-1085), the same predicate
+`_kcl_chain` re-tests downstream on the OVERRIDDEN scenario: FC > 1e-4 ∧
+T > 258 ∧ LWC(①) > 1e-20 ∧ SO2·(1/NUMDEN) > MINDAT_VV.  The ①-DERIVED
+LWC is gated, not `sc.LWC`; there is no `h > 0` term here (h is what the
+gate-ON branch computes — the Fortran tests the SO2 v/v floor before it
+ever solves for pH).  Gate OFF → the cloud fields LWC/phCloud/MnII/FeIII
+keep `sc`'s values (isomorphic to the Fortran early return, which leaves
+H%LWC etc. at their previous-tick values, SCF:1081-1085).  Gate ON →
+② ions → ③ metals → ④ the GET_HPLUS Newton with SO2_AfterSS = SO2·CNVFAC
+passed through the `SO2` KEYWORD (the c4 ruling — SO2 is a state tracer,
+read from `c` exactly as `_kcl_chain` reads it) — and the four derived
+cloud fields override the base.
+
+KaqHMS/KaqHMS2 derive in BOTH branches — their Fortran home is SetHetState's
+AEROSOL channel (fullchem_HetStateFuncs.F90 :717-731), which sits OUTSIDE
+the SET_SO2 gate:  KaqHMS = KHMS(T)·Kw1(T)/Hplus_a (:724),  KaqHMS2 =
+KHMS2(T)·dOH with dOH = 10^(−14+pH_a)/RHO_num (:163, :730-731), over the
+file's precomputed T298_over_TK_m1 = 298.15/T − 1 (the same AQCHEM-tref
+form kcld.jl's KHMS/Kw1/KHMS2 carry; NOT the GET_HPLUS exp(D·(1/T − 1/298))
+set above).  ★ pH_a = State_Chm%AteAeropH, which the KPP box closure NEVER
+fills: pH_a = 0 → Hplus_a = 1 mol/L, hydroxide = 1e-14 — the documented
+artifact, spec §6.5 ruling (a); real aerosol pH is Gap 4.  At the t=0
+oracle state (T = 298) this yields KaqHMS = 3.5325e-11 / KaqHMS2 =
+1.0733e-25 — the host_t0_rates.csv archive values, NOT the het_box driver's
+so2mp literals (3.6e-7 / 1.08e-21), which assumed pH_a = 4.  RHO_num =
+State_Met%AIRNUMDEN (:159) — the scenario's NUMDEN carrier."""
+function statechain(sc::HetScenario, c)
+    met = statechain_met(sc)                      # ① LWC/AIRDEN/P_atm
+    so2 = get(c, "SO2", 0.0)                      # state read, like _kcl_chain
+    # — KaqHMS/KaqHMS2, both branches (AEROSOL channel, outside the gate) —
+    tref = 298.15 / sc.T - 1.0                    # T298_over_TK_m1 (:718)
+    KHMS  = 3.6e3 * exp(-15.09 * tref)
+    Kw1   = 1.0e-14 * exp(-22.51 * tref)
+    KHMS2 = 2.65e8 * exp(-5.03 * tref)
+    pH_a = 0.0                                    # AteAeropH never filled (§6.5 a)
+    Hplus_a   = 10.0^(-pH_a)                      # :162 — exactly 1 mol/L
+    hydroxide = 10.0^(-14.0 + pH_a)               # :163 — exactly 1e-14
+    dOH = hydroxide / sc.NUMDEN                   # :730 (RHO_num = NUMDEN, :159)
+    KaqHMS  = KHMS * (Kw1 / Hplus_a)              # :724
+    KaqHMS2 = KHMS2 * dOH                         # :731
+    # — the SET_SO2 entry gate (SCF:1078-1085) on the ①-derived LWC ————
+    if sc.CldFr > 1.0e-4 && sc.T > 258.0 && met.LWC > 1.0e-20 &&
+       so2 * (1.0 / sc.NUMDEN) > MINDAT_VV
+        ions = statechain_ions(sc, c, met.LWC)    # ② the ten ion inputs
+        mets = statechain_metals(sc, ions.DUST)   # ③ Mn(II) / Fe(III)
+        cnvfac = 1.0e3 * AIRMW_GEOS / (met.AIRDEN * AVO)   # SCF:1024
+        h = get_hplus(met.P_atm, sc.T, met.LWC, ions;     # ④ the Newton
+                      SO2 = so2 * cnvfac)         # SO2_AfterSS (:1026, keyword)
+        return with_overrides(sc; LWC = met.LWC, phCloud = h,
+                              MnII = mets.MnII, FeIII = mets.FeIII,
+                              KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2)
+    else
+        return with_overrides(sc; KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2)
+    end
 end

@@ -10,7 +10,9 @@
 # non-mirror anchors (the t=0 oracle LWC; the educt_conc SALACL/SALCCL
 # read).  Task 3 appends ③ (statechain_metals, SCF:1281-1344) and ④
 # (get_hplus, the GET_HPLUS Newton of SCF:1658-1876 over the k/dk family
-# SCF:1890-2630 + CaCO3_PRECIP SCF:3129-3179).  The seam tests must
+# SCF:1890-3114 + CaCO3_PRECIP SCF:3129-3179).  Task 4 appends the
+# composition capstone statechain(sc, c) + the L2 t=0 oracle; the seam
+# tests must
 # behave exactly as before.
 #
 # Run (Slurm):
@@ -141,7 +143,7 @@ end
 
 # ═════════════════════════════════════════════════════════════════════════════
 # Task 3 — statechain metals (③) + GET_HPLUS Newton (④).  SCF:1281-1344
-# (metals), SCF:1658-1876 (Newton), SCF:1890-2630 (the k/dk family),
+# (metals), SCF:1658-1876 (Newton), SCF:1890-3114 (the k/dk family),
 # SCF:3129-3179 (CaCO3_PRECIP).  k-function expectations are MIRROR
 # hand-transcriptions from those SCF lines carrying the GET_HPLUS-OWN
 # constant set (Ks2 = 6.6e-8, Hso2 = 1.23, Tref 298 — deliberately NOT the
@@ -204,7 +206,7 @@ using .GeosHetRates: dkCO21, dkCO22, dkSO21, dkSO22, dkHNO3, dkNH3, dkHCl,
     @test m0.MnII == 0.0 && m0.FeIII == 0.0
 end
 
-@testset "GET_HPLUS k/dk family (SCF:1890-2630, own constant set)" begin
+@testset "GET_HPLUS k/dk family (SCF:1890-3114, own constant set)" begin
     # one state, two temperatures; every mirror is an independent hand
     # transcription from the SCF lines with the GET_HPLUS-OWN constants
     P, LWC, h = 0.9, 2.0e-6, 1.0e-5
@@ -419,4 +421,140 @@ end
     # and the oracle root equals its own assembly mirror (bit-level ops)
     @test h_o ≈ mirror_newton(met_o.P_atm, sc_o.T, met_o.LWC, ions_o;
                               SO2 = c0["SO2"] * cnvfac_o) rtol = 1.0e-12
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Task 4 — statechain(sc, c): the composition capstone (①→②→③→④ behind the
+# SET_SO2 entry gate; KaqHMS/KaqHMS2 derived UNCONDITIONALLY — their Fortran
+# home is SetHetState's AEROSOL channel, fullchem_HetStateFuncs.F90:717-731,
+# outside the gate) + the L2 t=0 oracle: the six K_CLD rates recomputed from
+# the STATE-DERIVED scenario must reproduce the real-Fortran archive
+# (kpp_reference_box/output/host_t0_rates.csv — the instance
+# tests/test_host_t0_parity.py freezes).  The crown-jewel gate: every chain
+# segment composes into geos_het_k within tolerance.
+# ═════════════════════════════════════════════════════════════════════════════
+
+@testset "statechain L2 t=0 oracle" begin
+    # —— the oracle instance: driver prescribed_scenario() fields inlined
+    #    verbatim (drivers/het_box.jl — NOT included here; T0/P0/R_GAS are
+    #    the driver's top consts), with NUMDEN exactly as the driver's
+    #    two-step expression computes it — bit-identical to the reference
+    #    timeline's t=0 numden 2.4627323169656582e19 (Task-2 ruling: the
+    #    oracle anchors ride the timeline value).  QL keeps its default
+    #    1e-6 = the timeline's aLiq; the educt_conc SALACL/SALCCL = 4e8
+    #    are the pin-6 educt pins; LWC/phCloud/MnII/FeIII/P_atm are the
+    #    PRESCRIBED base values statechain overrides gate-on / keeps
+    #    gate-off; KaqHMS/KaqHMS2 default 0 — derived in both branches.
+    T0 = 298.0; P0 = 101325.0; R_GAS = 8.31446
+    C_AIR = P0 / (R_GAS * T0)
+    sc = HetScenario(;
+        T = T0,
+        NUMDEN = C_AIR * 6.022140857e23 / 1.0e6,   # molec/cm³
+        RELHUM = 60.0,
+        SUNCOS = 0.5,
+        stratBox = false,
+        natSurface = false,
+        CldFr = 0.05, ClearFr = 0.95,
+        xArea = [1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7,
+                 2.0e-7, 1.0e-7, 5.0e-7, 1.0e-7, 1.0e-7, 1.0e-7, 1.0e-7],
+        xRadi = fill(0.8e-5, 14),
+        aClArea = 1.0e-7, aClRadi = 1.0e-4, aClVol = 2.0e-11,
+        AWATER_FINE = 10.0, AWATER_COARSE = 2.0,
+        KHETI_SLA = [1.0e-4, 5.0e-5, 4.0e-4, 2.0e-4, 6.0e-4, 3.0e-5,
+                     7.0e-5, 8.0e-5, 9.0e-5, 1.05e-4, 1.1e-4],
+        f_Acid_SSA = 0.5, f_Acid_SSC = 0.5,
+        H_PLUS = 1.0e-4,
+        SO4_molal = 1.0e-3, NO3_molal = 1.0e-3, HSO4_molal = 1.0e-4,
+        Cl_conc_SSA = 5.5, Cl_conc_SSC = 5.5, Cl_conc_Cld = 2.0e-3,
+        Br_conc_SSA = 0.02, Br_conc_SSC = 0.01, Br_conc_Cld = 8.0e-4,
+        phCloud = 1.0e-4, phSSA1 = 2.0e-4, phSSA2 = 3.0e-4,
+        H_conc_lCl = 5.0e-5, H_conc_SSA = 2.0e-4, H_conc_SSC = 1.0e-3,
+        HSO3_aq = 3.0e-6, SO3_aq = 5.0e-8, TSO3_aq = 1.0e-5,
+        HSO3m = 0.7, SO3mm = 0.2,
+        Br_over_Cl_Cld = 2.0e-3, Br_over_Cl_SSA = 4.0e-4,
+        Br_over_Cl_SSC = 2.0e-3,
+        frac_Cl_CldA = 0.35, frac_Cl_CldC = 0.25, frac_Cl_CldG = 0.40,
+        frac_Br_CldA = 0.45, frac_Br_CldC = 0.30, frac_Br_CldG = 0.25,
+        frac_SALACL = 0.6, frac_HSO3_aq = 0.8, frac_SO3_aq = 0.3,
+        HCl_theta = 0.9, HBr_theta = 0.05, HNO3_theta = 0.4,
+        educt_conc = Dict(
+            "H2O"    => 2.95e17,
+            "SALACL" => 4.0e8, "SALCCL" => 4.0e8,
+            "HCl"    => 2.5e9, "HBr"    => 2.5e7,
+            "BrSALA" => 1.0e7, "BrSALC" => 1.0e7,
+            "SALAAL" => 4.0e8, "SALCAL" => 1.0e9,
+        ),
+        LWC = 3.0e-7, P_atm = 1.0,
+        MnII = 1.0e-6, FeIII = 5.0e-6,
+    )
+    # —— the t=0 state: EXACT ic_het_kpp.csv literals.  The brief's template
+    #    0.4e-9·NUMDEN sits 1.6e-8 rel OFF the seeded IC (the seeding
+    #    pipeline's own numden path) and row 6's ÷[SO2] gate is 1e-12, so
+    #    the exact seeded values are required.  Every other chain species
+    #    reads 0 (HCl/SO4/SO4s/HMS/NIT/NITs/ACTA = 0; NH3 absent; no dust
+    #    IC → DUST = 0 → metals exactly 0 — SUNCOS is moot here)
+    c0 = Dict("SO2"   => 9.850929109191465e9,
+              "HNO3"  => 1.231366138648933e10,
+              "HCOOH" => 4.925464554595731e9)
+    scp = statechain(sc, c0)
+    # —— the L2 oracle: rows 1-5 gate 1e-5 (h = the Newton root carries the
+    #     iterate-level agreement; 1e-5 absorbs cross-libm ulps); row 6 is
+    #     h-free — inputs T, FC, [SO2] only — and gates 1e-12
+    kfort = (9.9066505313894029e-17, 9.1133642292157060e-23, 0.0,
+             1.3080146890718427e-22, 1.3575177782877995e-09,
+             9.3915471537104365e-23)
+    rows = ntuple(i -> GeosKCld("K_CLD", i), 6)
+    for i in 1:5
+        if kfort[i] == 0.0
+            # row 3, the metal-catalyzed path: DUST = 0 → metcat = 0 → the
+            # row is EXACTLY 0 both sides; the template's ratio form would
+            # be 0/0 = NaN, so pin the zero directly
+            @test geos_het_k(rows[i], scp, c0) == 0.0
+        else
+            @test abs(geos_het_k(rows[i], scp, c0) / kfort[i] - 1) <= 1.0e-5
+        end
+    end
+    @test abs(geos_het_k(rows[6], scp, c0) / kfort[6] - 1) <= 1.0e-12
+    @test abs(scp.LWC - 2.3698e-8) / 2.3698e-8 <= 1.0e-3
+    # —— KaqHMS/KaqHMS2 vs the archive's kaqhms/kaqhms2 columns (the real
+    #    chain's own SetHetState AEROSOL-channel values at this T)
+    @test scp.KaqHMS  ≈ 3.5325064835171684e-11 rtol = 1.0e-9
+    @test scp.KaqHMS2 ≈ 1.0733196574215590e-25 rtol = 1.0e-9
+    # ★ KNOWN DISAGREEMENT with the driver's so2mp_scenario() literals
+    #   (KaqHMS = 3.6e-7, KaqHMS2 = 1.08e-21 — a factor 1.02e4 ABOVE these),
+    #   deliberately NOT tuned away: the driver literals assume
+    #   AteAeropH = pH 4 (Hplus_a = H_PLUS = 1e-4), but the KPP box closure
+    #   NEVER fills AteAeropH, so the real chain ran at pH_a = 0 → h_a = 1
+    #   mol/L (spec §6.5 ruling a).  Archive parity above is the binding
+    #   contract; real aerosol pH is Gap 4 — see task-4-report.md
+    # —— gate-off: QL = 0 → derived LWC = 0 → the SET_SO2 entry gate closes
+    #    (SCF:1081-1085 early return): cloud fields keep base, KaqHMS still
+    #    derived (its home is outside the gate)
+    sc0 = with_overrides(sc; QL = 0.0)
+    sc0p = statechain(sc0, c0)
+    @test sc0p.LWC == sc0.LWC && sc0p.phCloud == sc0.phCloud &&
+          sc0p.MnII == sc0.MnII && sc0p.FeIII == sc0.FeIII
+    @test sc0p.KaqHMS == scp.KaqHMS && sc0p.KaqHMS2 == scp.KaqHMS2
+end
+
+# —— T1-m3 carry-forward: the (t, c) arity end-to-end — the c dict the layer
+#    hands a 2-arg scenario IS the u0-folded dict the row fns see ————————
+include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
+using .BoxCore                                # load_and_lower (the K_CLD fixture)
+@testset "geos_het_layer: (t, c) scenario sees the row-fn c dict" begin
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_k_cld_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,           # no photo rows in fixture
+                        het_type = GeosKCld)
+    captured = Ref{Union{Nothing,Dict{String,Float64}}}(nothing)
+    lay = geos_het_layer(lb;
+        scenario = (t, c) -> (captured[] = c; HetScenario()))
+    u0 = Dict{String,Float64}(String(sp.name) => Float64(i)
+                              for (i, sp) in enumerate(lb.mech.species))
+    lay.init(u0)                                    # the t=0 application
+    cspecies = geos_het_c_species(lb.hets)
+    expected = Dict{String,Float64}(nm => u0[nm] * GeosHetRates.ODE_X
+                                    for nm in cspecies if haskey(u0, nm))
+    @test captured[] == expected                    # same dict, bit-identical
+    @test "SO2" in keys(captured[])                 # the K_CLD chain's read
 end

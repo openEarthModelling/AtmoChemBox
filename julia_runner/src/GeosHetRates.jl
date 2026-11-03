@@ -146,7 +146,7 @@ export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
        gam_epox, n2o5_inorgorg, kiir1_ltd,
        gam_clno2, gam_clno3_aer, gam_clno3_ice, gam_hobr_aer, gam_hobr_cld,
        gam_hobr_ice, gam_hocl_cld, gam_hocl_aer, br2_yield,
-       geos_het_c_species, geos_het_layer
+       geos_het_c_species, geos_het_layer, with_overrides, statechain
 
 # —— module shards (2026-11-01 stage-b split; byte-partition of the former ————
 # 2317-line single file — one shard per section banner, in definition order;
@@ -160,7 +160,9 @@ include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
 include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
 include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
 include("het/statechain.jl") # SET_SO2 state-derivation chain ① met + ② ions
-                             # (Gap 3, 2026-11-03; module-internal)
+                             # + ③ metals + ④ the GET_HPLUS Newton, composed
+                             # by the exported statechain(sc, c) (Gap 3,
+                             # 2026-11-03)
 include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
 include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
 include("het/layer.jl")      # geos_het_c_species + the refresh layer
