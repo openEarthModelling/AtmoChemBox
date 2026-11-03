@@ -8,7 +8,10 @@
 # (① LWC/AIRDEN/P_atm) and statechain_ions (② the ten ion-balance
 # inputs) — mirror tests computed from the same SCF lines, plus the two
 # non-mirror anchors (the t=0 oracle LWC; the educt_conc SALACL/SALCCL
-# read).  The seam tests must behave exactly as before.
+# read).  Task 3 appends ③ (statechain_metals, SCF:1281-1344) and ④
+# (get_hplus, the GET_HPLUS Newton of SCF:1658-1876 over the k/dk family
+# SCF:1890-2630 + CaCO3_PRECIP SCF:3129-3179).  The seam tests must
+# behave exactly as before.
 #
 # Run (Slurm):
 #   srun -c 2 --mem=8G julia \
@@ -134,4 +137,286 @@ end
     #    carry both (reading _conc instead would drop ~22 % of CL here)
     @test ions.CL > 0
     @test ions.CL ≈ ((0.7 * 3.0e8 + 5.0e8) + c["HCl"]) * cnvfac_t rtol = 1.0e-12
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Task 3 — statechain metals (③) + GET_HPLUS Newton (④).  SCF:1281-1344
+# (metals), SCF:1658-1876 (Newton), SCF:1890-2630 (the k/dk family),
+# SCF:3129-3179 (CaCO3_PRECIP).  k-function expectations are MIRROR
+# hand-transcriptions from those SCF lines carrying the GET_HPLUS-OWN
+# constant set (Ks2 = 6.6e-8, Hso2 = 1.23, Tref 298 — deliberately NOT the
+# AQCHEM_SO2 set in kcld.jl), the Newton oracle is the reference timeline's
+# t=0 instance ([CHAIN] §5), and the assembly mirror pins the Kw/Kw_T split.
+# ═════════════════════════════════════════════════════════════════════════════
+using .GeosHetRates: statechain_metals, get_hplus          # Task 3: ③ + ④
+using .GeosHetRates: kCO21, kCO22, kSO21, kSO22, kHNO3, kNH3, kHCl, kFA, kAA
+using .GeosHetRates: dkCO21, dkCO22, dkSO21, dkSO22, dkHNO3, dkNH3, dkHCl,
+    dkFA, dkAA, CaCO3_precip                               # the mirror's pieces
+
+@testset "statechain metals (SCF:1281-1344)" begin
+    AVO_T = 6.022140857e23           # PhysConstants AVO (common.jl)
+    AIRMW_T = 28.9644                # AIRMW_GEOS (common.jl)
+    MW_PFE_T = 55.85                 # pFe MW_g (species_database.yml)
+    # day / night pair over one scenario; pFe rides chain_conc (ruling B)
+    base = (; T = 298.0, NUMDEN = 2.46e19, CldFr = 0.05, QL = 1.0e-6)
+    sc_day = HetScenario(; base..., SUNCOS = 0.5,
+                         chain_conc = Dict("pFe" => 5.0e6))
+    sc_night = HetScenario(; base..., SUNCOS = -0.3,
+                           chain_conc = Dict("pFe" => 5.0e6))
+    airden_t = 2.46e19 * 1.0e3 * AIRMW_T / AVO_T
+    lwc_t    = max(0.0, 1.0e-6 * airden_t * 1.0e-3) / 0.05
+    cnvfac_t = 1.0e3 * AIRMW_T / (airden_t * AVO_T)
+    DUST = 2.0e3                                            # ng/m³ (②'s field)
+
+    # —— mirror, SCF lines inline: Fe 3.5 % of dust (:1281), Mn = Fe/50
+    #    (:1283), pFe [mcl/cm³→ng/m³] with AD/AIRVOL = AIRDEN (glue :329-331,
+    #    SCF:1287-1290), Mn_ant = Fe_ant/10 (:1299 — the comment says 1/30,
+    #    the CODE divides by 10), 50 % Mn dissolution MW 54.94 (:1311-1312),
+    #    Fe 10 % ant / 1 % nat solubility via pFe's MW (:1319-1326), day
+    #    10 % / night 90 % Fe(III) (:1332-1340), MnII = Mn_d (:1344)
+    fe_nat = DUST * 35.0e-3
+    mn_nat = fe_nat / 50.0
+    fe_ant = 5.0e6 * cnvfac_t * 1.0e12 * airden_t / (AIRMW_T / MW_PFE_T)
+    mn_ant = fe_ant / 10.0
+    mn_d   = (mn_ant + mn_nat) * 1.0e-9 / 54.94 / lwc_t * 1.0e-3 * 0.5
+    fe_d   = 0.1 * (fe_ant * 1.0e-9 / MW_PFE_T / lwc_t * 1.0e-3) +
+             0.01 * (fe_nat * 1.0e-9 / MW_PFE_T / lwc_t * 1.0e-3)
+    m_day   = statechain_metals(sc_day, DUST)
+    m_night = statechain_metals(sc_night, DUST)
+    @test m_day.MnII   ≈ mn_d      rtol = 1.0e-12   # [mol/L], SUNCOS-invariant
+    @test m_night.MnII ≈ mn_d      rtol = 1.0e-12
+    @test m_day.FeIII  ≈ 0.1 * fe_d rtol = 1.0e-12  # daytime branch :1335
+    @test m_night.FeIII ≈ 0.9 * fe_d rtol = 1.0e-12 # nighttime branch :1339
+    @test m_day.FeIII < m_night.FeIII               # the day/night swing (§3.4)
+
+    # —— pFe absent (the Fortran ELSE :1293-1295): Fe_ant = 0, Mn_ant = 0 —
+    #    natural dust alone survives
+    sc_nopfe = HetScenario(; base..., SUNCOS = 0.5)
+    m = statechain_metals(sc_nopfe, DUST)
+    @test m.MnII ≈ mn_nat * 1.0e-9 / 54.94 / lwc_t * 1.0e-3 * 0.5 rtol = 1.0e-12
+    @test m.FeIII ≈ 0.01 * (fe_nat * 1.0e-9 / MW_PFE_T / lwc_t * 1.0e-3) * 0.1 rtol = 1.0e-12
+
+    # —— LWC = 0 (negative QL, the :1064 max(0,·)): the :1309/:1318 guards
+    #    zero both metals
+    sc_dry = HetScenario(; base..., SUNCOS = 0.5, QL = -1.0e-6)
+    @test statechain_met(sc_dry).LWC == 0.0
+    m0 = statechain_metals(sc_dry, DUST)
+    @test m0.MnII == 0.0 && m0.FeIII == 0.0
+end
+
+@testset "GET_HPLUS k/dk family (SCF:1890-2630, own constant set)" begin
+    # one state, two temperatures; every mirror is an independent hand
+    # transcription from the SCF lines with the GET_HPLUS-OWN constants
+    P, LWC, h = 0.9, 2.0e-6, 1.0e-5
+    so2, cl, nh3 = 4.0e-10, 2.8e-11, 1.0e-9
+
+    # kSO21 mirror (:2211-2220): Hso2 = 1.23/Dh 3.14e3, Ks1 = 1.3e-2/Dhr 1960,
+    # Ks2 = 6.6e-8/Dhr 1500, exp(D·(1/T − 1/298)) — the ★ set that is NOT
+    # kcld.jl's AQCHEM_SO2 set (Ks2 6.31e-8/B 5.05, HCSO2 1.22/10.55, Tref
+    # 298.15); the ∉ pin makes the separation explicit
+    kso21_m(P, T, LWC, h, so2) = begin
+        Hso2_T = 1.23 * exp(3.14e3 * ((1 / T) - (1 / 298.0)))
+        Ks1_T = 1.3e-2 * exp(1960.0 * ((1 / T) - (1 / 298.0)))
+        Ks2_T = 6.6e-8 * exp(1500.0 * ((1 / T) - (1 / 298.0)))
+        Hso2eff = Hso2_T * (1 + (Ks1_T / h) + ((Ks1_T * Ks2_T) / (h * h)))
+        xSO2 = 1 / (1 + (Hso2eff * 0.08205 * T * LWC))
+        Hso2_T * Ks1_T * so2 * P * xSO2 / h
+    end
+    kso21_kcldflavor(P, T, LWC, h, so2) = begin  # kcld.jl's _kcl_chain set
+        tref = 298.15 / T - 1.0
+        HCSO2 = 1.22 * exp(10.55 * tref)
+        Ks1 = 1.30e-2 * exp(6.75 * tref)
+        Ks2 = 6.31e-8 * exp(5.05 * tref)
+        FH = HCSO2 * (1 + Ks1 / h + Ks1 * Ks2 / (h * h))
+        HCSO2 * Ks1 * so2 * P / (1 + FH * 0.08205 * T * LWC) / h
+    end
+    # kSO22 mirror (:2351-2360) — the Ks2 = 6.6e-8 carrier
+    kso22_m(P, T, LWC, h, so2) = begin
+        Hso2_T = 1.23 * exp(3.14e3 * ((1 / T) - (1 / 298.0)))
+        Ks1_T = 1.3e-2 * exp(1960.0 * ((1 / T) - (1 / 298.0)))
+        Ks2_T = 6.6e-8 * exp(1500.0 * ((1 / T) - (1 / 298.0)))
+        Hso2eff = Hso2_T * (1 + (Ks1_T / h) + ((Ks1_T * Ks2_T) / (h * h)))
+        xSO2 = 1 / (1 + (Hso2eff * 0.08205 * T * LWC))
+        Ks1_T * Ks2_T * Hso2_T / h / h * so2 * P * xSO2
+    end
+    # kHCl mirror (:2616-2624)
+    khcl_m(P, T, LWC, h, cl) = begin
+        Hcl_T = 1.5e3 * exp(2.3e3 * ((1 / T) - (1 / 298.0)))
+        Kcl_T = 1.74e6 * exp(6900.0 * ((1 / T) - (1 / 298.0)))
+        Hcleff = Hcl_T * (1 + (Kcl_T / h))
+        xCl = 1 / (1 + (Hcleff * 0.08205 * T * LWC))
+        Hcl_T * Kcl_T * cl * P * xCl / h
+    end
+    # kNH3 mirror (:2733-2741) — takes Kw as an ARGUMENT (SCF:2700)
+    knh3_m(P, T, LWC, h, nh3, Kw_in) = begin
+        Hnh3_T = 60.0 * exp(4200.0 * ((1 / T) - (1 / 298.0)))
+        Ka1_T = 1.7e-5 * exp(-450.0 * ((1 / T) - (1 / 298.0)))
+        Hnh3eff = Hnh3_T * (1 + ((Ka1_T * h) / Kw_in))
+        xNH3 = 1 / (1 + (Hnh3eff * 0.08205 * T * LWC))
+        h * Hnh3_T * Ka1_T * nh3 * P * xNH3 / Kw_in
+    end
+    # dkNH3 mirror (:2804-2812)
+    dknh3_m(P, T, LWC, h, nh3, Kw_in) = begin
+        Hnh3_T = 60.0 * exp(4200.0 * ((1 / T) - (1 / 298.0)))
+        Ka1_T = 1.7e-5 * exp(-450.0 * ((1 / T) - (1 / 298.0)))
+        Ka1_T * Hnh3_T * nh3 * Kw_in * P * (1 + Hnh3_T * 0.08205 * T * LWC) /
+        (Hnh3_T * 0.08205 * T * LWC * (Kw_in + Ka1_T * h) + Kw_in)^2
+    end
+    # CaCO3_PRECIP mirror (:3167-3177)
+    caco3_m(P, T, h) = begin
+        Hco2_T = 3.4e-2 * exp(2.44e3 * ((1 / T) - (1 / 298.0)))
+        Kc1_T = 4.3e-7 * exp(-1000.0 * ((1 / T) - (1 / 298.0)))
+        Kc2_T = 4.68e-11 * exp(-1760.0 * ((1 / T) - (1 / 298.0)))
+        Ksp_T = 3.3e-9 * exp(-1200.0 * ((1 / T) - (1 / 298.0)))
+        (Ksp_T * h * h / (Kc1_T * Kc2_T * Hco2_T * 390.0e-6 * P),
+         2 * Ksp_T * h / (Kc1_T * Kc2_T * Hco2_T * 390.0e-6 * P))
+    end
+    for T in (298.0, 273.0)
+        @test kSO21(P, T, LWC, h, so2) ≈ kso21_m(P, T, LWC, h, so2) rtol = 1.0e-12
+        @test kSO22(P, T, LWC, h, so2) ≈ kso22_m(P, T, LWC, h, so2) rtol = 1.0e-12
+        @test kHCl(P, T, LWC, h, cl) ≈ khcl_m(P, T, LWC, h, cl) rtol = 1.0e-12
+        @test kNH3(P, T, LWC, h, nh3, 1.0e-14) ≈
+              knh3_m(P, T, LWC, h, nh3, 1.0e-14) rtol = 1.0e-12
+        @test dkNH3(P, T, LWC, h, nh3, 1.0e-14) ≈
+              dknh3_m(P, T, LWC, h, nh3, 1.0e-14) rtol = 1.0e-12
+        fca, dca = CaCO3_precip(P, T, h)
+        fm, dm = caco3_m(P, T, h)
+        @test fca ≈ fm rtol = 1.0e-12
+        @test dca ≈ dm rtol = 1.0e-12
+    end
+    # ★ the two-set pin at T ≠ 298: the module value matches the GET_HPLUS
+    #    mirror and does NOT match the kcld-flavored transcription
+    @test kSO21(P, 273.0, LWC, h, so2) ≉ kso21_kcldflavor(P, 273.0, LWC, h, so2)
+    @test kSO22(P, 273.0, LWC, h, so2) ≉
+          begin
+              tref = 298.15 / 273.0 - 1.0
+              Ks1 = 1.30e-2 * exp(6.75 * tref); Ks2 = 6.31e-8 * exp(5.05 * tref)
+              FH = 1.22 * exp(10.55 * tref) * (1 + Ks1 / h + Ks1 * Ks2 / (h * h))
+              Ks1 * Ks2 * 1.22 * exp(10.55 * tref) / h / h * so2 * P /
+              (1 + FH * 0.08205 * 273.0 * LWC)
+          end
+    # kNH3 is Kw-argument-driven (the split's callee side)
+    kw_t = 1.0e-14 * exp(-6710.0 * ((1 / 273.0) - (1 / 298.0)))
+    @test kw_t != 1.0e-14                       # the two constants differ
+    @test kNH3(P, 273.0, LWC, h, nh3, kw_t) != kNH3(P, 273.0, LWC, h, nh3, 1.0e-14)
+    @test kNH3(P, 273.0, LWC, h, nh3, kw_t) ≈ knh3_m(P, 273.0, LWC, h, nh3, kw_t) rtol = 1.0e-12
+end
+
+@testset "GET_HPLUS Newton (SCF:1658-1876)" begin
+    AVO_T = 6.022140857e23
+    AIRMW_T = 28.9644
+    zero_ions() = (SO4nss = 0.0, HMSc = 0.0, TNH3 = 0.0, CL = 0.0, TNA = 0.0,
+                   DUST = 0.0, TDCA = 0.0, TNO3 = 0.0, TFA = 0.0, TAA = 0.0)
+
+    # —— the t=0 oracle ([CHAIN] §5): reference timeline numden, the pin-6
+    #    SALACL/SALCCL = 4e8 educt pins, and the t=0 seeds SO2/HNO3/HCOOH
+    #    (het_1480_phase2/box_states.csv row 0); everything else 0 (no dust
+    #    IC → metals exactly 0).  The real-Fortran chain's root here is
+    #    pH 3.0406 — h ≈ 9.11e-4 back-computed from the frozen K_CLD(5);
+    #    the doc's "1e-3/pH 3.0406" is a rounded label
+    numden_o = 2.4627323169656582e19
+    sc_o = HetScenario(T = 298.0, NUMDEN = numden_o, CldFr = 0.05, QL = 1.0e-6,
+                       educt_conc = Dict("SALACL" => 4.0e8, "SALCCL" => 4.0e8))
+    c0 = Dict("SO2" => 9.850929e9, "HNO3" => 1.231366e10, "HCOOH" => 4.925465e9)
+    met_o = statechain_met(sc_o)
+    ions_o = statechain_ions(sc_o, c0, met_o.LWC)
+    m_o = statechain_metals(sc_o, ions_o.DUST)
+    @test m_o.MnII == 0.0 && m_o.FeIII == 0.0      # DUST = 0 at t=0
+    cnvfac_o = 1.0e3 * AIRMW_T /
+               ((numden_o * 1.0e3 * AIRMW_T / AVO_T) * AVO_T)
+    h_o = get_hplus(met_o.P_atm, sc_o.T, met_o.LWC, ions_o;
+                    SO2 = c0["SO2"] * cnvfac_o)    # SO2_AfterSS = SO2·CNVFAC (:1026)
+    @test abs(h_o - 9.11e-4) / 9.11e-4 <= 3.0e-2   # the ±3 % sanity anchor
+
+    # —— clamp interiors: all-zero ions converge inside (pH, the CO2/water
+    #    root); strongly alkaline hits the 1e-14 floor; acidic respects the
+    #    1e-1 cap (the clamp is pH ∈ [1,14], SCF:1843/1846)
+    h0 = get_hplus(1.0, 298.0, 1.0e-6, zero_ions())
+    @test isfinite(h0) && 1.0e-14 < h0 < 1.0e-1
+    @test h0 ≈ 2.3897e-6 rtol = 1.0e-3             # ≈ pH 5.6 (water + CO2)
+    halk = get_hplus(1.0, 298.0, 1.0e-6, merge(zero_ions(), (TNA = 1.0e2,)))
+    @test halk ≈ 1.0e-14 rtol = 1.0e-9             # the pH-14 floor
+    hacid = get_hplus(1.0, 298.0, 1.0e-6, merge(zero_ions(), (SO4nss = 1.0,)))
+    @test hacid ≈ 1.0e-1 rtol = 1.0e-9             # the pH-1 cap
+
+    # —— the assembly mirror: hand-written SCF:1742-1874 wiring over the
+    #    module's (independently pinned) k/dk functions.  ★ the Kw / Kw_T
+    #    split — f's own ±Kw/nHPLUS term uses the BASE Kw (:1816/:1821,
+    #    :1830/:1834) while kNH3/dkNH3 receive Kw_T = Kw·exp(DhrKw·(1/T −
+    #    1/298)) (:1750, :1779/:1799); passing base Kw into kNH3 instead
+    #    moves the T = 273 root by 3×, using Kw_T in f by 3e-4 — both wrong
+    #    splits fail the rtol = 1e-12 mirror gate
+    function mirror_newton(P, T, LWC, nt; SO2 = 0.0, kw_f = 1.0e-14,
+                           kw_nh3 = 1.0e-14 * exp(-6710.0 * ((1 / T) - (1 / 298.0))))
+        ipH = -log10(3.16227766016837953e-5)
+        newpH = 0.0
+        count = 0
+        while abs(ipH - newpH) > 0.01
+            count += 1
+            if count != 1
+                ipH = newpH
+            end
+            nHPLUS = 10.0^(-ipH)
+            fHCO3 = kCO21(P, T, LWC, nHPLUS); fCO3 = kCO22(P, T, LWC, nHPLUS)
+            fHSO3 = kSO21(P, T, LWC, nHPLUS, SO2)
+            fSO3 = kSO22(P, T, LWC, nHPLUS, SO2)
+            fHNO3 = kHNO3(P, T, LWC, nHPLUS, nt.TNO3)
+            fNH4 = kNH3(P, T, LWC, nHPLUS, nt.TNH3, kw_nh3)
+            fHCl = kHCl(P, T, LWC, nHPLUS, nt.CL)
+            fFA = kFA(P, T, LWC, nHPLUS, nt.TFA)
+            fAA = kAA(P, T, LWC, nHPLUS, nt.TAA)
+            dHCO3 = dkCO21(P, T, LWC, nHPLUS); dCO3 = dkCO22(P, T, LWC, nHPLUS)
+            dHSO3 = dkSO21(P, T, LWC, nHPLUS, SO2)
+            dSO3 = dkSO22(P, T, LWC, nHPLUS, SO2)
+            dHNO3 = dkHNO3(P, T, LWC, nHPLUS, nt.TNO3)
+            dNH4 = dkNH3(P, T, LWC, nHPLUS, nt.TNH3, kw_nh3)
+            dHCl = dkHCl(P, T, LWC, nHPLUS, nt.CL)
+            dFA = dkFA(P, T, LWC, nHPLUS, nt.TFA)
+            dAA = dkAA(P, T, LWC, nHPLUS, nt.TAA)
+            fCa, dCa = CaCO3_precip(P, T, nHPLUS)
+            if fCa >= nt.TDCA      # branch 1: all Ca dissolved (:1811)
+                D = (2 * nt.SO4nss) - (nt.TNA + 2 * nt.TDCA)
+                f = D - nHPLUS + kw_f / nHPLUS + fHCO3 + 2 * fCO3 + fHSO3 +
+                    2 * fSO3 + fHNO3 - fNH4 + fHCl + fFA + fAA
+                df = -1.0 - kw_f / nHPLUS / nHPLUS + dHCO3 + 2 * dCO3 + dHSO3 +
+                     2 * dSO3 + dHNO3 - dNH4 + dHCl + dFA + dAA
+            else                   # branch 2: CaCO3 precipitated (:1825)
+                D = (2 * nt.SO4nss) - nt.TNA
+                f = D - nHPLUS + kw_f / nHPLUS + fHCO3 + 2 * fCO3 + fHSO3 +
+                    2 * fSO3 + fHNO3 - fNH4 + fHCl + fFA + fAA - 2 * fCa
+                df = -1.0 - kw_f / nHPLUS / nHPLUS + dHCO3 + 2 * dCO3 + dHSO3 +
+                     2 * dSO3 + dHNO3 - dNH4 + dHCl + dFA + dAA - 2 * dCa
+            end
+            nnHPLUS = nHPLUS - f / df
+            nnHPLUS = max(nnHPLUS, 1.0e-14)
+            nnHPLUS = min(nnHPLUS, 1.0e-1)
+            if count > 50           # :1850: average of the last two pH
+                newpH = ((-log10(nnHPLUS)) + (-log10(nHPLUS))) / 2.0
+                break
+            else
+                newpH = -log10(nnHPLUS)
+            end
+        end
+        return 10.0^(-newpH)
+    end
+
+    # branch-1 state (fCa ≫ TDCA) at T = 273, TNH3-heavy so the split bites
+    nt1 = (SO4nss = 1.0e-4, HMSc = 0.0, TNH3 = 1.0e-8, CL = 1.0e-11,
+           TNA = 1.0e-5, DUST = 0.0, TDCA = 1.0e-6, TNO3 = 1.0e-9,
+           TFA = 1.0e-10, TAA = 1.0e-10)
+    h1 = get_hplus(1.0, 273.0, 1.0e-6, nt1; SO2 = 1.0e-9)
+    @test h1 ≈ mirror_newton(1.0, 273.0, 1.0e-6, nt1; SO2 = 1.0e-9) rtol = 1.0e-12
+    @test h1 ≉ mirror_newton(1.0, 273.0, 1.0e-6, nt1; SO2 = 1.0e-9,
+                             kw_nh3 = 1.0e-14)      # wrong split: base Kw into kNH3
+    @test h1 ≉ mirror_newton(1.0, 273.0, 1.0e-6, nt1; SO2 = 1.0e-9,
+                             kw_f = 1.0e-14 * exp(-6710.0 * ((1 / 273.0) - (1 / 298.0))))
+                                                    # wrong split: Kw_T into f
+    # branch-2 state (alkaline + TDCA: fCa < TDCA, the precip branch)
+    nt2 = merge(zero_ions(), (TDCA = 1.0,))
+    h2 = get_hplus(1.0, 298.0, 1.0e-6, nt2)
+    @test h2 ≈ mirror_newton(1.0, 298.0, 1.0e-6, nt2) rtol = 1.0e-12
+    @test h2 < 1.0e-8                              # alkaline root, Ca term active
+    # and the oracle root equals its own assembly mirror (bit-level ops)
+    @test h_o ≈ mirror_newton(met_o.P_atm, sc_o.T, met_o.LWC, ions_o;
+                              SO2 = c0["SO2"] * cnvfac_o) rtol = 1.0e-12
 end
