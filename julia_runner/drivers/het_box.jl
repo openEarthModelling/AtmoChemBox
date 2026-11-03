@@ -1,7 +1,7 @@
 # GEOS-Chem fullchem HETEROGENEOUS-uptake box driver (self-contained; lives in
 # the kpp-cantera-converter_geoschem repository).
 #
-#   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state]
+#   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete]
 #          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
 #                                       Task 3 — see the export block below)
 #
@@ -51,6 +51,26 @@
 #          the base's LWC/phCloud/MnII/FeIII literals survive only as the
 #          SET_SO2 gate-OFF fallbacks (isomorphic to the Fortran's
 #          previous-tick values).
+#   deplete — the knife-edge experiment (2026-11-03): everything state
+#          mode does, PLUS the 6 option-B aerosol-educt reservoirs
+#          (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC) become FINITE.
+#          Today both boxes run them as an infinite-fuel boundary
+#          condition (KPP re-pins every tick; Julia prescribes constant
+#          educt_conc) and the autocatalytic Br activation amplifies the
+#          ~1e-4 implementation noise into basin selection (day-2+ O3
+#          divergence).  Here they are SEEDED into the state at the pin
+#          values: production stays native (the post-strip rows keep
+#          them as products), consumption — stripped from the equations
+#          at freeze (option B) — returns as an explicit-Euler decrement
+#          on the layer's own 60 s grid, and the scenario's educt_conc
+#          reads the LIVE state values (the same c the N2O5 reactor
+#          reads).  KPP side: kpp_box_driver mode `hetd` (pin at t=0
+#          only; its ODE carries the original reactant stoich incl. the
+#          K_MT(1/4) `- SALAAL`/`- SALCAL` double rows — mirrored by the
+#          ν=2 decrement there).  One documented residual asymmetry:
+#          KPP's SetStateHet derives its f_Alk/acid flags from the LIVE
+#          SALAAL/SALCAL; Julia keeps the base literals (Gap-3 wiring
+#          does not derive those from state).
 #
 # ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
 # include both) + GeosHetRates.jl (het kernels/handler) are standalone
@@ -70,6 +90,12 @@ const P0    = 101325.0     # Pa
 const R_GAS = 8.31446      # J/(mol·K)
 const C_AIR = P0 / (R_GAS * T0)   # total air [mol/m³] ≈ 40.9
 const PPB   = 1.0e-9
+
+# the 6 option-B aerosol-educt reservoirs (deplete mode): seeded into the
+# state at the pin values (prescribed_scenario().educt_conc), production
+# native, consumption per-tick Euler — see the header's deplete paragraph
+const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
+                            "BrSALA", "BrSALC")
 
 include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates
@@ -422,7 +448,7 @@ end
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state] [--export-scenario <dir>]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
@@ -441,12 +467,12 @@ if abspath(PROGRAM_FILE) == @__FILE__
         nothing
     end
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
-    SCEN in ("zero", "het", "so2mp", "state") ||
-        error("het_box: scenario must be zero|het|so2mp|state, got '$SCEN'")
-    # state's 2-arg statechain closure is incompatible with the export block's
-    # 1-arg scenario call — reject here, not mid-run after timeline_io opens
-    SCEN == "state" && EXPORT_DIR !== nothing &&
-        error(usage, " — state mode does not support --export-scenario")
+    SCEN in ("zero", "het", "so2mp", "state", "deplete") ||
+        error("het_box: scenario must be zero|het|so2mp|state|deplete, got '$SCEN'")
+    # state/deplete's 2-arg statechain closure is incompatible with the export
+    # block's 1-arg scenario call — reject here, not mid-run after timeline_io opens
+    SCEN in ("state", "deplete") && EXPORT_DIR !== nothing &&
+        error(usage, " — ", SCEN, " mode does not support --export-scenario")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
     const SRC = find_mech_yaml(MECH_NAME)
@@ -523,7 +549,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # representative values as so2mp; rows absent on 14.5.0 ignore them).
     scenario = if SCEN == "zero"
         nothing
-    elseif SCEN == "state"
+    elseif SCEN == "state" || SCEN == "deplete"
         # KaqHMS sensitivity (Task 4, adjudicated — both values correct in
         # their own frames): the so2mp mode's literals (KaqHMS 3.6e-7,
         # KaqHMS2 1.08e-21) assume AteAeropH = pH 4, while statechain derives
@@ -537,7 +563,22 @@ if abspath(PROGRAM_FILE) == @__FILE__
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
         base_at = MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             (_ -> with_overrides(base_scen; SUNCOS = suncos(0.0)))
-        (t, c) -> statechain(base_at(t), c)
+        if SCEN == "state"
+            (t, c) -> statechain(base_at(t), c)
+        else
+            # deplete: the SAME statechain seam, but every PRESCRIBED educt
+            # reads its LIVE state concentration instead of the constant
+            # literal — the 6 option-B reservoirs (seeded at the pin values
+            # below, depleted by the wrapped layer) AND the 4 gas-educt
+            # strips (H2O/HCl/HBr — their tracers evolve natively, exactly
+            # what the KPP ODE reads)
+            (t, c) -> begin
+                b = base_at(t)
+                statechain(with_overrides(b;
+                    educt_conc = Dict(k => get(c, k, v)
+                                      for (k, v) in b.educt_conc)), c)
+            end
+        end
     else
         base_scen = SCEN == "so2mp" ? so2mp_scenario() : prescribed_scenario()
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
@@ -549,6 +590,92 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # driver builds the layer and hands it to BoxCore, nothing else.
     layer = scenario === nothing ? nothing :
             geos_het_layer(lb; scenario = scenario)
+
+    # —— deplete-mode wiring (the knife-edge experiment — see the header) ——
+    if SCEN == "deplete"
+        Xd = GeosHetRates.ODE_X
+        for r in DEPLETE_RESERVOIRS
+            u0[r] = base_scen.educt_conc[r] / Xd
+        end
+        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(lb.sys)))
+        missing_res = [r for r in DEPLETE_RESERVOIRS if !haskey(uidx, r)]
+        isempty(missing_res) ||
+            error("deplete: reservoir species missing from the state: ",
+                  join(missing_res, ", "))
+        # one consumer entry per STRIPPED row: (educt, ν, kin, reactants).
+        # ν=2 on K_MT(1)/(4) mirrors the original equations' `- SALAAL`/
+        # `- SALCAL` alkalinity-return product tokens (gckpp Vdot ground
+        # truth: Vdot(SALAAL) = -2·A(1) - A(2) - A(3)); every GeosHetUptake
+        # strip is ν=1.  Reactants are the POST-strip row's, name-resolved
+        # (ReactionData.reactants is Dict{SpeciesID,Float64}) — the mass
+        # action the RHS itself uses; the reservoir's own factor comes
+        # folded through geos_het_k's kIIR1Ltd educt fold.  The stripped
+        # GAS educts (H2O/HCl/HBr on the 4 uptake rows) are consumers too:
+        # their educt_conc goes live as well (KPP parity — its ODE reads
+        # the evolving tracers), they just take no seed (their state comes
+        # from X_INIT / gas chemistry, same as the KPP IC).
+        spname = Dict(sp.id => sp.name for sp in lb.mech.species)
+        consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
+        for h in lb.hets
+            rxs = lb.mech.reactions[h.j].reactants
+            named = Dict(spname[i] => v for (i, v) in rxs)
+            if h.kin isa GeosHetUptake && h.kin.second_order !== nothing
+                push!(consumers, (h.kin.second_order, 1.0, h.kin, named))
+            elseif h.kin isa GeosKMT
+                nu = (h.kin.index == 1 || h.kin.index == 4) ? 2.0 : 1.0
+                push!(consumers, (h.kin.educt, nu, h.kin, named))
+            end
+        end
+        live_educts = sort!(unique!([cn[1] for cn in consumers]))
+        missing_ed = [e for e in live_educts if !haskey(uidx, e)]
+        isempty(missing_ed) ||
+            error("deplete: live educt species missing from the state: ",
+                  join(missing_ed, ", "))
+        per_res = Dict(r => count(cn -> cn[1] == r, consumers)
+                       for r in DEPLETE_RESERVOIRS)
+        @printf("  deplete: %d stripped consumer rows over %d live educts; seeded %s (K_MT 1/4 at ν=2)\n",
+                length(consumers), length(live_educts),
+                join(["$r=$(per_res[r])" for r in DEPLETE_RESERVOIRS], " "))
+        # consumption flux [molec/cm³/s] at (sc, c) per educt: the pure-CGS
+        # Fortran-reference row rate × the post-strip mass action, ν per row
+        reservoir_flux = (sc, c) -> begin
+            f = Dict(e => 0.0 for e in live_educts)
+            for (educt, nu, kin, reactants) in consumers
+                ma = prod(get(c, sp, 0.0)^v for (sp, v) in reactants)
+                f[educt] += nu * geos_het_k(kin, sc, c) * ma
+            end
+            return f
+        end
+        cspecies = geos_het_c_species(lb.hets)
+        cvec = u -> Dict{String,Float64}(nm => u[uidx[nm]] * Xd
+                                         for nm in cspecies if haskey(uidx, nm))
+        c0map = d -> Dict{String,Float64}(nm => d[nm] * Xd
+                                          for nm in cspecies if haskey(d, nm))
+        # the t=0 cache (the layer's init-pass state): fluxes over [0, 60]
+        c0 = c0map(u0)
+        flux_cache = Ref(reservoir_flux(scenario(0.0, c0), c0))
+        dt_het = 60.0
+        orig_cb = layer.cb
+        layer = (init = layer.init,
+                 cb = DiscreteCallback(orig_cb.condition, integ -> begin
+                     # (1) Euler-decrement every live educt by the PREVIOUS
+                     #     interval's cached fluxes (ZOH: those rates were
+                     #     computed at that interval's start), clamped ≥ 0;
+                     # (2) the layer's own refresh — its params now see the
+                     #     depleted state (KPP parity: rates from the
+                     #     tick-start C);
+                     # (3) re-cache the fluxes at the fresh (sc, c).
+                     for e in live_educts
+                         integ.u[uidx[e]] = max(integ.u[uidx[e]] -
+                                                flux_cache[][e] * dt_het / Xd, 0.0)
+                     end
+                     orig_cb.affect!(integ)
+                     c2 = cvec(integ.u)
+                     flux_cache[] = reservoir_flux(scenario(integ.t, c2), c2)
+                     return nothing
+                 end; save_positions = (false, false)),
+                 tstops = layer.tstops)
+    end
 
     # —— --export-scenario wiring (additive; skips entirely without the flag)
     timeline_io = nothing
@@ -631,7 +758,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
 
     if layer === nothing
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
-    elseif SCEN == "state"
+    elseif SCEN == "state" || SCEN == "deplete"
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het STATE-DERIVED scenario;",
                 " $(length(lb.hets)) rows, c reads ",
                 length(geos_het_c_species(lb.hets)), " species) ...")

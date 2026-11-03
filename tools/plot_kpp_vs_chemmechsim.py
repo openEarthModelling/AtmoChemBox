@@ -79,6 +79,10 @@ Input:  kpp_reference_box/output/{gas_1480,het_1480_phase2}/box_states.csv
         julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_het.csv
         julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_state.csv
         (Gap-3 state-mode rerun, --gap3 only)
+        kpp_reference_box/output/het_1480_deplete/box_states.csv (KPP hetd —
+        finite-fuel deplete run, --deplete only)
+        julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_deplete.csv
+        (Julia deplete run, --deplete only)
         julia_runner/data/photolysis_solar_diurnal_geoschem.csv (night bands)
         kpp_reference_box/gen/census.json (side-set cross-check)
 Output: julia_runner/output/figs/png/figure_kpp_vs_chemmechsim_{gas,het_phase2}{,_linear}.png
@@ -86,6 +90,9 @@ Output: julia_runner/output/figs/png/figure_kpp_vs_chemmechsim_{gas,het_phase2}{
         julia_runner/output/figs/artifacts/figure_kpp_vs_chemmechsim_{gas,het_phase2}_delta.csv
         --gap3: .../figure_kpp_vs_chemmechsim_het_gap3{,_linear}.png +
         .../figure_kpp_vs_chemmechsim_het_gap3_delta.csv (same layout)
+        --deplete: .../figure_kpp_vs_chemmechsim_het_deplete{,_linear}.png +
+        .../figure_kpp_vs_chemmechsim_het_deplete_delta.csv +
+        .../figure_kpp_vs_chemmechsim_het_deplete_metrics.csv (verdict table)
 """
 
 import argparse
@@ -144,6 +151,16 @@ GAP3_JULIA = [
     ("geoschem_fullchem_het_1480", "box_states_diurnal_state.csv"),
 ]
 
+# The deplete experiment (--deplete, 2026-11-03): BOTH stacks drop the
+# infinite-fuel boundary condition — KPP mode `hetd` (pin only at t=0,
+# ConvertEquivToAlk restored after every Integrate) and Julia mode
+# `deplete` (reservoirs seeded into the state, per-tick Euler decrement by
+# the cached row fluxes, every prescribed educt read live) — testing
+# whether finite halide/alkalinity fuel takes both boxes off the Phase-2
+# bifurcation knife-edge and the trajectories converge day-2+.
+DEPLETE_KPP = os.path.join(BOX, "output", "het_1480_deplete", "box_states.csv")
+DEPLETE_JULIA = ("geoschem_fullchem_het_1480", "box_states_diurnal_deplete.csv")
+
 # gas pair = the figure_geoschem_het_vs_gas 12; het pair = the aqueous 8
 # (row 1-2) + halogen 4 (row 3).  Every panel species must exist on BOTH
 # sides (checked loudly below) — nothing is silently skipped.
@@ -151,7 +168,15 @@ GAS_PANELS = ["OH", "HO2", "H2O2", "CH2O", "NO", "NO2", "N2O5", "HNO3",
               "O3", "HNO2", "MPAN", "GLYX"]
 HET_PANELS = ["SO2", "H2O2", "O3", "CH2O", "SO4", "HMS", "PSO4AQ", "OH",
               "BrNO3", "HOBr", "Br2", "HCl"]
-PANELS = {"gas": GAS_PANELS, "het_phase2": HET_PANELS, "het_gap3": HET_PANELS}
+# deplete experiment: the halogen-activation block the knife-edge lived in
+# (row 1-2: O3 + the bromine activation products; HBr/HCl the released gas
+# educts) + the depleting fuel itself (row 2-3: BrSALA/BrSALC/SALACL/
+# SALCCL) + the sulfur chain (SO2/HMS) the alkalinity collapse feeds.
+DEPLETE_PANELS = ["O3", "BrO", "Br2", "HOBr",
+                  "HBr", "HCl", "BrSALA", "BrSALC",
+                  "SALACL", "SALCCL", "SO2", "HMS"]
+PANELS = {"gas": GAS_PANELS, "het_phase2": HET_PANELS, "het_gap3": HET_PANELS,
+          "het_deplete": DEPLETE_PANELS}
 
 JULIA_COLOR = "#0072B2"        # blue = the frozen reference hue it is in
 KPP_COLOR = "#D55E00"          # every existing comparison figure; vermillion
@@ -200,6 +225,14 @@ NOTES = {
         "discovery metrics, no gates — day-1 O3 ratio ~1 is the regression "
         "check, day-2+ divergence vs the Phase-2 pair reads off the "
         "het_gap3 delta CSV",
+    ],
+    "het_deplete": [
+        "deplete experiment: BOTH stacks run the 6 aerosol educt reservoirs "
+        "as finite fuel (KPP hetd — pin at t=0 only; Julia — seeded state + "
+        "per-tick flux decrement, all prescribed educts read live)",
+        "the Phase-2 infinite-halide-fuel knife-edge is gone on both sides; "
+        "day-2+ O3/agreement reads off the het_deplete delta CSV (O3 ratio "
+        "@ 6/24/48/96 h + fuel end states + BrO peak)",
     ],
 }
 
@@ -299,6 +332,29 @@ def load_gap3():
                 sys.exit(f"het_gap3 figure: panel species {name} missing "
                          f"from the {side} side")
     return t, dj_het, dj_state, dk
+
+
+def load_deplete():
+    """(t, dj, dk) for the deplete pair — the KPP hetd run against the
+    Julia deplete run.  Same contracts as load_pair (shared 10-min grid,
+    every panel species present on both sides)."""
+    got = states_for(*DEPLETE_JULIA)
+    if got is None:
+        sys.exit(f"missing Julia deplete run for the het_deplete figure: "
+                 f"{DEPLETE_JULIA[0]}/{DEPLETE_JULIA[1]} — run: "
+                 "julia --project=<ChemMechSim> "
+                 "julia_runner/drivers/het_box.jl "
+                 "geoschem_fullchem_het_1480 4 rodas5p diurnal deplete")
+    t, dj = got
+    t_k, dk = kpp_states_for(DEPLETE_KPP)
+    if not np.array_equal(np.asarray(t), np.asarray(t_k)):
+        sys.exit("het_deplete: the Julia and KPP runs do not share a time grid")
+    for name in PANELS["het_deplete"]:
+        for side, states in (("julia", dj), ("kpp", dk)):
+            if name.lower() not in states:
+                sys.exit(f"het_deplete figure: panel species {name} missing "
+                         f"from the {side} side")
+    return t, dj, dk
 
 
 def draw_grid(axes, panels, t, states_list, bands, linear, styles):
@@ -516,6 +572,46 @@ def write_gap3_delta_csv(t, dj_het, dj_state, dk):
     print("wrote", path, f"({len(rows)} metric rows)")
 
 
+# The deplete-experiment metric set: the Phase-2 divergence verdict re-read
+# on the finite-fuel pair — O3 trajectory ratios (the Phase-2 crash is the
+# phenomenon the fuel removal must remove), the fuel end states (did both
+# sides burn the same reservoir), the activation end states, BrO peak.
+DEPLETE_END_FUEL = ["BrSALA", "BrSALC", "SALACL", "SALCCL", "SALAAL", "SALCAL"]
+DEPLETE_END_ACT = ["Br2", "HOBr", "HBr", "HCl", "SO2", "HMS"]
+
+
+def write_deplete_delta_csv(t, dj, dk):
+    """KPP hetd vs Julia deplete: O3 KPP/Julia ratio at 6/24/48/96 h, the
+    fuel + activation end states, and the BrO peak/time — the knife-edge
+    experiment's verdict table (converged day-2+ or not)."""
+    path = os.path.join(ARTS, "figure_kpp_vs_chemmechsim_het_deplete_metrics.csv")
+    rows = []
+    for hours in GAP3_O3_HOURS:
+        label = f"O3 ratio @ {hours:g} h"
+        if hours == GAP3_O3_HOURS[-1]:
+            label += " (end state)"
+        ek = _value_at(t, dk["o3"], hours)
+        ej = _value_at(t, dj["o3"], hours)
+        rows.append([label, _fmt(ek), _fmt(ej), _fmt(_ratio(ej, ek))])
+    for name in DEPLETE_END_FUEL + DEPLETE_END_ACT:
+        ek, ej = dk[name.lower()][-1], dj[name.lower()][-1]
+        rows.append([f"end-state {name} (96 h)", _fmt(ek), _fmt(ej),
+                     _fmt(_ratio(ej, ek))])
+    peaks, times = [], []
+    for states in (dk, dj):
+        v = series(states, "bro")
+        peaks.append(float(np.max(v)))
+        times.append(float(t[int(np.argmax(v))]))
+    rows.append(["BrO peak (molec/cm3)"] + [_fmt(p) for p in peaks] + [""])
+    rows.append(["BrO peak time (h)"] + [f"{x:.4g}" for x in times] + [""])
+
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["metric", "kpp_hetd", "julia_deplete", "ratio_kpp_julia"])
+        w.writerows(rows)
+    print("wrote", path, f"({len(rows)} metric rows)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--linear", action="store_true",
@@ -526,6 +622,11 @@ def main():
                          "scenario + state-derived inputs).  Emits ONLY the "
                          "het_gap3 outputs — the gas/het_phase2 figures are "
                          "never rewritten by this variant")
+    ap.add_argument("--deplete", action="store_true",
+                    help="deplete-experiment variant: KPP hetd (finite-fuel "
+                         "reference) vs the Julia deplete run (seeded "
+                         "reservoirs + per-tick flux decrement).  Emits "
+                         "ONLY the het_deplete outputs")
     args = ap.parse_args()
     mpl.rcParams.update({
         "font.family": "sans-serif",
@@ -558,6 +659,24 @@ def main():
         if not args.linear:      # variant-independent tables: log mode writes
             cross_check_census(dj_het, dk)
             write_gap3_delta_csv(t, dj_het, dj_state, dk)
+        return
+
+    if args.deplete:             # same isolation rule as --gap3
+        t, dj, dk = load_deplete()
+        fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
+        draw_grid(axes, PANELS["het_deplete"], t, [dj, dk], bands,
+                  args.linear, list(zip([JULIA_COLOR, KPP_COLOR], LSTYLE)))
+        finish_figure(fig, axes,
+                      os.path.join(ARTS, "figure_kpp_vs_chemmechsim_het_deplete" + suffix),
+                      "het_deplete", bottom=0.175, hspace=0.42,
+                      styles=list(zip([JULIA_COLOR, KPP_COLOR], LSTYLE)),
+                      labels=["ChemMechSim (Julia), depletable reservoirs",
+                              "KPP 3.5.0 reference box (Fortran), depletable reservoirs"])
+        plt.close(fig)
+        if not args.linear:
+            cross_check_census(dj, dk)
+            write_delta_csv("het_deplete", dj, dk)
+            write_deplete_delta_csv(t, dj, dk)
         return
 
     loaded = [load_pair(*p) for p in PAIRS]

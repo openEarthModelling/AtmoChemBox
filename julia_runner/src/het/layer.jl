@@ -18,9 +18,15 @@ carries SO4/SO4s/HMS/HCl/HNO3/HCOOH/ACTA — the SET_SO2 state-derivation
 chain's reads (box-constant tracers with no KPP reactions of their own);
 NOT SALACL/SALCCL again — the chain reads those reservoirs through
 HetScenario.educt_conc (they stay in the base list for the N2O5 reactor
-only).  Derived from the loaded laws — no name guessing;
-absent-from-state names are simply missing from c (the kernels' own
-get(c,·,0.0) reads 0: an eliminated or never-initialized tracer)."""
+only).  The option-B STRIPPED educt reservoirs (SALAAL/SALCAL/SALACL/
+SALCCL/BrSALA/BrSALC) join per-row below: inert extra entries in the pin
+modes (their fuel flows through HetScenario.educt_conc, not c), but the
+deplete experiment (2026-11-03) seeds them into the state and reads them
+LIVE — the scenario override feeds educt_conc from c and the N2O5
+reactor's SALACL/SALCCL read the same evolving values.  Derived from the
+loaded laws — no name guessing; absent-from-state names are simply
+missing from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
+never-initialized tracer)."""
 function geos_het_c_species(hets)
     names = String["O3", "NIT", "SALACL", "NITs", "SALCCL",
                    "SO4", "SO4s", "HMS", "HCl", "HNO3", "HCOOH", "ACTA"]
@@ -39,6 +45,11 @@ function geos_het_c_species(hets)
         if h.kin isa GeosHetUptake && h.kin.state_second_order !== nothing
             push!(names, h.kin.state_second_order)
         end
+        # the option-B STRIPPED educt reservoirs (deplete-experiment state
+        # reads — see the docstring; extra inert entries in the pin modes)
+        h.kin isa GeosHetUptake && h.kin.second_order !== nothing &&
+            push!(names, h.kin.second_order)
+        h.kin isa GeosKMT && push!(names, h.kin.educt)
     end
     return unique(names)
 end

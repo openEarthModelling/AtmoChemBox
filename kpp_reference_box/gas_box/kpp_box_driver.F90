@@ -125,6 +125,7 @@ PROGRAM kpp_box_driver
                                State_Grid, State_Diag
   USE fullchem_SulfurChemFuncs, ONLY: fullchem_InitSulfurChem,            &
                                fullchem_ConvertAlkToEquiv,                &
+                               fullchem_ConvertEquivToAlk,                &
                                fullchem_SulfurAqChem,                     &
                                fullchem_SulfurCldChem
   USE fullchem_HetStateFuncs, ONLY: fullChem_SetStateHet
@@ -219,6 +220,18 @@ PROGRAM kpp_box_driver
 
   !~~~ Het mode (Task 5)
   LOGICAL  :: is_het = .false.
+
+  !~~~ Het-deplete mode (2026-11-03 knife-edge experiment): everything het
+  !    mode does, but the 6 aerosol educts pin ONLY at t=0 (the seed) and
+  !    then EVOLVE — their consumption stays in the ODE (the original
+  !    reactant stoich, incl. K_MT(1)/(4)'s double-count `- SALAAL`/
+  !    `- SALCAL` product tokens).  Without the per-tick re-pin the
+  !    ConvertAlkToEquiv in-C scaling would compound, so deplete mode
+  !    restores classic parity and calls fullchem_ConvertEquivToAlk after
+  !    every Integrate (fullchem_mod.F90 :1382).  Julia twin: het_box.jl
+  !    scenario `deplete` (state mode + seeded reservoirs + per-tick
+  !    Euler decrement on the same 60 s grid).
+  LOGICAL  :: deplete_educt = .false.
   !
   ! Timeline column contract.  The header is byte-gated against
   ! EXPECTED_TIMELINE_HEADER (single source with the Julia export's
@@ -309,8 +322,8 @@ PROGRAM kpp_box_driver
   !------------------------------------------------------------------------
   nargs = COMMAND_ARGUMENT_COUNT()
   IF (nargs < 3) THEN
-     PRINT *, 'usage: kpp_box_driver.exe <gas|het> <gen_dir> <out_csv> '// &
-              '[t_end_s] [atol_mult]'
+     PRINT *, 'usage: kpp_box_driver.exe <gas|het|hetd> <gen_dir> '// &
+              '<out_csv> [t_end_s] [atol_mult]'
      STOP 1
   ENDIF
   CALL GET_COMMAND_ARGUMENT(1, mode)
@@ -353,8 +366,15 @@ PROGRAM kpp_box_driver
      ! (no zeroing).  The tick loop, table plumbing and output writer are
      ! shared with gas mode.
      is_het = .true.
+  CASE ('hetd')
+     ! het-deplete mode (2026-11-03): the het chain as-is, but the 6
+     ! aerosol-educt pins apply ONLY at the first tick (the seed) — the
+     ! reservoirs then evolve under the ODE (finite fuel; the Julia twin
+     ! seeds + Euler-decrements them on the same grid).
+     is_het        = .true.
+     deplete_educt = .true.
   CASE DEFAULT
-     PRINT *, 'ERROR: unknown mode: ', TRIM(mode), ' (expected gas|het)'
+     PRINT *, 'ERROR: unknown mode: ', TRIM(mode), ' (expected gas|het|hetd)'
      STOP 1
   END SELECT
   WRITE(*,'(A)') 'kpp_box_driver: mode=' // TRIM(mode) // &
@@ -502,7 +522,13 @@ PROGRAM kpp_box_driver
   ! auto-reduce stays inert.
   CALL Initialize()
 
-  path = TRIM(gen_dir) // '/ic_' // TRIM(mode) // '_kpp.csv'
+  ! hetd shares het's IC (the reservoirs seed at 0 there; the first tick's
+  ! pin raises them to the pin values)
+  IF (deplete_educt) THEN
+     path = TRIM(gen_dir) // '/ic_het_kpp.csv'
+  ELSE
+     path = TRIM(gen_dir) // '/ic_' // TRIM(mode) // '_kpp.csv'
+  ENDIF
   INQUIRE(FILE=TRIM(path), EXIST=exist)
   IF (.NOT. exist) THEN
      PRINT *, 'ERROR: IC file missing: ', TRIM(path)
@@ -698,6 +724,8 @@ PROGRAM kpp_box_driver
   !          (ConvertAlkToEquiv -> SulfurAqChem -> SulfurCldChem ->
   !          SetStateHet; all inside het_tick_fill) -> slot row -> PHOTOL
   !          -> Update_RCONST (het rows LIVE) -> Integrate
+  !    hetd: as het, but the pin runs only at t=0 (seed) and every
+  !          Integrate is followed by ConvertEquivToAlk (classic :1382)
   !------------------------------------------------------------------------
   ICNTRL = 0        ! zero-defaulted (Phase-0 precedent; auto-reduce inert)
   RCNTRL = 0.0_dp   ! -> integrator defaults: Rodas3, internal Update_* on
@@ -733,6 +761,13 @@ PROGRAM kpp_box_driver
         PRINT *, 'ERROR: Integrate returned IERR=', IERR, ' at t=', t
         STOP 1
      ENDIF
+
+     ! hetd: restore the alkalinity units ConvertAlkToEquiv scaled in C
+     ! (classic fullchem_mod.F90 :1382 parity).  Pin mode needs no restore
+     ! — the next tick's pin re-seeds both species (today's disclosed
+     ! behavior); deplete mode has no pin, so without this the equiv
+     ! scaling would compound tick over tick.
+     IF (deplete_educt) CALL fullchem_ConvertEquivToAlk()
 
      IF (MOD(NINT(TOUT), DT_OUT_S) == 0) CALL write_state_row(NINT(TOUT))
      IF (MOD(NINT(TOUT), 86400) == 0) THEN
@@ -863,9 +898,15 @@ CONTAINS
     !          Their consumption within the 60 s step is the ZOH drift
     !          the reference semantics accepts (GEOS-Chem's external-
     !          reservoir box semantics).
-    DO j = 1, n_educt
-       C(educt_idx(j)) = educt_val(j)
-    ENDDO
+    !          hetd (deplete) mode: the pin runs ONLY at the first tick
+    !          (the seed — ic_het_kpp.csv carries the reservoirs at 0);
+    !          afterwards the reservoirs evolve under the ODE (finite
+    !          fuel) and nothing restores them.
+    IF (.NOT. deplete_educt .OR. t_tick == 0.0_dp) THEN
+       DO j = 1, n_educt
+          C(educt_idx(j)) = educt_val(j)
+       ENDDO
+    ENDIF
     !
     ! ---- (3) host state (glue): timeline row in CANONICAL slot order
     !          (rowbuf is header order; host_fill_tick indexes tl by
