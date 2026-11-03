@@ -159,6 +159,8 @@ include("het/terms.jl")      # GammaSpec/eval_gamma, branch grammar, term struct
 include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
 include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
 include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
+include("het/statechain.jl") # SET_SO2 state-derivation chain ① met + ② ions
+                             # (Gap 3, 2026-11-03; module-internal)
 include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
 include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
 include("het/layer.jl")      # geos_het_c_species + the refresh layer
