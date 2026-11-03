@@ -182,6 +182,22 @@ t0_rate_check.exe: t0_rate_check.o $(GLUEOBJ) gckpp_Precision.o \
                    fullchem_RateLawFuncs.o $(HETOBJ) $(HOSTOBJ) $(STUBOBJ)
 	$(FC) $(HOSTOPT) $^ -o $@
 
+# Pinned-state per-row het rate dump (deplete residual diagnostic,
+# 2026-11-03): t0_rate_check's read-compute-write contract over a LIST of
+# states (IC+pin at t=0 + every box_states.csv row at its own t), each one
+# running the FULL hetd tick (chain + the SECOND Update_RCONST — het rows
+# LIVE) and archiving RCONST(i) at the 121 het indices + the derived
+# State_Het member table.  Adds gckpp_Rates.o to the t0_rate_check link
+# set (Update_RCONST); NO integrator/Jacobian objects.
+.PHONY: t0_hetrow_dump
+t0_hetrow_dump: t0_hetrow_dump.exe
+
+t0_hetrow_dump.exe: t0_hetrow_dump.o $(GLUEOBJ) gckpp_Precision.o \
+                    gckpp_Parameters.o gckpp_Global.o gckpp_Monitor.o \
+                    gckpp_Initialize.o gckpp_Rates.o rateLawUtilFuncs.o \
+                    fullchem_RateLawFuncs.o $(HETOBJ) $(HOSTOBJ) $(STUBOBJ)
+	$(FC) $(HOSTOPT) $^ -o $@
+
 clean:
 	rm -f *.o *.mod *.exe host/GeosUtil/*.o host/Headers/*.o
 
@@ -307,6 +323,14 @@ t0_rate_check.o: t0_rate_check.F90 kpp_box_host_glue.o \
         fullchem_HetStateFuncs.o fullchem_SulfurChemFuncs.o \
         host/Headers/state_chm_mod.o gckpp_Parameters.o gckpp_Precision.o \
         gckpp_Global.o gckpp_Monitor.o gckpp_Initialize.o
+	$(FC) $(HOSTOPT) -c $<
+
+# pinned-state per-row het rate dump (see the t0_hetrow_dump.exe comment):
+# the t0_rate_check USE set + gckpp_Rates (Update_RCONST).
+t0_hetrow_dump.o: t0_hetrow_dump.F90 kpp_box_host_glue.o \
+        fullchem_HetStateFuncs.o fullchem_SulfurChemFuncs.o \
+        host/Headers/state_chm_mod.o gckpp_Parameters.o gckpp_Precision.o \
+        gckpp_Global.o gckpp_Monitor.o gckpp_Initialize.o gckpp_Rates.o
 	$(FC) $(HOSTOPT) -c $<
 
 host/GeosUtil/error_mod.o: host/GeosUtil/timers_mod.o \

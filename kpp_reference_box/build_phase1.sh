@@ -328,7 +328,8 @@ assemble_gas() {
   cp "$GCKPP_DIR"/gckpp_*.F90 "$PHASE1_BUILD/"
   cp "$BOX_DIR/gas_box/kpp_box_driver.F90" "$BOX_DIR/gas_box/Makefile" \
      "$BOX_DIR/gas_box/host_link_stubs.F90" "$BOX_DIR/gas_box/kpp_box_host_glue.F90" \
-     "$BOX_DIR/gas_box/host_state_dump.F90" "$PHASE1_BUILD/"
+     "$BOX_DIR/gas_box/host_state_dump.F90" "$BOX_DIR/gas_box/t0_rate_check.F90" \
+     "$BOX_DIR/gas_box/t0_hetrow_dump.F90" "$PHASE1_BUILD/"
   cp "$REPO/origin_mechanisms/geoschem_14.8.0/rateLawUtilFuncs.F90" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/commonIncludeVars.H" \
      "$REPO/origin_mechanisms/geoschem_14.8.0/fullchem/fullchem_RateLawFuncs.F90" \
