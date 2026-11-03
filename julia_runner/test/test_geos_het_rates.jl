@@ -518,7 +518,12 @@ function _base_state()
         "LWC" => 3.0e-7, "P_atm" => 1.0,
         "MnII" => 1.0e-6, "FeIII" => 5.0e-6,
         # —— P2 halide chemistry state (mirrors tests/test_het_halide_params) ————
-        "phCloud" => 1.0e-4, "phSSA1" => 2.0e-4, "phSSA2" => 3.0e-4,
+        # ⑤b pH-VALUE semantics (the State_Chm members): phCloud 4 = the
+        # comment's "cloud pH 4" (H⁺ = 1e-4 for the K_CLD chain, 10^(-4)),
+        # and ≥ 2 so Gam_ClNO2's cloud Cl⁻ path is CLOSED — the physical
+        # branch at real cloud pH (trop_lowph exercises the open one);
+        # phSSA acidified-sea-salt pH < 2 keeps the surface Cl⁻ path open
+        "phCloud" => 4.0, "phSSA1" => 1.0, "phSSA2" => 1.5,
         "H_conc_lCl" => 5.0e-5, "H_conc_SSA" => 2.0e-4, "H_conc_SSC" => 1.0e-3,
         "HSO3_aq" => 3.0e-6, "SO3_aq" => 5.0e-8, "TSO3_aq" => 1.0e-5,
         "HSO3m" => 0.7, "SO3mm" => 0.2,
@@ -1179,8 +1184,8 @@ k_cld_kin(i) = GeosKCld("K_CLD", i)
 
 const KCLD_ST = Dict(
     "incld_base"  => _base_state(),   # T 288, LWC 0.3 g/m³, cloud pH 4
-    "acid"        => _kmt_over(_base_state(), phCloud = 1.0e-3),
-    "alkaline"    => _kmt_over(_base_state(), phCloud = 1.0e-6),
+    "acid"        => _kmt_over(_base_state(), phCloud = 3.0),   # H⁺ = 1e-3
+    "alkaline"    => _kmt_over(_base_state(), phCloud = 6.0),   # H⁺ = 1e-6
     "cold_cloud"  => _kmt_over(_base_state(), T = 262.0, LWC = 1.0e-6,
                                NUMDEN = 2.7e19),
     "metals_rich" => _kmt_over(_base_state(), MnII = 1.0e-5, FeIII = 2.0e-5),
@@ -1189,20 +1194,21 @@ const KCLD_ST = Dict(
     "gate_fc_off"  => _kmt_over(_base_state(), CldFr = 1.0e-5),
     "gate_T_off"   => _kmt_over(_base_state(), T = 250.0),
     "gate_lwc_off" => _kmt_over(_base_state(), LWC = 1.0e-21),
-    "gate_h_off"   => _kmt_over(_base_state(), phCloud = 0.0),
+    "gate_h_off"   => _kmt_over(_base_state(), phCloud = 0.0),  # SCF:1006 marker
     "gate_so2_off" => _kmt_over(_base_state(), C = Dict("SO2" => 0.1)),
 )
 
 """fullchem_SulfurChemFuncs transcription — SET_SO2 gate (:1069, plus the
-H⁺ > 0 division guard) → AQCHEM_SO2 intermediates → the K_CLD(index)
-assembly.  Row 6 divides by [SO2] molec/cm³ as the Fortran does (the entry
-gate guarantees SO2 > MINDAT)."""
+phCloud > 0 gate-off marker — the ⑤b reading of the old H⁺ > 0 guard) →
+AQCHEM_SO2 intermediates → the K_CLD(index) assembly.  Row 6 divides by
+[SO2] molec/cm³ as the Fortran does (the entry gate guarantees
+SO2 > MINDAT)."""
 function ref_k_cld(index::Int, st)
     R, dOH = 0.08205, 1.0e-19
     cnv = 1.0 / st["NUMDEN"]
-    h = st["phCloud"]
+    h = 10.0^(-st["phCloud"])     # H⁺ from the pH-value member (HSF:213 form)
     (st["CldFr"] > 1.0e-4 && st["T"] > 258.0 && st["LWC"] > 1.0e-20 &&
-     h > 0.0 && st["C"]["SO2"] * cnv > 1.0e-20) || return 0.0
+     st["phCloud"] > 0.0 && st["C"]["SO2"] * cnv > 1.0e-20) || return 0.0
     T, P, LWC, FC = st["T"], st["P_atm"], st["LWC"], st["CldFr"]
     tref = 298.15 / T - 1.0
     Ks1 = 1.30e-2 * exp(6.75 * tref)
@@ -1296,7 +1302,7 @@ end
     # to 1 at every on-state (a denominator typo breaks the identity)
     for (sname, st) in KCLD_ST
         startswith(sname, "gate_") && continue
-        T, h = st["T"], st["phCloud"]
+        T, h = st["T"], 10.0^(-st["phCloud"])
         tref = 298.15 / T - 1.0
         Ks1 = 1.30e-2 * exp(6.75 * tref)
         Ks2 = 6.31e-8 * exp(5.05 * tref)
@@ -1993,6 +1999,10 @@ const HALIDE_ST = Dict(
     # pH >= 2 zeroes the Cl- path of Gam_ClNO2 in cloud; acidic lCl
     "trop_highph" => merge(_base_state(),
         Dict("phCloud" => 5.0, "H_conc_lCl" => 1.0e-3)),
+    # hyper-acid cloud (pH < 2): the OPEN Cl⁻ branch of Gam_ClNO2 in cloud
+    # — the base state's pH 4 keeps it closed, so this state holds the
+    # br_cl·frac_Cl_* cloud coverage alone (⑤b semantics)
+    "trop_lowph"  => merge(_base_state(), Dict("phCloud" => 1.5)),
     # the coarse bin acidified — activates every SSC_is_Acid term
     "trop_ssc_acid" => merge(_base_state(), Dict("SSC_is_Acid" => true)),
     # k_tot = 0 templates: Gam_HOBr_Cld / Gam_HOCl_Cld / Gam_ClNO2 in cloud
@@ -2111,12 +2121,16 @@ end
           geos_het_k(kin, to_scenario(HALIDE_ST["trop_day"]),
                      HALIDE_ST["trop_day"]["C"])
     # ph ≥ 2 zeroes Gam_ClNO2's cloud Cl- path — the HCl row loses its cloud
-    # term entirely (kIIR1Ltd of k1=0 is 0)
+    # term entirely (kIIR1Ltd of k1=0 is 0).  ⑤b: the BASE state's cloud
+    # pH 4 already closes the path (physical), so the open branch lives in
+    # trop_lowph (pH 1.5 < 2)
     khcl = HALIDE_KINS[("ClNO2uptkByHCl", "ClNO2")]
     @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_highph"]),
                      HALIDE_ST["trop_highph"]["C"]) == 0.0
     @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_day"]),
-                     HALIDE_ST["trop_day"]["C"]) > 0.0
+                     HALIDE_ST["trop_day"]["C"]) == 0.0     # pH 4: closed
+    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_lowph"]),
+                     HALIDE_ST["trop_lowph"]["C"]) > 0.0
     # acidifying the coarse bin turns the SSC aerosol term on (strictly more)
     ksal = HALIDE_KINS[("HOClUptkBySALCCL", "HOCl")]
     @test geos_het_k(ksal, to_scenario(HALIDE_ST["trop_ssc_acid"]),

@@ -98,11 +98,22 @@ Base.@kwdef struct HetScenario
     # ——— P2 halide fields (2026-10-31; the Gam_* template inputs ————————
     # defaults are documented placeholders mirroring the Python test suite's
     # base state; a real scenario sets its own values)
-    # H+ inputs of the Schwartz templates [mol/L]: ph >= 2.0 zeroes the Cl⁻
-    # path of Gam_ClNO2 (the "pH" parameter is an H+ CONCENTRATION)
-    phCloud::Float64 = 1.0e-4
-    phSSA1::Float64 = 2.0e-4            # Gam_ClNO2 on ACL/SSA
-    phSSA2::Float64 = 3.0e-4            # Gam_ClNO2 on SSC
+    # ——— pH-value semantics (2026-11-03, segment ⑤b of the statechain): ————
+    # phCloud/phSSA1/phSSA2 carry the Fortran MEMBERS' semantics — pH VALUES
+    # (State_Chm%pHCloud / pHSSA(:) = AteAeropH, SetStateHet HSF:210-211), NOT
+    # H⁺ concentrations.  Two consumers, both Fortran-exact under this flip:
+    # (1) Gam_ClNO2's `ph` slot (all `ph:`-wired YAML rows) receives the raw
+    #     member — the Fortran call sites pass pHCloud/pHSSA into that slot,
+    #     so its `ph >= 2.0` Cl-path cutoff is a pH-value comparison (cloud
+    #     pH 3.04 KILLS the cloud Cl path; the AteAeropH-unfilled box's
+    #     pHSSA = 0 keeps the surface path open);
+    # (2) kcld's chain converts: H⁺ = 10^(-phCloud) (HSF:213's H_conc_LCl
+    #     form).  Default 5.6 = Init_State_Chm's pHCloud; the statechain
+    #     overrides it every tick (gate-on −log10(HPLUS) SCF:1259, gate-off
+    #     the SCF:1006 entry zeroing 0.0).
+    phCloud::Float64 = 5.6              # pH value (State_Chm%pHCloud member)
+    phSSA1::Float64 = 0.0               # pH value (AteAeropH(1), box-unfilled → 0)
+    phSSA2::Float64 = 0.0               # pH value (AteAeropH(2), box-unfilled → 0)
     H_conc_lCl::Float64 = 5.0e-5        # cloud H+ (Gam_HOBr_Cld / Gam_HOCl_Cld)
     H_conc_SSA::Float64 = 2.0e-4        # Gam_HOBr_Aer / Gam_HOCl_Aer, fine bin
     H_conc_SSC::Float64 = 1.0e-3        # coarse bin
@@ -154,7 +165,8 @@ Base.@kwdef struct HetScenario
     # computes as grid LWC/FC before entering AQCHEM_SO2 (:1063).  Default 0:
     # below the 1e-20 entry gate the WHOLE K_CLD family is structurally off,
     # so a layerless box stays zero-perturbation; an in-cloud scenario sets
-    # ~1e-7..1e-6.  FC reuses CldFr; cloud H⁺ reuses phCloud [mol/L].
+    # ~1e-7..1e-6.  FC reuses CldFr; cloud H⁺ = 10^(-phCloud) (pH-value
+    # field — see the phCloud block above).
     LWC::Float64   = 0.0
     P_atm::Float64 = 1.0                  # total pressure [atm] (AQCHEM_SO2's P)
     MnII::Float64  = 0.0                  # dissolved Mn(II) [mol/L]
@@ -200,11 +212,16 @@ Base.@kwdef struct HetScenario
         "SALCAL" => 0.0,
     )
     # ——— Gap-3 statechain fields (2026-11-03; the SET_SO2 derivation inputs) —
-    # QL is the State_Met grid-box liquid water content [kg H₂O/kg air] the
-    # state-derivation chain consumes — explicitly NOT aLiq, which stays the
-    # liquid cloud SURFACE AREA [cm²/cm³] the cloud kernels read (terms.jl:255,
-    # kernels.jl:81).  Default 1e-6 is a documented placeholder.
+    # QL/QICE are the State_Met grid-box water contents [kg H₂O/kg air] the
+    # derivation chain consumes (SCF's LWC; Cld_Params' condensate volumes) —
+    # explicitly NOT aLiq/aIce, which stay the DERIVED cloud SURFACE AREAS
+    # [cm²/cm³] the cloud kernels read (terms.jl:255, kernels.jl:81); the box
+    # timeline feeds them from its aLiq/aIce columns (glue :316-317).  In this
+    # box the input columns (1e-6/1e-7) numerically equal the old frozen
+    # area literals — the statechain re-derives the areas on top of them.
+    # Defaults are documented placeholders.
     QL::Float64 = 1.0e-6
+    QICE::Float64 = 1.0e-7
     # box-constant tracer concentrations [molec/cm³] the chain reads as
     # aerosol/aqueous-phase inputs (SO4, SO4s, HMS, HCl, HNO3, …) — species
     # that have no KPP reactions of their own; an absent key reads 0

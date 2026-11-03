@@ -29,7 +29,11 @@ br2_yield(br_over_cl::Float64) =
 
 `Gam_ClNO2` (:868) — ClNO2 + Br⁻/Cl⁻ reactive uptake on sea salt/cloud.  The
 "pH" input is an H⁺ concentration [mol/L]: `ph >= 2.0` ZEROES the Cl⁻ path.
-k_tot = 0 → all outputs 0.
+k_tot = 0 → all outputs 0.  ★ The `ph:`-wired scenario fields carry pH VALUES
+(the Fortran members pHCloud/pHSSA, ⑤b 2026-11-03): the Fortran call sites
+pass those members here raw, so this cutoff runs on the pH value — cloud
+pH ≈ 3.04 kills the cloud Cl path, the unfilled-AteAeropH box's pHSSA = 0
+keeps the surface path open.  `ph` only gates; the rate carries c_cl/c_br.
 """
 function gam_clno2(sc::HetScenario, radius::Float64, ph::Float64,
                    c_cl::Float64, c_br::Float64)

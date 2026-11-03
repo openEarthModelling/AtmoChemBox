@@ -24,13 +24,20 @@ complexity is invisible to the ODE and every knob is one inspectable
 physical quantity.
 
 Scenario inputs: T, P_atm, LWC (in-cloud liquid water [m³ H₂O/m³ air]),
-FC = CldFr, Hplus = phCloud [mol/L], MnII/FeIII [mol/L], NUMDEN (CNVFAC
-= 1/NUMDEN — the Fortran's 1e3·AIRMW/(AIRDEN·AVO), ideal-gas equivalent).
+FC = CldFr, cloud pH = phCloud (a pH VALUE — the State_Chm member's
+semantics, 2026-11-03 ⑤b; H⁺ = 10^(-phCloud) enters the chain below),
+MnII/FeIII [mol/L], NUMDEN (CNVFAC = 1/NUMDEN — the Fortran's
+1e3·AIRMW/(AIRDEN·AVO), ideal-gas equivalent).
 Entry gate (SET_SO2 :1069; off → the WHOLE family is structurally zero —
 every chain parameter refreshes to 0 and the product formulas fold the
 zero, exactly the Fortran's K_CLD = 0): FC > 1e-4, SO2 > MINDAT (1e-20
-v/v), T > 258 K, LWC > 1e-20, plus H⁺ > 0 to guard the dissociation
-divisions.
+v/v), T > 258 K, LWC > 1e-20, plus phCloud > 0 — the Fortran's own
+gate-off MARKER (SCF:1006 entry-zeroes pHCloud = 0, and gate-on always
+writes the solved −log10(HPLUS) :1259, so pHCloud = 0 with a live cloud
+is a state the host never produces).  Under the pre-⑤b H⁺-semantic
+field this guard read `h > 0`, which doubled as the division guard; h =
+10^(-phCloud) is positive for every finite pH, so the marker reading is
+the only content left.
 
 Row forms (native orders 2/2/1/2/1/3 — no freeze strips; R = 0.08205
 atm·L/(mol·K), AQCHEM_SO2's own :3272 parameter, NOT the module's
@@ -71,8 +78,9 @@ refreshes to 0.  Chain field names ARE the parameter names minus the
 function _kcl_chain(sc::HetScenario, c)
     cnv = 1.0 / sc.NUMDEN                      # CNVFAC⁻¹ (specific volume)
     so2 = get(c, "SO2", 0.0)
-    h = sc.phCloud
-    (sc.CldFr > 1.0e-4 && sc.T > 258.0 && sc.LWC > 1.0e-20 && h > 0.0 &&
+    h = 10.0^(-sc.phCloud)   # H⁺ from the pH-value member (HSF:213 form)
+    (sc.CldFr > 1.0e-4 && sc.T > 258.0 && sc.LWC > 1.0e-20 &&
+     sc.phCloud > 0.0 &&                     # gate-off marker (SCF:1006)
      so2 * cnv > MINDAT_VV) || return nothing
     T, P, LWC, FC = sc.T, sc.P_atm, sc.LWC, sc.CldFr
     RT = R_AQ * T

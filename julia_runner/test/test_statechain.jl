@@ -13,7 +13,13 @@
 # SCF:1890-3114 + CaCO3_PRECIP SCF:3129-3179).  Task 4 appends the
 # composition capstone statechain(sc, c) + the L2 t=0 oracle; the seam
 # tests must
-# behave exactly as before.
+# behave exactly as before.  ⑤ (statechain_halides) and ⑤b
+# (statechain_cld — Cld_Params geometry, CALC_KH/CALC_HEFF Henry, the
+# Get_Halide_CldConc partition + split, validated to 16 digits against
+# the K dump's pin row, 2026-11-03) append the sea-salt and cloud
+# families; the ★phCloud pH-VALUE flip (the State_Chm member semantics)
+# rides along — gate-off asserts the SCF:1006 entry zeroing (pHCloud = 0,
+# H_conc_lCl = 1), NOT the falsified previous-tick persistence.
 #
 # Run (Slurm):
 #   srun -c 2 --mem=8G julia \
@@ -529,15 +535,19 @@ end
     #   mol/L (spec §6.5 ruling a).  Archive parity above is the binding
     #   contract; real aerosol pH is Gap 4 — see task-4-report.md
     # —— gate-off: QL = 0 → derived LWC = 0 → the SET_SO2 entry gate closes
-    #    (SCF:1081-1085 early return): phCloud/MnII/FeIII keep base (the
-    #    Fortran's previous-tick persistence), but LWC carries the ①-derived
-    #    value — ≤1e-20 closes _kcl_chain's consumer gate → the six K_CLD
-    #    rows are structurally zero, faithful to the Fortran's unconditional
-    #    entry zeroing (SCF:1006-1034); KaqHMS still derived (outside the gate)
+    #    (SCF:1081-1085 early return): phCloud = 0.0 — SCF's UNCONDITIONAL
+    #    entry zeroing (:1006-1007), NOT previous-tick persistence (the
+    #    pre-⑤b reading, falsified by the K dump's pHCloud = 0 at the
+    #    gate-off hours); H_conc_lCl = 10⁰ = 1 on it; MnII/FeIII keep base
+    #    (their genuine persistence — the zeroing list spares them), but
+    #    LWC carries the ①-derived value — ≤1e-20 closes _kcl_chain's
+    #    consumer gate → the six K_CLD rows are structurally zero, faithful
+    #    to the Fortran's unconditional entry zeroing (SCF:1006-1034);
+    #    KaqHMS still derived (outside the gate)
     sc0 = with_overrides(sc; QL = 0.0)
     sc0p = statechain(sc0, c0)
-    @test sc0p.phCloud == sc0.phCloud && sc0p.MnII == sc0.MnII &&
-          sc0p.FeIII == sc0.FeIII
+    @test sc0p.phCloud == 0.0 && sc0p.H_conc_lCl == 1.0
+    @test sc0p.MnII == sc0.MnII && sc0p.FeIII == sc0.FeIII
     @test sc0p.LWC == statechain_met(sc0).LWC          # the ①-derived value
     @test sc0p.LWC <= 1.0e-20                          # consumer gate closed
     for i in 1:6                                       # structural zero
@@ -566,4 +576,259 @@ using .BoxCore                                # load_and_lower (the K_CLD fixtur
                                     for nm in cspecies if haskey(u0, nm))
     @test captured[] == expected                    # same dict, bit-identical
     @test "SO2" in keys(captured[])                 # the K_CLD chain's read
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Segment ⑤ — statechain_halides ("gap3 for halides", 2026-11-03).  HSF =
+# fullchem_HetStateFuncs.F90 (14.8.0): Get_Halide_SsaConc :1155-1199, the
+# f_Alk/gate block :216-231, Halide_Conc :996-1053, Get_Theta_Ice :842-884.
+# Expected values are MIRROR recomputations from the same HSF lines plus the
+# pinned-state dump's t=0 oracle facts (docs/het_statehet_frozen_inputs.md):
+# SSC_is_Acid = true from t=0 (SALC ≡ 0), H_conc_SSA = 1.0 / H_conc_SSC = 1e-5
+# / phSSA1 = phSSA2 = 0 (the AteAeropH artifact family).
+# ═════════════════════════════════════════════════════════════════════════════
+using .GeosHetRates: statechain_halides, _ssa_conc   # ⑤ (module-internal)
+using .GeosHetRates: statechain_cld, _l2g_halide      # ⑤b (module-internal)
+@testset "statechain_halides: _ssa_conc (HSF:1155-1199)" begin
+    AVO_T = 6.022140857e23
+    # formula mirror: V_tot = (A·r/3)·1e-3 [L/cm³], conc = (n/AVO)/V_tot
+    V = (1.0e-7 * 8.0e-6 / 3.0) * 1.0e-3
+    @test _ssa_conc(1.0e8, 1.0e-7, 8.0e-6) ≈ (1.0e8 / AVO_T) / V rtol = 1e-13 atol = 0.0
+    # out-of-cloud skip: V_tot = (1e-12·1e-8/3)·1e-3 = 3.3e-24 ≤ 1e-20 → 0
+    @test _ssa_conc(1.0e8, 1.0e-12, 1.0e-8) == 0.0
+    # the MAX(conc, 0) clamp on negative n_x
+    @test _ssa_conc(-1.0e8, 1.0e-7, 8.0e-6) == 0.0
+end
+
+@testset "statechain_halides: box-artifact gates + composition (HSF:216-231/:209-216)" begin
+    AVO_T = 6.022140857e23
+    # the dump's regime: chain-only SALA/SALC absent (box glue never fills
+    # them) → f_Alk = SafeDiv alt 0 → ACID from t=0, both families
+    sc = HetScenario(; T = 298.0, aClArea = 3.0e-8, aClRadi = 1.2e-5,
+                     xArea = vcat(fill(1.0e-8, 11), [1.0e-7], fill(1.0e-8, 2)),
+                     xRadi = vcat(fill(1.0e-5, 11), [8.0e-6], fill(1.0e-5, 2)),
+                     educt_conc = Dict("SALAAL" => 1.38e-1, "SALCAL" => 1.0e-2,
+                                       "BrSALA" => 1.0e8, "BrSALC" => 1.0e7,
+                                       "SALACL" => 1.0e9, "SALCCL" => 1.0e8))
+    c = Dict("HNO3" => 2.5e9, "HCl" => 2.5e9, "HBr" => 2.5e7,
+             "NIT" => 1.5e9, "SO4" => 1.0e9)
+    hal = statechain_halides(sc, c)
+
+    # — gates: SALA/SALC ≡ 0 → acid (the 70×/24× hour-1 dump pin) —————
+    @test hal.f_Alk_SSA == 0.0 && hal.f_Alk_SSC == 0.0
+    @test hal.SSA_is_Acid && hal.SSC_is_Acid
+    @test !hal.SSA_is_Alk && !hal.SSC_is_Alk
+    @test hal.f_Acid_SSA == 1.0 && hal.f_Acid_SSC == 1.0
+    # — the AteAeropH artifact family ————————————————————————————————
+    @test hal.H_conc_SSA == 1.0                # 10^0 (never-filled AteAeropH)
+    @test hal.H_conc_SSC == 1.0e-5             # hardcoded (HSF:216)
+    @test hal.phSSA1 == 0.0 && hal.phSSA2 == 0.0   # Gam_ClNO2 H⁺ slot
+
+    # — composition mirrors: ACL geometry fine, surface bin 12 coarse ————
+    V_acl = (3.0e-8 * 1.2e-5 / 3.0) * 1.0e-3
+    V_ssc = (1.0e-7 * 8.0e-6 / 3.0) * 1.0e-3
+    @test hal.Br_conc_SSA ≈ (1.0e8 / AVO_T) / V_acl rtol = 1e-13 atol = 0.0
+    @test hal.Br_conc_SSC ≈ (1.0e7 / AVO_T) / V_ssc rtol = 1e-13 atol = 0.0
+    @test hal.Cl_conc_SSA ≈ (1.0e9 / AVO_T) / V_acl rtol = 1e-13 atol = 0.0
+    @test hal.Cl_conc_SSC ≈ (1.0e8 / AVO_T) / V_ssc rtol = 1e-13 atol = 0.0
+    @test hal.Br_over_Cl_SSA ≈ hal.Br_conc_SSA / hal.Cl_conc_SSA rtol = 1e-13 atol = 0.0
+    @test hal.Br_over_Cl_SSC ≈ hal.Br_conc_SSC / hal.Cl_conc_SSC rtol = 1e-13 atol = 0.0
+    # frac_SALACL = SALACL / (SALACL + NIT + SO4)   (HSF:1047-1053)
+    @test hal.frac_SALACL ≈ 1.0e9 / (1.0e9 + 1.5e9 + 1.0e9) rtol = 1e-13 atol = 0.0
+
+    # — thetas, Get_Theta_Ice mirror (HSF:869-884) at T = 298 ——————————
+    K1 = (7.5e-5 * exp(4585.0 / 298.0)) / 2.7e14
+    K2 = (1.3e-5 * exp(4600.0 / 298.0)) / 3.0e14
+    den = 1.0 + K1 * 2.5e9 + K2 * 2.5e9
+    @test hal.HNO3_theta ≈ K1 * 2.5e9 / den rtol = 1e-13 atol = 0.0
+    @test hal.HCl_theta  ≈ K2 * 2.5e9 / den rtol = 1e-13 atol = 0.0
+    @test hal.HBr_theta  ≈ min(4.14e-10 * 2.5e7^0.88, 1.0) rtol = 1e-13 atol = 0.0
+    @test hal.HBr_theta < 1.0                     # the cap is not binding here
+end
+
+@testset "statechain_halides: alkaline branch + clamps (HSF:216-231)" begin
+    # SALC mass tracer PRESENT → the gate can go alkaline: f_Alk = 0.5
+    sc = HetScenario(; T = 298.0,
+                     chain_conc = Dict("SALA" => 1.0e9, "SALC" => 4.0e9),
+                     educt_conc = Dict("SALAAL" => 5.0e8, "SALCAL" => 2.0e9))
+    hal = statechain_halides(sc, Dict{String,Float64}())
+    @test hal.f_Alk_SSA == 0.5                       # 5e8/1e9
+    @test hal.f_Alk_SSC == 0.5                       # 2e9/4e9
+    @test hal.SSA_is_Alk && hal.SSC_is_Alk           # |0.5| > 0.01
+    @test !hal.SSA_is_Acid && !hal.SSC_is_Acid
+    @test hal.f_Acid_SSA == 0.5
+    # the 0.01 knife edge: f_Alk = 0.01 exactly → acid (|f| > 0.01 is false)
+    sc2 = HetScenario(; T = 298.0,
+                      chain_conc = Dict("SALA" => 1.0e10),
+                      educt_conc = Dict("SALAAL" => 1.0e8))
+    @test statechain_halides(sc2, Dict{String,Float64}()).SSA_is_Acid
+    # clamp: SALAAL > SALA → f_Alk capped at 1 (MAX(MIN(·,1),0))
+    sc3 = HetScenario(; T = 298.0,
+                      chain_conc = Dict("SALA" => 1.0e9),
+                      educt_conc = Dict("SALAAL" => 2.5e9))
+    @test statechain_halides(sc3, Dict{String,Float64}()).f_Alk_SSA == 1.0
+    # state wins over prescribed: c's BrSALC overrides educt_conc (deplete)
+    sc4 = HetScenario(; T = 298.0,
+                      educt_conc = Dict("BrSALC" => 1.0e7))
+    h4 = statechain_halides(sc4, Dict("BrSALC" => 3.0e5))
+    @test h4.Br_conc_SSC ≈ (3.0e5 / 6.022140857e23) / ((1.0e-8 * 1.0e-5 / 3.0) * 1.0e-3) rtol = 1e-13 atol = 0.0
+end
+
+@testset "statechain capstone carries ⑤ + ⑤b in BOTH branches" begin
+    # gate ON (cloudy + SO2): halide + cloud overrides ride along; phCloud
+    # is a pH VALUE (⑤b), H_conc_lCl = 10^(-pH) (HSF:213 form)
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.46e19, CldFr = 0.05, QL = 1.0e-6,
+                     educt_conc = Dict("SALACL" => 1.0e9, "SALCCL" => 1.0e8,
+                                       "BrSALA" => 1.0e8, "BrSALC" => 1.0e7,
+                                       "SALAAL" => 0.138, "SALCAL" => 1.0e-2),
+                     H_conc_lCl = 5.0e-5, aLiq = 1.0e-6)  # frozen literals, must NOT survive
+    c = Dict("SO2" => 8.0e9, "HNO3" => 2.5e9, "HCl" => 2.5e9, "HBr" => 2.5e7,
+             "NIT" => 1.5e9, "SO4" => 1.0e9)
+    scp = statechain(sc, c)
+    @test scp.SSC_is_Acid                         # the 70× hour-1 fix, live now
+    @test scp.H_conc_SSA == 1.0 && scp.H_conc_SSC == 1.0e-5
+    @test scp.H_conc_lCl == 10.0^(-scp.phCloud)   # pH-value member (HSF:213)
+    @test scp.phCloud > 0.0 && scp.phCloud < 7.0  # the Newton pH, physical range
+    @test scp.Br_over_Cl_SSA != 4.0e-4            # derived, not the frozen literal
+    # ⑤b gate-on: cloud geometry DERIVED (Cld_Params mirror at this state)
+    ad = 2.46e19 * 1.0e3 * 28.9644 / 6.022140857e23       # AD [kg/m³ ≡ g/L]
+    vliq = 1.0e-6 * ad / 1.0e-3 / 1.0e6                   # VLiq [cm³]
+    @test scp.aLiq ≈ 3.0 * vliq / 1.0e-3 rtol = 1e-13 atol = 0.0
+    @test scp.aLiq != 1.0e-6                     # derived, not the frozen literal
+    @test scp.aIce > 0.0 && scp.rIce > 0.0       # Heymsfield branch T ≥ 217
+    @test scp.Br_conc_Cld > 0.0 && scp.Cl_conc_Cld > 0.0
+    @test scp.Br_over_Cl_Cld > 0.0
+    # gate OFF (dry, QL = 0 → QI = 1e-7 still > 0: NOT the no-cloud exit):
+    # ⑤/⑤b still apply (HSF:790/:800/:803 all outside SET_SO2); phCloud
+    # = 0.0 by SCF:1006 UNCONDITIONAL entry zeroing (falsified the old
+    # previous-tick-persistence reading — the K dump shows pHCloud = 0 at
+    # gate-off hours), H_conc_lCl = 10⁰ = 1 on it
+    sc0 = with_overrides(sc; QL = 0.0)
+    sc0p = statechain(sc0, c)
+    @test sc0p.SSC_is_Acid
+    @test sc0p.H_conc_SSA == 1.0
+    @test sc0p.phCloud == 0.0                     # entry-zeroed, not persisted
+    @test sc0p.H_conc_lCl == 1.0                  # 10⁰ on the zeroed member
+    @test sc0p.aLiq == 0.0 && sc0p.rLiq == 1.0e-3 # VLiq = 0 (not the exit form)
+    @test sc0p.aIce > 0.0                         # VIce still derived (QI > 0)
+    @test sc0p.Br_conc_Cld == 0.0 && sc0p.Cl_conc_Cld == 0.0  # V_tot < 1e-20
+    # gate OFF with cloud still present (no SO2): ⑤b runs at pH = 0 — the
+    # dissociation boost is OFF (★pH > 0 gate, henry :90-91) but the
+    # partitioning itself still computes → strictly less Br⁻ than the
+    # boosted gate-on value
+    c1 = Dict("HNO3" => 2.5e9, "HCl" => 2.5e9, "HBr" => 2.5e7,
+              "NIT" => 1.5e9, "SO4" => 1.0e9)
+    sc1p = statechain(sc, c1)
+    @test sc1p.phCloud == 0.0
+    @test sc1p.aLiq ≈ 3.0 * vliq / 1.0e-3 rtol = 1e-13 atol = 0.0
+    @test 0.0 < sc1p.Br_conc_Cld < scp.Br_conc_Cld   # no-boost < boosted
+end
+
+# ———— ⑤b: the cloud family (Cld_Params + Henry + Get_Halide_CldConc) ————————
+
+@testset "_l2g_halide: CALC_KH → CALC_HEFF → L2G (henry_mod.F90:111/:199/:201)" begin
+    # CALC_KH mirror at TK = 298.15 exactly (the tref term vanishes)
+    kh_cl = 1.0 * exp(9000.0 * (1.0 / 298.15 - 1.0 / 298.15)) * 8.3144598 *
+            298.15 / 101.325
+    @test _l2g_halide(1.0, 9000.0, -6.3, 298.15, 1.0, 0.0) ≈
+          kh_cl * 1.0 rtol = 1e-13 atol = 0.0     # pH = 0: NO boost (★ gate)
+    # pH = 3.04, pKa = -6.3: boost = 1 + 10^9.34
+    @test _l2g_halide(1.0, 9000.0, -6.3, 298.15, 2.0e-8, 3.040594513923701) ≈
+          kh_cl * (1.0 + 10.0^(3.040594513923701 + 6.3)) * 2.0e-8 rtol = 1e-13 atol = 0.0
+    # pKa ≤ -100 disables the boost branch (:200 second conjunct)
+    @test _l2g_halide(1.0, 9000.0, -120.0, 298.15, 1.0, 5.0) ≈
+          kh_cl * 1.0 rtol = 1e-13 atol = 0.0
+    # a different T exercises the tref exponent (TK = 273.15)
+    kh_273 = 7.5e-1 * exp(10200.0 * (1.0 / 273.15 - 1.0 / 298.15)) *
+             8.3144598 * 273.15 / 101.325
+    @test _l2g_halide(7.5e-1, 10200.0, -9.0, 273.15, 1.0e-7, 0.0) ≈
+          kh_273 * 1.0e-7 rtol = 1e-13 atol = 0.0
+end
+
+@testset "statechain_cld: Cld_Params geometry mirrors (RLF:281-417)" begin
+    # the K-dump timeline t=0 met: marine box, T = 298, Heymsfield ≥ 217 branch
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.4627323169656582e19,
+                     CldFr = 0.05, QL = 1.0e-6, QICE = 1.0e-7)
+    r = statechain_cld(sc, Dict{String,Float64}(), 3.04)
+    ad = 2.4627323169656582e19 * 1.0e3 * 28.9644 / 6.022140857e23
+    vliq = 1.0e-6 * ad / 1.0e-3 / 1.0e6
+    vice = 1.0e-7 * ad / 0.91e-3 / 1.0e6
+    rice = 0.5 * 308.4 * exp(0.0152 * (298.0 - 273.15)) / 1.0e4
+    @test vliq ≈ 1.1844884670640991e-9 rtol = 1e-12 atol = 0.0  # 16-digit anchor
+    @test r.aLiq ≈ 3.0 * vliq / 1.0e-3 rtol = 1e-13 atol = 0.0
+    @test r.aLiq ≈ 3.5534654011922973e-6 rtol = 1e-9 atol = 0.0  # ≠ frozen 1e-6 (3.55×)
+    @test r.rLiq == 1.0e-3                                     # CLDR_MARI
+    @test r.rIce ≈ rice rtol = 1e-13 atol = 0.0
+    @test r.rIce ≈ 0.0224986 rtol = 1e-4 atol = 0.0            # hand anchor
+    @test r.aIce ≈ 3.0 * vice / rice * 2.25 rtol = 1e-13 atol = 0.0
+    @test r.aIce ≈ 3.9054e-8 rtol = 1e-3 atol = 0.0            # hand anchor
+    # T = 200: the < 202 branch (α = 83.3, β = 0.0184)
+    sc2 = with_overrides(sc; T = 200.0)
+    r2 = statechain_cld(sc2, Dict{String,Float64}(), 3.04)
+    @test r2.rIce ≈ 0.5 * 83.3 * exp(0.0184 * (200.0 - 273.15)) / 1.0e4 rtol = 1e-13 atol = 0.0
+    # T = 210: the 202-217 branch (α = 9.1744e4, β = 0.117)
+    sc3 = with_overrides(sc; T = 210.0)
+    r3 = statechain_cld(sc3, Dict{String,Float64}(), 3.04)
+    @test r3.rIce ≈ 0.5 * 9.1744e4 * exp(0.117 * (210.0 - 273.15)) / 1.0e4 rtol = 1e-13 atol = 0.0
+    # no-cloud exit: QL + QI ≤ 0 → CONT radii, zero areas
+    sc4 = with_overrides(sc; QL = 0.0, QICE = 0.0)
+    r4 = statechain_cld(sc4, Dict{String,Float64}(), 3.04)
+    @test r4.rLiq == 6.0e-4 && r4.rIce == 38.5e-4
+    @test r4.aLiq == 0.0 && r4.aIce == 0.0
+    # CLDF ≤ 0 also exits (QL > 0, but CldFr = 0)
+    sc5 = with_overrides(sc; CldFr = 0.0)
+    @test statechain_cld(sc5, Dict{String,Float64}(), 3.04).aLiq == 0.0
+    # CldFr > 1 clamps to 1 inside V_tot (geometry itself is clamp-free)
+    sc6 = with_overrides(sc; CldFr = 2.0)
+    r6 = statechain_cld(sc6, Dict{String,Float64}(), 3.04)
+    @test r6.aLiq ≈ r.aLiq rtol = 1e-13 atol = 0.0
+end
+
+@testset "statechain_cld: the K-dump pin row to 16 digits (HSF:1070-1141)" begin
+    # the dump's row-0 pin: box IC + the 6 reservoir seeds ONLY (HBr = HCl = 0
+    # — frac_CldG = 0 in the dump proves it; educt_pin_kpp.csv's HBr 2.5e7 is
+    # the diff script's approximation, not row-0 composition), pH = the
+    # gate-on Newton value the dump exported
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.4627323169656582e19,
+                     CldFr = 0.05, QL = 1.0e-6, QICE = 1.0e-7,
+                     educt_conc = Dict("BrSALA" => 1.0e7, "BrSALC" => 1.0e7,
+                                       "SALACL" => 4.0e8, "SALCCL" => 4.0e8))
+    ph = 3.040594513923701
+    r = statechain_cld(sc, Dict{String,Float64}(), ph)
+    # the K dump's PIN row (kpp_hetrow_inputs.csv) — 16-digit anchors
+    @test r.Br_conc_Cld ≈ 1.1916158876317528e-06 rtol = 1e-12 atol = 0.0
+    @test r.Cl_conc_Cld ≈ 4.762777027776719e-05 rtol = 1e-12 atol = 0.0
+    @test r.frac_Br_CldA ≈ 0.41176470588235287 rtol = 1e-12 atol = 0.0  # 0.7/1.7
+    @test r.frac_Br_CldC ≈ 0.5882352941176471 rtol = 1e-12 atol = 0.0   # 1.0/1.7
+    @test r.frac_Br_CldG == 0.0                    # HBr = 0 in the pin row
+    @test r.Br_over_Cl_Cld ≈
+          1.1916158876317528e-06 / 4.762777027776719e-05 rtol = 1e-12 atol = 0.0
+    @test r.Cl_conc_Cld > r.Br_conc_Cld            # 8e8 Cl vs 1.7e7 Br total
+    # gas-only composition sends the whole split to CldG — note the base
+    # scenario's educt_conc DEFAULT carries the prescribed reservoirs, so
+    # empty it explicitly
+    scg = HetScenario(; T = 298.0, NUMDEN = 2.4627323169656582e19,
+                      CldFr = 0.05, QL = 1.0e-6, QICE = 1.0e-7,
+                      educt_conc = Dict{String,Float64}())
+    r2 = statechain_cld(scg, Dict("HBr" => 5.0e7), ph)
+    @test r2.frac_Br_CldG == 1.0 && r2.frac_Br_CldA == 0.0
+    @test r2.frac_Br_CldC == 0.0
+    # state beats prescribed (merge order): c's BrSALA wins over educt_conc
+    r3 = statechain_cld(sc, Dict("BrSALA" => 0.0), ph)
+    @test r3.frac_Br_CldA == 0.0 && r3.frac_Br_CldC == 1.0
+    # V_tot < 1e-20: entry zeroing — split members, concs, fracs ALL 0
+    sc0 = with_overrides(sc; QL = 0.0)             # QI > 0 keeps geometry on
+    r0 = statechain_cld(sc0, Dict{String,Float64}(), ph)
+    @test r0.Br_conc_Cld == 0.0 && r0.Cl_conc_Cld == 0.0
+    @test r0.frac_Br_CldA == 0.0 && r0.frac_Br_CldC == 0.0
+    @test r0.Br_over_Cl_Cld == 0.0
+    @test r0.aLiq == 0.0 && r0.rLiq == 1.0e-3      # not the no-cloud exit
+    # the ★pH > 0 Henry gate: same state at pH = 0 loses the boost —
+    # Br (pKa = -9, boost 10^12.04 at pH 3.04) collapses ~6 orders; Cl
+    # (pKa = -6.3, boost 10^9.34) collapses ~4.5 orders
+    rg = statechain_cld(sc, Dict{String,Float64}(), 0.0)
+    @test 0.0 < rg.Br_conc_Cld < r.Br_conc_Cld / 1.0e5
+    @test 0.0 < rg.Cl_conc_Cld < r.Cl_conc_Cld / 1.0e3
+    @test rg.frac_Br_CldA ≈ r.frac_Br_CldA rtol = 1e-9 atol = 0.0  # split is
+    @test rg.frac_Br_CldC ≈ r.frac_Br_CldC rtol = 1e-9 atol = 0.0  # boost-free
 end

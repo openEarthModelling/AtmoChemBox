@@ -49,8 +49,10 @@
 #          refresh tick instead of scenario literals.  SUNCOS/RELHUM keep
 #          the per-mode behavior (diurnal interpolation / frozen constant);
 #          the base's LWC/phCloud/MnII/FeIII literals survive only as the
-#          SET_SO2 gate-OFF fallbacks (isomorphic to the Fortran's
-#          previous-tick values).
+#          SET_SO2 gate-OFF fallbacks (phCloud gate-off is the SCF:1006
+#          entry-zeroed 0.0, MnII/FeIII the Fortran's previous-tick
+#          persistence; ⑤/⑤b override the halide+cloud families in both
+#          branches).
 #   deplete — the knife-edge experiment (2026-11-03): everything state
 #          mode does, PLUS the 6 option-B aerosol-educt reservoirs
 #          (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC) become FINITE.
@@ -113,11 +115,12 @@ doc-values where reasonable): mid-latitude polluted urban aerosol load,
 daytime, mostly cloud-free.  RELHUM/SUNCOS here are the t=0 anchors of the
 time-interpolated closure below.  P2 (2026-10-31) adds the halide
 composition proxies the 41 gc-het-halide-uptake rows read (deliquesced
-sea-salt halide molalities, aqueous H⁺ concentrations — NOT pH values, the
-`ph*` fields are [H⁺] in mol/L — Br/Cl ratios, cloud/film fractions, ice
+sea-salt halide molalities, Br/Cl ratios, cloud/film fractions, ice
 thetas); P3 (2026-10-31) adds the AQCHEM_SO2 inputs (in-cloud LWC,
-pressure, transition-metal molalities — cloud H⁺ reuses phCloud, cloud
-fraction reuses CldFr); Gap 3 will source these and the remaining
+pressure, transition-metal molalities — cloud fraction reuses CldFr).
+★ ⑤b (2026-11-03) flips the `ph*` fields to pH VALUES (the Fortran
+State_Chm members' semantics — kcld converts to H⁺, Gam_ClNO2 gates on
+the raw value); Gap 3's statechain derives these and the remaining
 composition proxies from the box state."""
 function prescribed_scenario()
     return HetScenario(;
@@ -146,7 +149,11 @@ function prescribed_scenario()
         Cl_conc_Cld = 2.0e-3,
         Br_conc_SSA = 0.02, Br_conc_SSC = 0.01,     # mol/L (enriched Br⁻)
         Br_conc_Cld = 8.0e-4,
-        phCloud = 1.0e-4, phSSA1 = 2.0e-4, phSSA2 = 3.0e-4,   # [H⁺] mol/L
+        # pH VALUES (⑤b semantics): phCloud 4.0 keeps H⁺ = 1e-4 mol/L for
+        # the frozen K_CLD chain (10^(-4.0)); phSSA 0 = the box's unfilled
+        # AteAeropH artifact (Gam_ClNO2 surface Cl path open either way —
+        # ph only gates, 2e-4-as-pH and 0 both sit below the cutoff)
+        phCloud = 4.0, phSSA1 = 0.0, phSSA2 = 0.0,
         H_conc_lCl = 5.0e-5, H_conc_SSA = 2.0e-4, H_conc_SSC = 1.0e-3,
         HSO3_aq = 3.0e-6, SO3_aq = 5.0e-8, TSO3_aq = 1.0e-5,  # mol/L S(IV)
         HSO3m = 0.7, SO3mm = 0.2,                   # aerosol S(IV) fractions
@@ -172,8 +179,10 @@ function prescribed_scenario()
         # —— P3 aqueous inputs (the AQCHEM_SO2 / K_CLD scenario) ————————————
         # lightly-cloudy polluted box: 5 % cloud fraction carrying 0.3 g/m³
         # IN-CLOUD liquid water (grid LWC ≈ 0.015 g/m³), trace transition
-        # metals.  CldFr 0.05 > 1e-4 and phCloud 1e-4 > 0 open the SET_SO2
-        # entry gate; SO2 comes from the het-mode X_INIT seeding.
+        # metals.  CldFr 0.05 > 1e-4 opens the SET_SO2 entry gate (the
+        # phCloud > 0 conjunct = the SCF:1006 gate-off marker, satisfied by
+        # the base literal 4.0 above); SO2 comes from the het-mode X_INIT
+        # seeding.
         LWC = 3.0e-7,               # m³ H₂O/m³ air (in-cloud)
         P_atm = 1.0,
         MnII = 1.0e-6, FeIII = 5.0e-6,   # mol/L
