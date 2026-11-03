@@ -1,7 +1,7 @@
 # GEOS-Chem fullchem HETEROGENEOUS-uptake box driver (self-contained; lives in
 # the kpp-cantera-converter_geoschem repository).
 #
-#   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het]
+#   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state]
 #          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
 #                                       Task 3 — see the export block below)
 #
@@ -40,6 +40,17 @@
 #          X_INIT carries no SO2, and without it the 6 K_CLD rows gate off
 #          at the SO2 v/v floor and the S(IV) chain never activates (zero
 #          mode stays unseeded so the ZP comparison is exact).
+#   state — Gap 3 (2026-11-03): the prescribed base plus the so2mp
+#          gamma_SO2_* literals and QL = 1e-6 kg/kg grid liquid water, but
+#          the scenario is the 2-arg statechain seam (t, c) ->
+#          statechain(base_at(t), c) — the SET_SO2 state-derivation chain
+#          (in-cloud LWC, cloud pH through the GET_HPLUS Newton, Mn/Fe
+#          metals, KaqHMS/KaqHMS2) derives from the LIVE box state per 60 s
+#          refresh tick instead of scenario literals.  SUNCOS/RELHUM keep
+#          the per-mode behavior (diurnal interpolation / frozen constant);
+#          the base's LWC/phCloud/MnII/FeIII literals survive only as the
+#          SET_SO2 gate-OFF fallbacks (isomorphic to the Fortran's
+#          previous-tick values).
 #
 # ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
 # include both) + GeosHetRates.jl (het kernels/handler) are standalone
@@ -149,13 +160,9 @@ afternoon).  Crossing CRITRH=35 for ~2.4 h around the min shuts the 26
 rh>=35-gated rows off; the rh-step γ row flips at 50% (morning/evening)."""
 relhum_t(t) = clamp(60.0 + 30.0 * cos(2π * (t - 4.0 * 3600.0) / 86400.0), 5.0, 100.0)
 
-"""Rebuild the immutable @kwdef HetScenario with `kw...` fields overridden
-(merged NamedTuple splatted into the constructor)."""
-function with_overrides(base::HetScenario; kw...)
-    fields = NamedTuple{fieldnames(typeof(base))}(
-        ntuple(i -> getfield(base, i), fieldcount(typeof(base))))
-    return HetScenario(; merge(fields, values(kw))...)
-end
+# (with_overrides is module-owned since Gap 3 Task 4 — GeosHetRates exports
+# it; the driver's former local definition shadowed the export and was
+# deleted in Task 5, identical body.)
 
 """Time-interpolated het scenario (Gap 2 step 3): the constant base with
 SUNCOS from the TUV-x solar sidecar (the same geometry and node grid that
@@ -415,7 +422,7 @@ end
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp] [--export-scenario <dir>]"
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state] [--export-scenario <dir>]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
     const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
@@ -434,8 +441,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
         nothing
     end
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
-    SCEN in ("zero", "het", "so2mp") ||
-        error("het_box: scenario must be zero|het|so2mp, got '$SCEN'")
+    SCEN in ("zero", "het", "so2mp", "state") ||
+        error("het_box: scenario must be zero|het|so2mp|state, got '$SCEN'")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
     const SRC = find_mech_yaml(MECH_NAME)
@@ -504,8 +511,29 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # TUV-x solar sidecar, RELHUM diurnal) evaluated by the law's refresh
     # layer at t=0 and per 60 s tick; frozen = the constant base with the
     # frozen table's SUNCOS (noon, zenith 30°) instead of the literal 0.5.
+    # state mode (Gap 3 Task 5, 2026-11-03) wraps the SAME per-mode base in
+    # the statechain seam — the layer's 2-arg scenario form: LWC, cloud pH,
+    # Mn/Fe metals and KaqHMS* derive per tick from the live c dict; the
+    # gamma_SO2_* literals ride the base because the Fortran derives each
+    # from full aerosol state Gap-3 machinery does not transcribe (same
+    # representative values as so2mp; rows absent on 14.5.0 ignore them).
     scenario = if SCEN == "zero"
         nothing
+    elseif SCEN == "state"
+        # KaqHMS sensitivity (Task 4, adjudicated — both values correct in
+        # their own frames): the so2mp mode's literals (KaqHMS 3.6e-7,
+        # KaqHMS2 1.08e-21) assume AteAeropH = pH 4, while statechain derives
+        # the box-artifact-true values 3.5325e-11 / 1.0733e-25 (h_a = 1 mol/L
+        # — the KPP box never fills AteAeropH), 10191×/10062× apart — a
+        # scenario-choice sensitivity, not a bug; so2mp stays frozen.
+        base_scen = with_overrides(prescribed_scenario();
+            gamma_SO2_TMI = 1.0e-4, gamma_SO2_H2O2 = 5.0e-5,
+            gamma_SO2_O3 = 5.0e-5, gamma_SO2_NO2 = 1.0e-6,
+            gamma_SO2_CH2O = 1.0e-5, QL = 1.0e-6)
+        suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
+        base_at = MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
+            (_ -> with_overrides(base_scen; SUNCOS = suncos(0.0)))
+        (t, c) -> statechain(base_at(t), c)
     else
         base_scen = SCEN == "so2mp" ? so2mp_scenario() : prescribed_scenario()
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
@@ -599,6 +627,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
 
     if layer === nothing
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
+    elseif SCEN == "state"
+        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het STATE-DERIVED scenario;",
+                " $(length(lb.hets)) rows, c reads ",
+                length(geos_het_c_species(lb.hets)), " species) ...")
     elseif scenario isa Function
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het TIME-INTERPOLATED scenario;",
                 " $(length(lb.hets)) rows, c reads ",
