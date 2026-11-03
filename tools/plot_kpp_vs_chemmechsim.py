@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Figures: the KPP reference box vs the frozen ChemMechSim (Julia)
-references — the gas pair (Phase-1, unchanged) and the het pair of the SAME
-4-day TUV-x diurnal box, plus the complete end-state delta tables.
+references — the gas pair (Phase-1, unchanged), the het pair of the SAME
+4-day TUV-x diurnal box, plus the complete end-state delta tables; --gap3
+adds the Gap-3 three-trace het variant.
 
-Two figures per invocation, 3 x 4 panels each:
+Figures, 3 x 4 panels each (two per default invocation, a third via --gap3):
   gas        the 12 headline gas-phase species (figure_geoschem_het_vs_gas set)
   het_phase2 the aqueous-sulfur 8 + halogen 4 species the het rows move, on
              the Phase-2 het rerun (2026-11-03): the box now drives the REAL
@@ -12,6 +13,13 @@ Two figures per invocation, 3 x 4 panels each:
              K_CLD/K_MDL -> SetStateHet owns State_Het), pins only the 6
              aerosol educts and leaves HCl/HBr/H2O to the evolving state —
              superseding Phase-1's K_CLD/K_MDL timeline playback + pin-9.
+  het_gap3   the SAME het panels with a THIRD Julia trace — the Gap-3
+             state-mode rerun (2026-11-03): the same 4-day box, het scenario
+             derived from the LIVE box state per 60 s tick (statechain: H+
+             ion balance -> pH, transition metals, chain-derived LWC,
+             KaqHMS/KaqHMS2), closing the three Phase-2 K_CLD input gaps.
+             --gap3 emits ONLY the het_gap3 outputs; the gas/het_phase2
+             figures are never rewritten by the variant.
 
 Both stacks solve the identical problem instance — same ICs (the Task-3 IC
 join), same met (timeline T/NUMDEN/H2O), same photolysis (the 60 s slot-J
@@ -35,11 +43,20 @@ Figure contract:
    prescribed LWC; K_MDL pure closed form vs in-gate coupling; KaqHMS
    chain-derived vs prescribed 0; fullchem_HetDropChem never called;
    SALA/SALC f_Alk at conc 0) amplified by that divergence — documented
-   in kpp_reference_box/README.md Phase-2, no thresholds or gates.
-2. Evidence chain: one species per panel, two traces; the companion delta
-   CSV (artifacts/) is the complete gap table — every species in either
+   in kpp_reference_box/README.md Phase-2, no thresholds or gates.  The
+   gap3 variant MEASURES whether state-derived het inputs shrink that
+   day-2+ divergence (day-1 O3 ratio ~1 is the regression check) —
+   discovery metrics for threshold adjudication, no gates here either.
+2. Evidence chain: one species per panel, two traces (three for gap3);
+   the companion delta CSV (artifacts/) is the complete gap table — every
+   species in either
    state vector, end-state values + KPP/Julia ratios, biggest movers first
-   (|log10 ratio| descending), single-side ledger species after.
+   (|log10 ratio| descending), single-side ledger species after.  The
+   gap3 delta CSV instead carries the named metric set the Gap-3 spec
+   asks the user to adjudicate: O3 KPP/Julia ratio at 6/24/48/96 h,
+   end-state ratios for O3/HMS/SO4/Br2/HCl/HBr/PSO4MP, BrO peak + peak
+   time — each for BOTH Julia het traces so the phase2-vs-state shrink
+   reads directly off the table.
 3. Archetype: quantitative grid (3 x 4), log y, night shading.
 4. Backend: Python / matplotlib; QA vendored in tools/figure_qa/.
 5. Export: 183 mm width, 7.5 pt base text, pdf+svg+png, alignment QA;
@@ -60,11 +77,15 @@ Input:  kpp_reference_box/output/{gas_1480,het_1480_phase2}/box_states.csv
         timeline-playback run stays at output/het_1480/ on disk, superseded)
         julia_runner/output/data/geoschem_fullchem_tuvx_1480/box_states_diurnal.csv
         julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_het.csv
+        julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_state.csv
+        (Gap-3 state-mode rerun, --gap3 only)
         julia_runner/data/photolysis_solar_diurnal_geoschem.csv (night bands)
         kpp_reference_box/gen/census.json (side-set cross-check)
 Output: julia_runner/output/figs/png/figure_kpp_vs_chemmechsim_{gas,het_phase2}{,_linear}.png
         (svg/pdf + alignment QA in figs/artifacts/)
         julia_runner/output/figs/artifacts/figure_kpp_vs_chemmechsim_{gas,het_phase2}_delta.csv
+        --gap3: .../figure_kpp_vs_chemmechsim_het_gap3{,_linear}.png +
+        .../figure_kpp_vs_chemmechsim_het_gap3_delta.csv (same layout)
 """
 
 import argparse
@@ -111,6 +132,18 @@ PAIRS = [
      ("geoschem_fullchem_het_1480", "box_states_diurnal_het.csv")),
 ]
 
+# The Gap-3 variant (--gap3): the Phase-2 het KPP reference against BOTH
+# Julia het runs — the frozen prescribed-scenario reference AND the
+# state-mode rerun whose het scenario derives from the live box state per
+# 60 s tick (statechain).  Same KPP side, same panels; the third trace is
+# the deliverable evidence for whether state-derived inputs shrink the
+# Phase-2 day-2+ divergence.
+GAP3_KPP = os.path.join(BOX, "output", "het_1480_phase2", "box_states.csv")
+GAP3_JULIA = [
+    ("geoschem_fullchem_het_1480", "box_states_diurnal_het.csv"),
+    ("geoschem_fullchem_het_1480", "box_states_diurnal_state.csv"),
+]
+
 # gas pair = the figure_geoschem_het_vs_gas 12; het pair = the aqueous 8
 # (row 1-2) + halogen 4 (row 3).  Every panel species must exist on BOTH
 # sides (checked loudly below) — nothing is silently skipped.
@@ -118,15 +151,24 @@ GAS_PANELS = ["OH", "HO2", "H2O2", "CH2O", "NO", "NO2", "N2O5", "HNO3",
               "O3", "HNO2", "MPAN", "GLYX"]
 HET_PANELS = ["SO2", "H2O2", "O3", "CH2O", "SO4", "HMS", "PSO4AQ", "OH",
               "BrNO3", "HOBr", "Br2", "HCl"]
-PANELS = {"gas": GAS_PANELS, "het_phase2": HET_PANELS}
+PANELS = {"gas": GAS_PANELS, "het_phase2": HET_PANELS, "het_gap3": HET_PANELS}
 
 JULIA_COLOR = "#0072B2"        # blue = the frozen reference hue it is in
 KPP_COLOR = "#D55E00"          # every existing comparison figure; vermillion
                                # = the new stack.  Dashed KPP is the secondary
                                # encoding where the gas-pair traces coincide
                                # (they nearly do — that is the finding).
+STATE_COLOR = "#009E73"        # Okabe-Ito green (same palette family as the
+                               # two above) = the Gap-3 state-derived Julia
+                               # variant; dash-dot keeps it distinct from the
+                               # blue solid it perturbs.
 LSTYLE = ["solid", "dashed"]
 LABELS = ["ChemMechSim (Julia), frozen reference", "KPP 3.5.0 reference box (Fortran)"]
+GAP3_STYLES = [(JULIA_COLOR, "solid"), (STATE_COLOR, "dashdot"),
+               (KPP_COLOR, "dashed")]
+GAP3_LABELS = ["ChemMechSim (Julia), het prescribed (Phase-2 reference)",
+               "ChemMechSim (Julia), state-derived inputs (Gap 3)",
+               "KPP 3.5.0 reference box (Fortran, real het chain)"]
 
 DELTA_HEADER = ["species", "side", "end_julia", "end_kpp", "ratio_kpp_julia"]
 RANK_CAP = 30.0                # sort rank of an "infinite" deviation (ratio
@@ -150,6 +192,14 @@ NOTES = {
         "O3 agrees ~1% through day 1, then the released-halogen trajectories "
         "bifurcate (KPP O3 min 5.9e8 @ 55.5 h vs Julia >= 8.5e11); documented "
         "K_CLD/K_MDL/HetDropChem input gaps; no gates",
+    ],
+    "het_gap3": [
+        "Gap 3: green = the same Julia box with het inputs derived from the "
+        "live state per tick (statechain: H+ ion balance, metals, LWC, "
+        "KaqHMS) closing the Phase-2 K_CLD input gaps",
+        "discovery metrics, no gates — day-1 O3 ratio ~1 is the regression "
+        "check, day-2+ divergence vs the Phase-2 pair reads off the "
+        "het_gap3 delta CSV",
     ],
 }
 
@@ -215,13 +265,51 @@ def series(states, key):
     return np.asarray(states[key])
 
 
-def draw_grid(axes, panels, t, dj, dk, bands, linear):
-    """One two-trace comparison grid (Julia blue solid, KPP vermillion
-    dashed).  Log-mode headroom / tick-clearance / floor-clipping follow the
+def load_gap3():
+    """(t, dj_het, dj_state, dk) for the Gap-3 triple — the Phase-2 KPP het
+    reference against both Julia het runs.  Same contracts as load_pair
+    (shared time grid, every panel species present on every side), plus the
+    two Julia runs must carry the SAME species set: they solve the same
+    mechanism, so a header drift would silently compare different vectors."""
+    sides = []
+    for julia_ref in GAP3_JULIA:
+        got = states_for(*julia_ref)
+        if got is None:
+            which = "the state-mode rerun" if sides else "the het reference"
+            sys.exit(f"missing Julia het run for the gap3 figure ({which}): "
+                     f"{julia_ref[0]}/{julia_ref[1]} — run: "
+                     "julia --project=<ChemMechSim> "
+                     "julia_runner/drivers/het_box.jl "
+                     "geoschem_fullchem_het_1480 4 rodas5p diurnal "
+                     "<het|state>")
+        sides.append(got)
+    (t, dj_het), (t2, dj_state) = sides
+    t_k, dk = kpp_states_for(GAP3_KPP)
+    if not np.array_equal(np.asarray(t), np.asarray(t_k)):
+        sys.exit("het_gap3: the Julia and KPP runs do not share a time grid")
+    if not np.array_equal(np.asarray(t2), np.asarray(t)):
+        sys.exit("het_gap3: the two Julia het runs do not share a time grid")
+    if set(dj_state) != set(dj_het):
+        sys.exit("het_gap3: the two Julia het runs disagree on species set "
+                 f"({len(set(dj_state) ^ set(dj_het))} names differ)")
+    for name in PANELS["het_gap3"]:
+        for side, states in (("julia_het", dj_het), ("julia_state", dj_state),
+                             ("kpp", dk)):
+            if name.lower() not in states:
+                sys.exit(f"het_gap3 figure: panel species {name} missing "
+                         f"from the {side} side")
+    return t, dj_het, dj_state, dk
+
+
+def draw_grid(axes, panels, t, states_list, bands, linear, styles):
+    """One N-trace comparison grid — trace i drawn in styles[i] = (color,
+    linestyle); the pair figures pass (Julia blue solid, KPP vermillion
+    dashed), gap3 adds the state-derived green dash-dot between them.
+    Log-mode headroom / tick-clearance / floor-clipping follow the
     validated comparison-figure contract (plot_geoschem_1480_vs_1450)."""
     for letter, (ax, name) in enumerate(zip(axes.flat, panels)):
         key = name.lower()
-        traces = [series(dj, key), series(dk, key)]
+        traces = [series(d, key) for d in states_list]
         for h0, h1 in bands:
             ax.axvspan(h0, h1, color="0.92", zorder=0, lw=0, edgecolor="none")
         pos = np.concatenate([tr[tr > 0.0] for tr in traces])
@@ -231,7 +319,7 @@ def draw_grid(axes, panels, t, dj, dk, bands, linear):
             lo, hi = float(pos.min()), float(pos.max())
         if linear:
             ax.set_ylim(0.0, hi * 1.07)
-            for tr, c, ls in zip(traces, [JULIA_COLOR, KPP_COLOR], LSTYLE):
+            for tr, (c, ls) in zip(traces, styles):
                 ax.plot(t, np.clip(np.maximum(tr, 0.0), 0.0, hi * 1.07),
                         color=c, lw=1.2, ls=ls)
             ax.yaxis.get_major_formatter().set_useMathText(True)
@@ -251,7 +339,7 @@ def draw_grid(axes, panels, t, dj, dk, bands, linear):
                      if (k - l0) / (l1 - l0) <= TOP_TICK_FRAC]
             if ticks:
                 ax.set_yticks(ticks)
-            for tr, c, ls in zip(traces, [JULIA_COLOR, KPP_COLOR], LSTYLE):
+            for tr, (c, ls) in zip(traces, styles):
                 ax.plot(t, np.clip(tr, y0, y1), color=c, lw=1.2, ls=ls)
         ax.set_xlim(0, DAYS * 24.0)
         ax.set_xticks([0, 24, 48, 72, 96])
@@ -260,16 +348,15 @@ def draw_grid(axes, panels, t, dj, dk, bands, linear):
                 fontsize=8, fontweight="bold", va="bottom", ha="left")
 
 
-def finish_figure(fig, axes, stem, tag, bottom, hspace):
+def finish_figure(fig, axes, stem, tag, bottom, hspace, styles, labels):
     """Shared finishing: axis labels, foot legend, provenance, QA, export."""
     for ax in axes[-1]:
         ax.set_xlabel("Time (h)")
     for ax in axes[:, 0]:
         ax.set_ylabel("Concentration (molec cm$^{-3}$)")
 
-    fig.legend([plt.Line2D([], [], color=c, lw=1.2, ls=ls)
-                for c, ls in zip([JULIA_COLOR, KPP_COLOR], LSTYLE)],
-               LABELS,
+    fig.legend([plt.Line2D([], [], color=c, lw=1.2, ls=ls) for c, ls in styles],
+               labels,
                ncol=1, loc="lower center", bbox_to_anchor=(0.5, -0.005),
                fontsize=6.5, handlelength=1.9, columnspacing=1.5,
                labelspacing=0.35)
@@ -304,6 +391,10 @@ def _rank(r, ej):
     if r == math.inf or (r == 0.0 and ej > 0.0):
         return RANK_CAP
     return -1.0
+
+
+def _fmt(x):
+    return f"{x:.6e}" if math.isfinite(x) else "inf"
 
 
 def cross_check_census(dj, dk):
@@ -342,9 +433,6 @@ def write_delta_csv(tag, dj, dk):
     yaml_only = sorted(n for n in dj if n not in dk)
     kpp_only = sorted(n for n in dk if n not in dj)
 
-    def _fmt(x):
-        return f"{x:.6e}" if math.isfinite(x) else "inf"
-
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(DELTA_HEADER)
@@ -361,10 +449,83 @@ def write_delta_csv(tag, dj, dk):
           f"({len(both)} both + {len(yaml_only)} yaml_only + {len(kpp_only)} kpp_only rows)")
 
 
+# The Gap-3 named metric set (spec L3): O3 trajectory ratios, the end-state
+# ratio panel species, BrO.  O3's end state IS its 96 h trajectory node, so
+# one row carries both roles (labeled as such below).
+GAP3_O3_HOURS = [6.0, 24.0, 48.0, 96.0]
+GAP3_END_SPECIES = ["HMS", "SO4", "Br2", "HCl", "HBr", "PSO4MP"]
+GAP3_METRIC_HEADER = ["metric", "kpp", "julia_het", "julia_state",
+                      "ratio_kpp_het", "ratio_kpp_state"]
+
+
+def _value_at(t, values, hours):
+    """values at one listed hour — searchsorted with an on-grid assertion
+    (the box saves on a 10-min grid, so every whole hour is an exact node;
+    a miss means the grid contract broke and the metrics would be lies)."""
+    i = int(np.searchsorted(np.asarray(t), hours))
+    if i >= len(t) or abs(t[i] - hours) > 1e-9:
+        sys.exit(f"het_gap3 metrics: t = {hours} h is not on the state grid")
+    return float(values[i])
+
+
+def write_gap3_delta_csv(t, dj_het, dj_state, dk):
+    """The named Gap-3 metric table the spec asks the user to adjudicate:
+    O3 KPP/Julia ratio at 6/24/48/96 h, end-state (t = 96 h) ratios for
+    O3/HMS/SO4/Br2/HCl/HBr/PSO4MP, and the BrO peak + peak time — every
+    metric against BOTH Julia het traces, so ratio_kpp_het is the Phase-2
+    pair this variant measures against and ratio_kpp_state the Gap-3
+    question (does state-derived input shrink the day-2+ divergence).
+    Concentration columns are molec/cm3 (both loaders' native output);
+    BrO peak rows carry no ratio — the three peaks sit at different times,
+    a peak-value ratio would read as a timing verdict it is not."""
+    path = os.path.join(ARTS, "figure_kpp_vs_chemmechsim_het_gap3_delta.csv")
+    rows = []
+
+    def add_at(metric, key, hours):
+        ek = _value_at(t, dk[key], hours)
+        eh = _value_at(t, dj_het[key], hours)
+        es = _value_at(t, dj_state[key], hours)
+        rows.append([metric, _fmt(ek), _fmt(eh), _fmt(es),
+                     _fmt(_ratio(eh, ek)), _fmt(_ratio(es, ek))])
+
+    def add_end(metric, key):
+        ek, eh, es = dk[key][-1], dj_het[key][-1], dj_state[key][-1]
+        rows.append([metric, _fmt(ek), _fmt(eh), _fmt(es),
+                     _fmt(_ratio(eh, ek)), _fmt(_ratio(es, ek))])
+
+    for hours in GAP3_O3_HOURS:
+        label = f"O3 ratio @ {hours:g} h"
+        if hours == GAP3_O3_HOURS[-1]:
+            label += " (end state)"
+        add_at(label, "o3", hours)
+    for name in GAP3_END_SPECIES:
+        add_end(f"end-state {name} (96 h)", name.lower())
+
+    peaks, times = [], []
+    for states in (dk, dj_het, dj_state):
+        v = series(states, "bro")
+        peaks.append(float(np.max(v)))
+        times.append(float(t[int(np.argmax(v))]))
+    rows.append(["BrO peak (molec/cm3)"] + [_fmt(p) for p in peaks] + ["", ""])
+    rows.append(["BrO peak time (h)"] + [f"{x:.4g}" for x in times] + ["", ""])
+
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(GAP3_METRIC_HEADER)
+        w.writerows(rows)
+    print("wrote", path, f"({len(rows)} metric rows)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--linear", action="store_true",
                     help="companion variants with linear y axes")
+    ap.add_argument("--gap3", action="store_true",
+                    help="Gap-3 three-trace het variant: the Phase-2 KPP "
+                         "reference against BOTH Julia het runs (prescribed "
+                         "scenario + state-derived inputs).  Emits ONLY the "
+                         "het_gap3 outputs — the gas/het_phase2 figures are "
+                         "never rewritten by this variant")
     args = ap.parse_args()
     mpl.rcParams.update({
         "font.family": "sans-serif",
@@ -380,17 +541,35 @@ def main():
         "ytick.labelsize": 7.5,
     })
 
-    loaded = [load_pair(*p) for p in PAIRS]
     ts, zen, _ = load_solar(SOLAR)
     bands = night_bands(ts, zen, days=DAYS)
-
     suffix = "_linear" if args.linear else ""
+
+    if args.gap3:                # the variant never touches the pair outputs
+        t, dj_het, dj_state, dk = load_gap3()
+        fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
+        draw_grid(axes, PANELS["het_gap3"], t, [dj_het, dj_state, dk],
+                  bands, args.linear, GAP3_STYLES)
+        finish_figure(fig, axes,
+                      os.path.join(ARTS, "figure_kpp_vs_chemmechsim_het_gap3" + suffix),
+                      "het_gap3", bottom=0.175, hspace=0.42,
+                      styles=GAP3_STYLES, labels=GAP3_LABELS)
+        plt.close(fig)
+        if not args.linear:      # variant-independent tables: log mode writes
+            cross_check_census(dj_het, dk)
+            write_gap3_delta_csv(t, dj_het, dj_state, dk)
+        return
+
+    loaded = [load_pair(*p) for p in PAIRS]
     for tag, t, dj, dk in loaded:
         fig, axes = plt.subplots(3, 4, figsize=(7.2, 5.1), sharex=True)
-        draw_grid(axes, PANELS[tag], t, dj, dk, bands, args.linear)
+        draw_grid(axes, PANELS[tag], t, [dj, dk], bands, args.linear,
+                  list(zip([JULIA_COLOR, KPP_COLOR], LSTYLE)))
         finish_figure(fig, axes,
                       os.path.join(ARTS, f"figure_kpp_vs_chemmechsim_{tag}{suffix}"),
-                      tag, bottom=0.175, hspace=0.42)
+                      tag, bottom=0.175, hspace=0.42,
+                      styles=list(zip([JULIA_COLOR, KPP_COLOR], LSTYLE)),
+                      labels=LABELS)
         plt.close(fig)
         if not args.linear:      # variant-independent tables: log mode writes
             cross_check_census(dj, dk)
