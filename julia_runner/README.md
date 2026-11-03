@@ -279,9 +279,12 @@ NEVER unified with kcld.jl's AQCHEM_SO2 one; the Fortran carries two).
 (`scenario_applier`): base = the prescribed scenario + the so2mp
 gamma_SO2_* literals + `QL = 1e-6` kg/kg, `scenario = (t, c) ->
 statechain(base_at(t), c)` — LWC/phCloud/MnII/FeIII/KaqHMS/KaqHMS2 derive
-per 60 s tick from the live box state [molec/cm³], the base literals
-surviving only as the SET_SO2 gate-OFF fallback (the Fortran's
-previous-tick isomorphism).  Chain-only tracers (DSTbin1-7, NH3/NH4,
+per 60 s tick from the live box state [molec/cm³]; on SET_SO2 gate-OFF,
+phCloud/MnII/FeIII fall back to the base literals (the Fortran's
+previous-tick isomorphism) while LWC keeps the derived value — a dry
+QL≈0 drives it ≤1e-20, closing `_kcl_chain`'s consumer gate → K_CLD
+structural zero, faithful to the Fortran's entry zeroing (SCF:1006-1034).
+Chain-only tracers (DSTbin1-7, NH3/NH4,
 SALA/SALC, pFe) ride `HetScenario.chain_conc`, merged UNDER the live
 state dict (state wins, missing key → 0); SALACL/SALCCL stay prescribed
 (`educt_conc`, option B); HCl is a state read.  t=0 oracle vs the
@@ -296,9 +299,9 @@ so2mp stays frozen, real aerosol pH is Gap 4).  Run
 `box_states_diurnal_state.csv`; the 4-day comparison (state as a third
 trace beside het and KPP) is `python tools/plot_kpp_vs_chemmechsim.py
 --gap3` (+ `--linear`).  Known limitation: `--export-scenario` + `state`
-is unsupported — the export's 1-arg scenario call hits the 2-arg
-statechain closure and fails loudly (MethodError, never silent);
-`zero`/`het`/`so2mp` are unchanged.  The statechain suite
+is unsupported — rejected at startup by an args guard (clean usage error,
+no half-written export files); `zero`/`het`/`so2mp` are unchanged.  The
+statechain suite
 `test/test_statechain.jl` (seam / met+ions / metals / k-dk / Newton /
 L2 t=0 oracle / the (t,c) c-dict pin) runs under the same `srun` pattern.
 

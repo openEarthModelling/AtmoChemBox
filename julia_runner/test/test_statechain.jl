@@ -443,8 +443,9 @@ end
     #    oracle anchors ride the timeline value).  QL keeps its default
     #    1e-6 = the timeline's aLiq; the educt_conc SALACL/SALCCL = 4e8
     #    are the pin-6 educt pins; LWC/phCloud/MnII/FeIII/P_atm are the
-    #    PRESCRIBED base values statechain overrides gate-on / keeps
-    #    gate-off; KaqHMS/KaqHMS2 default 0 — derived in both branches.
+    #    PRESCRIBED base values statechain overrides gate-on (gate-off:
+    #    phCloud/MnII/FeIII keep base, LWC carries the ①-derived value);
+    #    KaqHMS/KaqHMS2 default 0 — derived in both branches.
     T0 = 298.0; P0 = 101325.0; R_GAS = 8.31446
     C_AIR = P0 / (R_GAS * T0)
     sc = HetScenario(;
@@ -528,12 +529,20 @@ end
     #   mol/L (spec §6.5 ruling a).  Archive parity above is the binding
     #   contract; real aerosol pH is Gap 4 — see task-4-report.md
     # —— gate-off: QL = 0 → derived LWC = 0 → the SET_SO2 entry gate closes
-    #    (SCF:1081-1085 early return): cloud fields keep base, KaqHMS still
-    #    derived (its home is outside the gate)
+    #    (SCF:1081-1085 early return): phCloud/MnII/FeIII keep base (the
+    #    Fortran's previous-tick persistence), but LWC carries the ①-derived
+    #    value — ≤1e-20 closes _kcl_chain's consumer gate → the six K_CLD
+    #    rows are structurally zero, faithful to the Fortran's unconditional
+    #    entry zeroing (SCF:1006-1034); KaqHMS still derived (outside the gate)
     sc0 = with_overrides(sc; QL = 0.0)
     sc0p = statechain(sc0, c0)
-    @test sc0p.LWC == sc0.LWC && sc0p.phCloud == sc0.phCloud &&
-          sc0p.MnII == sc0.MnII && sc0p.FeIII == sc0.FeIII
+    @test sc0p.phCloud == sc0.phCloud && sc0p.MnII == sc0.MnII &&
+          sc0p.FeIII == sc0.FeIII
+    @test sc0p.LWC == statechain_met(sc0).LWC          # the ①-derived value
+    @test sc0p.LWC <= 1.0e-20                          # consumer gate closed
+    for i in 1:6                                       # structural zero
+        @test geos_het_k(rows[i], sc0p, c0) == 0.0
+    end
     @test sc0p.KaqHMS == scp.KaqHMS && sc0p.KaqHMS2 == scp.KaqHMS2
 end
 

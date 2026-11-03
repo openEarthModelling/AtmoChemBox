@@ -443,6 +443,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het", "so2mp", "state") ||
         error("het_box: scenario must be zero|het|so2mp|state, got '$SCEN'")
+    # state's 2-arg statechain closure is incompatible with the export block's
+    # 1-arg scenario call — reject here, not mid-run after timeline_io opens
+    SCEN == "state" && EXPORT_DIR !== nothing &&
+        error(usage, " — state mode does not support --export-scenario")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
     const SRC = find_mech_yaml(MECH_NAME)

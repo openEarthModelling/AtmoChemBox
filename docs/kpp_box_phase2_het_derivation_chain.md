@@ -133,7 +133,7 @@ $$D = 2\,SO4nss - (TNA + 2\,TDCA)\quad(\text{CaCO₃ 未沉淀支;沉淀支把 }
 
 - 电荷系数:二价阴/阳离子(SO₃²⁻、CO₃²⁻、Ca²⁺)带 2;`−h + Kw/h` 是 H⁺/OH⁻ 自身。
 - 每个 `f_j` 是酸解离+Henry 的 h 函数(全部同构,kCO21/kCO22/kSO21/kSO22/kHNO3/
-  kNH3/kHCl/kFA/kAA + 导数 dk*,SCF:1890-2630)。示例 `kSO21`(SCF:2211-2220):
+  kNH3/kHCl/kFA/kAA + 导数 dk*,SCF:1890-3114)。示例 `kSO21`(SCF:2211-2220):
   
   $$H_{SO2}(T) = 1.23\,e^{3140(1/T - 1/298)},\quad K_{s1}(T) = 1.3\times10^{-2}e^{1960(1/T-1/298)},\quad K_{s2}(T)=6.6\times10^{-8}e^{1500(1/T-1/298)}$$
   $$f_{\mathrm{HSO_3}} = H_{SO2}(T)\,K_{s1}(T)\,\frac{p_{SO2}}{h},\qquad p_{SO2} = [\mathrm{SO2}]\cdot P\cdot x_{SO2},\qquad x_{SO2} = \frac{1}{1+H^{eff}_{SO2}\cdot 0.08205\,T\cdot \mathrm{LWC}}$$
@@ -308,7 +308,7 @@ K_MDL 比值 0.5606;KaqHMS = 3.53e-11(Julia 时间线 t=0 场景值为 0,无可�
 | 离子平衡输入 | SCF:1169-1254 |
 | 金属推导 | SCF:1281-1344 |
 | GET_HPLUS(Newton 电中性) | SCF:1658-1876(初值 :931,收敛 :1723,1756-1874) |
-| kSO21 等平衡函数族 | SCF:1890-2630(kSO21 :2175-2222,kHCl :2582-2626) |
+| kSO21 等平衡函数族 | SCF:1890-3114(kSO21 :2175-2222,kHCl :2582-2626;as-built 范围,见 §9.1) |
 | AQCHEM_SO2 常数与六速率 | SCF:3302-3570(Ks/X/FH :3340-3380,KaqH2O2 :3395,KO :3418-3437,KaqO2 金属 :3444-3447,HCHO/HMS :3507-3570) |
 | K_CLD 装配 | SCF:1372-1394 |
 | Julia 剪断点 | kcld.jl:71-96;het_box.jl:94, 112, 130-142 |
@@ -383,6 +383,12 @@ SO₂ v/v 地板 gating);kcld.jl `_kcl_chain` 自己的本地门(kcld.jl:75)
 形态分数。两处各自忠实于自己的 Fortran 家(§3.1 的门 = 真链门;
 kcld.jl 的门 = 消费侧防护)。
 
+门关支路(2026-11-03 复审修正):phCloud/MnII/FeIII 保持基值(上一
+tick 语义),但 **LWC 带 ① 推导值** —— 干场景 QL≈0 时 ≤1e-20,顺手
+关上 `_kcl_chain` 的消费门 → 六行 K_CLD 结构性置零,忠实于 Fortran
+入口处的无条件置零(SCF:1006-1034,`K_CLD = 0.0_fp` :1032;修正前
+LWC 留基值 ~3e-7,干场景下消费门会保持打开、六行按处方值跑)。
+
 ### 9.6 4 天对比(state vs het vs KPP;发现,不是门)
 
 state 4 天盒
@@ -412,9 +418,9 @@ state 4 天盒
 
 ### 9.7 已知限制与对 spec 的偏离
 
-- `--export-scenario` + `state` 不支持:导出块的 1 参 scenario 调用
-  撞 2 参 statechain 闭包 → MethodError 响亮崩溃(在表头断言之后,
-  不会静默错数据)。
+- `--export-scenario` + `state` 不支持:驱动启动校验直接报 usage 错
+  (2026-11-03 复审修正;此前是表头断言之后的 MethodError 响亮崩溃
+  加未关闭的 timeline 句柄)。
 - zero/gas 模式不变:ZP 回归保持,golden 套件 `test_geos_het_rates.jl`
   2437/2437 过;`het`/`so2mp` 模式字节不动(Phase-2/P4 对比冻结)。
 - 对 spec 的偏离:**无**(除已记录裁决:h_a 取 (a) 复刻
@@ -428,6 +434,6 @@ state 4 天盒
 | 推导链 Julia 实现 | `julia_runner/src/het/statechain.jl` |
 | 接缝(2 参 scenario / QL / chain_conc) | `julia_runner/src/het/layer.jl`、`julia_runner/src/het/common.jl` |
 | 驱动 state 模式 | `julia_runner/drivers/het_box.jl` |
-| 测试(seam/met+ions/metals/k-dk/Newton/L2 oracle/c-dict 钉) | `julia_runner/test/test_statechain.jl`(81 checks) |
+| 测试(seam/met+ions/metals/k-dk/Newton/L2 oracle/c-dict 钉) | `julia_runner/test/test_statechain.jl`(89 checks;含 2026-11-03 复审的 gate-off LWC/结构性零钉) |
 | 4 天 state 盒 | `julia_runner/output/data/geoschem_fullchem_het_1480/box_states_diurnal_state.csv` |
 | gap3 图 + delta 表 | `tools/plot_kpp_vs_chemmechsim.py --gap3`;`julia_runner/output/figs/{png,artifacts}/figure_kpp_vs_chemmechsim_het_gap3*` |

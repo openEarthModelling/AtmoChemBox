@@ -619,9 +619,12 @@ Gate — the SET_SO2 entry gate (SCF:1078-1085), the same predicate
 T > 258 ∧ LWC(①) > 1e-20 ∧ SO2·(1/NUMDEN) > MINDAT_VV.  The ①-DERIVED
 LWC is gated, not `sc.LWC`; there is no `h > 0` term here (h is what the
 gate-ON branch computes — the Fortran tests the SO2 v/v floor before it
-ever solves for pH).  Gate OFF → the cloud fields LWC/phCloud/MnII/FeIII
-keep `sc`'s values (isomorphic to the Fortran early return, which leaves
-H%LWC etc. at their previous-tick values, SCF:1081-1085).  Gate ON →
+ever solves for pH).  Gate OFF → phCloud/MnII/FeIII keep `sc`'s values
+(isomorphic to the Fortran early return, which leaves H%pHCloud etc. at
+their previous-tick values, SCF:1081-1085), but LWC carries the ①-derived
+value: a dry QL≈0 drives it ≤1e-20, closing `_kcl_chain`'s consumer gate
+(kcld.jl) → the six K_CLD rows are structurally zero — faithful to the
+Fortran's unconditional K_CLD entry zeroing (SCF:1006-1034).  Gate ON →
 ② ions → ③ metals → ④ the GET_HPLUS Newton with SO2_AfterSS = SO2·CNVFAC
 passed through the `SO2` KEYWORD (the c4 ruling — SO2 is a state tracer,
 read from `c` exactly as `_kcl_chain` reads it) — and the four derived
@@ -666,6 +669,14 @@ function statechain(sc::HetScenario, c)
                               MnII = mets.MnII, FeIII = mets.FeIII,
                               KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2)
     else
-        return with_overrides(sc; KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2)
+        # LWC carries the ①-derived value even gate-off: a dry QL≈0 makes it
+        # ≤1e-20, closing `_kcl_chain`'s consumer gate (kcld.jl, sc.LWC > 1e-20
+        # conjunct) → the six K_CLD rows structurally zero — faithful to the
+        # Fortran's unconditional entry zeroing of K_CLD on the early return
+        # (SCF:1006-1034, `K_CLD = 0.0_fp` :1032).  phCloud/MnII/FeIII keep
+        # base — that persistence is the Fortran's previous-tick semantics
+        # (SCF:1081-1085) and stays.
+        return with_overrides(sc; LWC = met.LWC,
+                              KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2)
     end
 end
