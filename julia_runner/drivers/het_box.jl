@@ -40,19 +40,20 @@
 #          X_INIT carries no SO2, and without it the 6 K_CLD rows gate off
 #          at the SO2 v/v floor and the S(IV) chain never activates (zero
 #          mode stays unseeded so the ZP comparison is exact).
-#   state — Gap 3 (2026-11-03): the prescribed base plus the so2mp
-#          gamma_SO2_* literals and QL = 1e-6 kg/kg grid liquid water, but
-#          the scenario is the 2-arg statechain seam (t, c) ->
-#          statechain(base_at(t), c) — the SET_SO2 state-derivation chain
-#          (in-cloud LWC, cloud pH through the GET_HPLUS Newton, Mn/Fe
-#          metals, KaqHMS/KaqHMS2) derives from the LIVE box state per 60 s
-#          refresh tick instead of scenario literals.  SUNCOS/RELHUM keep
-#          the per-mode behavior (diurnal interpolation / frozen constant);
-#          the base's LWC/phCloud/MnII/FeIII literals survive only as the
-#          SET_SO2 gate-OFF fallbacks (phCloud gate-off is the SCF:1006
+#   state — Gap 3 (2026-11-03): the prescribed base plus QL = 1e-6
+#          kg/kg grid liquid water, but the scenario is the 2-arg
+#          statechain seam (t, c) -> statechain(base_at(t), c) — the
+#          SET_SO2 state-derivation chain (in-cloud LWC, cloud pH through
+#          the GET_HPLUS Newton, Mn/Fe metals, KaqHMS/KaqHMS2) derives
+#          from the LIVE box state per 60 s refresh tick instead of
+#          scenario literals.  SUNCOS/RELHUM keep the per-mode behavior
+#          (diurnal interpolation / frozen constant); the base's
+#          LWC/phCloud/MnII/FeIII literals survive only as the SET_SO2
+#          gate-OFF fallbacks (phCloud gate-off is the SCF:1006
 #          entry-zeroed 0.0, MnII/FeIII the Fortran's previous-tick
-#          persistence; ⑤/⑤b override the halide+cloud families in both
-#          branches).
+#          persistence; ⑤/⑤b/⑥ override the halide+cloud families AND
+#          the five SO2uptkBy* γ's in both branches — fix ② 2026-11-04,
+#          statechain_so2_gammas, replacing the so2mp gamma literals).
 #   deplete — the knife-edge experiment (2026-11-03): everything state
 #          mode does, PLUS the 6 option-B aerosol-educt reservoirs
 #          (SALAAL/SALCAL/SALACL/SALCCL/BrSALA/BrSALC) become FINITE.
@@ -552,10 +553,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # frozen table's SUNCOS (noon, zenith 30°) instead of the literal 0.5.
     # state mode (Gap 3 Task 5, 2026-11-03) wraps the SAME per-mode base in
     # the statechain seam — the layer's 2-arg scenario form: LWC, cloud pH,
-    # Mn/Fe metals and KaqHMS* derive per tick from the live c dict; the
-    # gamma_SO2_* literals ride the base because the Fortran derives each
-    # from full aerosol state Gap-3 machinery does not transcribe (same
-    # representative values as so2mp; rows absent on 14.5.0 ignore them).
+    # Mn/Fe metals, KaqHMS* and (fix ②, 2026-11-04) the five SO2uptkBy*
+    # γ's derive per tick from the live c dict — statechain segment ⑥
+    # transcribes HSF's SetStateHet gamma chain, so no gamma_SO2_* literals
+    # ride the base (rows absent on 14.5.0 ignore the derived fields).
     scenario = if SCEN == "zero"
         nothing
     elseif SCEN == "state" || SCEN == "deplete"
@@ -565,10 +566,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # the box-artifact-true values 3.5325e-11 / 1.0733e-25 (h_a = 1 mol/L
         # — the KPP box never fills AteAeropH), 10191×/10062× apart — a
         # scenario-choice sensitivity, not a bug; so2mp stays frozen.
-        base_scen = with_overrides(prescribed_scenario();
-            gamma_SO2_TMI = 1.0e-4, gamma_SO2_H2O2 = 5.0e-5,
-            gamma_SO2_O3 = 5.0e-5, gamma_SO2_NO2 = 1.0e-6,
-            gamma_SO2_CH2O = 1.0e-5, QL = 1.0e-6)
+        base_scen = with_overrides(prescribed_scenario(); QL = 1.0e-6)
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
         base_at = MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             (_ -> with_overrides(base_scen; SUNCOS = suncos(0.0)))

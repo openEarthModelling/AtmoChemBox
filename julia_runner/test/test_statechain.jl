@@ -840,3 +840,178 @@ end
     @test rg.frac_Br_CldA ≈ r.frac_Br_CldA rtol = 1e-9 atol = 0.0  # split is
     @test rg.frac_Br_CldC ≈ r.frac_Br_CldC rtol = 1e-9 atol = 0.0  # boost-free
 end
+
+# ———— ⑥: the gamma_SO2 derivation chain (fix ② 2026-11-04, HSF:290-749) ————
+
+using .GeosHetRates: statechain_so2_gammas, _SURF_IDX   # ⑥ (module-internal)
+
+# the KPP pin state — t0_hetrow_dump row 0 of the deplete run: T = 298, the
+# timeline numden, box-IC SO2 + the four gas-educt pins, SUL/ORC area+radi
+# pins (all molec/cm³ / cm²/cm³ / cm; ars_l1k + kiir1_ltd are exported, the
+# SO2uptkBy* consumer form — RLF:1195-1315: Σ ars_l1k(SUL,ORC) then the
+# order-2 rows fold kIIR1Ltd(C(educt), C(SO2), k), educt limiting)
+function _gam_pin_scen()
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.4627323169656582e19,
+                     educt_conc = Dict{String,Float64}(),
+                     chain_conc = Dict{String,Float64}())
+    sc.xArea[_SURF_IDX["SUL"]] = 2.0e-7
+    sc.xArea[_SURF_IDX["ORC"]] = 5.0e-7
+    sc.xRadi[_SURF_IDX["SUL"]] = 8.0e-6
+    sc.xRadi[_SURF_IDX["ORC"]] = 8.0e-6
+    sc
+end
+const _GAM_PIN_C = Dict("SO2" => 9.850929109191465e9,
+                        "H2O2" => 2.462732277297866e10,
+                        "CH2O" => 2.462732277297866e10,
+                        "NO2" => 4.925464554595732e10,
+                        "O3" => 9.850929109191464e11)
+
+@testset "statechain_so2_gammas: the KPP pin γ anchors (HSF:290-749)" begin
+    gam = statechain_so2_gammas(_gam_pin_scen(), _GAM_PIN_C)
+    # TMIO2: ALWC = 0 kills the whole metal block → kchemTMI = 0 → both SafeDiv
+    # terms 0 → γ = 1/(1/MACOEFF_SO2) alone (the validated frame artifact)
+    @test gam.gamma_SO2_TMI ≈ 1.0 / (1.0 / 0.11) rtol = 1e-15 atol = 0.0
+    # the other four: 16-digit anchors from the frame-validating mirror
+    # (itself pinned to reproduce the KPP RCONST dump r_884..888 below)
+    @test gam.gamma_SO2_H2O2 ≈ 5.815652805811619e-07 rtol = 1e-10 atol = 0.0
+    @test gam.gamma_SO2_O3 ≈ 2.858095468050146e-14 rtol = 1e-10 atol = 0.0
+    # NO2: NO Henry_K0/CR in the 14.8.0 DB → CALC_KH −999, never checked →
+    # γ comes out NEGATIVE (Ars_L1k's signed guard then zeroes the row)
+    @test gam.gamma_SO2_NO2 ≈ -8.251975424441886e-09 rtol = 1e-10 atol = 0.0
+    @test gam.gamma_SO2_CH2O ≈ 5.137476623750452e-22 rtol = 1e-10 atol = 0.0
+end
+
+@testset "statechain_so2_gammas: pin row rates vs KPP RCONST (RLF:1195-1315)" begin
+    sc = _gam_pin_scen()
+    gam = statechain_so2_gammas(sc, _GAM_PIN_C)
+    srMw = sqrt(64.04)                             # SR_MW(ind_SO2)
+    surf(γ) = ars_l1k(sc, 2.0e-7, 8.0e-6, γ, srMw) +
+              ars_l1k(sc, 5.0e-7, 8.0e-6, γ, srMw) # SUL + ORC
+    # r_886 SO2uptkByTMIO2 (order 1): pre-fix 5.4926e-7 (1051× off the literal
+    # γ = 1e-4); derived γ = 0.11 closes it
+    @test surf(gam.gamma_SO2_TMI) ≈ 5.7738279061970966e-04 rtol = 1e-9 atol = 0.0
+    # r_884/r_885/r_888 order 2, educt limiting: kIIR1Ltd(C(educt), C(SO2), k)
+    @test kiir1_ltd(_GAM_PIN_C["H2O2"], _GAM_PIN_C["SO2"],
+                    surf(gam.gamma_SO2_H2O2)) ≈ 3.2427751079456192e-19 rtol = 1e-9 atol = 0.0
+    @test kiir1_ltd(_GAM_PIN_C["O3"], _GAM_PIN_C["SO2"],
+                    surf(gam.gamma_SO2_O3)) ≈ 1.5936582528542024e-26 rtol = 1e-6 atol = 0.0
+    # r_887 NO2: negative γ → Ars_L1k guard → k = 0 (the −999 Henry trap)
+    @test kiir1_ltd(_GAM_PIN_C["NO2"], _GAM_PIN_C["SO2"],
+                    surf(gam.gamma_SO2_NO2)) == 0.0
+    @test kiir1_ltd(_GAM_PIN_C["CH2O"], _GAM_PIN_C["SO2"],
+                    surf(gam.gamma_SO2_CH2O)) ≈ 2.8646286086837995e-34 rtol = 1e-9 atol = 0.0
+end
+
+@testset "statechain_so2_gammas: independent mirror at T = 288" begin
+    # a full inline transcription of the HSF chain at a SECOND temperature —
+    # catches constant/branch slips the T = 298 pin anchors cannot (the
+    # 1/298.0 H2O2 ref, Inv_T297 = 1/297, the box RGASLATM/RSTARG literals,
+    # the T-dependent Henry/D_a set).  Frame artifacts: pH_a = 0 → Hplus = 1,
+    # hydroxide = 1e-14, ALWC = 0, IONIC_a = 0 (every ff = 1 exactly).
+    TK = 288.0
+    sc = with_overrides(_gam_pin_scen(); T = TK)
+    gam = statechain_so2_gammas(sc, _GAM_PIN_C)
+    tref = 298.15 / TK - 1.0
+    Ks1 = 1.30e-2 * exp(6.75 * tref)
+    Ks2 = 6.31e-8 * exp(5.05 * tref)
+    HCSO2 = 1.22 * exp(10.55 * tref)
+    HEFF_a = HCSO2 * (1.0 + Ks1 + Ks1 * Ks2)         # Hplus = 1
+    airden = 2.4627323169656582e19 * 1.0e3 * 28.9644 / 6.022140857e23
+    PATM = airden * 8.3144598 * TK * 10.0 / 28.9644 / 1013.25
+    cnvfac = 1.0e3 * 28.9644 / (airden * 6.022140857e23)
+    SIV = HEFF_a * (_GAM_PIN_C["SO2"] * cnvfac) * PATM   # XSO2g = 1 (ALWC = 0)
+    HSO3 = SIV / (1.0 + 1.0 / Ks1 + Ks2)                # XHSO3 (Hplus = 1)
+    SO3a = SIV / (1.0 + 1.0 / Ks2 + 1.0 / (Ks1 * Ks2))  # XSO3
+    SO2a = SIV / (1.0 + Ks1 + Ks1 * Ks2)                # XSO2aq
+    frg = 4.0 * 8.2057e-2 * TK                          # FOUR_RGASLATM_T (box)
+    speed = sqrt(8.0 * 8.3145 * TK / (pi * 0.06404)) * 100.0
+    sd(a, b, d = 0.0) = b == 0.0 ? d : a / b
+    res(v1, v2, v3) = sd(1.0, v1 + sd(v2, v3, 0.0), 0.0)
+    rdc(l) = (x = 8.0e-6 / l; x > 1000.0 ? 1.0 : x < 0.1 ? x / 3.0 :
+              (y = exp(-2.0 * x); (1.0 + y) / (1.0 - y) - 1.0 / x))
+    # TMI: metals dead → γ = 1/(1/0.11) at every T
+    @test gam.gamma_SO2_TMI ≈ 1.0 / (1.0 / 0.11) rtol = 1e-15 atol = 0.0
+    # H2O2 — 1/298.0 (NOT 298.15), CALC_KH(8.3e4, 7400), HEFF without boost
+    kch = (7.45e7 * exp(-4430.0 * (1.0 / TK - 1.0 / 298.0)) * HSO3) / 14.0
+    KH = 8.3e4 * exp(7400.0 * (1.0 / TK - 1.0 / 298.15)) * 8.3144598 * TK / 101.325
+    gH = res(1.0 / 0.11, sd(speed, (frg * KH) * sqrt(1.32e-5 * kch), 0.0),
+             rdc(sqrt(sd(1.32e-5, kch, 0.0))))
+    @test gam.gamma_SO2_H2O2 ≈ gH rtol = 1e-12 atol = 0.0
+    # O3 — KO0 = 2.4e4 LIVE on the SO2aq term (KO1/KO2 = case aliases of
+    # kO1/kO2), plain KH_O3, D_aO3 T-dependent
+    kO1 = 3.49e12 * exp(-4.83e3 / TK)
+    kO2 = 7.32e14 * exp(-4.03e3 / TK)
+    kch = 2.40e4 * SO2a + kO1 * HSO3 + kO2 * SO3a
+    D = 1.10e-2 * exp(-1896.0 / TK)
+    KH = 1.01325e-2 * exp(2800.0 * (1.0 / TK - 1.0 / 298.15)) * 8.3144598 * TK / 101.325
+    gO = res(1.0 / 2.0e-3, sd(speed, (frg * KH) * sqrt(D * kch), 0.0),
+             rdc(sqrt(sd(D, kch, 0.0))))
+    @test gam.gamma_SO2_O3 ≈ gO rtol = 1e-12 atol = 0.0
+    # NO2 — the −999 Henry trap: KH = −999 → val2 < 0 → γ < 0 at every T
+    kch = 2.0e6 * SIV                                  # pH_a = 0 < 5 branch
+    gN = res(1.0 / 2.0e-4,
+             sd(speed, (frg * (-999.0)) * sqrt(2.0e-5 * kch), 0.0),
+             rdc(sqrt(sd(2.0e-5, kch, 0.0))))
+    @test gam.gamma_SO2_NO2 ≈ gN rtol = 1e-12 atol = 0.0
+    @test gam.gamma_SO2_NO2 < 0.0                      # the row-zeroing sign
+    # CH2O — inline KH_CH2O = 2.5·exp(21.6·tref), k9/k10
+    kch = 7.9e2 * exp(-4.9e3 / TK) * HSO3 + 2.5e7 * exp(-1.8e3 / TK) * SO3a
+    gC = res(1.0 / 0.04, sd(speed, (frg * (2.5 * exp(21.6 * tref))) *
+                            sqrt(1.52e-6 * kch), 0.0),
+             rdc(sqrt(sd(1.52e-6, kch, 0.0))))
+    @test gam.gamma_SO2_CH2O ≈ gC rtol = 1e-12 atol = 0.0
+end
+
+@testset "statechain capstone carries ⑥ in BOTH branches" begin
+    sc_on = with_overrides(_gam_pin_scen(); CldFr = 0.05, QL = 1.0e-6)
+    d = statechain_so2_gammas(sc_on, _GAM_PIN_C)
+    # gate ON: the derived γ's ride along (HSF:745-749, SetHetState domain)
+    scp = statechain(sc_on, _GAM_PIN_C)
+    @test scp.gamma_SO2_TMI == d.gamma_SO2_TMI
+    @test scp.gamma_SO2_H2O2 == d.gamma_SO2_H2O2
+    @test scp.gamma_SO2_O3 == d.gamma_SO2_O3
+    @test scp.gamma_SO2_NO2 == d.gamma_SO2_NO2
+    @test scp.gamma_SO2_CH2O == d.gamma_SO2_CH2O
+    @test scp.gamma_SO2_TMI ≈ 0.11 rtol = 1e-12 atol = 0.0   # NOT the 1e-4 literal
+    # the old base literals must NOT survive the override (a base still
+    # carrying them — e.g. a stale driver — gets the derived values anyway)
+    sc_lit = with_overrides(sc_on; gamma_SO2_TMI = 1.0e-4,
+                            gamma_SO2_H2O2 = 5.0e-5)
+    @test statechain(sc_lit, _GAM_PIN_C).gamma_SO2_TMI == d.gamma_SO2_TMI
+    @test statechain(sc_lit, _GAM_PIN_C).gamma_SO2_H2O2 == d.gamma_SO2_H2O2
+    # gate OFF (no SO2 → the v/v floor closes SET_SO2): ⑥ still runs — the
+    # γ's collapse to their macoeff-only limits (SIV = 0 → kchem = 0 → both
+    # SafeDiv terms 0; NO2's −999·0 = −0.0 → still the SafeDiv 0-default)
+    c_off = Dict("H2O2" => 2.462732277297866e10, "O3" => 9.850929109191464e11,
+                 "NO2" => 4.925464554595732e10,
+                 "CH2O" => 2.462732277297866e10)
+    d0 = statechain_so2_gammas(sc_on, c_off)
+    sc0p = statechain(sc_on, c_off)
+    @test sc0p.phCloud == 0.0                        # gate off (dry-SO2 proof)
+    @test sc0p.gamma_SO2_TMI == d0.gamma_SO2_TMI
+    @test sc0p.gamma_SO2_TMI ≈ 1.0 / (1.0 / 0.11) rtol = 1e-15 atol = 0.0
+    @test sc0p.gamma_SO2_H2O2 == d0.gamma_SO2_H2O2
+    @test sc0p.gamma_SO2_H2O2 ≈ 0.11 rtol = 1e-12 atol = 0.0
+    @test sc0p.gamma_SO2_O3 == d0.gamma_SO2_O3
+    @test sc0p.gamma_SO2_O3 ≈ 2.0e-3 rtol = 1e-12 atol = 0.0
+    @test sc0p.gamma_SO2_NO2 == d0.gamma_SO2_NO2
+    @test sc0p.gamma_SO2_NO2 ≈ 2.0e-4 rtol = 1e-12 atol = 0.0
+    @test sc0p.gamma_SO2_CH2O == d0.gamma_SO2_CH2O
+    @test sc0p.gamma_SO2_CH2O ≈ 0.04 rtol = 1e-12 atol = 0.0
+    # RH≥50 (HSF:736-742) gates ONLY the State_Chm%GammaSO2 diagnostic
+    # export — the H%gamma_SO2_* members are unconditional: RELHUM-free
+    g30 = statechain_so2_gammas(with_overrides(sc_on; RELHUM = 30.0), _GAM_PIN_C)
+    g60 = statechain_so2_gammas(with_overrides(sc_on; RELHUM = 60.0), _GAM_PIN_C)
+    @test g30 == g60                             # fieldwise bit-equal
+    # negative-SO2 robustness (the deplete-box crash, 2026-11-04): at fuel
+    # exhaustion Rodas5P crosses zero (pre-fix end state −7.5e3) — the SIV
+    # clamp keeps the chain finite, on the macoeff-only kchem = 0 limits
+    c_neg = Dict("SO2" => -1.0e3, "H2O2" => 1.0e10, "O3" => 1.0e11,
+                 "NO2" => 1.0e10, "CH2O" => 1.0e10)
+    dn = statechain_so2_gammas(sc_on, c_neg)
+    @test dn.gamma_SO2_TMI ≈ 1.0 / (1.0 / 0.11) rtol = 1e-15 atol = 0.0
+    @test dn.gamma_SO2_H2O2 ≈ 0.11 rtol = 1e-12 atol = 0.0
+    @test dn.gamma_SO2_O3 ≈ 2.0e-3 rtol = 1e-12 atol = 0.0
+    @test dn.gamma_SO2_NO2 ≈ 2.0e-4 rtol = 1e-12 atol = 0.0
+    @test dn.gamma_SO2_CH2O ≈ 0.04 rtol = 1e-12 atol = 0.0
+end

@@ -54,11 +54,9 @@ t_low = @elapsed lb = load_and_lower(find_mech_yaml(MECH_NAME);
         length(lb.mech.species), length(lb.mech.reactions), length(lb.hets), t_low)
 
 # —— the deplete-run scenario closure (het_box.jl deplete wiring verbatim:
-#    diurnal base + so2mp gamma literals + QL, statechain + live educts) ——
-base_scen = with_overrides(prescribed_scenario();
-    gamma_SO2_TMI = 1.0e-4, gamma_SO2_H2O2 = 5.0e-5,
-    gamma_SO2_O3 = 5.0e-5, gamma_SO2_NO2 = 1.0e-6,
-    gamma_SO2_CH2O = 1.0e-5, QL = 1.0e-6)
+#    diurnal base + QL, statechain + live educts — the five SO2uptkBy* γ's
+#    derive per tick via statechain segment ⑥, fix ② 2026-11-04) —————————
+base_scen = with_overrides(prescribed_scenario(); QL = 1.0e-6)
 suncos = load_solar(joinpath(@__DIR__, "..", "data"), "diurnal", MECH_NAME)
 base_at = scenario_fun(base_scen, suncos)
 scenario(t, c) = begin
