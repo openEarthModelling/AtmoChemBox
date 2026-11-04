@@ -154,12 +154,18 @@ GAP3_JULIA = [
 # The deplete experiment (--deplete, 2026-11-03): BOTH stacks drop the
 # infinite-fuel boundary condition — KPP mode `hetd` (pin only at t=0,
 # ConvertEquivToAlk restored after every Integrate) and Julia mode
-# `deplete` (reservoirs seeded into the state, per-tick Euler decrement by
-# the cached row fluxes, every prescribed educt read live) — testing
-# whether finite halide/alkalinity fuel takes both boxes off the Phase-2
-# bifurcation knife-edge and the trajectories converge day-2+.
+# `deplete` — testing whether finite halide/alkalinity fuel takes both
+# boxes off the Phase-2 bifurcation knife-edge and the trajectories
+# converge day-2+.  Fix ④ (2026-11-04) repoints the Julia side at the
+# UNSTRIPPED variant (geoschem_fullchem_het_1480_unstripped,
+# scripts/geoschem_het_freeze.py --keep-educts): the reservoirs are state
+# REACTANTS and the ODE consumes them natively — same equations as the KPP
+# box, no Euler bookkeeping (the 2026-11-03 Euler run
+# geoschem_fullchem_het_1480/box_states_diurnal_deplete.csv remains on
+# disk under output/data/geoschem_fullchem_het_1480/ for comparison).
 DEPLETE_KPP = os.path.join(BOX, "output", "het_1480_deplete", "box_states.csv")
-DEPLETE_JULIA = ("geoschem_fullchem_het_1480", "box_states_diurnal_deplete.csv")
+DEPLETE_JULIA = ("geoschem_fullchem_het_1480_unstripped",
+                 "box_states_diurnal_deplete.csv")
 
 # gas pair = the figure_geoschem_het_vs_gas 12; het pair = the aqueous 8
 # (row 1-2) + halogen 4 (row 3).  Every panel species must exist on BOTH
@@ -344,7 +350,8 @@ def load_deplete():
                  f"{DEPLETE_JULIA[0]}/{DEPLETE_JULIA[1]} — run: "
                  "julia --project=<ChemMechSim> "
                  "julia_runner/drivers/het_box.jl "
-                 "geoschem_fullchem_het_1480 4 rodas5p diurnal deplete")
+                 "geoschem_fullchem_het_1480_unstripped 4 rodas5p diurnal "
+                 "deplete")
     t, dj = got
     t_k, dk = kpp_states_for(DEPLETE_KPP)
     if not np.array_equal(np.asarray(t), np.asarray(t_k)):

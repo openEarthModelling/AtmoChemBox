@@ -153,6 +153,26 @@ def _expected_het_1480():
     }
 
 
+def _expected_het_1480_unstripped():
+    """Fix ④ (2026-11-04, docs/het_parity_closeout_design.md §6) — the
+    KEEPER variant of the 14.8.0 het freeze: same conversion pipeline,
+    but the 42 option-B strip rows keep their educt as a STATE reactant
+    (the P2 gas-educt-keeper shape): equation and `order:` untouched
+    (the converter's own pre-strip emission — the K_MT SO2+O3 rows carry
+    their original `SO2 + SALAAL + O3 => SO4 - SALAAL` equations at
+    order 3), the het-params key renamed ``second-order:`` ->
+    ``state-second-order:``.  Rows/species/types identical to the
+    shipped freeze (1089/363); state-second-order 19 + 42 = 61, strips
+    0.  duplicate 92 -> 56: the 36 strip-collision flags are gone (each
+    keeper equation keeps its distinguishing educt, so nothing NEW
+    collides — flag_strip_collisions adds 0 in keeper mode)."""
+    d = _expected_het_1480()
+    d["duplicate"] = 56
+    d["second_order_stripped"] = 0
+    d["state_second_order"] = 61
+    return d
+
+
 _PROVENANCE_HEAD = (
     "  {stem} (box-suite mechanism): {gas_stem}\n"
     "  plus the {uptake} gc-het-uptake rows, the 6 gc-het-sulfate-seasalt K_MT\n"
@@ -220,6 +240,38 @@ FAMILIES = {
         ),
     },
 }
+
+# Fix ④ (2026-11-04, docs/het_parity_closeout_design.md §6): the KEEPER
+# variant of the 14.8.0 freeze — a NEW sibling YAML, never a rewrite of the
+# shipped one.  Same pipeline/output counts; the 42 option-B rows keep
+# their educt as a STATE reactant (KPP's own mechanism shape: the aerosol/
+# halide reservoirs evolve natively inside the integrator instead of being
+# prescribed HetScenario.educt_conc backgrounds).
+VARIANT_OUT_YAML = os.path.join(
+    REPO, "mechanisms", "geoschem_14.8.0",
+    "geoschem_fullchem_het_1480_unstripped.yaml",
+)
+VARIANT_PROVENANCE = _PROVENANCE_HEAD.format(
+    stem="geoschem_fullchem_het_1480_unstripped",
+    gas_stem="geoschem_fullchem_tuvx_1480",
+    uptake=67,
+    extra=" and the 14.8.0 additions (the 5 SO2uptkby* rows, the 2\n"
+          "  gc-het-so2-mp HMS rows, the 1 gc-het-cloud-mdl K_MDL row)",
+    kept=123, nstate=61,
+    state_extra="; the 14.8.0 SO2uptkby rows' oxidant educts; the 42\n"
+                "  fix-iv keeper rows (educts in-equation)",
+    gen=" --family geoschem_14.8.0 --keep-educts",
+) + (
+    "  Fix ④ KEEPER VARIANT (--keep-educts, 2026-11-04): the 42\n"
+    "  option-B strip rows keep their educt as a STATE reactant in the\n"
+    "  equation (order 2; the K_MT(1)/(4) SO2+O3 rows order 3 with the\n"
+    "  original `- SALAAL/- SALCAL` alkalinity-return product tokens —\n"
+    "  the Julia ODE nets them to nu=2 educt consumption automatically);\n"
+    "  the reservoirs deplete natively inside the integrator (KPP parity)\n"
+    "  instead of through prescribed educt_conc backgrounds.  The\n"
+    "  negative product tokens are a Julia/ChemMechSim-only dialect —\n"
+    "  Cantera itself cannot load this variant.\n"
+)
 
 # Active family (set_family rebinds the module globals).
 FAMILY = "geoschem_14.5.0"
@@ -366,6 +418,55 @@ def strip_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, i
     return "".join(out), n, n_state
 
 
+def keep_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, int]:
+    """Fix ④ (2026-11-04) — the KEEPER twin of ``strip_second_order_educts``:
+    same block scan, but the equation and ``order:`` lines stay EXACTLY as
+    the converter emitted them (educt on the reactant side; the K_MT SO2+O3
+    rows keep their ``- SALAAL/- SALCAL`` alkalinity-return product tokens)
+    and only the het-params KEY is renamed ``second-order: X`` ->
+    ``state-second-order: X`` — the P2 gas-educt-keeper schema (Julia
+    ``GeosHetUptake.state_second_order`` / the fix-④ ``GeosKMT`` keeper
+    flavor), so the educt is a STATE reactant the ODE evolves natively.
+    All 42 rows use the DEFAULT kIIR1Ltd call orientation (mw_species gas
+    limiting — verified at every Fortran call site), so NO ``kii-limiting``
+    keys are minted.  Returns ``(text, n_renamed, n_state_total)`` where
+    ``n_state_total`` counts every ``state-second-order:`` row after the
+    rename (the 19 converter-native gas keepers + the 42 renamed = 61 on
+    14.8.0) — the same pair of census numbers the strip pass reports."""
+    fld = " " * (ind + 2)
+    lines = yaml_text.splitlines(keepends=True)
+    out: list[str] = []
+    block: list[str] = []
+    n_renamed = 0
+    n_state = 0
+
+    def flush() -> None:
+        nonlocal n_renamed, n_state
+        if not block:
+            return
+        text = "".join(block)
+        m = re.search(rf"^{fld}  second-order: (\S+)", text, re.M)
+        if m is not None:
+            new: list[str] = []
+            for ln in block:
+                km = re.match(rf"^{fld}  second-order: (\S+)\s*$", ln)
+                new.append(f"{fld}  state-second-order: {km.group(1)}\n"
+                           if km is not None else ln)
+            block[:] = new
+            n_renamed += 1
+        if re.search(rf"^{fld}  state-second-order: (\S+)", text, re.M) or m:
+            n_state += 1
+        out.extend(block)
+        block.clear()
+
+    for ln in lines:
+        if ln.startswith(f"{' ' * ind}- equation:"):
+            flush()
+        block.append(ln)
+    flush()
+    return "".join(out), n_renamed, n_state
+
+
 def flag_strip_collisions(yaml_text: str, ind: int = 2) -> tuple[str, int]:
     """The option-B strip can make two DISTINCT equations identical (the
     educt was the only difference: ``HOI + BrSALA => IBr`` vs
@@ -442,12 +543,21 @@ def _md5(path: str) -> str:
         return hashlib.md5(f.read()).hexdigest()
 
 
-def generate() -> None:
+def generate(keep_educts: bool = False) -> None:
     yaml_text = gtp.convert_mech(SOURCE_EQN, SOURCE_F90)
     hosted, tiers = gtp.host_photolysis(yaml_text)
     filtered, dropped = drop_unsupported_het(hosted)
-    stripped, n_stripped, n_state = strip_second_order_educts(filtered)
+    if keep_educts:
+        stripped, n_renamed, n_state = keep_second_order_educts(filtered)
+        n_stripped = 0
+    else:
+        stripped, n_stripped, n_state = strip_second_order_educts(filtered)
+        n_renamed = 0
     flagged, n_flagged = flag_strip_collisions(stripped)
+    if keep_educts and n_flagged:
+        sys.exit("geoschem_het_freeze: keeper variant gained "
+                 f"{n_flagged} duplicate flags — pre-strip equations must "
+                 "not collide (the writer flags its own)")
     if gtp.DESC_ANCHOR not in flagged:
         sys.exit("geoschem_het_freeze: description anchor lost after filter")
     out = flagged.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
@@ -468,7 +578,8 @@ def generate() -> None:
           f"{het.get('gc-het-cloud-mdl', 0)} "
           f"({n_stripped} aerosol-educt strips, {n_state} gas-educt "
           f"rows keep their educt, {n_flagged} strip-collision rows "
-          f"duplicate-flagged); species {c['species']}; "
+          f"duplicate-flagged, {n_renamed} rows renamed to "
+          f"state-second-order); species {c['species']}; "
           f"duplicate {c['duplicate']}; negative-A {c['negative-A']}")
     print(f"  photo tiers {dict(tiers)}; dropped {dict(dropped)}")
     print(f"  md5 {_md5(OUT_YAML)}")
@@ -483,14 +594,33 @@ def main(argv: list[str] | None = None) -> None:
         "--family", default="geoschem_14.5.0",
         help="Vendored origin family (default geoschem_14.5.0)",
     )
+    parser.add_argument(
+        "--keep-educts", action="store_true",
+        help="Fix 4 keeper variant (14.8.0 only): the 42 option-B rows keep "
+             "their educt as a state reactant (state-second-order schema) "
+             "-> mechanisms/geoschem_14.8.0/"
+             "geoschem_fullchem_het_1480_unstripped.yaml; the shipped "
+             "YAMLs and their byte gates are untouched",
+    )
     args = parser.parse_args(argv)
     set_family(args.family)
-    generate()
+    global OUT_YAML, EXPECTED, PROVENANCE
+    if args.keep_educts:
+        if args.family != "geoschem_14.8.0":
+            sys.exit("geoschem_het_freeze: --keep-educts is the 14.8.0 "
+                     "keeper variant only")
+        OUT_YAML = VARIANT_OUT_YAML
+        EXPECTED = _expected_het_1480_unstripped()
+        PROVENANCE = VARIANT_PROVENANCE
+    generate(keep_educts=args.keep_educts)
     # byte-reproducibility gate: regenerate in-memory and md5-compare
     yaml_text = gtp.convert_mech(SOURCE_EQN, SOURCE_F90)
     hosted, _ = gtp.host_photolysis(yaml_text)
     filtered, _ = drop_unsupported_het(hosted)
-    stripped, _, _ = strip_second_order_educts(filtered)
+    if args.keep_educts:
+        stripped, _, _ = keep_second_order_educts(filtered)
+    else:
+        stripped, _, _ = strip_second_order_educts(filtered)
     flagged, _ = flag_strip_collisions(stripped)
     out = flagged.replace(gtp.DESC_ANCHOR, gtp.DESC_ANCHOR + PROVENANCE)
     again = hashlib.md5(out.encode("utf-8")).hexdigest()

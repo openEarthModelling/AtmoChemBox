@@ -190,7 +190,8 @@ function load_jtable(data_dir, mode::String, mech_name::String)
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
                                    "geoschem_fullchem_het" => "_geoschem",
                                    "geoschem_fullchem_tuvx_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480" => "_geoschem")
+                                   "geoschem_fullchem_het_1480" => "_geoschem",
+                                   "geoschem_fullchem_het_1480_unstripped" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
     pfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_j$(psuf).csv" :
@@ -226,7 +227,8 @@ function load_solar(data_dir, mode::String, mech_name::String)
     p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
                                    "geoschem_fullchem_het" => "_geoschem",
                                    "geoschem_fullchem_tuvx_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480" => "_geoschem")
+                                   "geoschem_fullchem_het_1480" => "_geoschem",
+                                   "geoschem_fullchem_het_1480_unstripped" => "_geoschem")
     psuf = get(p_suffix, mech_name, "")
     sfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_solar$(psuf).csv" :
@@ -277,6 +279,18 @@ end
     gas-only freeze);
   * `progress` (optional) is called with the integrator time every hour
     (save_positions=(false,false), no state touched — numerics identical);
+  * `positive_species` (optional, fix ④): a collection of species NAMES the
+    integrator is asked to keep non-negative — an `isoutofdomain` rejection
+    scoped to those species' resolved indices (byname).  Purpose: the
+    fix-④ UNSTRIPPED freeze keeps the sea-salt reservoirs (SALAAL/SALCAL/
+    SALACL/SALCCL/BrSALA/BrSALC) INSIDE the ODE as state educts, and their
+    stiff fuel-out transition (the kIIR1Ltd educt floor at cE→1⁺, then a
+    hard off below 1) lets a stiff solver step slightly past zero; the
+    guard rejects those steps (step shrink) instead of aborting.  Scoped by
+    name: SO2 legitimately ends NEGATIVE in the deplete scenario (it is
+    consumed past its seed through the ÷[SO2] compensation rows), so a
+    global guard aborts rodas5p — the deplete driver passes exactly the 6
+    reservoirs.  `nothing` (default) = no guard — numerics identical;
   * solver-name dispatch: rodas5p|fbdf|qndf|rosenbrock23|tsit5;
   * throws on an unknown channel, unknown solver, het wiring mismatch, or a
     failed retcode.
@@ -285,7 +299,8 @@ Returns a `BoxResult` (rows = saveat times, columns = species in
 `unknowns(sys)` order)."""
 function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable,
                    progress::Union{Function,Nothing} = nothing,
-                   het_layer = nothing)
+                   het_layer = nothing,
+                   positive_species = nothing)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
     sys, photos, syms = lb.sys, lb.photos, lb.syms
@@ -333,6 +348,24 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     end
 
     byname = lb.byname
+    # positivity guard (fix ④): scoped isoutofdomain over the RESOLVED state
+    # indices of the named species (unknowns(sys) order — the same indexing
+    # the het layer's callback reads).  () when not requested → the solve
+    # calls below splat nothing and stay numerically identical.
+    pos_kw = if positive_species === nothing
+        ()
+    else
+        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+        idxs = Int[]
+        for nm in positive_species
+            haskey(uidx, nm) ||
+                error("BoxCore: positive_species name \"", nm,
+                      "\" is not a state variable of the system")
+            push!(idxs, uidx[nm])
+        end
+        guard = (u, p, t) -> any(<(0.0), @view u[idxs])
+        (isoutofdomain = guard,)
+    end
     allpairs = vcat([byname[k] => v for (k, v) in u0], pairs)
     prob = SciMLBase.ODEProblem(sys, Dict(allpairs), (0.0, t_end))
     solver = solver_name == "fbdf" ? FBDF() :
@@ -387,10 +420,10 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         tstops = sort!(unique!(vcat(collect(0.0:fine_step:t_end), het_tstops)))
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 600.0, maxiters = 10^7,
-                    callback = CallbackSet(cbs...), tstops = tstops)
+                    callback = CallbackSet(cbs...), tstops = tstops, pos_kw...)
     elseif cb_progress === nothing && het_layer === nothing
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                    saveat = 1800.0, maxiters = 10^7)
+                    saveat = 1800.0, maxiters = 10^7, pos_kw...)
     else
         # frozen + (progress and/or het): forced stops so the periodic
         # conditions can hit (the frozen solve itself has none otherwise)
@@ -398,7 +431,7 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         cbs = cb_progress === nothing ? het_cbs : (cb_progress, het_cbs...)
         sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
                     saveat = 1800.0, maxiters = 10^7,
-                    callback = CallbackSet(cbs...), tstops = tstops)
+                    callback = CallbackSet(cbs...), tstops = tstops, pos_kw...)
     end
     SciMLBase.successful_retcode(sol) || error("BoxCore: solve failed: ", sol.retcode)
 

@@ -1,0 +1,141 @@
+# Single-family analytic fixture for julia/test_geos_het_rates.jl (fix ④,
+# K_MT keeper flavor): the 6 gc-het-sulfate-seasalt rows from
+# mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480_unstripped.yaml
+# (scripts/geoschem_het_freeze.py --keep-educts), VERBATIM —
+#   K_MT(1..3)  SO2+SALAAL+O3 => SO4 - SALAAL / HCl+SALAAL => SALACL /
+#               HNO3+SALAAL => NIT                          (bin 11, SALAAL)
+#   K_MT(4..6)  SO2+SALCAL+O3 => SO4s - SALCAL / HCl+SALCAL => SALCCL /
+#               HNO3+SALCAL => NITs                         (bin 12, SALCAL)
+# The educt (SALAAL/SALCAL) stays a STATE REACTANT (state-second-order:
+# schema — order 2; the SO2+O3 rows order 3 keeping O3 and the educt, the
+# original `- SALAAL`/`- SALCAL` alkalinity-return product token netting
+# ν=2 educt consumption in the ODE).  The refresh tick resolves the BARE
+# kII (kIIR1Ltd fold with the cE state read); the decomposition testset
+# pins symbolic_rate × refreshed params == geos_het_k × ODE_X^(order-1)
+# (the RCONST reference is the bare kII, ÷[O3] on the div-o3 rows riding
+# the RHS's own k_{j}_o3inv factor).
+description: gc-het-sulfate-seasalt keeper fixture (6 K_MT fullchem rows, fix 4)
+units: {length: cm, time: s, quantity: molec, activation-energy: K}
+phases:
+- name: gas
+  thermo: ideal-gas
+  kinetics: gas
+  species:
+  - SO2
+  - HCl
+  - HNO3
+  - O3
+  - SO4
+  - SO4s
+  - NIT
+  - NITs
+  - SALACL
+  - SALCCL
+  - SALAAL
+  - SALCAL
+species:
+- name: SO2
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HCl
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: HNO3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: O3
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SO4s
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NIT
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: NITs
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALACL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALCCL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALAAL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+- name: SALCAL
+  composition: {}
+  thermo: {model: constant-cp, T0: 298.15, h0: 0, s0: 0, cp0: 0}
+reactions:
+- equation: SO2 + SALAAL + O3 => SO4 - SALAAL
+  order: 3
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 1
+    mw: 64.04
+    mw-species: SO2
+    surface: SSA
+    gamma: 0.11
+    state-second-order: SALAAL
+    div-o3: true
+- equation: HCl + SALAAL => SALACL
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 2
+    mw: 36.45
+    mw-species: HCl
+    surface: SSA
+    gamma: 0.07
+    state-second-order: SALAAL
+- equation: HNO3 + SALAAL => NIT
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 3
+    mw: 63.01
+    mw-species: HNO3
+    surface: SSA
+    gamma: 0.5
+    state-second-order: SALAAL
+- equation: SO2 + SALCAL + O3 => SO4s - SALCAL
+  order: 3
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 4
+    mw: 64.04
+    mw-species: SO2
+    surface: SSC
+    gamma: 0.11
+    state-second-order: SALCAL
+    div-o3: true
+- equation: HCl + SALCAL => SALCCL
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 5
+    mw: 36.45
+    mw-species: HCl
+    surface: SSC
+    gamma: 0.07
+    state-second-order: SALCAL
+- equation: HNO3 + SALCAL => NITs
+  order: 2
+  type: gc-het-sulfate-seasalt
+  het-params:
+    function: K_MT
+    index: 6
+    mw: 63.01
+    mw-species: HNO3
+    surface: SSC
+    gamma: 0.5
+    state-second-order: SALCAL

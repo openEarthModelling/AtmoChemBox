@@ -413,7 +413,7 @@ function geos_het_handlers()
             "het-params")
         hp = rxn["het-params"]
         allowed = ("function", "index", "mw", "mw-species", "surface",
-                   "gamma", "second-order", "div-o3")
+                   "gamma", "second-order", "state-second-order", "div-o3")
         extra = sort!(setdiff!(String.(collect(keys(hp))), collect(allowed)))
         isempty(extra) || error("geos_het_rates: \"", eq, "\": het-params carry ",
                                 "unknown key(s): ", join(extra, ", "))
@@ -434,10 +434,14 @@ function geos_het_handlers()
             "geos_het_rates: \"", eq, "\": unknown surface \"", surf_name, "\"")
         surface = _SURF_IDX[surf_name]
         gamma = Float64(hp["gamma"])
-        haskey(hp, "second-order") || error(
-            "geos_het_rates: \"", eq, "\": K_MT rows carry the prescribed ",
-            "educt as second-order (option B)")
-        educt = String(hp["second-order"])
+        second_order = haskey(hp, "second-order") ?
+                       String(hp["second-order"]) : nothing
+        state_second_order = haskey(hp, "state-second-order") ?
+                             String(hp["state-second-order"]) : nothing
+        second_order === nothing || state_second_order === nothing || error(
+            "geos_het_rates: \"", eq, "\": row carries BOTH second-order and ",
+            "state-second-order — one educt flavor per row")
+        educt = second_order !== nothing ? second_order : state_second_order
         # the hand-authored table's pairing: the fine bin takes SALAAL, the
         # coarse bin SALCAL — reject a hand-edited mismatch loudly
         want_educt = surf_name == "SSA" ? "SALAAL" :
@@ -447,6 +451,23 @@ function geos_het_handlers()
             "educt ", want_educt, ", got ", educt)
         div_o3 = Bool(get(hp, "div-o3", false))
         order = sum(values(reactants))
+        if state_second_order !== nothing
+            # fix ④ keeper flavor (--keep-educts variant): the educt stays a
+            # state reactant — verify it is one, and the order grows back by 1
+            haskey(name_to_id, state_second_order) &&
+                haskey(reactants, name_to_id[state_second_order]) || error(
+                "geos_het_rates: \"", eq, "\": state-second-order educt \"",
+                state_second_order, "\" is not a reactant of the equation")
+            order == (div_o3 ? 3 : 2) || error(
+                "geos_het_rates: \"", eq, "\": keeper K_MT order is ",
+                div_o3 ? 3 : 2, " (educt stays a state reactant; div-o3 ",
+                "rows keep O3 and the educt); got ", order)
+            return GeosKMT(fname, index, mw_species, mw, surface, gamma,
+                           educt, div_o3, true)
+        end
+        second_order !== nothing || error(
+            "geos_het_rates: \"", eq, "\": K_MT rows carry the prescribed ",
+            "educt as second-order (option B)")
         order == (div_o3 ? 2 : 1) || error(
             "geos_het_rates: \"", eq, "\": K_MT order is ", div_o3 ? 2 : 1,
             " after the option-B freeze (educt stripped from both sides; ",

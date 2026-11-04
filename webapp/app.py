@@ -153,10 +153,15 @@ def mech_family(name: str) -> str:
 #: runtime handler yet (ChemMechSim can't lower them) — unhide when the
 #: handler lands.  ``geoschem_hg`` (2026-11-02) likewise: its 35
 #: ``gc-het-hg`` rows and 23 host-J photolysis placeholders have no Julia
-#: runtime handlers yet.
+#: runtime handlers yet.  ``geoschem_fullchem_het_1480_unstripped``
+#: (2026-11-04, fix ④) is the ``--keep-educts`` freeze variant: a
+#: Julia-only dialect (61 ``state-second-order`` keeper rows, the sea-salt
+#: reservoirs as state reactants) driven by het_box.jl's deplete
+#: experiment — not Cantera-loadable and not webapp-official.
 WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2",
                        "geoschem_fullchem_het_1480",
                        "geoschem_fullchem_tuvx_1480",
+                       "geoschem_fullchem_het_1480_unstripped",
                        "geoschem_carbon",
                        "geoschem_hg")
 

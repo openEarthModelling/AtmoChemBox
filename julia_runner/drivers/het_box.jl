@@ -74,6 +74,18 @@
 #          KPP's SetStateHet derives its f_Alk/acid flags from the LIVE
 #          SALAAL/SALCAL; Julia keeps the base literals (Gap-3 wiring
 #          does not derive those from state).
+#          Fix ④ (2026-11-04): point the driver at the UNSTRIPPED variant
+#          (geoschem_fullchem_het_1480_unstripped, freeze --keep-educts) and
+#          the deplete experiment runs WITHOUT the Euler bookkeeping — all
+#          61 second-order rows keep their educt as a state reactant (the
+#          36 uptake/halide strips + the 6 K_MT rows; K_MT(1)/(4) order 3
+#          with the `- SALAAL`/`- SALCAL` alkalinity-return tokens netting
+#          ν=2 in the ODE itself), the RHS consumes the reservoirs
+#          natively, and the solve carries a positivity guard scoped to the
+#          6 reservoirs (stiff fuel-out at cE→1⁺; SO2 legitimately ends
+#          negative — K_CLD's ÷[SO2] compensation rows — so the guard must
+#          stay scoped).  This is the shape that matches the KPP ODE
+#          one-to-one: same equations, same state, no re-pinning.
 #
 # ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
 # include both) + GeosHetRates.jl (het kernels/handler) are standalone
@@ -96,7 +108,13 @@ const PPB   = 1.0e-9
 
 # the 6 option-B aerosol-educt reservoirs (deplete mode): seeded into the
 # state at the pin values (prescribed_scenario().educt_conc), production
-# native, consumption per-tick Euler — see the header's deplete paragraph
+# native, consumption per-tick Euler — see the header's deplete paragraph.
+# Fix ④ (2026-11-04): on the UNSTRIPPED variant
+# (geoschem_fullchem_het_1480_unstripped) the same 6 names are STATE
+# REACTANTS — the RHS consumes them natively (no Euler wrap) and this tuple
+# instead scopes the solve's positivity guard (the stiff fuel-out transition
+# at cE→1⁺ would otherwise step slightly past zero; SO2 stays OUT of the
+# guard — it legitimately ends negative in the deplete scenario)
 const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
                             "BrSALA", "BrSALC")
 
@@ -599,6 +617,11 @@ if abspath(PROGRAM_FILE) == @__FILE__
             geos_het_layer(lb; scenario = scenario)
 
     # —— deplete-mode wiring (the knife-edge experiment — see the header) ——
+    # fix ④: on the UNSTRIPPED variant the reservoirs are state REACTANTS and
+    # the RHS consumes them natively — the solve then carries a positivity
+    # guard scoped to exactly those 6 (SO2 legitimately ends negative in the
+    # K_CLD ÷[SO2] compensation rows; a global guard aborts rodas5p)
+    positive_guard = nothing
     if SCEN == "deplete"
         Xd = GeosHetRates.ODE_X
         for r in DEPLETE_RESERVOIRS
@@ -609,18 +632,26 @@ if abspath(PROGRAM_FILE) == @__FILE__
         isempty(missing_res) ||
             error("deplete: reservoir species missing from the state: ",
                   join(missing_res, ", "))
-        # one consumer entry per STRIPPED row: (educt, ν, kin, reactants).
-        # ν=2 on K_MT(1)/(4) mirrors the original equations' `- SALAAL`/
-        # `- SALCAL` alkalinity-return product tokens (gckpp Vdot ground
-        # truth: Vdot(SALAAL) = -2·A(1) - A(2) - A(3)); every GeosHetUptake
-        # strip is ν=1.  Reactants are the POST-strip row's, name-resolved
-        # (ReactionData.reactants is Dict{SpeciesID,Float64}) — the mass
-        # action the RHS itself uses; the reservoir's own factor comes
-        # folded through geos_het_k's kIIR1Ltd educt fold.  The stripped
-        # GAS educts (H2O/HCl/HBr on the 4 uptake rows) are consumers too:
-        # their educt_conc goes live as well (KPP parity — its ODE reads
-        # the evolving tracers), they just take no seed (their state comes
-        # from X_INIT / gas chemistry, same as the KPP IC).
+        # one consumer entry per STRIPPED (prescribed-educt) row: (educt, ν,
+        # kin, reactants).  ν=2 on K_MT(1)/(4) mirrors the original equations'
+        # `- SALAAL`/`- SALCAL` alkalinity-return product tokens (gckpp Vdot
+        # ground truth: Vdot(SALAAL) = -2·A(1) - A(2) - A(3)); every
+        # GeosHetUptake strip is ν=1.  Reactants are the POST-strip row's,
+        # name-resolved (ReactionData.reactants is Dict{SpeciesID,Float64})
+        # — the mass action the RHS itself uses; the reservoir's own factor
+        # comes folded through geos_het_k's kIIR1Ltd educt fold.  The
+        # stripped GAS educts (H2O/HCl/HBr on the 4 uptake rows) are
+        # consumers too: their educt_conc goes live as well (KPP parity —
+        # its ODE reads the evolving tracers), they just take no seed
+        # (their state comes from X_INIT / gas chemistry, same as the KPP
+        # IC).  Fix ④ (the UNSTRIPPED variant): keeper rows
+        # (`state-second-order` uptake, `state_educt` K_MT) stay OUT of this
+        # list — their educt is a state REACTANT, the RHS itself consumes
+        # it, and double-bookkeeping through the Euler decrement would
+        # subtract the flux twice.  A variant run therefore lands here with
+        # ZERO consumers: the Euler wrap below is skipped and the solve
+        # carries the positivity guard instead (the reservoirs' stiff
+        # fuel-out at cE→1⁺ would otherwise step past zero).
         spname = Dict(sp.id => sp.name for sp in lb.mech.species)
         consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
         for h in lb.hets
@@ -628,11 +659,20 @@ if abspath(PROGRAM_FILE) == @__FILE__
             named = Dict(spname[i] => v for (i, v) in rxs)
             if h.kin isa GeosHetUptake && h.kin.second_order !== nothing
                 push!(consumers, (h.kin.second_order, 1.0, h.kin, named))
-            elseif h.kin isa GeosKMT
+            elseif h.kin isa GeosKMT && !h.kin.state_educt
                 nu = (h.kin.index == 1 || h.kin.index == 4) ? 2.0 : 1.0
                 push!(consumers, (h.kin.educt, nu, h.kin, named))
             end
         end
+        global positive_guard = isempty(consumers) ? DEPLETE_RESERVOIRS : nothing
+        if isempty(consumers)
+            @printf("  deplete (unstripped variant): %d keeper rows consume the ",
+                    count(h -> (h.kin isa GeosHetUptake &&
+                                h.kin.state_second_order !== nothing) ||
+                               (h.kin isa GeosKMT && h.kin.state_educt), lb.hets))
+            println(" reservoirs natively (no Euler wrap; positivity guard ",
+                    "on ", join(DEPLETE_RESERVOIRS, "/"), ")")
+        else
         live_educts = sort!(unique!([cn[1] for cn in consumers]))
         missing_ed = [e for e in live_educts if !haskey(uidx, e)]
         isempty(missing_ed) ||
@@ -682,6 +722,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                      return nothing
                  end; save_positions = (false, false)),
                  tstops = layer.tstops)
+        end
     end
 
     # —— --export-scenario wiring (additive; skips entirely without the flag)
@@ -781,7 +822,8 @@ if abspath(PROGRAM_FILE) == @__FILE__
     t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,
                                    solver_name = SOLVER, mode = MODE, j_scale = 1.0,
                                    jtable = jt, progress = nothing,
-                                   het_layer = layer)
+                                   het_layer = layer,
+                                   positive_species = positive_guard)
     @printf("  solved in %.1f s\n", t_sol)
 
     if timeline_io !== nothing

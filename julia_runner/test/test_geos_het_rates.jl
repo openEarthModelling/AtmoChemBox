@@ -13,7 +13,10 @@
 # rh>=50 gate + kii-limiting: educt — from the 14.8.0 freeze +
 # julia_runner/fixtures/het_so2mp_fixture.yaml, mirroring
 # tests/test_het_so2_mp_params.py; Fortran ground truth 14.8.0's
-# fullchem_RateLawFuncs.F90/HetStateFuncs/SulfurChemFuncs).
+# fullchem_RateLawFuncs.F90/HetStateFuncs/SulfurChemFuncs), and the fix-④
+# UNSTRIPPED variant (2026-11-04: the --keep-educts freeze — 6 K_MT keeper
+# rows via julia_runner/fixtures/het_k_mt_keeper_fixture.yaml + the variant
+# census; RCONST parity = the bare kII, gckpp_Rates :452-457).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
@@ -2715,3 +2718,213 @@ end
 end
 
 end  # P4 outer testset
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Fix ④ (2026-11-04) — the UNSTRIPPED freeze variant
+# (scripts/geoschem_het_freeze.py --keep-educts ->
+# mechanisms/geoschem_14.8.0/geoschem_fullchem_het_1480_unstripped.yaml):
+# the 42 option-B strips revert to KEEPER shape (state-second-order), the
+# 6 K_MT rows among them (educt a state REACTANT; K_MT(1)/(4) order 3 with
+# the `- SALAAL`/`- SALCAL` alkalinity-return product token netting ν=2 in
+# the ODE).  KPP RCONST parity (gckpp_Rates :452-457): the row constant is
+# the BARE kII (÷[O3] on the div-o3 rows), the row rate RCONST × the FULL
+# mass action, educt included.  The 36 uptake/halide keepers ride the P2
+# state-second-order machinery (halide fixture testsets) — this block pins
+# the NEW surface: the GeosKMT keeper flavor + the variant census.
+# ═════════════════════════════════════════════════════════════════════════════
+
+kmt_keeper_kin(index::Int) = begin
+    (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
+    GeosKMT("K_MT", index, gas, KMT_MW[gas],
+            GeosHetRates._SURF_IDX[surf], gamma, educt, div, true)
+end
+
+"""gckpp_Rates :452-457 transcription — the keeper RCONST: gates →
+Ars_L1k(γ_row) → kIIR1Ltd (IEEE direct division, the same fold
+ref_k_mt_post inlines — Fortran 1/0.0 = +Inf means zero gas does NOT trip
+the educt lifetime floor) → the BARE kII, ÷[O3] on the div-o3 rows (the
+educt mass action rides the equation, NOT the constant)."""
+function ref_k_mt_kii(index::Int, st)
+    (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
+    cE = st["C"][educt]
+    cgas = st["C"][gas]
+    cE <= 0.1 && return 0.0
+    div && st["C"]["O3"] <= 1.0e10 && return 0.0
+    area, radius = st["xArea"][surf], st["xRadi"][surf]
+    sr = sqrt(KMT_MW[gas])
+    dfkg = (9.45e17 / st["NUMDEN"]) * sqrt(st["T"]) *
+           sqrt(3.472e-2 + 1.0 / (sr * sr))
+    (gamma < 1.0e-30 || radius < 1.0e-30) && return 0.0
+    k_ex = area / (radius / dfkg + 2.749064e-4 * sr / (gamma * sqrt(st["T"])))
+    kII = k_ex / cE
+    if k_ex > 0.0
+        lifeA = 1.0 / k_ex
+        lifeB = 1.0 / (k_ex * cgas / cE)
+        if lifeA < lifeB && lifeA < 1.0e-3
+            kII = 1.0e3 / cE
+        elseif lifeB < 1.0e-3
+            kII = 1.0e3 / cgas
+        end
+    end
+    return div ? kII / st["C"]["O3"] : kII
+end
+
+@testset "fix4 K_MT keeper: geos_het_k = bare kII (RCONST parity) vs Fortran" begin
+    for (sname, st) in KMT_ST
+        sc = to_scenario(st)
+        for r in KMT_ROWS
+            kcheck("K_MTk($(r[1]))/$sname",
+                   geos_het_k(kmt_keeper_kin(r[1]), sc, st["C"]),
+                   ref_k_mt_kii(r[1], st))
+        end
+    end
+    # the 0/0 guard: O3 gate failed AND [O3] = 0 — exact 0, never NaN
+    st = _kmt_over(_base_state(), C = Dict("O3" => 0.0))
+    k = geos_het_k(kmt_keeper_kin(1), to_scenario(st), st["C"])
+    @test k == 0.0 && !isnan(k)
+    # back-compat: the 8-arg constructor still builds the prescribed flavor
+    @test kmt_kin(1) !== nothing && !kmt_kin(1).state_educt
+    @test kmt_keeper_kin(1).state_educt
+end
+
+@testset "fix4 K_MT keeper: cE from the STATE, educt_conc ignored" begin
+    # the fix-④ seam: to_scenario prescribes educt_conc from st["C"], so a
+    # DELIBERATE divergence isolates the source — the keeper fold must
+    # track the state c (what the ODE evolves), the prescribed flavor the
+    # scenario literal
+    st = KMT_ST["mbl"]
+    sc = to_scenario(st)
+    sc.educt_conc["SALAAL"] = 5.0e11      # ≠ the state's SALAAL
+    sc.educt_conc["SALCAL"] = 5.0e11
+    keeper = geos_het_k(kmt_keeper_kin(2), sc, st["C"])
+    kcheck("K_MTk-statecE", keeper, ref_k_mt_kii(2, st))
+    @test keeper != geos_het_k(kmt_kin(2), sc, st["C"])   # prescribed ≠ keeper
+    # and the γ path follows the same state read (cap over state cE)
+    kin = kmt_keeper_kin(2)
+    area, radius = GeosHetRates._surface(sc, kin.surface)
+    kres = ars_l1k(sc, area, radius,
+                   GeosHetRates._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
+    cE = st["C"]["SALAAL"]
+    kcheck("K_MTkγ-statecE", kres / cE,
+           kiir1_ltd_f(st["C"]["HCl"], cE,
+                       ars_l1k_f(area, radius, kin.gamma, sqrt(kin.mw), st)))
+end
+
+@testset "fix4 K_MT keeper: fixture loader + decomposition invariant" begin
+    fx = joinpath(@__DIR__, "..", "fixtures", "het_k_mt_keeper_fixture.yaml")
+    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+                        photo_type = Int,           # no photo rows in fixture
+                        het_type = GeosKMT)
+    @test length(lb.hets) == 6
+    @test [h.order for h in lb.hets] == [3, 2, 2, 3, 2, 2]
+    @test [h.kin.index for h in lb.hets] == [1, 2, 3, 4, 5, 6]
+    @test all(h -> h.kin.state_educt, lb.hets)
+    # plan shape: k_{j}_K2 (+ k_{j}_o3inv on the div rows) — NO inline
+    # resistor params (g1/area/radi/NUMDEN are the prescribed flavor's)
+    for h in lb.hets
+        names = String.(first.(GeosHetRates._row_plan(h.kin, h.j)))
+        want = h.kin.div_o3 ? ["k_$(h.j)_K2", "k_$(h.j)_o3inv"] :
+                              ["k_$(h.j)_K2"]
+        @test names == want
+    end
+    # every minted parameter defaults 0 (zero-perturbation).  NO T
+    # parameter exists: the whole keeper fold resolves per refresh tick
+    # into k_{j}_K2 — no T symbol enters the RHS (the halide-keeper
+    # precedent, pinned the same way; needs_T stays true for the
+    # PRESCRIBED flavor's inline resistor)
+    sys = lb.sys
+    params = MTK.parameters(sys)
+    @test !any(p -> String(getname(p)) == "T", params)
+    for p in params
+        @test iszero(MTK.getdefault(p))
+    end
+    # decomposition: symbolic_rate × refreshed plan == geos_het_k scaled by
+    # the ODE fold ODE_X^(order-1) — the RCONST reference is the BARE kII
+    numfold(y) = begin
+        y = try MTK.value(y) catch; y end
+        y isa Real ? y :
+        MTK.istree(y) ? MTK.operation(y)(map(numfold, MTK.arguments(y))...) : y
+    end
+    pindex = Dict(String(getname(p)) => p for p in params)
+    # no T parameter in this system (pinned above) — nothing to substitute
+    mech = lb.mech
+    ns = length(mech.species)
+    cs = only(MTK.@variables cs[1:ns])
+    cvar = Dict(mech.species[i].id => cs[i] for i in 1:ns)
+    csub = Dict(cs[i] => 1.0 for i in 1:ns)   # mass action divided out
+    nrow, worst = 0, 0.0
+    for (j, rx) in enumerate(mech.reactions)
+        kin = rx.kinetics
+        kin isa GeosKMT || continue
+        nrow += 1
+        ctx = ChemMechSim.RateCtx(mech, cvar, nothing, j,
+                                  sum(values(rx.reactants)), nothing,
+                                  nothing, Dict{Int,Any}(), nothing, Any[],
+                                  Dict{Vector{Float64},Any}())
+        expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
+        for (sname, st) in KMT_ST
+            sc = to_scenario(st)
+            got_ref = geos_het_k(kin, sc, st["C"]) *
+                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GeosHetRates._row_plan(kin, j)
+            sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
+            val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
+            if got_ref == 0.0
+                @test val == 0.0
+            else
+                rel = abs(val - got_ref) / abs(got_ref)
+                worst = max(worst, rel)
+                @test rel < 1.0e-12
+            end
+        end
+    end
+    @test nrow == 6
+    println("K_MT keeper decomposition: ", nrow, " rows × ", length(KMT_ST),
+            " states, worst rel err ", worst)
+end
+
+const _MECH1480U = Ref{Any}()
+function mech1480u()
+    isassigned(_MECH1480U) && return _MECH1480U[]
+    println("loading 14.8.0 UNSTRIPPED variant ...")
+    _MECH1480U[] = load_mechanism(joinpath(@__DIR__, "..", "..", "mechanisms",
+                                           "geoschem_14.8.0",
+                                           "geoschem_fullchem_het_1480_unstripped.yaml");
+                                  rate_type_handlers =
+                                      merge(geos_rate_handlers(),
+                                            geos_het_handlers()))
+end
+
+@testset "fix4 variant census (all 61 second-order rows are keepers)" begin
+    mech = mech1480u()
+    kmtrs = [rx for rx in mech.reactions if rx.kinetics isa GeosKMT]
+    @test length(kmtrs) == 6
+    @test all(rx -> rx.kinetics.state_educt, kmtrs)
+    byidx = Dict(rx.kinetics.index => sum(values(rx.reactants)) for rx in kmtrs)
+    @test [byidx[i] for i in 1:6] == [3, 2, 2, 3, 2, 2]
+    # K_MT(1)/(4): the `- SALAAL`/`- SALCAL` token = a NEGATIVE product
+    # coefficient — ν=2 educt consumption in the net ODE stoichiometry
+    spname = Dict(sp.id => sp.name for sp in mech.species)
+    for (idx, ed) in (1 => "SALAAL", 4 => "SALCAL")
+        rx = only(r for r in kmtrs if r.kinetics.index == idx)
+        sid = only(k for (k, v) in spname if v == ed)
+        @test rx.products[sid] == -1.0
+        @test rx.reactants[sid] == 1.0
+    end
+    n_state_upt = count(rx.kinetics isa GeosHetUptake &&
+                        rx.kinetics.state_second_order !== nothing
+                        for rx in mech.reactions)
+    n_pres_upt = count(rx.kinetics isa GeosHetUptake &&
+                       rx.kinetics.second_order !== nothing
+                       for rx in mech.reactions)
+    @test n_pres_upt == 0            # NO prescribed rows left in the variant
+    @test n_state_upt == 55          # 19 shipped + 36 reverted strips
+    @test n_state_upt + length(kmtrs) == 61     # the freeze census's 61
+    @test length(mech.reactions) == 1089
+    # the reservoirs are state species (the deplete experiment reads them)
+    for nm in ("SALAAL", "SALCAL", "SALACL", "SALCCL", "BrSALA", "BrSALC")
+        @test any(sp.name == nm for sp in mech.species)
+    end
+    println("14.8.0 unstripped variant: ", length(mech.reactions),
+            " reactions; 61 keeper rows (55 uptake/halide + 6 K_MT), 0 prescribed")
+end

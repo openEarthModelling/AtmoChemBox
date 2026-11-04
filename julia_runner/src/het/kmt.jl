@@ -4,7 +4,8 @@
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosKMT(function_name, index, mw_species, mw, surface, gamma, educt, div_o3)
+    GeosKMT(function_name, index, mw_species, mw, surface, gamma, educt, div_o3
+            [, state_educt])
 
 The `gc-het-sulfate-seasalt` kinetics law — SO2/HCl/HNO3 uptake on alkaline
 sea salt (fullchem_SulfurAqChem, hand-authored K_MT_TABLE in
@@ -26,6 +27,18 @@ uptake second-order educts: prescribed via HetScenario.educt_conc, never a
 state reactant.  `div_o3` rows (SO2+O3) keep O3 in the equation (order 2)
 and fold 1/[O3] per tick (`k_{j}_o3inv`, itself 0 when the O3 gate fails —
 avoids 0·Inf = NaN), preserving the Fortran's ÷C(ind_O3) mass action.
+
+`state_educt` (fix ④, 2026-11-04 — the `--keep-educts` freeze variant
+`state-second-order:` schema): the KEEPER flavor — the educt STAYS a state
+reactant of the equation (order 2; the div_o3 rows order 3, O3 and educt
+both in the mass action, the original `- SALAAL/- SALCAL` product token
+netting ν=2 educt consumption in the ODE).  KPP parity: RCONST is the BARE
+kII (÷[O3] on the div_o3 rows — gckpp_Rates :452-457) and the row rate is
+RCONST × the full mass action; the whole fold (gates, γ_row resistor,
+kIIR1Ltd floors) resolves per refresh tick into `k_{j}_K2` reading cE from
+the STATE (`_state_kii`), the RHS lowering
+`k_{j}_K2 · [k_{j}_o3inv] · ODE_X^(order-1) · mass_action` — the same shape
+the P2 halide gas-educt keepers ride.
 """
 struct GeosKMT <: AbstractKinetics
     function_name::String
@@ -34,15 +47,30 @@ struct GeosKMT <: AbstractKinetics
     mw::Float64
     surface::Int               # bin index: SSA = 11 (SALAAL), SSC = 12 (SALCAL)
     gamma::Float64             # the row's uptake coefficient (per-ROW constant)
-    educt::String              # SALAAL / SALCAL — HetScenario.educt_conc key
+    educt::String              # SALAAL / SALCAL — educt_conc key (prescribed)
     div_o3::Bool               # SO2+O3 rows: RHS folds k_{j}_o3inv = 1/[O3]
+    state_educt::Bool          # fix ④ keeper flavor: educt is a state reactant
 end
+
+# back-compat: the option-B (prescribed) construction — the tests build
+# GeosKMT directly with 8 args, and the flavor flag rides YAML only
+GeosKMT(function_name, index, mw_species, mw, surface, gamma, educt, div_o3) =
+    GeosKMT(function_name, index, mw_species, mw, surface, gamma, educt,
+            div_o3, false)
 
 ChemMechSim.needs_T(::GeosKMT) = true
 
+"""The educt concentration the row sees: prescribed (option B —
+HetScenario.educt_conc) or the STATE tracer (fix ④ keeper — the same c
+the ODE evolves; SulfurAqChem's own gate reads C(ind_SALAAL/SALCAL), a
+state read, so the keeper matches the Fortran gate exactly)."""
+_kmt_cE(kin::GeosKMT, sc::HetScenario, c) =
+    kin.state_educt ? get(c, kin.educt, 0.0) :
+                      get(sc.educt_conc, kin.educt, 0.0)
+
 """The refresh tick's γ_eff (design §4.1) — see the GeosKMT docstring."""
 function _kmt_gamma(kin::GeosKMT, sc::HetScenario, c)
-    cE = get(sc.educt_conc, kin.educt, 0.0)
+    cE = _kmt_cE(kin, sc, c)
     cE <= 0.1 && return 0.0                     # SulfurAqChem div-by-zero guard
     kin.div_o3 && get(c, "O3", 0.0) <= 1.0e10 && return 0.0
     cgas = get(c, kin.mw_species, 0.0)
@@ -58,8 +86,45 @@ function _kmt_gamma(kin::GeosKMT, sc::HetScenario, c)
     return g
 end
 
+"""
+    _state_kii(kin::GeosKMT, sc, c) -> kII
+
+The BARE second-order row constant of a keeper K_MT row (fix ④): gates →
+`Ars_L1k(area, radius, γ_row, srMw)` → `kIIR1Ltd(c_gas, cE_state, k_ex)`
+— the verbatim SulfurAqChem :220/:235/:250/:273/:288/:303 fold with cE from
+the STATE.  This is KPP's RCONST body (before the ÷[O3] of the div_o3 rows,
+which rides the RHS's own `k_{j}_o3inv` factor): the row rate is kII × the
+full mass action, educt included.  The kIIR1Ltd floors are exact here (no
+γ-cap needed — the whole fold resolves per tick), so this direct path and
+the γ-cap path agree (pinned by the tests)."""
+function _state_kii(kin::GeosKMT, sc::HetScenario, c)
+    cE = _kmt_cE(kin, sc, c)
+    cE <= 0.1 && return 0.0                     # SALAAL/SALCAL_gt_0_1 gate
+    kin.div_o3 && get(c, "O3", 0.0) <= 1.0e10 && return 0.0
+    area, radius = _surface(sc, kin.surface)
+    k_ex = ars_l1k(sc, area, radius, kin.gamma, sqrt(kin.mw))
+    return kiir1_ltd(get(c, kin.mw_species, 0.0), cE, k_ex)
+end
+
 function ChemMechSim.symbolic_rate(kin::GeosKMT, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
+    if kin.state_educt
+        # fix ④ keeper: the whole fold resolves per tick into k_{j}_K2 (no
+        # inline resistor, no ctx.T read — mirrors the P2 halide keepers);
+        # order 3 on the div_o3 rows (gas + educt + O3 in the mass action,
+        # k_{j}_o3inv = 1/[O3] CGS), order 2 otherwise — the CGS row
+        # constant carries ODE_X^(order-1) (the ★ P3 unit fold)
+        want = kin.div_o3 ? 3 : 2
+        ctx.order == want || error(
+            "symbolic_rate(GeosKMT): keeper K_MT order is ", want,
+            " (educt stays a state reactant; div-o3 rows keep O3 and the ",
+            "educt); got ", ctx.order, " on ", kin.function_name, "(",
+            kin.index, ")")
+        j = ctx.j
+        k = _rp(Symbol("k_", j, "_K2")) * ODE_X^(want - 1)
+        kin.div_o3 && (k = k * _rp(Symbol("k_", j, "_o3inv")))
+        return k * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
+    end
     ctx.T === nothing && error(
         "symbolic_rate(GeosKMT): the resistor needs the T parameter, but ",
         "the box has none (", kin.function_name, ")")
@@ -81,6 +146,18 @@ end
 
 function _row_plan(kin::GeosKMT, j::Int)
     out = Pair{Symbol,Any}[]
+    if kin.state_educt
+        # keeper: k_K2 is the bare CGS kII (RCONST parity); the div_o3 rows
+        # keep the shared k_{j}_o3inv factor (0 on the O3 gate — avoids
+        # 0·Inf = NaN); no inline-resistor params
+        push!(out, Symbol("k_", j, "_K2") => ((sc, c) -> _state_kii(kin, sc, c)))
+        kin.div_o3 && push!(out, Symbol("k_", j, "_o3inv") => ((sc, c) ->
+            begin
+                o3 = get(c, "O3", 0.0)
+                o3 <= 1.0e10 ? 0.0 : 1.0 / o3
+            end))
+        return out
+    end
     push!(out, Symbol("k_", j, "_g1") => ((sc, c) -> _kmt_gamma(kin, sc, c)))
     kin.div_o3 && push!(out, Symbol("k_", j, "_o3inv") => ((sc, c) ->
         begin
@@ -95,11 +172,20 @@ function _row_plan(kin::GeosKMT, j::Int)
     return out
 end
 
-"""Direct Fortran-transcription evaluation (the tests' reference path):
-gates → k_ex = Ars_L1k(area, radius, γ_row, srMw) → kIIR1Ltd·[educt] →
-÷[O3] on the div_o3 rows.  Returns the POST-STRIP row constant, the same
-quantity the γ path yields — the Julia test pins their agreement."""
+"""Direct Fortran-transcription evaluation (the tests' reference path).
+Prescribed rows: gates → k_ex = Ars_L1k(γ_row) → kIIR1Ltd·[educt] → ÷[O3]
+on the div_o3 rows — the POST-STRIP row constant, the same quantity the γ
+path yields.  Keeper rows (fix ④): the BARE kII with the ÷[O3] applied —
+KPP's RCONST exactly (gckpp_Rates :452-457; the educt mass action rides
+the equation, NOT the constant) — the Julia tests pin both against their
+Fortran references."""
 function geos_het_k(kin::GeosKMT, sc::HetScenario, c)
+    if kin.state_educt
+        kin.div_o3 || return _state_kii(kin, sc, c)
+        o3 = get(c, "O3", 0.0)
+        o3 <= 1.0e10 && return 0.0   # the gate zeroes before any divide (no 0/0)
+        return _state_kii(kin, sc, c) / o3
+    end
     cE = get(sc.educt_conc, kin.educt, 0.0)
     cE <= 0.1 && return 0.0
     o3 = get(c, "O3", 0.0)
