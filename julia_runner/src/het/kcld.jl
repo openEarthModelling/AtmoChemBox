@@ -99,10 +99,15 @@ The §1.5 equilibrium chain resolved at one tick (shared by every row's
 plan closure and geos_het_k): gate → the full AQCHEM_SO2 intermediate
 set.  Returns `nothing` when the entry gate fails — every parameter
 refreshes to 0.  Chain field names ARE the parameter names minus the
-`het_` prefix (the `_row_plan` mapping relies on it).
+`het_` prefix (the `_row_plan` mapping relies on it).  Fix ③
+(2026-11-04, docs/het_parity_closeout_design.md §5) appends the S(IV)
+speciation members SIV/hso3/so3 (AQCHEM_SO2 :3359/:3363/:3366) — the
+statechain's ⑤c segment assembles the HetState-level HSO3_aq family
+from them; additive fields, no existing row parameter reads them.
 """
 function _kcl_chain(sc::HetScenario, c)
     cnv = 1.0 / sc.NUMDEN                      # CNVFAC⁻¹ (specific volume)
+    so2 = get(c, "SO2", 0.0)  # the SO2_AfterSS call argument (SCF:1353)
     h = 10.0^(-sc.phCloud)   # H⁺ from the pH-value member (HSF:213 form)
     _set_so2_open(sc, c) || return nothing
     T, P, LWC, FC = sc.T, sc.P_atm, sc.LWC, sc.CldFr
@@ -135,12 +140,20 @@ function _kcl_chain(sc::HetScenario, c)
     HCHCHO  = 2.5 * exp(21.6 * tref)
     XCH2Og  = 1.0 / (1.0 + HCHCHO * (1.0 + Khc1) * RT * LWC)
     metcat  = 750.0 * sc.MnII + 2600.0 * sc.FeIII + 1.0e10 * sc.MnII * sc.FeIII
+    # S(IV) speciation, AQCHEM_SO2 verbatim (fix ③): SIV = FHCSO2·XSO2g·
+    # SO2·P (:3359; SO2 the v/v argument, P [atm] the PATM carrier), HSO3aq
+    # = SIV·XHSO3 (:3363), SO3aq = SIV·XSO3 (:3366) — the source of truth
+    # for State_Chm%HSO3_aq/SO3_aq (writeback :1575-1576), which SetStateHet
+    # copies into the HetState members Gam_HOBr_Cld/Gam_HOCl_Cld consume
+    # (RLF:1734-1735/:2235) — see statechain.jl segment ⑤c.
+    SIV = FHCSO2 * XSO2g * (so2 * cnv) * P
     return (KH2O2=KH2O2, Ks1=Ks1, FHCH2O2=FHCH2O2, HCSO2=HCSO2,
             XH2O2g=XH2O2g, XSO2g=XSO2g, P=P, LWC=LWC, RT=RT, FC=FC,
             CNVFAC=cnv, KO0=KO0, KO1=KO1, KO2=KO2, XSO2aq=XSO2aq,
             XHSO3=XHSO3, XSO3=XSO3, FHCSO2=FHCSO2, HCO3=HCO3, XO3g=XO3g,
             metcat=metcat, KHCHO1=KHCHO1, KHCHO2=KHCHO2, HCHCHO=HCHCHO,
-            XCH2Og=XCH2Og, KHMS=KHMS, KHMS2=KHMS2, Kw1=Kw1, Hinv=1.0 / h)
+            XCH2Og=XCH2Og, KHMS=KHMS, KHMS2=KHMS2, Kw1=Kw1, Hinv=1.0 / h,
+            SIV=SIV, hso3=SIV * XHSO3, so3=SIV * XSO3)
 end
 
 # one plan closure's value: 0 when the gate is off (the structural zero

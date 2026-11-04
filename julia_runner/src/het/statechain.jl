@@ -10,8 +10,9 @@
 # exported from this shard.  Segment ⑤ (`statechain_halides`, 2026-11-03,
 # the pinned-state dump's fix) adds the halide/sea-salt family and segment
 # ⑤b (`statechain_cld`) the cloud family (geometry + in-cloud halides +
-# the pHCloud pH-value semantics) from fullchem_HetStateFuncs.F90 — see
-# their docstrings.
+# the pHCloud pH-value semantics) from fullchem_HetStateFuncs.F90; ⑤c
+# (`statechain_siv`, fix ③ 2026-11-04) appends the HSO3⁻/SO3²⁻ cloud
+# speciation members.  See their docstrings.
 # ═════════════════════════════════════════════════════════════════════════════
 
 """AIRDEN [kg air/m³] on the scenario's NUMDEN — the glue isomorphism
@@ -665,11 +666,11 @@ unconditional blocks):
 
 NOT ported here: the Get_Halide_CldConc cloud family (Br/Cl_conc_Cld,
 frac_*_Cld*, Br_over_Cl_Cld, the derived cloud geometry) — that is
-segment ⑤b (`statechain_cld`) — and the HSO3/SO3 cloud speciation reads
-(deferred: the HOBr rows closed to 0.89-1.07 without them).  The ⑤-era
-phCloud semantic seam (Fortran passes the pH VALUE into Gam_ClNO2's H⁺
-slot; Julia's field was H⁺-semantic) is CLOSED by ⑤b: `phCloud` now
-carries the pH value everywhere (see common.jl).
+segment ⑤b (`statechain_cld`) — and the HSO3/SO3 cloud speciation reads,
+formerly deferred, now segment ⑤c (`statechain_siv`, fix ③ 2026-11-04).
+The ⑤-era phCloud semantic seam (Fortran passes the pH VALUE into
+Gam_ClNO2's H⁺ slot; Julia's field was H⁺-semantic) is CLOSED by ⑤b:
+`phCloud` now carries the pH value everywhere (see common.jl).
 
 Species reads go through merge(educt_conc, chain_conc, c) — state wins;
 the six prescribed reservoirs (SALACL/SALCCL/SALAAL/SALCAL/BrSALA/BrSALC)
@@ -824,8 +825,8 @@ transcribed verbatim (validated to 16 digits against the K dump's pin row,
 
 `pH_cloud` is THIS tick's pHCloud the Fortran member holds when Halide_Conc
 runs (the capstone passes gate-on −log10(h) / gate-off 0.0).  NOT ported:
-the HSO3/SO3 cloud speciation reads (SetStateHet :197-201) — the HOBr rows
-already closed to 0.89-1.07 without them; deferred."""
+the HSO3/SO3 cloud speciation reads (SetStateHet :197-201) — formerly
+deferred, now segment ⑤c (`statechain_siv`, fix ③ 2026-11-04)."""
 function statechain_cld(sc::HetScenario, c, pH_cloud::Float64)
     hal = merge(sc.educt_conc, sc.chain_conc, c)   # state wins (as ⑤)
     g(nm) = get(hal, nm, 0.0)
@@ -911,6 +912,80 @@ function statechain_cld(sc::HetScenario, c, pH_cloud::Float64)
             frac_Br_CldG = frac_Br_CldG, frac_Cl_CldA = frac_Cl_CldA,
             frac_Cl_CldC = frac_Cl_CldC, frac_Cl_CldG = frac_Cl_CldG,
             Br_over_Cl_Cld = Br_over_Cl_Cld)
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Segment ⑤c — the HSO3⁻/SO3²⁻ cloud speciation family (fix ③, 2026-11-04;
+# docs/het_parity_closeout_design.md §5).  The ⑤/⑤b docstrings deferred
+# exactly these reads; with the cloud composition live the residual HOBr
+# family (dump rows 0.89-1.07, HOBrUptkByBrSALA 1.09-1.14× over 0.5-4 h)
+# traced to the PLACEHOLDER literals this segment replaces: Gam_HOBr_Cld's
+# k_tot = k_Cl+k_Br+2.6e7·HSO3_aq+5.0e9·SO3_aq (RLF:1734-1738) ran with
+# 3e-6/5e-8 mol/L placeholders (~78+250 s⁻¹) where the real deplete t=0
+# state carries ~7.5e-9/5.5e-13 (~0.18+2.8e-3 s⁻¹) — k_tot inflated ~19×,
+# deflating every branch ratio and thinning the resistor for ALL six
+# CloudHet-inline HOBr rows, and Gam_HOCl_Cld's k_SO3 = 2.8e5·TSO3_aq
+# (RLF:2235) likewise for the HOCl cloud rows.
+# ═════════════════════════════════════════════════════════════════════════════
+
+"""
+    statechain_siv(sc, c) -> (HSO3_aq, SO3_aq, TSO3_aq, frac_HSO3_aq,
+                              frac_SO3_aq, HSO3m, SO3mm)
+
+Segment ⑤c — the seven S(IV) cloud members SetStateHet derives from the
+SET_SO2/sulfate chain (the fix ③ family; SCF =
+fullchem_SulfurChemFuncs.F90, HSF = fullchem_HetStateFuncs.F90, both
+14.8.0):
+
+  HSO3_aq /    SCF:1010-1011 entry-init 1e-32 UNCONDITIONALLY, then the
+  SO3_aq       gate-open writeback (:1575-1576) of AQCHEM_SO2's HSO3aq =
+               SIV·XHSO3 / SO3aq = SIV·XSO3 (:3363/:3366) over SIV =
+               FHCSO2·XSO2g·SO2·P (:3359) — every input already lives in
+               `_kcl_chain` (kcld.jl), whose extended return carries
+               SIV/hso3/so3.  Gate-off keeps the 1e-32 entry values (the
+               VERBATIM convention, chosen over the equivalent design-doc
+               "0": SetStateHet's consumers run on them either way and
+               1e-32 is what State_Chm actually holds).
+  TSO3_aq      HSF:199 — HSO3_aq + SO3_aq, unconditional.
+  frac_*_aq    HSF:200-201 — SafeDiv(x, TSO3_aq, 0): exactly 0.5/0.5 on
+               the gate-off 1e-32 pair, ~0.99994/6e-5 at the deplete t=0
+               pin (pH 3.04 → HSO3⁻ dominates).
+  HSO3m /      HSF:763-787 — SafeDiv(SafeDiv(x_aq·1e-3·AVO·QL·AIRDEN·
+  SO3mm        1e-3, CLDF, 0), C(ind_SO2), 0), also unconditional (it
+               runs on the 1e-32 entry values when the gate was off —
+               ~1e-18 scale, numerically inert).  The inner quotient is
+               x_aq·1e-3·AVO·LWC on the scenario's LWC carrier (segment
+               ①'s QL·AIRDEN·1e-3/CLDF form — the same SafeDiv by the
+               cloud fraction; ≤1 ulp off the HSF inline association).
+
+Consumers (NO template edits — all already wired): Gam_HOBr_Cld reads
+HSO3_aq/SO3_aq raw into k_tot and every branch denominator (RLF:1698-1750;
+all six CloudHet-inline HOBr rows' kIIR1Ltd folds :1838/:1901/:1961/:2021/
+:2081/:2141, plus HOBrUptkByHSO3m/SO3mm's brLiq :2168/:2201), Gam_HOCl_Cld
+reads TSO3_aq (RLF:2235), the HOCl SO2 rows branch on frac_*_aq (:2471/
+:2500) and multiply the HSO3m/SO3mm tail after kIIR1Ltd (:2479/:2508) —
+gammas.jl/terms.jl/uptake.jl resolve them from the scenario per tick.
+
+Precondition: `sc` carries the gate-consistent members — phCloud (gate-on
+−log10(h) / gate-off 0.0) and the ①-derived LWC — exactly what the capstone
+passes; `_kcl_chain` re-tests the entry gate on them (gate-on it always
+reopens: pH ≥ 1 > 0, LWC > 1e-20, SO2 v/v > 1e-20).  `c` is the state dict
+[molec/cm³] the refresh walk hands the scenario closure."""
+function statechain_siv(sc::HetScenario, c)
+    ch = _kcl_chain(sc, c)
+    so2c = get(c, "SO2", 0.0)                # C(ind_SO2) (HSF:771/:785)
+    # gate-off: State_Chm holds the SCF:1010-1011 entry values — SetStateHet
+    # derives every member on them regardless (all copies UNCONDITIONAL)
+    hso3 = ch === nothing ? 1.0e-32 : ch.hso3
+    so3  = ch === nothing ? 1.0e-32 : ch.so3
+    tso3 = hso3 + so3                                          # HSF:199
+    f_hso3 = _safe_div(hso3, tso3, 0.0)                        # HSF:200
+    f_so3  = _safe_div(so3, tso3, 0.0)                         # HSF:201
+    hso3m = _safe_div(hso3 * 1.0e-3 * AVO * sc.LWC, so2c, 0.0) # HSF:763-772
+    so3mm = _safe_div(so3 * 1.0e-3 * AVO * sc.LWC, so2c, 0.0)  # HSF:777-786
+    return (HSO3_aq = hso3, SO3_aq = so3, TSO3_aq = tso3,
+            frac_HSO3_aq = f_hso3, frac_SO3_aq = f_so3,
+            HSO3m = hso3m, SO3mm = so3mm)
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1270,9 +1345,13 @@ unconditional K_CLD entry zeroing (SCF:1006-1034).  Gate ON → ② ions →
 through the `SO2` KEYWORD (the c4 ruling — SO2 is a state tracer, read
 from `c` exactly as `_kcl_chain` reads it) — then phCloud = −log10(h)
 (SCF:1259) and the derived cloud fields override the base.  Segments ⑤
-(halides), ⑤b (cloud family) and ⑥ (the five SO2uptkBy* γ's) apply in
-BOTH branches — their Fortran home is SetStateHet, unconditional (see
-their docstrings).
+(halides), ⑤b (cloud family), ⑤c (the HSO3⁻/SO3²⁻ speciation members,
+fix ③) and ⑥ (the five SO2uptkBy* γ's) apply in BOTH branches — their
+Fortran home is SetStateHet, unconditional (see their docstrings).  ⑤c
+runs on the gate-consistent intermediate (phCloud/LWC overridden, the
+values the refresh-time `_kcl_chain` closures re-derive on the returned
+scenario); gate-off it lands on the SCF:1010-1011 entry values (1e-32,
+fracs exactly 0.5 — inert, never the placeholder literals).
 
 KaqHMS/KaqHMS2 derive in BOTH branches — their Fortran home is SetHetState's
 AEROSOL channel (fullchem_HetStateFuncs.F90 :717-731), which sits OUTSIDE
@@ -1322,10 +1401,15 @@ function statechain(sc::HetScenario, c)
         # 213) — the Fortran's full round trip, kept bit-for-bit.
         pH_cloud = -log10(h)
         cld = statechain_cld(sc, c, pH_cloud)   # ⑤b on the gate-on pH
+        # ⑤c the S(IV) speciation members on the gate-consistent scenario
+        # (_kcl_chain re-opens on the derived phCloud/LWC — the same values
+        # the refresh-time closures see on the returned scenario)
+        siv = statechain_siv(with_overrides(sc; phCloud = pH_cloud,
+                                            LWC = met.LWC), c)
         return with_overrides(sc; LWC = met.LWC, phCloud = pH_cloud,
                               MnII = mets.MnII, FeIII = mets.FeIII,
                               KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2,
-                              hal..., cld..., gam...,
+                              hal..., cld..., gam..., siv...,
                               H_conc_lCl = 10.0^(-pH_cloud))
     else
         # LWC carries the ①-derived value even gate-off: a dry QL≈0 makes it
@@ -1341,8 +1425,15 @@ function statechain(sc::HetScenario, c)
         # gate-on and the entry zeroing does NOT list them, so previous-tick
         # persistence is genuinely theirs.
         cld = statechain_cld(sc, c, 0.0)        # ⑤b on the entry-zeroed pH
+        # ⑤c on the same members: SetStateHet's S(IV) copies/derivations are
+        # UNCONDITIONAL (HSF:197-201/:763-787), so the SCF:1010-1011 entry
+        # values (1e-32/1e-32, fracs exactly 0.5, HSO3m/SO3mm ~1e-18-scale
+        # inert) flow through — phCloud = 0 fails _kcl_chain's own gate, the
+        # segment's gate-off arm
+        siv = statechain_siv(with_overrides(sc; phCloud = 0.0,
+                                            LWC = met.LWC), c)
         return with_overrides(sc; LWC = met.LWC, phCloud = 0.0,
                               KaqHMS = KaqHMS, KaqHMS2 = KaqHMS2,
-                              hal..., cld..., gam..., H_conc_lCl = 1.0)
+                              hal..., cld..., gam..., siv..., H_conc_lCl = 1.0)
     end
 end

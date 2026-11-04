@@ -19,7 +19,10 @@
 # the K dump's pin row, 2026-11-03) append the sea-salt and cloud
 # families; the ★phCloud pH-VALUE flip (the State_Chm member semantics)
 # rides along — gate-off asserts the SCF:1006 entry zeroing (pHCloud = 0,
-# H_conc_lCl = 1), NOT the falsified previous-tick persistence.
+# H_conc_lCl = 1), NOT the falsified previous-tick persistence.  ⑤c
+# (statechain_siv, fix ③ 2026-11-04) appends the seven HSO3⁻/SO3²⁻ cloud
+# members (AQCHEM_SO2 :3346-3366 + HSF:196-201/:761-787; mirror-tested at
+# the pin state, gate-off asserts the SCF:1010-1011 entry pair).
 #
 # Run (Slurm):
 #   srun -c 2 --mem=8G julia \
@@ -562,6 +565,12 @@ end
     @test scp.phCloud > 0.0
     @test geos_het_k(GeosCloudMDL("K_MDL"), scp, c0) > 0.0
     @test sc0p.KaqHMS == scp.KaqHMS && sc0p.KaqHMS2 == scp.KaqHMS2
+    # ⑤c gate-off arm: the SCF:1010-1011 entry pair (SafeDiv on it → the
+    # fracs are EXACTLY 0.5), and the molar-ratio members 0 via LWC = 0
+    @test sc0p.HSO3_aq == 1.0e-32 && sc0p.SO3_aq == 1.0e-32
+    @test sc0p.TSO3_aq == 2.0e-32
+    @test sc0p.frac_HSO3_aq == 0.5 && sc0p.frac_SO3_aq == 0.5
+    @test sc0p.HSO3m == 0.0 && sc0p.SO3mm == 0.0
 end
 
 # —— T1-m3 carry-forward: the (t, c) arity end-to-end — the c dict the layer
@@ -706,6 +715,10 @@ end
     @test scp.aIce > 0.0 && scp.rIce > 0.0       # Heymsfield branch T ≥ 217
     @test scp.Br_conc_Cld > 0.0 && scp.Cl_conc_Cld > 0.0
     @test scp.Br_over_Cl_Cld > 0.0
+    # ⑤c rides along (fix ③): the S(IV) members derive gate-on — a valid
+    # fraction pair, never the placeholder literals (0.8/0.3/3e-6)
+    @test scp.frac_HSO3_aq + scp.frac_SO3_aq ≈ 1.0 rtol = 1e-12 atol = 0.0
+    @test scp.frac_HSO3_aq != 0.8 && scp.HSO3_aq != 3.0e-6
     # gate OFF (dry, QL = 0 → QI = 1e-7 still > 0: NOT the no-cloud exit):
     # ⑤/⑤b still apply (HSF:790/:800/:803 all outside SET_SO2); phCloud
     # = 0.0 by SCF:1006 UNCONDITIONAL entry zeroing (falsified the old
@@ -1014,4 +1027,179 @@ end
     @test dn.gamma_SO2_O3 ≈ 2.0e-3 rtol = 1e-12 atol = 0.0
     @test dn.gamma_SO2_NO2 ≈ 2.0e-4 rtol = 1e-12 atol = 0.0
     @test dn.gamma_SO2_CH2O ≈ 0.04 rtol = 1e-12 atol = 0.0
+end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# ⑤c — the HSO3⁻/SO3²⁻ cloud speciation family (fix ③, 2026-11-04; design
+# doc §5).  Mirrors: AQCHEM_SO2's S(IV) block (SCF:3346-3366 — the SAME
+# two-constant-sets members `_kcl_chain` carries, Ks1/Ks2/HCSO2 tref = 298.15/
+# T − 1, R = 0.08205 the AQCHEM local) + SetStateHet's unconditional copies
+# and derivations (HSF:196-201, :761-787).  The pin state is the K-dump pin
+# row ⑤b pre-validated to 16 digits (T = 298, timeline numden, seeded SO2,
+# pHCloud 3.040594513923701).
+# ═════════════════════════════════════════════════════════════════════════════
+using .GeosHetRates: statechain_siv                    # ⑤c (module-internal)
+
+# independent transcription of AQCHEM_SO2 :3346-3366 (SIV/hso3/so3, the
+# op order `_kcl_chain` spells) + HSF:199-201/:763-787 (TSO3/fracs/molar
+# ratios; the inner SafeDiv quotient collapses to x_aq·1e-3·AVO·LWC on
+# the ①-derived LWC carrier)
+function _siv_mirror(T, ph, LWC, so2c, numden, P)
+    h = 10.0^(-ph)
+    tref = 298.15 / T - 1.0
+    Ks1  = 1.30e-2 * exp(6.75 * tref)
+    Ks2  = 6.31e-8 * exp(5.05 * tref)
+    XHSO3  = 1.0 / (1.0 + h / Ks1 + Ks2 / h)
+    XSO3   = 1.0 / (1.0 + h / Ks2 + h * h / (Ks1 * Ks2))
+    HCSO2  = 1.22 * exp(10.55 * tref)
+    FHCSO2 = HCSO2 * (1.0 + Ks1 / h + Ks1 * Ks2 / (h * h))
+    XSO2g  = 1.0 / (1.0 + FHCSO2 * 0.08205 * T * LWC)   # R = 0.08205 (:3301)
+    SIV = FHCSO2 * XSO2g * (so2c * (1.0 / numden)) * P   # SO2 v/v arg (:1353)
+    hso3 = SIV * XHSO3                                   # HSO3aq (:3363)
+    so3  = SIV * XSO3                                    # SO3aq (:3366)
+    tso3 = hso3 + so3                                    # HSF:199
+    AVO_T = 6.022140857e23
+    (HSO3_aq = hso3, SO3_aq = so3, TSO3_aq = tso3,
+     frac_HSO3_aq = hso3 / tso3, frac_SO3_aq = so3 / tso3,
+     HSO3m = hso3 * 1.0e-3 * AVO_T * LWC / so2c,
+     SO3mm = so3 * 1.0e-3 * AVO_T * LWC / so2c)
+end
+
+@testset "statechain_siv: the K-dump pin state (SCF:3346-3366 + HSF:196-201)" begin
+    ph = 3.040594513923701          # the dump's gate-on Newton root (⑤b pin)
+    numden = 2.4627323169656582e19  # the timeline numden
+    sc = HetScenario(; T = 298.0, NUMDEN = numden, CldFr = 0.05, QL = 1.0e-6)
+    met = statechain_met(sc)
+    # gate-consistent intermediate (exactly what the capstone passes)
+    sc1 = with_overrides(sc; phCloud = ph, LWC = met.LWC)
+    cpin = Dict("SO2" => 9.850929109191465e9)
+    s = statechain_siv(sc1, cpin)
+    m = _siv_mirror(298.0, ph, met.LWC, 9.850929109191465e9, numden, 1.0)
+    @test s.HSO3_aq      ≈ m.HSO3_aq      rtol = 1e-12 atol = 0.0
+    @test s.SO3_aq       ≈ m.SO3_aq       rtol = 1e-12 atol = 0.0
+    @test s.TSO3_aq      ≈ m.TSO3_aq      rtol = 1e-12 atol = 0.0
+    @test s.frac_HSO3_aq ≈ m.frac_HSO3_aq rtol = 1e-12 atol = 0.0
+    @test s.frac_SO3_aq  ≈ m.frac_SO3_aq  rtol = 1e-12 atol = 0.0
+    @test s.HSO3m        ≈ m.HSO3m        rtol = 1e-12 atol = 0.0
+    @test s.SO3mm        ≈ m.SO3mm        rtol = 1e-12 atol = 0.0
+    @test s.frac_HSO3_aq + s.frac_SO3_aq ≈ 1.0 rtol = 1e-12 atol = 0.0
+    # physical frame at pH 3.04 (HSO3⁻ dominates): the REAL magnitudes, not
+    # the placeholder literals (3e-6 / 5e-8 / 1e-5 / 0.7 / 0.2 / 0.8 / 0.3)
+    @test 1.0e-9 < s.HSO3_aq < 1.0e-8
+    @test s.SO3_aq < 1.0e-11
+    @test s.frac_HSO3_aq > 0.99
+    @test 1.0e-6 < s.HSO3m < 1.0e-4
+    @test s.SO3mm < 1.0e-8
+    # consumer: Gam_HOBr_Cld's S(IV) k terms (RLF:1734-1735) on the derived
+    # members — ~0.18 / ~2.4e-3 s⁻¹ at this state, vs the placeholder
+    # literals' 2.6e7·3e-6 = 78 and 5e9·5e-8 = 250 (k_tot inflated ~19×)
+    g = gam_hobr_cld(with_overrides(sc1; HSO3_aq = s.HSO3_aq,
+                                    SO3_aq = s.SO3_aq))
+    @test g[4] ≈ 2.6e7 * s.HSO3_aq rtol = 1e-12 atol = 0.0
+    @test g[5] ≈ 5.0e9 * s.SO3_aq rtol = 1e-12 atol = 0.0
+    @test g[4] < 1.0 && g[5] < 1.0e-2
+end
+
+@testset "statechain_siv: second-state mirror (T = 288, pH 4.2, P = 0.9)" begin
+    # a different T/pH/LWC/P/SO2 quadrant — catches constant slips the pin
+    # state cannot (every tref/Henry/booster term moves)
+    sc = HetScenario(; T = 288.0, NUMDEN = 2.4e19, CldFr = 0.1, QL = 2.0e-6,
+                     P_atm = 0.9)
+    met = statechain_met(sc)
+    sc1 = with_overrides(sc; phCloud = 4.2, LWC = met.LWC)
+    s = statechain_siv(sc1, Dict("SO2" => 5.0e9))
+    m = _siv_mirror(288.0, 4.2, met.LWC, 5.0e9, 2.4e19, 0.9)
+    @test s.HSO3_aq      ≈ m.HSO3_aq      rtol = 1e-12 atol = 0.0
+    @test s.SO3_aq       ≈ m.SO3_aq       rtol = 1e-12 atol = 0.0
+    @test s.TSO3_aq      ≈ m.TSO3_aq      rtol = 1e-12 atol = 0.0
+    @test s.frac_HSO3_aq ≈ m.frac_HSO3_aq rtol = 1e-12 atol = 0.0
+    @test s.frac_SO3_aq  ≈ m.frac_SO3_aq  rtol = 1e-12 atol = 0.0
+    @test s.HSO3m        ≈ m.HSO3m        rtol = 1e-12 atol = 0.0
+    @test s.SO3mm        ≈ m.SO3mm        rtol = 1e-12 atol = 0.0
+    # pH 4.2 shifts the split vs the pin (pH 3.04): more SO3²⁻ weight
+    @test s.frac_SO3_aq > _siv_mirror(298.0, 3.040594513923701,
+                                      statechain_met(HetScenario(;
+                                          T = 298.0, NUMDEN = 2.4627323169656582e19,
+                                          CldFr = 0.05, QL = 1.0e-6)).LWC,
+                                      9.850929109191465e9,
+                                      2.4627323169656582e19, 1.0).frac_SO3_aq
+end
+
+@testset "statechain_siv: gate-off arms (SCF:1010-1011 + SafeDiv guards)" begin
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.4627323169656582e19,
+                     CldFr = 0.05, QL = 1.0e-6)
+    met = statechain_met(sc)
+    sc0 = with_overrides(sc; phCloud = 0.0, LWC = met.LWC)  # the gate-off marker
+    # (a) cloud present, gate closed by the MARKER only: State_Chm holds the
+    #     SCF:1010-1011 entry pair; the fracs land on EXACTLY 0.5 (1e-32 /
+    #     2e-32), the molar ratios on the 1e-32 pair over the live LWC —
+    #     ~1e-18 scale, inert
+    s = statechain_siv(sc0, Dict("SO2" => 9.850929109191465e9))
+    @test s.HSO3_aq == 1.0e-32 && s.SO3_aq == 1.0e-32
+    @test s.TSO3_aq == 2.0e-32
+    @test s.frac_HSO3_aq == 0.5 && s.frac_SO3_aq == 0.5
+    @test 0.0 < s.HSO3m < 1.0e-15
+    # (b) SO2 absent → C(ind_SO2) = 0: the HSF:771/:785 SafeDiv alternate —
+    #     AND the v/v floor would close the gate anyway
+    s0 = statechain_siv(sc0, Dict{String,Float64}())
+    @test s0.HSO3m == 0.0 && s0.SO3mm == 0.0
+    # (c) SO2 below the v/v floor (0.1 molec/cm³ → 4e-21 < 1e-20): gate off,
+    #     ratios tiny-but-live on the entry pair (denominator nonzero)
+    st = statechain_siv(sc0, Dict("SO2" => 0.1))
+    @test st.HSO3_aq == 1.0e-32
+    @test 0.0 < st.HSO3m < 1.0e-15
+    # the placeholder literals are unreachable in every arm
+    @test s.HSO3_aq != 3.0e-6 && s.frac_HSO3_aq != 0.8 && s.HSO3m != 0.7
+end
+
+@testset "statechain capstone carries ⑤c in BOTH branches" begin
+    # the ⑤/⑤b capstone state (convergent Newton inputs), now asserting the
+    # seven S(IV) overrides + the CONSUMER templates reading them
+    sc = HetScenario(; T = 298.0, NUMDEN = 2.46e19, CldFr = 0.05, QL = 1.0e-6,
+                     educt_conc = Dict("SALACL" => 1.0e9, "SALCCL" => 1.0e8,
+                                       "BrSALA" => 1.0e8, "BrSALC" => 1.0e7,
+                                       "SALAAL" => 0.138, "SALCAL" => 1.0e-2))
+    c = Dict("SO2" => 8.0e9, "HNO3" => 2.5e9, "HCl" => 2.5e9, "HBr" => 2.5e7,
+             "NIT" => 1.5e9, "SO4" => 1.0e9)
+    scp = statechain(sc, c)
+    met = statechain_met(sc)
+    # gate ON: mirror on the capstone's OWN Newton pH (the S(IV) arithmetic
+    # is h-only downstream — phCloud/LWC are the two inputs it sees)
+    m = _siv_mirror(298.0, scp.phCloud, met.LWC, 8.0e9, 2.46e19, 1.0)
+    @test scp.HSO3_aq      ≈ m.HSO3_aq      rtol = 1e-12 atol = 0.0
+    @test scp.SO3_aq       ≈ m.SO3_aq       rtol = 1e-12 atol = 0.0
+    @test scp.TSO3_aq      ≈ m.TSO3_aq      rtol = 1e-12 atol = 0.0
+    @test scp.frac_HSO3_aq ≈ m.frac_HSO3_aq rtol = 1e-12 atol = 0.0
+    @test scp.frac_SO3_aq  ≈ m.frac_SO3_aq  rtol = 1e-12 atol = 0.0
+    @test scp.HSO3m        ≈ m.HSO3m        rtol = 1e-12 atol = 0.0
+    @test scp.SO3mm        ≈ m.SO3mm        rtol = 1e-12 atol = 0.0
+    # consumer integration — Gam_HOBr_Cld (RLF:1734-1735): the k terms read
+    # the DERIVED members; whatever the Newton pH here, they sit far under
+    # the placeholder products (78 / 250 s⁻¹) — k_tot depolluted
+    g = gam_hobr_cld(scp)
+    @test g[4] ≈ 2.6e7 * scp.HSO3_aq rtol = 1e-12 atol = 0.0
+    @test g[5] ≈ 5.0e9 * scp.SO3_aq  rtol = 1e-12 atol = 0.0
+    @test g[4] < 0.1 * 78.0 && g[5] < 0.1 * 250.0
+    # Gam_HOCl_Cld (RLF:2235): brSO3 = 2.8e5·TSO3 / k_tot on the derived
+    # members (TSO3 ~7e-9, not the 1e-5 placeholder)
+    @test scp.TSO3_aq < 1.0e-8 && scp.TSO3_aq != 1.0e-5
+    kcl_m = 1.5e4 * scp.H_conc_lCl * scp.Cl_conc_Cld
+    kso3_m = 2.8e5 * scp.TSO3_aq
+    @test gam_hocl_cld(scp)[3] ≈ kso3_m / (kcl_m + kso3_m) rtol = 1e-12 atol = 0.0
+    # gate OFF (dry): the entry pair, fracs exactly 0.5, ratios 0 (LWC = 0
+    # numerator) — never the placeholders
+    sc0p = statechain(with_overrides(sc; QL = 0.0), c)
+    @test sc0p.HSO3_aq == 1.0e-32 && sc0p.SO3_aq == 1.0e-32
+    @test sc0p.TSO3_aq == 2.0e-32
+    @test sc0p.frac_HSO3_aq == 0.5 && sc0p.frac_SO3_aq == 0.5
+    @test sc0p.HSO3m == 0.0 && sc0p.SO3mm == 0.0
+    # gate OFF with cloud (SO2 starved): members inert-but-live on the entry
+    # pair over the ①-derived LWC
+    sc1p = statechain(sc, Dict("HNO3" => 2.5e9, "HCl" => 2.5e9, "HBr" => 2.5e7,
+                               "NIT" => 1.5e9, "SO4" => 1.0e9, "SO2" => 0.1))
+    @test sc1p.phCloud == 0.0                        # v/v floor closed it
+    @test sc1p.HSO3_aq == 1.0e-32
+    @test sc1p.frac_HSO3_aq == 0.5
+    @test 0.0 < sc1p.HSO3m < 1.0e-15
+    @test sc1p.HSO3m != 0.7 && sc1p.SO3mm != 0.2
 end
