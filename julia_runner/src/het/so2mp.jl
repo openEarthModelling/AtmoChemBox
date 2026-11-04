@@ -54,14 +54,21 @@ the S25 FC/TAUC fold); the RHS is one default-0 parameter `k_{j}_kmdl` times
 mass action (order 1 — no ODE fold).  needs_T = false: T enters only through
 the tick-resolved yield, never the lowered RHS.
 
-DEVIATION (documented): the Fortran computes K_MDL INSIDE the monolithic
-SET_SO2 entry gate (the IF at :1078 closes at :1579; K_MDL's call sits at
-:1404), so in GEOS-Chem a failing SO2/T/LWC threshold zeroes this row too.
-The Julia law keeps the PURE closed form (matching the frozen Python
-contract, eval_k_mdl) — the SO2/threshold coupling is scenario-land: a
-scenario-Function derives HetScenario from the same state it uses for the
-K_CLD chain, and an out-of-cloud scenario sets LWC = 0 (Y = 0 → structural
-zero, the zero-perturbation default).
+GATE-COUPLED (2026-11-04, fix ① — docs/het_parity_closeout_design.md §3;
+retires the former DEVIATION block): the Fortran computes K_MDL INSIDE the
+monolithic SET_SO2 entry gate (the IF at :1078 closes at :1578; the call
+sits at :1404, and the entry zeroing `K_MDL = 0.0_fp` :1033 keeps it 0 when
+the gate fails — the KPP deplete box's SO₂ exhaustion closes the chain
+there, hour 11 onward).  The Julia refresh — BOTH `geos_het_k` and the
+`_row_plan` closure the layer refreshes through (layer.jl applies plan
+closures, it never calls `geos_het_k`) — returns exactly 0.0 unless
+`_set_so2_open` (kcld.jl; the same five conjuncts `_kcl_chain` tests)
+holds.  `_k_mdl` itself is unchanged — the frozen Python contract
+`eval_k_mdl` stays the PURE closed form (the gate is Julia scenario-layer
+semantics).  Scope guard: ONLY K_MDL is gated — the flat `gc-het-so2-mp`
+passthrough (KaqHMS/KaqHMS2) stays ungated; its Fortran home is
+SetHetState's AEROSOL channel (fullchem_HetStateFuncs.F90 :717-731),
+OUTSIDE the SET_SO2 gate.
 """
 struct GeosCloudMDL <: AbstractKinetics
     function_name::String
@@ -124,12 +131,22 @@ function _row_plan(kin::GeosSo2MP, j::Int)
 end
 
 function _row_plan(kin::GeosCloudMDL, j::Int)
+    # ★ routed through geos_het_k (NOT bare _k_mdl): the layer refreshes via
+    # these plan closures (layer.jl :119-121/:140/:147), never geos_het_k —
+    # a bare form here would leave the BOX ungated while the dump (which
+    # does call geos_het_k) reads 0, and desync the fixture decomposition
+    # invariant (plan-refreshed symbolic == geos_het_k) in gate-closed states
     return Pair{Symbol,Any}[Symbol("k_", j, "_kmdl") =>
-                            ((sc, c) -> _k_mdl(sc, c))]
+                            ((sc, c) -> geos_het_k(kin, sc, c))]
 end
 
 """Passthrough (the Fortran body is `k = H%KaqHMS[2]`): the scenario value
 verbatim — a default-0 scenario gives the structural zero."""
 geos_het_k(kin::GeosSo2MP, sc::HetScenario, c) = getproperty(sc, kin.kparam)
 
-geos_het_k(kin::GeosCloudMDL, sc::HetScenario, c) = _k_mdl(sc, c)
+"""Gated refresh (fix ①): gate-off is the Fortran's structural `K_MDL = 0`
+(entry zeroing SCF:1033 — the only assignment, :1404, sits inside the
+SET_SO2 IF).  Callers inheriting automatically: het_row_dump.jl's dump
+loop, het_box.jl's export k_mdl timeline column, both K_MDL testsets."""
+geos_het_k(kin::GeosCloudMDL, sc::HetScenario, c) =
+    _set_so2_open(sc, c) ? _k_mdl(sc, c) : 0.0

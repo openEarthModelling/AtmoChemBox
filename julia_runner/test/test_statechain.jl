@@ -553,6 +553,14 @@ end
     for i in 1:6                                       # structural zero
         @test geos_het_k(rows[i], sc0p, c0) == 0.0
     end
+    # —— fix ① (2026-11-04): the K_MDL gate reads the DERIVED scenario
+    #    members (the statechain frame — `_set_so2_open` sees phCloud = 0 +
+    #    LWC ≤ 1e-20 on sc0p, the solved phCloud > 0 on scp).  The form is
+    #    positive at both states (c0 carries no MDL/CH2O → S24 ratio 0),
+    #    so these pin the gate, not the form's own guards
+    @test geos_het_k(GeosCloudMDL("K_MDL"), sc0p, c0) == 0.0
+    @test scp.phCloud > 0.0
+    @test geos_het_k(GeosCloudMDL("K_MDL"), scp, c0) > 0.0
     @test sc0p.KaqHMS == scp.KaqHMS && sc0p.KaqHMS2 == scp.KaqHMS2
 end
 

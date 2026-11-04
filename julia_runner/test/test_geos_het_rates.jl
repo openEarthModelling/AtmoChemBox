@@ -2270,9 +2270,12 @@ const SO2MP_ST = Dict(
 
 # K_MDL states (mirror MDL_STATES in the Python suite): MDL trace vs CH2O
 # keeps the S24 clamp OPEN at base (Y ≈ 0.046 — the clamp shuts once
-# MDL/(CH2O+MDL) grows past Y/(1−Y), see ratio_clamp)
+# MDL/(CH2O+MDL) grows past Y/(1−Y), see ratio_clamp).  SO2 8e9 keeps the
+# SET_SO2 entry gate OPEN (fix ①: v/v = 8e9/2.46e19 ≈ 3.3e-10 > MINDAT
+# 1e-20 — mdl_sc's HetScenario carries default phCloud 5.6 / NUMDEN
+# 2.46e19, so CldFr/T/LWC are the only gate inputs the states vary)
 _mdl_base() = Dict{String,Any}("T" => 288.0, "CldFr" => 0.2, "LWC" => 3.0e-7,
-    "C" => Dict{String,Float64}("MDL" => 2.0e7, "CH2O" => 1.0e9))
+    "C" => Dict{String,Float64}("MDL" => 2.0e7, "CH2O" => 1.0e9, "SO2" => 8.0e9))
 const MDL_ST = Dict(
     "incld_base"    => _mdl_base(),
     "warm_cloud"    => merge(_mdl_base(), Dict("T" => 298.0)),
@@ -2281,13 +2284,16 @@ const MDL_ST = Dict(
     "thin_cloud"    => merge(_mdl_base(), Dict("LWC" => 1.0e-9)),
     "dense_cloud"   => merge(_mdl_base(), Dict("LWC" => 3.0e-6)),
     "mdl_zero"      => merge(_mdl_base(),
-        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 1.0e9))),
+        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 1.0e9,
+                                         "SO2" => 8.0e9))),
     "gate_lwc_zero" => merge(_mdl_base(), Dict("LWC" => 0.0)),
     "gate_fc_zero"  => merge(_mdl_base(), Dict("CldFr" => 0.0)),
     "ratio_clamp"   => merge(_mdl_base(),
-        Dict("C" => Dict{String,Float64}("MDL" => 1.0e12, "CH2O" => 1.0e6))),
+        Dict("C" => Dict{String,Float64}("MDL" => 1.0e12, "CH2O" => 1.0e6,
+                                         "SO2" => 8.0e9))),
     "both_zero"     => merge(_mdl_base(),
-        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 0.0))),
+        Dict("C" => Dict{String,Float64}("MDL" => 0.0, "CH2O" => 0.0,
+                                         "SO2" => 8.0e9))),
 )
 
 """fullchem_SulfurChemFuncs.F90 :3826-3856 transcription — the named-variable
@@ -2454,12 +2460,44 @@ end
 
 @testset "K_MDL: gate edges + SafeDiv semantics + FC scaling" begin
     # every edge state: the closed form's own guards give EXACT zeros
+    # (post-fix ① gate_lwc_zero/gate_fc_zero also close the SET_SO2 gate —
+    # zero through BOTH the gate and the form's own guards)
     for sname in ("gate_lwc_zero", "gate_fc_zero", "ratio_clamp")
         st = MDL_ST[sname]
         @test geos_het_k(mdl_kin(), mdl_sc(st), st["C"]) == 0.0
     end
     # zero-perturbation default: HetScenario()'s documented LWC = 0
     @test geos_het_k(mdl_kin(), HetScenario(), _mdl_base()["C"]) == 0.0
+    # —— fix ①: the SET_SO2 entry gate (SCF:1078-1085) rides the refresh ————
+    # each conjunct's zero/boundary closes the gate at otherwise gate-on
+    # inputs (strict > everywhere → boundary VALUES read closed), giving
+    # exact STRUCTURAL zeros — the form itself is positive at these states
+    # (gate_fc_zero aside, where the form folds CldFr = 0 too), so these pin
+    # the gate, not the form's own guards
+    on_sc = mdl_sc(_mdl_base())              # T 288, CldFr 0.2, LWC 3e-7
+    on_c = _mdl_base()["C"]
+    @test geos_het_k(mdl_kin(), on_sc, on_c) > 0.0          # sanity: open
+    @test geos_het_k(mdl_kin(),
+                     HetScenario(T = 288.0, CldFr = 0.2, LWC = 3.0e-7,
+                                 phCloud = 0.0), on_c) == 0.0  # marker (:1007)
+    @test geos_het_k(mdl_kin(),
+                     HetScenario(T = 288.0, CldFr = 1.0e-4, LWC = 3.0e-7,
+                                 phCloud = 5.6), on_c) == 0.0  # FC boundary
+    @test geos_het_k(mdl_kin(),
+                     HetScenario(T = 258.0, CldFr = 0.2, LWC = 3.0e-7,
+                                 phCloud = 5.6), on_c) == 0.0  # T boundary (:1083)
+    @test geos_het_k(mdl_kin(),
+                     HetScenario(T = 288.0, CldFr = 0.2, LWC = 1.0e-20,
+                                 phCloud = 5.6), on_c) == 0.0  # LWC bnd (:1085)
+    @test geos_het_k(mdl_kin(), on_sc,
+                     Dict{String,Float64}()) == 0.0          # no SO2 key
+    @test geos_het_k(mdl_kin(), on_sc,
+                     merge(on_c, Dict("SO2" => 0.0))) == 0.0 # SO2 = 0
+    # sub-floor SO2: 0.1 molec/cm³ → v/v ≈ 4.1e-21 < MINDAT 1e-20 (the floor
+    # in molec/cm³ is MINDAT·NUMDEN ≈ 0.246) — the KPP deplete box's
+    # SO₂-exhaustion regime: gate-off at form-positive inputs
+    @test geos_het_k(mdl_kin(), on_sc,
+                     merge(on_c, Dict("SO2" => 0.1))) == 0.0
     # MDL = 0 → ratio 0 → Y' = Y: K independent of [CH2O]
     st = MDL_ST["mdl_zero"]
     a = geos_het_k(mdl_kin(), mdl_sc(st), st["C"])
@@ -2585,6 +2623,14 @@ end
                                   gamma_SO2_H2O2 = _SO2UPTK_G["gamma_SO2_H2O2"],
                                   gamma_SO2_NO2 = _SO2UPTK_G["gamma_SO2_NO2"],
                                   gamma_SO2_CH2O = _SO2UPTK_G["gamma_SO2_CH2O"])
+    # fix ①: a gate-closed-but-form-positive state (SO2 sub-floor: 0.1
+    # molec/cm³ → v/v ≈ 4.1e-21 < MINDAT 1e-20; every other conjunct open
+    # via the base — CldFr 0.2, T 288, LWC 3e-7, phCloud 4.0).  The
+    # decomposition loop below then pins the desync trap row-wise: the
+    # K_MDL plan closure and geos_het_k must BOTH be exactly 0 (the layer
+    # refreshes through _row_plan, NOT geos_het_k — a bare-_k_mdl plan
+    # would leave the box ungated and fail the invariant here)
+    states["gate_so2_subfloor"] = _kmt_over(_base_state(), C = Dict("SO2" => 0.1))
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
@@ -2616,6 +2662,21 @@ end
     @test nrow == 8
     println("so2mp fixture decomposition: ", nrow, " rows × ", length(states),
             " states, worst rel err ", worst)
+    # fix ① explicit pin at the gate-closed state: the K_MDL row's plan
+    # closure (what the layer refreshes) and geos_het_k agree on exact 0 —
+    # the desync trap, pinned OUTSIDE the loop's self-consistent walk
+    st_g = states["gate_so2_subfloor"]
+    sc_g = to_scenario(st_g)
+    kin_mdl = lb.hets[1].kin
+    j_mdl = only(j for (j, rx) in enumerate(lb.mech.reactions)
+                 if rx.kinetics isa GeosCloudMDL)
+    plan_mdl = GeosHetRates._row_plan(kin_mdl, j_mdl)
+    @test length(plan_mdl) == 1
+    @test last(plan_mdl[1])(sc_g, st_g["C"]) == 0.0
+    @test geos_het_k(kin_mdl, sc_g, st_g["C"]) == 0.0
+    # …and the form itself is POSITIVE there (gate-off is structural, not
+    # the LWC/Y guard): the ungated closed form on the same state
+    @test GeosHetRates._k_mdl(sc_g, st_g["C"]) > 0.0
     # zero-perturbation: the default scenario refreshes EVERY new-family row
     # to an exact structural zero (γ refs 0, KaqHMS 0, LWC 0)
     for h in lb.hets

@@ -28,11 +28,11 @@ FC = CldFr, cloud pH = phCloud (a pH VALUE — the State_Chm member's
 semantics, 2026-11-03 ⑤b; H⁺ = 10^(-phCloud) enters the chain below),
 MnII/FeIII [mol/L], NUMDEN (CNVFAC = 1/NUMDEN — the Fortran's
 1e3·AIRMW/(AIRDEN·AVO), ideal-gas equivalent).
-Entry gate (SET_SO2 :1069; off → the WHOLE family is structurally zero —
+Entry gate (SET_SO2 :1078-1085; off → the WHOLE family is structurally zero —
 every chain parameter refreshes to 0 and the product formulas fold the
 zero, exactly the Fortran's K_CLD = 0): FC > 1e-4, SO2 > MINDAT (1e-20
 v/v), T > 258 K, LWC > 1e-20, plus phCloud > 0 — the Fortran's own
-gate-off MARKER (SCF:1006 entry-zeroes pHCloud = 0, and gate-on always
+gate-off MARKER (SCF:1007 entry-zeroes pHCloud = 0, and gate-on always
 writes the solved −log10(HPLUS) :1259, so pHCloud = 0 with a live cloud
 is a state the host never produces).  Under the pre-⑤b H⁺-semantic
 field this guard read `h > 0`, which doubled as the division guard; h =
@@ -66,7 +66,33 @@ end
 ChemMechSim.needs_T(::GeosKCld) = false
 
 const R_AQ      = 0.08205       # atm·L/(mol·K) — AQCHEM_SO2 :3272 (≠ RGASLATM)
-const MINDAT_VV = 1.0e-20       # SET_SO2 SO2 floor [v/v] (:932)
+const MINDAT_VV = 1.0e-20       # SET_SO2 SO2 floor [v/v] (MINDAT, :933)
+
+"""
+Single-source SET_SO2 entry-gate predicate (fix ①, 2026-11-04,
+docs/het_parity_closeout_design.md §3): the monolithic IF of
+fullchem_SulfurChemFuncs.F90 :1078-1085 (opens :1078, closes :1578) —
+FC > 1e-4 ∧ SO2 v/v > MINDAT (:933; v/v = [molec/cm³]·CNVFAC =
+·/NUMDEN) ∧ T > 258 (:1083, the DEFAULT build — LUO_WETDEP's :1081
+237.0 is never unified, two-constant-sets doctrine) ∧ LWC > 1e-20,
+plus phCloud > 0 — not a Fortran conjunct but the gate-off MARKER:
+SCF:1007 entry-zeroes pHCloud unconditionally and the gate-on branch
+always writes the solved −log10(HPLUS) (:1259), so 0 marks gate-off
+(the rationale above).  Both Fortran consumers sit INSIDE that IF —
+K_CLD (:1032 zeroing, :1355 assembly) and K_MDL (:1033 zeroing, :1404
+call, gated in so2mp.jl) — so they share this one predicate.
+Arithmetic verbatim from the former inline form (cnv first, so2
+second) so statechain-derived scenarios (derived LWC/phCloud, called
+on the OVERRIDDEN scenario at refresh time) give bit-identical
+booleans.
+"""
+function _set_so2_open(sc::HetScenario, c)
+    cnv = 1.0 / sc.NUMDEN                      # CNVFAC⁻¹ (specific volume)
+    so2 = get(c, "SO2", 0.0)
+    sc.CldFr > 1.0e-4 && sc.T > 258.0 && sc.LWC > 1.0e-20 &&
+        sc.phCloud > 0.0 &&                    # gate-off marker (SCF:1007)
+        so2 * cnv > MINDAT_VV
+end
 
 """
 The §1.5 equilibrium chain resolved at one tick (shared by every row's
@@ -77,11 +103,8 @@ refreshes to 0.  Chain field names ARE the parameter names minus the
 """
 function _kcl_chain(sc::HetScenario, c)
     cnv = 1.0 / sc.NUMDEN                      # CNVFAC⁻¹ (specific volume)
-    so2 = get(c, "SO2", 0.0)
     h = 10.0^(-sc.phCloud)   # H⁺ from the pH-value member (HSF:213 form)
-    (sc.CldFr > 1.0e-4 && sc.T > 258.0 && sc.LWC > 1.0e-20 &&
-     sc.phCloud > 0.0 &&                     # gate-off marker (SCF:1006)
-     so2 * cnv > MINDAT_VV) || return nothing
+    _set_so2_open(sc, c) || return nothing
     T, P, LWC, FC = sc.T, sc.P_atm, sc.LWC, sc.CldFr
     RT = R_AQ * T
     tref = 298.15 / T - 1.0

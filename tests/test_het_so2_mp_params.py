@@ -25,6 +25,13 @@ must fold them:
 Both sides return the ROW CONSTANT (the coefficient the equation's mass
 action multiplies).  abs=0.0 throughout — the default abs=1e-12 hole makes
 sub-1e-12 comparisons vacuously true (the P2 audit lesson).
+
+Note (fix ①, 2026-11-04): ``eval_k_mdl`` below stays the PURE closed form —
+the SET_SO2 entry-gate coupling (fullchem_SulfurChemFuncs.F90 :1078-1085;
+gate-off ⇒ ``K_MDL = 0`` structurally, entry zeroing :1033) lives in the
+Julia refresh layer (``_set_so2_open``, GeosHetRates kcld.jl — the same
+predicate ``_kcl_chain`` tests), NOT in the Python contract.  See
+docs/het_parity_closeout_design.md §3.
 """
 
 import math
