@@ -1,4 +1,4 @@
-# julia_runner/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
+# julia_runner/test/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
 # families hosted by julia_runner/src/GeosHetRates.jl, against the REAL fullchem
 # conversion rows: gc-het-uptake (julia_runner/geos_het_uptake_fixture.yaml: the 62
 # rows, with the option-B second-order rewrite — the 10 educt reactants
@@ -21,7 +21,7 @@
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
 #        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
-#        julia_runner/test_geos_het_rates.jl
+#        julia_runner/test/test_geos_het_rates.jl
 #
 # Independence contract (mirrors julia_runner/test_geos_rates.jl): every reference
 # formula below is a transcription of the ORIGINAL FORTRAN —
