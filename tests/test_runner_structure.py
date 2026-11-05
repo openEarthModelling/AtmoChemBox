@@ -51,12 +51,12 @@ def test_photo_table_suffix_defined_once():
 
 def test_het_box_scenario_extraction():
     """Task 4: het_box.jl carries no scenario machine — it moved verbatim to
-    GeosHetRates' scenarios shard (prescribed_scenario / so2mp_scenario /
-    scenario_fun / relhum_t + the T0/C_AIR/PPB constants + the KPP timeline
-    header constants), and het_row_dump.jl includes the module directly
-    instead of including the driver as a library.  Stage ②a (2026-11-05)
-    moved the serialization FUNCTIONS (kpp_dump_row! and helpers) on to
-    het/layer.jl."""
+    the scenarios shard (prescribed_scenario / so2mp_scenario / scenario_fun
+    / relhum_t + the T0/C_AIR/PPB constants + the KPP timeline header
+    constants; stage ②b: that shard rides module GEOS_Chem_State, hosted by
+    GeosHetRates), and het_row_dump.jl includes the module directly instead
+    of including the driver as a library.  Stage ②a (2026-11-05) moved the
+    serialization FUNCTIONS (kpp_dump_row! and helpers) on to het/layer.jl."""
     scen = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
     assert scen.is_file(), "GEOS_Chem/state/scenarios.jl shard missing"
     scen_src = scen.read_text(encoding="utf-8")
@@ -72,11 +72,18 @@ def test_het_box_scenario_extraction():
     layer_src = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "het" / "layer.jl").read_text(encoding="utf-8")
     assert re.search(r"^function kpp_dump_row!\(", layer_src, re.M)
     assert "function kpp_dump_row!(" not in box
-    # module include chain wires the shard (after so2mp.jl, before parse.jl)
+    # module include chain (stage ②b, 2026-11-05): the scenarios shard rides
+    # the STATE chain — module GEOS_Chem_State — which GEOS_Chem_Het.jl hosts
+    # at the top of its shard chain, before every het shard
+    state_root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_State.jl").read_text(encoding="utf-8")
+    assert 'include("state/scenarios.jl")' in state_root
     mod = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
-    assert 'include("state/scenarios.jl")' in mod
-    assert mod.index('include("het/so2mp.jl")') < mod.index('include("state/scenarios.jl")') \
-        < mod.index('include("het/parse.jl")')
+    assert 'include("state/scenarios.jl")' not in mod       # stripped by ②b
+    assert "module GEOS_Chem_State" in state_root
+    assert mod.count('include(joinpath(@__DIR__, "GEOS_Chem_State.jl"))') == 1
+    assert mod.index('include(joinpath(@__DIR__, "GEOS_Chem_State.jl"))') < \
+        mod.index('include("het/kernels.jl")')
+    assert "using .GEOS_Chem_State" in mod
     # the driver aliases the moved constants and reaches the KPP table
     # module-qualified
     assert "const T0    = GeosHetRates.T0" in box
@@ -91,24 +98,73 @@ def test_statechain_semantic_shards():
     """Task 5: statechain.jl splits into SEMANTIC shards, one per SET_SO2
     segment family — ① met, ②+③ ions, ④ hplus, ⑤/⑤b/⑤c halides, and (ruling:
     the brief pre-dates fix ②'s segment ⑥) ⑥ so2-gammas + the composition
-    capstone.  The export surface is unchanged: statechain(sc, c) stays the
-    one exported symbol."""
+    capstone.  Stage ②b (2026-11-05): the eight state shards form module
+    GEOS_Chem_State, hosted by GEOS_Chem_Het.jl; the export surface is
+    unchanged — statechain(sc, c) stays the one exported chain symbol (from
+    GEOS_Chem_State, re-exported by GeosHetRates)."""
     state = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state"
     assert not (state / "statechain.jl").exists(), "old single-file statechain remains"
     shards = ("met", "ions", "hplus", "halides", "so2_chain")
     for s in shards:
         assert (state / f"{s}.jl").is_file(), f"{s}.jl missing"
     root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
-    # include chain in segment order, each shard exactly once
-    pos = [root.index(f'include("state/{s}.jl")') for s in shards]
+    # include chain in segment order, each shard exactly once (in the STATE
+    # root since stage ②b — the shards moved out of GeosHetRates wholesale,
+    # relative order preserved)
+    state_root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_State.jl").read_text(encoding="utf-8")
+    assert "module GEOS_Chem_State" in state_root
+    pos = [state_root.index(f'include("state/{s}.jl")') for s in shards]
     assert pos == sorted(pos)
     for s in shards:
-        assert root.count(f'include("state/{s}.jl")') == 1
+        assert state_root.count(f'include("state/{s}.jl")') == 1
     # stage ②a (2026-11-05): the SET_SO2 solved-core substrate shard —
-    # included exactly once, BEFORE its het/kcld.jl consumer
-    assert root.count('include("state/aq_chain.jl")') == 1
-    assert root.index('include("state/aq_chain.jl")') < \
+    # included exactly once, INSIDE the state chain; stage ②b keeps the
+    # consumer invariant host-side: the whole State chain (aq_chain inside)
+    # is hosted BEFORE its het/kcld.jl consumer
+    assert state_root.count('include("state/aq_chain.jl")') == 1
+    assert state_root.index('include("state/aq_chain.jl")') < \
+        state_root.index('include("state/halides.jl")')
+    # the full 8-shard State chain in the plan order (common → aq_chain →
+    # met → ions → hplus → halides → so2_chain → scenarios), each once
+    chain = ("common", "aq_chain") + shards + ("scenarios",)
+    pos8 = [state_root.index(f'include("state/{s}.jl")') for s in chain]
+    assert pos8 == sorted(pos8)
+    for s in chain:
+        assert state_root.count(f'include("state/{s}.jl")') == 1
+    # ——— stage ②b: the Het root HOSTS the State module and strips the state
+    # includes; the het chain keeps its own order; the private substrate the
+    # law shards consume (and the module-qualified downstream surface) is
+    # bound by one explicit import statement ————————————————————————————————
+    for s in chain:
+        assert f'include("state/{s}.jl")' not in root
+    assert root.count('include(joinpath(@__DIR__, "GEOS_Chem_State.jl"))') == 1
+    assert root.index('include(joinpath(@__DIR__, "GEOS_Chem_State.jl"))') < \
         root.index('include("het/kcld.jl")')
+    het_chain = ("kernels", "gammas", "terms", "uptake", "kmt", "kcld",
+                 "so2mp", "parse", "layer")
+    hpos = [root.index(f'include("het/{s}.jl")') for s in het_chain]
+    assert hpos == sorted(hpos)
+    for s in het_chain:
+        assert root.count(f'include("het/{s}.jl")') == 1
+    imp = root[root.index("import .GEOS_Chem_State:"):]
+    imp = imp[:imp.index("\n\n")]
+    for nm in ("ODE_X", "KPP_STATEHET_COLS", "KPP_TIMELINE_HEADER", "T0", "P0",
+               "C_AIR", "PPB", "_SURF_IDX", "_surface", "_safe_div",
+               "_is_safe_div", "_reactodiff_corr", "_kcl_chain",
+               "_set_so2_open", "statechain_met", "statechain_so2_gammas",
+               "kCO21", "dkFA", "CaCO3_precip", "_ssa_conc", "_l2g_halide"):
+        assert re.search(rf"\b{re.escape(nm)}\b", imp), \
+            f"{nm} missing from the GEOS_Chem_State import list"
+    # hosting-contract note in both root headers
+    assert "HOSTING CONTRACT" in state_root, "GEOS_Chem_State.jl header note"
+    assert "HOSTING CONTRACT" in root or "hosting contract" in root, \
+        "GEOS_Chem_Het.jl header note"
+    # the State module re-export surface (GeosHetRates re-exports via using)
+    for nm in ("HetScenario", "HET_SURFACES", "with_overrides", "statechain",
+               "prescribed_scenario", "so2mp_scenario", "scenario_fun",
+               "relhum_t", "state_scenario", "deplete_scenario"):
+        assert nm in state_root[state_root.index("\nexport "):], \
+            f"{nm} not exported from GEOS_Chem_State"
     # capstone rides the chain tail (so2), the one exported symbol
     so2 = (state / "so2_chain.jl").read_text(encoding="utf-8")
     assert "function statechain(sc::HetScenario, c)" in so2
@@ -136,8 +192,9 @@ def test_byte_partition_claim_retired():
 def test_het_host_jl_and_scenario_constructors():
     """Driver-kit refactor Task 3 (C1+C2): the named state/deplete scenario
     constructors — the 2-arg statechain closures het_box.jl built inline and
-    het_row_dump.jl copied verbatim — now live ONCE in GeosHetRates'
-    het/scenarios.jl (exported), and the het handler composition has its
+    het_row_dump.jl copied verbatim — now live ONCE in the scenarios shard
+    (state/scenarios.jl, stage ②b: exported from GEOS_Chem_State and
+    re-exported by GeosHetRates), and the het handler composition has its
     single home het/host.jl: a plain include file, NOT a module (the drivers
     include it after BOTH law modules — GeosHetRates cannot host it without
     breaking the standalone load the golden suites pin)."""

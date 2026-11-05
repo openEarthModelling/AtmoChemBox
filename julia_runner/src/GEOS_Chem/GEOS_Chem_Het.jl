@@ -8,6 +8,19 @@
 #     mech = load_mechanism("fullchem_het.yaml";
 #                           rate_type_handlers = geos_het_handlers())
 #
+# == Hosted env module (restructure stage ②b, 2026-11-05) ====================
+# The env-computation subsystem — HetScenario (the State_Het analog) + the
+# SET_SO2 derivation chain (state/ shards) + the scenario machine — lives in
+# the submodule GEOS_Chem_State (GEOS_Chem_State.jl), HOSTED here: included
+# once at the top of the shard chain below, re-exported through this
+# module's export statement, with its non-exported names (underscore
+# substrate + module-owned constants + the statechain segments the tests
+# reach through this module) bound by explicit `import`.  It may also load
+# standalone — but see the hosting contract: GEOS_Chem_State has been
+# included by this module, so it must NOT be included again in the same
+# session (neither standalone nor re-hosted) — a second include redefines
+# the submodule out from under this module's `using`/`import` bindings.
+#
 # Families: `gc-het-uptake` (62 rows; 14.8.0 P4 adds the 5 SO2uptkby* rows —
 # state-second-order educt-limiting kIIR1Ltd, γ refs to scenario fields,
 # gate rh>=50) + `gc-het-sulfate-seasalt` (GeosKMT, 6 K_MT rows) +
@@ -140,6 +153,33 @@ using DynamicQuantities: @u_str
 using ModelingToolkit: getname, unknowns, setp
 using SciMLBase: DiscreteCallback
 
+# —— hosted env module (restructure stage ②b, 2026-11-05) ——————————————————
+# GEOS_Chem_State (state/ shards: HetScenario + the SET_SO2 chain + the
+# scenario machine) is hosted FIRST — every het shard below consumes it.
+include(joinpath(@__DIR__, "GEOS_Chem_State.jl"))
+using .GEOS_Chem_State
+
+# Everything off GEOS_Chem_State's export list that the law shards below or
+# the module-qualified downstream surface need (drivers/tests:
+# `GeosHetRates.ODE_X`, `const T0 = GeosHetRates.T0`,
+# `using .GeosHetRates: kCO21, …`) is bound by explicit import — underscore
+# names are never exported.
+import .GEOS_Chem_State: ODE_X, KPP_STATEHET_COLS, KPP_TIMELINE_HEADER,
+    T0, P0, C_AIR, PPB,
+    ACL_IDX, _SURF_IDX,
+    AVO, CON_ATM_BAR, CRITRH, HET_MIN_LIFE, HET_MIN_RATE, INV_T298,
+    RGASLATM, RH_50, RSTARG, R_LBAR,
+    _is_safe_div, _reactodiff_corr, _safe_div, _surface,
+    _kcl_chain, _set_so2_open,
+    statechain_met, statechain_ions, statechain_metals, get_hplus,
+    statechain_halides, statechain_cld, statechain_siv,
+    statechain_so2_gammas,
+    kCO21, kCO22, kSO21, kSO22, kHNO3, kNH3, kHCl, kFA, kAA,
+    dkCO21, dkCO22, dkSO21, dkSO22, dkHNO3, dkNH3, dkHCl, dkFA, dkAA,
+    CaCO3_precip, _l2g_halide, _ssa_conc
+
+# (HetScenario, HET_SURFACES, with_overrides, statechain and the scenario
+# machine are re-exported below from GEOS_Chem_State via `using` above.)
 export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
        GammaSpec, geos_het_handlers,
        geos_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
@@ -150,29 +190,18 @@ export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
        prescribed_scenario, so2mp_scenario, scenario_fun, relhum_t,
        state_scenario, deplete_scenario
 
-# —— module shards (semantic split; the 2026-11-01 stage-b concatenation ————
-# constraint is retired 2026-11-05 — the statechain/scenarios shards are
-# semantic families, and the golden suites are the gate)
-include("state/common.jl")   # constants + HetScenario + _safe_div + the ②a
-                             # substrate (_coth/_reactodiff_corr)
+# —— module shards (semantic split; the state chain moved out to the hosted
+# GEOS_Chem_State submodule in stage ②b; the 2026-11-01 stage-b concatenation
+# constraint is retired 2026-11-05 — the shards are semantic families, and
+# the golden suites are the gate)
 include("het/kernels.jl")    # kernel groups 1-4: ars_l1k, kiir1_ltd, cloud_het,
                              # reactive γ (gam_no3/gam_o3_br/gam_epox), n2o5
 include("het/gammas.jl")     # kernel group 5: the 8 Schwartz-γ templates
 include("het/terms.jl")      # GammaSpec/eval_gamma, branch grammar, term structs
 include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
 include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
-include("state/aq_chain.jl") # ②a substrate: R_AQ/MINDAT_VV/_set_so2_open/_kcl_chain
 include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
-include("state/met.jl")      # SET_SO2 chain ① met: LWC/AIRDEN/P_atm
-include("state/ions.jl")     # ② ten ion-balance inputs + ③ metals
-include("state/hplus.jl")    # ④ GET_HPLUS Newton + its own constants
-include("state/halides.jl")  # ⑤ halide/sea-salt + ⑤b cloud + ⑤c S(IV)
-include("state/so2_chain.jl")  # ⑥ gamma_SO2 chain + composition capstone
-                             # (the exported statechain(sc, c) — Gap 3, 2026-11-03)
 include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
-include("state/scenarios.jl")  # prescribed/diurnal/so2mp scenario machine + KPP
-                             # timeline header constants (2026-11-05, verbatim
-                             # from drivers/het_box.jl; the dump row → het/layer.jl)
 include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
 include("het/layer.jl")      # geos_het_c_species + the refresh layer + the KPP
                              # timeline exporter (kpp_dump_row!, ②a)
