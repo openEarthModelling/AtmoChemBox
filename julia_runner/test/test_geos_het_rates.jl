@@ -2,7 +2,7 @@
 # families hosted by julia_runner/src/GEOS_Chem_Het.jl, against the REAL fullchem
 # conversion rows: gc-het-uptake (julia_runner/geos_het_uptake_fixture.yaml: the 62
 # rows, with the option-B second-order rewrite — the 10 educt reactants
-# became prescribed HetScenario.educt_conc values, and geos_het_k returns
+# became prescribed HetScenario.educt_conc values, and geos_chem_het_k returns
 # s⁻¹ for every row), gc-het-sulfate-seasalt/K_MT (julia_runner/het_k_mt_fixture.yaml
 # + the full freeze), gc-het-halide-uptake (P2, 2026-10-31: the 41 rows
 # of the full freeze + julia_runner/het_halide_fixture.yaml), and gc-het-aqueous/
@@ -52,13 +52,13 @@ const getname = MTK.getname
 const SRC = joinpath(@__DIR__, "..", "fixtures", "geos_het_uptake_fixture.yaml")
 
 println("loading ", basename(SRC), " ...")
-const MECH = load_mechanism(SRC; rate_type_handlers = geos_het_handlers())
+const MECH = load_mechanism(SRC; rate_type_handlers = geos_chem_het_handlers())
 
 # —— (function, mw-species) → the loaded law ——————————————————————————————————
-const KINS = Dict{Tuple{String,String},GeosHetUptake}()
+const KINS = Dict{Tuple{String,String},GEOS_Chem_HetUptake}()
 for rx in MECH.reactions
     kin = rx.kinetics
-    kin isa GeosHetUptake || continue
+    kin isa GEOS_Chem_HetUptake || continue
     key = (kin.function_name, kin.mw_species)
     haskey(KINS, key) && error("duplicate fixture row: ", key)
     KINS[key] = kin
@@ -682,7 +682,7 @@ end
         # the fixture row's mw must equal the Fortran MW transcription
         @test kin.mw == R_MW[sp]
         for (sname, st) in STATES
-            got = geos_het_k(kin, to_scenario(st), st["C"])
+            got = geos_chem_het_k(kin, to_scenario(st), st["C"])
             kcheck("$fname/$sp/$sname", got, ref(st))
         end
     end
@@ -692,7 +692,7 @@ end
     for (sname, st) in STATES
         sc = to_scenario(st)
         for ((fname, sp), kin) in KINS
-            k = geos_het_k(kin, sc, st["C"])
+            k = geos_chem_het_k(kin, sc, st["C"])
             @test isfinite(k)
         end
     end
@@ -724,12 +724,12 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 # Decomposition invariant (direction A step 2): substituting the plan's
 # refreshed values into the row's symbolic_rate expression reproduces
-# geos_het_k — pins that the symbolic walk and the refresh walk are the SAME
+# geos_chem_het_k — pins that the symbolic walk and the refresh walk are the SAME
 # walk, for every row class (surface smooth-γ, branchy-γ param, kheti,
 # cloud scalar, n2o5 reactor, second-order k_K1 fold, gates).
 # ═════════════════════════════════════════════════════════════════════════════
 
-@testset "decomposition: symbolic_rate × refreshed params == geos_het_k" begin
+@testset "decomposition: symbolic_rate × refreshed params == geos_chem_het_k" begin
     # substitute folds arithmetic but NOT function application — sqrt(T)/
     # exp(·/T) with T→Float64 stay symbolic terms.  Walk the tree and apply
     # the operations to their folded leaves (istree covers Add/Mul/Term
@@ -747,13 +747,13 @@ end
     cs = only(MTK.@variables cs[1:ns])   # @variables wraps the array in a
     # 1-element vector; only() unwraps so cs[i] indexes the symbolic elements
     # symbolic concentrations keyed by SpeciesID (1.0 at comparison time —
-    # mass action divided out; geos_het_k is the pure k)
+    # mass action divided out; geos_chem_het_k is the pure k)
     cvar = Dict(MECH.species[i].id => cs[i] for i in 1:ns)
     csub = Dict(cs[i] => 1.0 for i in 1:ns)
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(MECH.reactions)
         kin = rx.kinetics
-        kin isa GeosHetUptake || continue
+        kin isa GEOS_Chem_HetUptake || continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(MECH, cvar, T, j, 1.0, nothing, nothing,
                                   Dict{Int,Any}(), nothing, Any[],
@@ -761,7 +761,7 @@ end
         expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
         for (sname, st) in STATES
             sc = to_scenario(st)
-            got_ref = geos_het_k(kin, sc, st["C"])
+            got_ref = geos_chem_het_k(kin, sc, st["C"])
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             sub[T] = sc.T
@@ -786,13 +786,13 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
         " zero-reference columns (gates), max strict rel err ", MAXREL[])
 
 # —— Gap 2: driver wiring ———————————————————————————————————————————————————
-# The law module's refresh layer (GEOS_Chem_Het.geos_het_layer) applied
+# The law module's refresh layer (GEOS_Chem_Het.geos_chem_het_layer) applied
 # through BoxCore's `het_layer` kwarg on a 2-row mini mechanism: rows R781
 # (HO2 => H2O) and R789 (N2O5 => ClNO2 + HNO3, second-order SALACL folded
 # into k_K1 by option B) from the fullchem_het freeze.
 # The 60 s callback refreshes the minted scenario parameters from
 # (HetScenario, concentrations); the check is the analytic decay the
-# zero-order-hold grid implies, computed with the SAME geos_het_k (the
+# zero-order-hold grid implies, computed with the SAME geos_chem_het_k (the
 # kernels themselves are pinned by the testsets above — this testset pins
 # the WIRING: setp writes, c-dict assembly, callback cadence, and the
 # end-to-end symbolic_rate lowering through a real solve).
@@ -801,9 +801,9 @@ using .BoxCore
 
 @testset "driver wiring: 60 s het callback → analytic decay" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_analytic_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,        # no photo rows in the fixture
-                        het_type = GeosHetUptake)
+                        het_type = GEOS_Chem_HetUptake)
     @test length(lb.hets) == 2
     @test [h.order for h in lb.hets] == [1, 1]   # option B: every row order 1
     kin_ho2  = lb.hets[1].kin                    # HO2uptk1stOrd
@@ -847,18 +847,18 @@ using .BoxCore
 
     # direction A step 1: the layer is built by the LAW module (cspecies
     # derived from the laws themselves) and applied by BoxCore generically
-    layer = geos_het_layer(lb; scenario = sc)
+    layer = geos_chem_het_layer(lb; scenario = sc)
     @test Set(keys(layer)) == Set([:init, :cb, :tstops])
     r = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
                   solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                   jtable = dummy_jt,
                   het_layer = layer)
 
-    # independent ZOH reference: same geos_het_k at each 60 s step start,
+    # independent ZOH reference: same geos_chem_het_k at each 60 s step start,
     # exponential advance within the step (what the piecewise-constant
     # refreshed parameters mean for these single-reactant decays).  BOTH
     # rows are first-order now — option B folds the prescribed educt into
-    # k_K1, so geos_het_k returns s⁻¹ for N2O5 too (no SALACL coupling).
+    # k_K1, so geos_chem_het_k returns s⁻¹ for N2O5 too (no SALACL coupling).
     XA = 6.02214076e17
     ho2, n2o5 = u0["HO2"], u0["N2O5"]                         # mol/m³
     salacl = u0["SALACL"] * XA                                  # molec/cm³, const
@@ -867,8 +867,8 @@ using .BoxCore
     for k in 1:(86400 ÷ 60)
         c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
                  "SALACL" => salacl)                            # molec/cm³
-        ho2 *= exp(-geos_het_k(kin_ho2, sc, c) * 60.0)
-        n2o5 *= exp(-geos_het_k(kin_n2o5, sc, c) * 60.0)
+        ho2 *= exp(-geos_chem_het_k(kin_ho2, sc, c) * 60.0)
+        n2o5 *= exp(-geos_chem_het_k(kin_n2o5, sc, c) * 60.0)
         ref[float(k) * 60.0] = (ho2, n2o5)
     end
 
@@ -918,10 +918,10 @@ using .BoxCore
     scf = t -> HetScenario(; merge(scfields, (gamma_HO2 = gh_of_t(t),
                                               RELHUM = rh_of_t(t)))...)
     c_probe = Dict("HO2" => 1.0e8, "N2O5" => 1.0e8, "SALACL" => 2.4e12)
-    @test geos_het_k(kin_ho2, scf(0.0), c_probe) !=
-          geos_het_k(kin_ho2, scf(900.0), c_probe)    # closure moves k1 (γ peak at t=900 s)
+    @test geos_chem_het_k(kin_ho2, scf(0.0), c_probe) !=
+          geos_chem_het_k(kin_ho2, scf(900.0), c_probe)    # closure moves k1 (γ peak at t=900 s)
 
-    layer_t = geos_het_layer(lb; scenario = scf)   # Function scenario → per-tick
+    layer_t = geos_chem_het_layer(lb; scenario = scf)   # Function scenario → per-tick
     rt = solve_run(lb; u0 = u0, days = 1.0, temperature = 298.0,
                    solver_name = "rodas5p", mode = "diurnal", j_scale = 1.0,
                    jtable = dummy_jt,
@@ -933,8 +933,8 @@ using .BoxCore
         sck = scf((k - 1) * 60.0)          # scenario AT the block start
         c = Dict("HO2" => ho2 * XA, "N2O5" => n2o5 * XA,
                  "SALACL" => salacl)                            # molec/cm³
-        ho2 *= exp(-geos_het_k(kin_ho2, sck, c) * 60.0)
-        n2o5 *= exp(-geos_het_k(kin_n2o5, sck, c) * 60.0)      # s⁻¹ (option B)
+        ho2 *= exp(-geos_chem_het_k(kin_ho2, sck, c) * 60.0)
+        n2o5 *= exp(-geos_chem_het_k(kin_n2o5, sck, c) * 60.0)      # s⁻¹ (option B)
         reft[float(k) * 60.0] = (ho2, n2o5)
     end
     worst = 0.0
@@ -981,7 +981,7 @@ const KMT_MW = Dict("SO2" => 64.04, "HCl" => 36.45, "HNO3" => 63.01)
 
 kmt_kin(index::Int) = begin
     (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
-    GeosKMT("K_MT", index, gas, KMT_MW[gas],
+    GEOS_Chem_KMT("K_MT", index, gas, KMT_MW[gas],
             GEOS_Chem_Het._SURF_IDX[surf], gamma, educt, div)
 end
 
@@ -1047,11 +1047,11 @@ function ref_k_mt_post(index::Int, st)
     return div ? kII * cE / st["C"]["O3"] : kII * cE
 end
 
-@testset "K_MT: geos_het_k (transcription path) vs Fortran" begin
+@testset "K_MT: geos_chem_het_k (transcription path) vs Fortran" begin
     for (sname, st) in KMT_ST
         sc = to_scenario(st)
         for r in KMT_ROWS
-            got = geos_het_k(kmt_kin(r[1]), sc, st["C"])
+            got = geos_chem_het_k(kmt_kin(r[1]), sc, st["C"])
             kcheck("K_MT($(r[1]))/$sname", got, ref_k_mt_post(r[1], st))
         end
     end
@@ -1075,20 +1075,20 @@ end
 
 @testset "K_MT: caps and gates pin exact values" begin
     st = KMT_ST["gas_cap"]; sc = to_scenario(st)
-    @test geos_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 rtol = 1e-9  # branch 1
+    @test geos_chem_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 rtol = 1e-9  # branch 1
     st = KMT_ST["educt_cap"]; sc = to_scenario(st)
     cE, cgas = st["C"]["SALAAL"], st["C"]["HCl"]
-    @test geos_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 * cE / cgas rtol = 1e-9
+    @test geos_chem_het_k(kmt_kin(2), sc, st["C"]) ≈ 1.0e3 * cE / cgas rtol = 1e-9
     st = KMT_ST["o3_gate_off"]; sc = to_scenario(st)
-    @test geos_het_k(kmt_kin(1), sc, st["C"]) == 0.0      # O3 gate, row 1
-    @test geos_het_k(kmt_kin(4), sc, st["C"]) == 0.0      # O3 gate, row 4
-    @test geos_het_k(kmt_kin(2), sc, st["C"]) > 0.0       # HCl rows unaffected
+    @test geos_chem_het_k(kmt_kin(1), sc, st["C"]) == 0.0      # O3 gate, row 1
+    @test geos_chem_het_k(kmt_kin(4), sc, st["C"]) == 0.0      # O3 gate, row 4
+    @test geos_chem_het_k(kmt_kin(2), sc, st["C"]) > 0.0       # HCl rows unaffected
     st = KMT_ST["educt_gate_off"]; sc = to_scenario(st)
-    @test all(i -> geos_het_k(kmt_kin(i), sc, st["C"]) == 0.0, 1:3)
-    @test geos_het_k(kmt_kin(5), sc, st["C"]) > 0.0       # SALCAL rows live
+    @test all(i -> geos_chem_het_k(kmt_kin(i), sc, st["C"]) == 0.0, 1:3)
+    @test geos_chem_het_k(kmt_kin(5), sc, st["C"]) > 0.0       # SALCAL rows live
     st = KMT_ST["gas_zero"]; sc = to_scenario(st)
     for r in KMT_ROWS                                      # k stays finite,
-        k = geos_het_k(kmt_kin(r[1]), sc, st["C"])         # = k_ex[/O3] (IEEE
+        k = geos_chem_het_k(kmt_kin(r[1]), sc, st["C"])         # = k_ex[/O3] (IEEE
         @test isfinite(k) && k > 0.0                       # lifetime floors)
         kcheck("K_MTgz($(r[1]))", k, ref_k_mt_post(r[1], st))
     end
@@ -1102,15 +1102,15 @@ end
     for r in KMT_ROWS
         kin = kmt_kin(r[1])
         @test GEOS_Chem_Het._kmt_gamma(kin, sc, st["C"]) == 0.0
-        @test geos_het_k(kin, sc, st["C"]) == 0.0
+        @test geos_chem_het_k(kin, sc, st["C"]) == 0.0
     end
 end
 
 @testset "K_MT: fixture loader + decomposition invariant" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_k_mt_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = GeosKMT)
+                        het_type = GEOS_Chem_KMT)
     @test length(lb.hets) == 6
     @test [h.order for h in lb.hets] == [2, 1, 1, 2, 1, 1]
     @test [h.kin.index for h in lb.hets] == [1, 2, 3, 4, 5, 6]
@@ -1123,7 +1123,7 @@ end
         @test iszero(MTK.getdefault(p))
     end
     # decomposition (same numfold machinery as the uptake testset):
-    # symbolic_rate × refreshed plan values == geos_het_k, all 6 rows × states
+    # symbolic_rate × refreshed plan values == geos_chem_het_k, all 6 rows × states
     numfold(y) = begin
         y = try MTK.value(y) catch; y end
         y isa Real ? y :
@@ -1139,7 +1139,7 @@ end
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
-        kin isa GeosKMT || continue
+        kin isa GEOS_Chem_KMT || continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(mech, cvar, T, j,
                                   sum(values(rx.reactants)), nothing,
@@ -1150,7 +1150,7 @@ end
             sc = to_scenario(st)
             # symbolic_rate carries the ODE fold ODE_X^(order-1) (the
             # order-2 div-o3 rows); scale the CGS reference to match
-            got_ref = geos_het_k(kin, sc, st["C"]) *
+            got_ref = geos_chem_het_k(kin, sc, st["C"]) *
                       GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
@@ -1171,7 +1171,7 @@ end
 end
 
 # ═════════════════════════════════════════════════════════════════════════════
-# P3 (2026-10-31) — gc-het-aqueous / GeosKCld: the 6 K_CLD rows of the full
+# P3 (2026-10-31) — gc-het-aqueous / GEOS_Chem_KCld: the 6 K_CLD rows of the full
 # freeze (native equations 2/2/1/2/1/3, flat index shape — no het-params).
 # Reference transcribed INDEPENDENTLY from fullchem_SulfurChemFuncs.F90:
 # SET_SO2 entry gate (:1069, MINDAT :932, in-cloud LWC :1063), AQCHEM_SO2
@@ -1183,7 +1183,7 @@ end
 # carries plain HCSO2 (not FHCSO2), KaqHCHO carries P·HCHCHO·XHCHOg.
 # ═════════════════════════════════════════════════════════════════════════════
 
-k_cld_kin(i) = GeosKCld("K_CLD", i)
+k_cld_kin(i) = GEOS_Chem_KCld("K_CLD", i)
 
 const KCLD_ST = Dict(
     "incld_base"  => _base_state(),   # T 288, LWC 0.3 g/m³, cloud pH 4
@@ -1256,11 +1256,11 @@ function ref_k_cld(index::Int, st)
     return 2.65e8 * exp(-5.03 * tref) * dOH * 0.7 * FC / st["C"]["SO2"]
 end
 
-@testset "K_CLD: geos_het_k (transcription path) vs Fortran" begin
+@testset "K_CLD: geos_chem_het_k (transcription path) vs Fortran" begin
     for (sname, st) in KCLD_ST
         sc = to_scenario(st)
         for i in 1:6
-            kcheck("K_CLD($i)/$sname", geos_het_k(k_cld_kin(i), sc, st["C"]),
+            kcheck("K_CLD($i)/$sname", geos_chem_het_k(k_cld_kin(i), sc, st["C"]),
                    ref_k_cld(i, st))
         end
     end
@@ -1273,34 +1273,34 @@ end
         st = KCLD_ST[sname]
         sc = to_scenario(st)
         for i in 1:6
-            @test geos_het_k(k_cld_kin(i), sc, st["C"]) == 0.0
+            @test geos_chem_het_k(k_cld_kin(i), sc, st["C"]) == 0.0
         end
     end
     # zero-perturbation default: HetScenario()'s documented LWC = 0 (a
     # layerless box) zeroes the family regardless of the state
     c = _base_state()["C"]
     for i in 1:6
-        @test geos_het_k(k_cld_kin(i), HetScenario(), c) == 0.0
+        @test geos_chem_het_k(k_cld_kin(i), HetScenario(), c) == 0.0
     end
     # the SO2 v/v floor: MINDAT·NUMDEN = 1e-20·2.5e19 = 0.25 molec/cm³
     st = _base_state()
     sc = to_scenario(st)
-    @test geos_het_k(k_cld_kin(1), sc, merge(c, Dict("SO2" => 0.3))) > 0.0
-    @test geos_het_k(k_cld_kin(1), sc, merge(c, Dict("SO2" => 0.2))) == 0.0
+    @test geos_chem_het_k(k_cld_kin(1), sc, merge(c, Dict("SO2" => 0.3))) > 0.0
+    @test geos_chem_het_k(k_cld_kin(1), sc, merge(c, Dict("SO2" => 0.2))) == 0.0
     # row-6 ÷[SO2] compensation (SDE 2023-10-21): the FLUX coefficient
     # k6·[SO2] is [SO2]-independent
-    a = geos_het_k(k_cld_kin(6), sc, merge(c, Dict("SO2" => 1.0e10)))
-    b = geos_het_k(k_cld_kin(6), sc, merge(c, Dict("SO2" => 1.0e11)))
+    a = geos_chem_het_k(k_cld_kin(6), sc, merge(c, Dict("SO2" => 1.0e10)))
+    b = geos_chem_het_k(k_cld_kin(6), sc, merge(c, Dict("SO2" => 1.0e11)))
     @test a * 1.0e10 ≈ b * 1.0e11 rtol = 1e-12
     # pH pins: row 5 (HMS + OH⁻) scales exactly ∝ 1/H⁺ at fixed T; the O3
     # channel switches HSO3⁻ → SO3²⁻ as the droplet alkalinizes (Hoffmann
     # pH switch — KO2·XSO3 overtakes KO1·XHSO3 between pH 4 and 6)
     acid = to_scenario(KCLD_ST["acid"])
     alk  = to_scenario(KCLD_ST["alkaline"])
-    @test geos_het_k(k_cld_kin(5), acid, c) * 10 ≈
-          geos_het_k(k_cld_kin(5), sc, c) rtol = 1e-12
-    @test geos_het_k(k_cld_kin(2), alk, c) >
-          100 * geos_het_k(k_cld_kin(2), acid, c)
+    @test geos_chem_het_k(k_cld_kin(5), acid, c) * 10 ≈
+          geos_chem_het_k(k_cld_kin(5), sc, c) rtol = 1e-12
+    @test geos_chem_het_k(k_cld_kin(2), alk, c) >
+          100 * geos_chem_het_k(k_cld_kin(2), acid, c)
     # speciation transcription: the three S(IV) ionization fractions sum
     # to 1 at every on-state (a denominator typo breaks the identity)
     for (sname, st) in KCLD_ST
@@ -1318,14 +1318,14 @@ end
 
 @testset "K_CLD: fixture loader + decomposition invariant (6 rows)" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_k_cld_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = GeosKCld)
+                        het_type = GEOS_Chem_KCld)
     @test length(lb.hets) == 6
     @test [h.order for h in lb.hets] == [2, 2, 1, 2, 1, 3]
     @test [h.kin.index for h in lb.hets] == [1, 2, 3, 4, 5, 6]
     # every minted parameter defaults 0 (zero-perturbation); NO T parameter
-    # — needs_T(GeosKCld) = false, the whole chain resolves per tick into
+    # — needs_T(GEOS_Chem_KCld) = false, the whole chain resolves per tick into
     # shared params (the halide-fixture precedent; uptake/K_MT keep √T in
     # the resistor and DO mint T).  29 shared chain knobs + row 6's
     # row-local k_{j}_so2inv = 30 minted names.
@@ -1337,7 +1337,7 @@ end
         @test iszero(MTK.getdefault(p))
     end
     # decomposition (the numfold machinery): symbolic_rate × refreshed plan
-    # values == geos_het_k — gate states fold exact zeros through the pure
+    # values == geos_chem_het_k — gate states fold exact zeros through the pure
     # product RHS, 6 rows × the 11 KCLD states
     numfold(y) = begin
         y = try MTK.value(y) catch; y end
@@ -1353,7 +1353,7 @@ end
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
-        kin isa GeosKCld || continue
+        kin isa GEOS_Chem_KCld || continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(mech, cvar, nothing, j,
                                   sum(values(rx.reactants)), nothing,
@@ -1364,7 +1364,7 @@ end
             sc = to_scenario(st)
             # ODE fold ODE_X^(order-1): rows 1/2/4 order 2 (×X), row 6
             # order 3 (×X²); rows 3/5 order 1 (×1)
-            got_ref = geos_het_k(kin, sc, st["C"]) *
+            got_ref = geos_chem_het_k(kin, sc, st["C"]) *
                       GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
@@ -1391,7 +1391,7 @@ end
 # (same 8 Schwartz-γ template kernels, same 7 sampled states).
 #
 # Return semantics differ from the Python evaluator BY DESIGN on the 26
-# stripped rows: geos_het_k returns the option-B effective FIRST-order rate
+# stripped rows: geos_chem_het_k returns the option-B effective FIRST-order rate
 # (kII·[educt], s⁻¹) for prescribed-educt rows, so their references append the
 # SAME `* st["C"][educt]` fold the uptake references use; the 15 state rows
 # (state-second-order — H2O/HCl/HBr/SO2 educts stay in the equation) return
@@ -1972,7 +1972,7 @@ ref_hocl_hso3m(st) = _hocl_so2(st, "frac_HSO3_aq", "HSO3m")
 ref_hocl_so3mm(st) = _hocl_so2(st, "frac_SO3_aq", "SO3mm")
 
 # Ibrkdn (:2460-2542) — γ/conc per call site, ratio+surface per function.
-# Prescribed row: geos_het_k returns the option-B fold, so the reference
+# Prescribed row: geos_chem_het_k returns the option-B fold, so the reference
 # appends the SAME ·cE.
 function ref_ibrkdn(sp, gamma, surface, acid_flag, acid_frac, ratio, educt, st)
     st["stratBox"] && return 0.0
@@ -2064,12 +2064,12 @@ const HALIDE_MECH = load_mechanism(joinpath(@__DIR__, "..", "..", "mechanisms",
                                             "geoschem_14.5.0",
                                             "geoschem_fullchem_het.yaml");
                                    rate_type_handlers =
-                                       merge(geos_rate_handlers(),
-                                             geos_het_handlers()))
-const HALIDE_KINS = Dict{Tuple{String,String},GeosHetUptake}()
+                                       merge(geos_chem_gas_handlers(),
+                                             geos_chem_het_handlers()))
+const HALIDE_KINS = Dict{Tuple{String,String},GEOS_Chem_HetUptake}()
 for rx in HALIDE_MECH.reactions
     kin = rx.kinetics
-    kin isa GeosHetUptake || continue
+    kin isa GEOS_Chem_HetUptake || continue
     haskey(HALIDE_REFS, kin.function_name) || continue   # uptake rows skip
     key = (kin.function_name, kin.mw_species)
     HALIDE_KINS[key] = kin
@@ -2083,7 +2083,7 @@ end
         @test kin.mw == HAL_MW[sp]
         ref = HALIDE_REFS[fname]
         for (sname, st) in HALIDE_ST
-            got = geos_het_k(kin, to_scenario(st), st["C"])
+            got = geos_chem_het_k(kin, to_scenario(st), st["C"])
             kcheck("halide/$fname/$sp/$sname", got, ref(sp, st))
         end
     end
@@ -2119,45 +2119,45 @@ end
     @test 0.0 < y < 0.9
     # the low-Br state actually exercises the yield branch (≠ the day state)
     kin = HALIDE_KINS[("HOBrUptkByHBr", "HOBr")]
-    @test geos_het_k(kin, to_scenario(HALIDE_ST["trop_lowbr"]),
+    @test geos_chem_het_k(kin, to_scenario(HALIDE_ST["trop_lowbr"]),
                      HALIDE_ST["trop_lowbr"]["C"]) !=
-          geos_het_k(kin, to_scenario(HALIDE_ST["trop_day"]),
+          geos_chem_het_k(kin, to_scenario(HALIDE_ST["trop_day"]),
                      HALIDE_ST["trop_day"]["C"])
     # ph ≥ 2 zeroes Gam_ClNO2's cloud Cl- path — the HCl row loses its cloud
     # term entirely (kIIR1Ltd of k1=0 is 0).  ⑤b: the BASE state's cloud
     # pH 4 already closes the path (physical), so the open branch lives in
     # trop_lowph (pH 1.5 < 2)
     khcl = HALIDE_KINS[("ClNO2uptkByHCl", "ClNO2")]
-    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_highph"]),
+    @test geos_chem_het_k(khcl, to_scenario(HALIDE_ST["trop_highph"]),
                      HALIDE_ST["trop_highph"]["C"]) == 0.0
-    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_day"]),
+    @test geos_chem_het_k(khcl, to_scenario(HALIDE_ST["trop_day"]),
                      HALIDE_ST["trop_day"]["C"]) == 0.0     # pH 4: closed
-    @test geos_het_k(khcl, to_scenario(HALIDE_ST["trop_lowph"]),
+    @test geos_chem_het_k(khcl, to_scenario(HALIDE_ST["trop_lowph"]),
                      HALIDE_ST["trop_lowph"]["C"]) > 0.0
     # acidifying the coarse bin turns the SSC aerosol term on (strictly more)
     ksal = HALIDE_KINS[("HOClUptkBySALCCL", "HOCl")]
-    @test geos_het_k(ksal, to_scenario(HALIDE_ST["trop_ssc_acid"]),
+    @test geos_chem_het_k(ksal, to_scenario(HALIDE_ST["trop_ssc_acid"]),
                      HALIDE_ST["trop_ssc_acid"]["C"]) >
-          geos_het_k(ksal, to_scenario(HALIDE_ST["trop_day"]),
+          geos_chem_het_k(ksal, to_scenario(HALIDE_ST["trop_day"]),
                      HALIDE_ST["trop_day"]["C"])
     # k_tot = 0 cloud templates stay finite everywhere (γ=0 → term 0)
     st = HALIDE_ST["trop_ktot0"]
     for ((fname, sp), kin) in HALIDE_KINS
-        @test isfinite(geos_het_k(kin, to_scenario(st), st["C"]))
+        @test isfinite(geos_chem_het_k(kin, to_scenario(st), st["C"]))
     end
     # strat T = 215: the Deiber Tlin-nomax γ is negative — Ars's γ<1e-30
     # guard zeroes the surface terms; the gated-kheti strat rows stay live
     @test 0.0021 * HALIDE_ST["strat_nat"]["T"] - 0.561 < 0.0
-    @test geos_het_k(HALIDE_KINS[("ClNO3uptkByHCl", "ClNO3")],
+    @test geos_chem_het_k(HALIDE_KINS[("ClNO3uptkByHCl", "ClNO3")],
                      to_scenario(HALIDE_ST["strat_nat"]),
                      HALIDE_ST["strat_nat"]["C"]) > 0.0
 end
 
 @testset "halide: fixture loader + decomposition invariant (5 rows)" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_halide_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = GeosHetUptake)
+                        het_type = GEOS_Chem_HetUptake)
     @test length(lb.hets) == 5
     @test [h.order for h in lb.hets] == [2, 2, 2, 2, 1]
     @test [h.kin.function_name for h in lb.hets] == [
@@ -2179,7 +2179,7 @@ end
         @test iszero(MTK.getdefault(p))
     end
     # decomposition (same numfold machinery as the uptake/K_MT testsets):
-    # symbolic_rate × refreshed plan values == geos_het_k — BOTH return
+    # symbolic_rate × refreshed plan values == geos_chem_het_k — BOTH return
     # semantics (order-1 s⁻¹ folds and order-2 bare kII, the tail on its own
     # parameter), 5 rows × the 7 halide states
     numfold(y) = begin
@@ -2197,7 +2197,7 @@ end
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
-        kin isa GeosHetUptake || continue
+        kin isa GEOS_Chem_HetUptake || continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(mech, cvar, nothing, j,
                                   sum(values(rx.reactants)), nothing,
@@ -2208,7 +2208,7 @@ end
             sc = to_scenario(st)
             # ODE fold ODE_X^(order-1): the 4 state rows are order 2 (×X),
             # the prescribed row order 1 (×1)
-            got_ref = geos_het_k(kin, sc, st["C"]) *
+            got_ref = geos_chem_het_k(kin, sc, st["C"]) *
                       GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
@@ -2316,23 +2316,23 @@ ref_k_mdl_f(st) = begin
     max(0.0, y - (1.0 - y) * ratio) * (fc / 3600.0)
 end
 
-mdl_kin() = GeosCloudMDL("K_MDL")
+mdl_kin() = GEOS_Chem_CloudMDL("K_MDL")
 mdl_sc(st) = HetScenario(T = st["T"], CldFr = st["CldFr"], LWC = st["LWC"])
 
 @testset "full freeze census (gas 965 + uptake 62 + K_MT 6 + halide 41 + K_CLD 6)" begin
     # the COMPLETE freeze parses under the merged handler table the driver
-    # uses; the halide rows ride GeosHetUptake (P2 extension), the K_CLD
-    # rows ride GeosKCld (P3) — DROPPED_CLASSES is empty as of P3
+    # uses; the halide rows ride GEOS_Chem_HetUptake (P2 extension), the K_CLD
+    # rows ride GEOS_Chem_KCld (P3) — DROPPED_CLASSES is empty as of P3
     mech = HALIDE_MECH
-    n_kmt = count(rx.kinetics isa GeosKMT for rx in mech.reactions)
-    n_hal = count(rx.kinetics isa GeosHetUptake &&
+    n_kmt = count(rx.kinetics isa GEOS_Chem_KMT for rx in mech.reactions)
+    n_hal = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                   haskey(HALIDE_REFS, rx.kinetics.function_name)
                   for rx in mech.reactions)
-    n_upt = count(rx.kinetics isa GeosHetUptake &&
+    n_upt = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                   !haskey(HALIDE_REFS, rx.kinetics.function_name)
                   for rx in mech.reactions)
-    n_cld = count(rx.kinetics isa GeosKCld for rx in mech.reactions)
-    n_state = count(rx.kinetics isa GeosHetUptake &&
+    n_cld = count(rx.kinetics isa GEOS_Chem_KCld for rx in mech.reactions)
+    n_state = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                     rx.kinetics.state_second_order !== nothing
                     for rx in mech.reactions)
     @test (n_kmt, n_upt, n_hal, n_cld) == (6, 62, 41, 6)
@@ -2414,8 +2414,8 @@ function mech1480()
                                           "geoschem_14.8.0",
                                           "geoschem_fullchem_het_1480.yaml");
                                  rate_type_handlers =
-                                     merge(geos_rate_handlers(),
-                                           geos_het_handlers()))
+                                     merge(geos_chem_gas_handlers(),
+                                           geos_chem_het_handlers()))
 end
 
 # one outer wrapper: a top-level testset failure ABORTS the script (the file
@@ -2426,12 +2426,12 @@ end
 @testset "so2-mp: passthrough + default-0 structural zero" begin
     sc = HetScenario(KaqHMS = 3.3e-7, KaqHMS2 = 5.1e-5)
     c = Dict{String,Float64}()
-    @test geos_het_k(GeosSo2MP("HMSDecomp", :KaqHMS), sc, c) == 3.3e-7
-    @test geos_het_k(GeosSo2MP("HMSOxidation", :KaqHMS2), sc, c) == 5.1e-5
+    @test geos_chem_het_k(GEOS_Chem_So2MP("HMSDecomp", :KaqHMS), sc, c) == 3.3e-7
+    @test geos_chem_het_k(GEOS_Chem_So2MP("HMSOxidation", :KaqHMS2), sc, c) == 5.1e-5
     # the law reads NO state species — pure scenario passthrough, so a
     # layerless default scenario is the structural zero
-    @test geos_het_k(GeosSo2MP("HMSDecomp", :KaqHMS), HetScenario(), c) == 0.0
-    @test geos_het_k(GeosSo2MP("HMSOxidation", :KaqHMS2), HetScenario(), c) == 0.0
+    @test geos_chem_het_k(GEOS_Chem_So2MP("HMSDecomp", :KaqHMS), HetScenario(), c) == 0.0
+    @test geos_chem_het_k(GEOS_Chem_So2MP("HMSOxidation", :KaqHMS2), HetScenario(), c) == 0.0
 end
 
 @testset "so2-mp: SetHetState derivation contract (:717-731)" begin
@@ -2451,13 +2451,13 @@ end
     @test 1.0e-14 * exp(-22.51 * so2mp_tref(288.0)) ≈ 4.5234e-15 rtol = 1e-4
 end
 
-@testset "K_MDL: geos_het_k vs Fortran ($(length(MDL_ST)) states)" begin
+@testset "K_MDL: geos_chem_het_k vs Fortran ($(length(MDL_ST)) states)" begin
     for (sname, st) in MDL_ST
-        kcheck("K_MDL/$sname", geos_het_k(mdl_kin(), mdl_sc(st), st["C"]),
+        kcheck("K_MDL/$sname", geos_chem_het_k(mdl_kin(), mdl_sc(st), st["C"]),
                ref_k_mdl_f(st))
     end
     # hour-scale conversion in a partly cloudy cell (the Python magnitude pin)
-    k = geos_het_k(mdl_kin(), mdl_sc(_mdl_base()), _mdl_base()["C"])
+    k = geos_chem_het_k(mdl_kin(), mdl_sc(_mdl_base()), _mdl_base()["C"])
     @test 1.0e-6 < k < 1.0e-4
 end
 
@@ -2467,10 +2467,10 @@ end
     # zero through BOTH the gate and the form's own guards)
     for sname in ("gate_lwc_zero", "gate_fc_zero", "ratio_clamp")
         st = MDL_ST[sname]
-        @test geos_het_k(mdl_kin(), mdl_sc(st), st["C"]) == 0.0
+        @test geos_chem_het_k(mdl_kin(), mdl_sc(st), st["C"]) == 0.0
     end
     # zero-perturbation default: HetScenario()'s documented LWC = 0
-    @test geos_het_k(mdl_kin(), HetScenario(), _mdl_base()["C"]) == 0.0
+    @test geos_chem_het_k(mdl_kin(), HetScenario(), _mdl_base()["C"]) == 0.0
     # —— fix ①: the SET_SO2 entry gate (SCF:1078-1085) rides the refresh ————
     # each conjunct's zero/boundary closes the gate at otherwise gate-on
     # inputs (strict > everywhere → boundary VALUES read closed), giving
@@ -2479,37 +2479,37 @@ end
     # the gate, not the form's own guards
     on_sc = mdl_sc(_mdl_base())              # T 288, CldFr 0.2, LWC 3e-7
     on_c = _mdl_base()["C"]
-    @test geos_het_k(mdl_kin(), on_sc, on_c) > 0.0          # sanity: open
-    @test geos_het_k(mdl_kin(),
+    @test geos_chem_het_k(mdl_kin(), on_sc, on_c) > 0.0          # sanity: open
+    @test geos_chem_het_k(mdl_kin(),
                      HetScenario(T = 288.0, CldFr = 0.2, LWC = 3.0e-7,
                                  phCloud = 0.0), on_c) == 0.0  # marker (:1007)
-    @test geos_het_k(mdl_kin(),
+    @test geos_chem_het_k(mdl_kin(),
                      HetScenario(T = 288.0, CldFr = 1.0e-4, LWC = 3.0e-7,
                                  phCloud = 5.6), on_c) == 0.0  # FC boundary
-    @test geos_het_k(mdl_kin(),
+    @test geos_chem_het_k(mdl_kin(),
                      HetScenario(T = 258.0, CldFr = 0.2, LWC = 3.0e-7,
                                  phCloud = 5.6), on_c) == 0.0  # T boundary (:1083)
-    @test geos_het_k(mdl_kin(),
+    @test geos_chem_het_k(mdl_kin(),
                      HetScenario(T = 288.0, CldFr = 0.2, LWC = 1.0e-20,
                                  phCloud = 5.6), on_c) == 0.0  # LWC bnd (:1085)
-    @test geos_het_k(mdl_kin(), on_sc,
+    @test geos_chem_het_k(mdl_kin(), on_sc,
                      Dict{String,Float64}()) == 0.0          # no SO2 key
-    @test geos_het_k(mdl_kin(), on_sc,
+    @test geos_chem_het_k(mdl_kin(), on_sc,
                      merge(on_c, Dict("SO2" => 0.0))) == 0.0 # SO2 = 0
     # sub-floor SO2: 0.1 molec/cm³ → v/v ≈ 4.1e-21 < MINDAT 1e-20 (the floor
     # in molec/cm³ is MINDAT·NUMDEN ≈ 0.246) — the KPP deplete box's
     # SO₂-exhaustion regime: gate-off at form-positive inputs
-    @test geos_het_k(mdl_kin(), on_sc,
+    @test geos_chem_het_k(mdl_kin(), on_sc,
                      merge(on_c, Dict("SO2" => 0.1))) == 0.0
     # MDL = 0 → ratio 0 → Y' = Y: K independent of [CH2O]
     st = MDL_ST["mdl_zero"]
-    a = geos_het_k(mdl_kin(), mdl_sc(st), st["C"])
-    b = geos_het_k(mdl_kin(), mdl_sc(st), merge(st["C"], Dict("CH2O" => 1.0e11)))
+    a = geos_chem_het_k(mdl_kin(), mdl_sc(st), st["C"])
+    b = geos_chem_het_k(mdl_kin(), mdl_sc(st), merge(st["C"], Dict("CH2O" => 1.0e11)))
     @test a > 0.0
     @test a ≈ b rtol = 1e-12
     # MDL = CH2O = 0: SafeDiv(0, 0, 0) = 0 → K = Y·FC/3600 > 0, no 0/0 error
     st = MDL_ST["both_zero"]
-    @test geos_het_k(mdl_kin(), mdl_sc(st), st["C"]) == ref_k_mdl_f(st) > 0.0
+    @test geos_chem_het_k(mdl_kin(), mdl_sc(st), st["C"]) == ref_k_mdl_f(st) > 0.0
     # FC enters twice (yield + final fold) — NOT plain ∝ FC
     lo = ref_k_mdl_f(_mdl_base())
     hi = ref_k_mdl_f(merge(_mdl_base(), Dict("CldFr" => 0.4)))
@@ -2530,10 +2530,10 @@ end
 
 @testset "SO2uptkby*: recompute vs Fortran + kii-limiting inversion" begin
     mech = mech1480()
-    kins = Dict{String,GeosHetUptake}()
+    kins = Dict{String,GEOS_Chem_HetUptake}()
     for rx in mech.reactions
         kin = rx.kinetics
-        kin isa GeosHetUptake || continue
+        kin isa GEOS_Chem_HetUptake || continue
         startswith(kin.function_name, "SO2uptkby") || continue
         kins[kin.function_name] = kin
     end
@@ -2554,7 +2554,7 @@ end
         end
         for (sname, st) in states
             kcheck("SO2uptk/$fname/$sname",
-                   geos_het_k(kin, to_scenario(st), st["C"]),
+                   geos_chem_het_k(kin, to_scenario(st), st["C"]),
                    ref_so2uptk(gkey, educt, st))
         end
     end
@@ -2568,14 +2568,14 @@ end
     wrong = kiir1_ltd_f(st["C"]["SO2"], st["C"]["H2O2"], k1)
     @test right > 0.0
     @test wrong ≈ 8.0 * right rtol = 1e-12
-    @test geos_het_k(kin, to_scenario(st), st["C"]) == right
+    @test geos_chem_het_k(kin, to_scenario(st), st["C"]) == right
 end
 
 @testset "so2mp fixture: loader + decomposition invariant (8 rows)" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_so2mp_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = Union{GeosHetUptake, GeosSo2MP, GeosCloudMDL})
+                        het_type = Union{GEOS_Chem_HetUptake, GEOS_Chem_So2MP, GEOS_Chem_CloudMDL})
     @test length(lb.hets) == 8
     # freeze order verbatim: K_MDL, then the 5 SO2uptkby* (equation order
     # H2O2/O3/TMIO2/NO2/CH2O), then the HMS pair
@@ -2583,10 +2583,10 @@ end
     @test [h.kin.function_name for h in lb.hets] == [
         "K_MDL", "SO2uptkbyH2O2", "SO2uptkbyO3", "SO2uptkbyTMIO2",
         "SO2uptkbyNO2", "SO2uptkbyCH2O", "HMSDecomp", "HMSOxidation"]
-    @test lb.hets[1].kin isa GeosCloudMDL
-    @test [h.kin isa GeosHetUptake for h in lb.hets][2:6] ==
+    @test lb.hets[1].kin isa GEOS_Chem_CloudMDL
+    @test [h.kin isa GEOS_Chem_HetUptake for h in lb.hets][2:6] ==
         [true, true, true, true, true]
-    @test [h.kin isa GeosSo2MP for h in lb.hets][7:8] == [true, true]
+    @test [h.kin isa GEOS_Chem_So2MP for h in lb.hets][7:8] == [true, true]
     # every minted parameter defaults 0 (zero-perturbation).  The system HAS
     # a T parameter — the order-1 TMIO2 row keeps the inline resistor (its
     # :ref γ resolves per tick, but √T stays in the RHS), unlike the pure
@@ -2603,7 +2603,7 @@ end
     @test length(params) == 16        # 4×k_K2 + 8 TMIO2 walk + 2 k_khms +
                                       # k_kmdl + T
     # decomposition (the numfold machinery): symbolic_rate × refreshed plan
-    # values == geos_het_k × ODE_X^(order-1) — the ODE fold rides the
+    # values == geos_chem_het_k × ODE_X^(order-1) — the ODE fold rides the
     # order-2 SO2uptkby rows (×X) and the order-3 HMSOxidation row (×X²)
     numfold(y) = begin
         y = try MTK.value(y) catch; y end
@@ -2630,14 +2630,14 @@ end
     # molec/cm³ → v/v ≈ 4.1e-21 < MINDAT 1e-20; every other conjunct open
     # via the base — CldFr 0.2, T 288, LWC 3e-7, phCloud 4.0).  The
     # decomposition loop below then pins the desync trap row-wise: the
-    # K_MDL plan closure and geos_het_k must BOTH be exactly 0 (the layer
-    # refreshes through _row_plan, NOT geos_het_k — a bare-_k_mdl plan
+    # K_MDL plan closure and geos_chem_het_k must BOTH be exactly 0 (the layer
+    # refreshes through _row_plan, NOT geos_chem_het_k — a bare-_k_mdl plan
     # would leave the box ungated and fail the invariant here)
     states["gate_so2_subfloor"] = _kmt_over(_base_state(), C = Dict("SO2" => 0.1))
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
-        (kin isa GeosHetUptake || kin isa GeosSo2MP || kin isa GeosCloudMDL) ||
+        (kin isa GEOS_Chem_HetUptake || kin isa GEOS_Chem_So2MP || kin isa GEOS_Chem_CloudMDL) ||
             continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(mech, cvar, tparam, j,
@@ -2647,7 +2647,7 @@ end
         expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
         for (sname, st) in states
             sc = to_scenario(st)
-            got_ref = geos_het_k(kin, sc, st["C"]) *
+            got_ref = geos_chem_het_k(kin, sc, st["C"]) *
                       GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
@@ -2666,46 +2666,46 @@ end
     println("so2mp fixture decomposition: ", nrow, " rows × ", length(states),
             " states, worst rel err ", worst)
     # fix ① explicit pin at the gate-closed state: the K_MDL row's plan
-    # closure (what the layer refreshes) and geos_het_k agree on exact 0 —
+    # closure (what the layer refreshes) and geos_chem_het_k agree on exact 0 —
     # the desync trap, pinned OUTSIDE the loop's self-consistent walk
     st_g = states["gate_so2_subfloor"]
     sc_g = to_scenario(st_g)
     kin_mdl = lb.hets[1].kin
     j_mdl = only(j for (j, rx) in enumerate(lb.mech.reactions)
-                 if rx.kinetics isa GeosCloudMDL)
+                 if rx.kinetics isa GEOS_Chem_CloudMDL)
     plan_mdl = GEOS_Chem_Het._row_plan(kin_mdl, j_mdl)
     @test length(plan_mdl) == 1
     @test last(plan_mdl[1])(sc_g, st_g["C"]) == 0.0
-    @test geos_het_k(kin_mdl, sc_g, st_g["C"]) == 0.0
+    @test geos_chem_het_k(kin_mdl, sc_g, st_g["C"]) == 0.0
     # …and the form itself is POSITIVE there (gate-off is structural, not
     # the LWC/Y guard): the ungated closed form on the same state
     @test GEOS_Chem_Het._k_mdl(sc_g, st_g["C"]) > 0.0
     # zero-perturbation: the default scenario refreshes EVERY new-family row
     # to an exact structural zero (γ refs 0, KaqHMS 0, LWC 0)
     for h in lb.hets
-        @test geos_het_k(h.kin, HetScenario(), Dict{String,Float64}()) == 0.0
+        @test geos_chem_het_k(h.kin, HetScenario(), Dict{String,Float64}()) == 0.0
     end
 end
 
 @testset "14.8.0 freeze census (966 gas + 67 uptake + 6 K_MT + 41 halide + 6 K_CLD + 2 so2-mp + 1 cloud-mdl)" begin
     # the 14.8.0 freeze parses under the same merged handler table; the 5
-    # SO2uptkby* rows ride GeosHetUptake (kii-limiting extension), the flat
+    # SO2uptkby* rows ride GEOS_Chem_HetUptake (kii-limiting extension), the flat
     # so2-mp/cloud-mdl rows ride their own laws
     mech = mech1480()
-    n_kmt = count(rx.kinetics isa GeosKMT for rx in mech.reactions)
-    n_hal = count(rx.kinetics isa GeosHetUptake &&
+    n_kmt = count(rx.kinetics isa GEOS_Chem_KMT for rx in mech.reactions)
+    n_hal = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                   haskey(HALIDE_REFS, rx.kinetics.function_name)
                   for rx in mech.reactions)
-    n_upt = count(rx.kinetics isa GeosHetUptake &&
+    n_upt = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                   !haskey(HALIDE_REFS, rx.kinetics.function_name)
                   for rx in mech.reactions)
-    n_cld = count(rx.kinetics isa GeosKCld for rx in mech.reactions)
-    n_smp = count(rx.kinetics isa GeosSo2MP for rx in mech.reactions)
-    n_mdl = count(rx.kinetics isa GeosCloudMDL for rx in mech.reactions)
-    n_state = count(rx.kinetics isa GeosHetUptake &&
+    n_cld = count(rx.kinetics isa GEOS_Chem_KCld for rx in mech.reactions)
+    n_smp = count(rx.kinetics isa GEOS_Chem_So2MP for rx in mech.reactions)
+    n_mdl = count(rx.kinetics isa GEOS_Chem_CloudMDL for rx in mech.reactions)
+    n_state = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                     rx.kinetics.state_second_order !== nothing
                     for rx in mech.reactions)
-    n_educt = count(rx.kinetics isa GeosHetUptake &&
+    n_educt = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                     rx.kinetics.kii_limiting === :educt
                     for rx in mech.reactions)
     @test (n_kmt, n_upt, n_hal, n_cld, n_smp, n_mdl) == (6, 67, 41, 6, 2, 1)
@@ -2730,12 +2730,12 @@ end  # P4 outer testset
 # the BARE kII (÷[O3] on the div-o3 rows), the row rate RCONST × the FULL
 # mass action, educt included.  The 36 uptake/halide keepers ride the P2
 # state-second-order machinery (halide fixture testsets) — this block pins
-# the NEW surface: the GeosKMT keeper flavor + the variant census.
+# the NEW surface: the GEOS_Chem_KMT keeper flavor + the variant census.
 # ═════════════════════════════════════════════════════════════════════════════
 
 kmt_keeper_kin(index::Int) = begin
     (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
-    GeosKMT("K_MT", index, gas, KMT_MW[gas],
+    GEOS_Chem_KMT("K_MT", index, gas, KMT_MW[gas],
             GEOS_Chem_Het._SURF_IDX[surf], gamma, educt, div, true)
 end
 
@@ -2769,18 +2769,18 @@ function ref_k_mt_kii(index::Int, st)
     return div ? kII / st["C"]["O3"] : kII
 end
 
-@testset "fix4 K_MT keeper: geos_het_k = bare kII (RCONST parity) vs Fortran" begin
+@testset "fix4 K_MT keeper: geos_chem_het_k = bare kII (RCONST parity) vs Fortran" begin
     for (sname, st) in KMT_ST
         sc = to_scenario(st)
         for r in KMT_ROWS
             kcheck("K_MTk($(r[1]))/$sname",
-                   geos_het_k(kmt_keeper_kin(r[1]), sc, st["C"]),
+                   geos_chem_het_k(kmt_keeper_kin(r[1]), sc, st["C"]),
                    ref_k_mt_kii(r[1], st))
         end
     end
     # the 0/0 guard: O3 gate failed AND [O3] = 0 — exact 0, never NaN
     st = _kmt_over(_base_state(), C = Dict("O3" => 0.0))
-    k = geos_het_k(kmt_keeper_kin(1), to_scenario(st), st["C"])
+    k = geos_chem_het_k(kmt_keeper_kin(1), to_scenario(st), st["C"])
     @test k == 0.0 && !isnan(k)
     # back-compat: the 8-arg constructor still builds the prescribed flavor
     @test kmt_kin(1) !== nothing && !kmt_kin(1).state_educt
@@ -2796,9 +2796,9 @@ end
     sc = to_scenario(st)
     sc.educt_conc["SALAAL"] = 5.0e11      # ≠ the state's SALAAL
     sc.educt_conc["SALCAL"] = 5.0e11
-    keeper = geos_het_k(kmt_keeper_kin(2), sc, st["C"])
+    keeper = geos_chem_het_k(kmt_keeper_kin(2), sc, st["C"])
     kcheck("K_MTk-statecE", keeper, ref_k_mt_kii(2, st))
-    @test keeper != geos_het_k(kmt_kin(2), sc, st["C"])   # prescribed ≠ keeper
+    @test keeper != geos_chem_het_k(kmt_kin(2), sc, st["C"])   # prescribed ≠ keeper
     # and the γ path follows the same state read (cap over state cE)
     kin = kmt_keeper_kin(2)
     area, radius = GEOS_Chem_Het._surface(sc, kin.surface)
@@ -2812,9 +2812,9 @@ end
 
 @testset "fix4 K_MT keeper: fixture loader + decomposition invariant" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_k_mt_keeper_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = GeosKMT)
+                        het_type = GEOS_Chem_KMT)
     @test length(lb.hets) == 6
     @test [h.order for h in lb.hets] == [3, 2, 2, 3, 2, 2]
     @test [h.kin.index for h in lb.hets] == [1, 2, 3, 4, 5, 6]
@@ -2838,7 +2838,7 @@ end
     for p in params
         @test iszero(MTK.getdefault(p))
     end
-    # decomposition: symbolic_rate × refreshed plan == geos_het_k scaled by
+    # decomposition: symbolic_rate × refreshed plan == geos_chem_het_k scaled by
     # the ODE fold ODE_X^(order-1) — the RCONST reference is the BARE kII
     numfold(y) = begin
         y = try MTK.value(y) catch; y end
@@ -2855,7 +2855,7 @@ end
     nrow, worst = 0, 0.0
     for (j, rx) in enumerate(mech.reactions)
         kin = rx.kinetics
-        kin isa GeosKMT || continue
+        kin isa GEOS_Chem_KMT || continue
         nrow += 1
         ctx = ChemMechSim.RateCtx(mech, cvar, nothing, j,
                                   sum(values(rx.reactants)), nothing,
@@ -2864,7 +2864,7 @@ end
         expr = ChemMechSim.symbolic_rate(kin, rx, ctx)
         for (sname, st) in KMT_ST
             sc = to_scenario(st)
-            got_ref = geos_het_k(kin, sc, st["C"]) *
+            got_ref = geos_chem_het_k(kin, sc, st["C"]) *
                       GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
             plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
@@ -2891,13 +2891,13 @@ function mech1480u()
                                            "geoschem_14.8.0",
                                            "geoschem_fullchem_het_1480_unstripped.yaml");
                                   rate_type_handlers =
-                                      merge(geos_rate_handlers(),
-                                            geos_het_handlers()))
+                                      merge(geos_chem_gas_handlers(),
+                                            geos_chem_het_handlers()))
 end
 
 @testset "fix4 variant census (all 61 second-order rows are keepers)" begin
     mech = mech1480u()
-    kmtrs = [rx for rx in mech.reactions if rx.kinetics isa GeosKMT]
+    kmtrs = [rx for rx in mech.reactions if rx.kinetics isa GEOS_Chem_KMT]
     @test length(kmtrs) == 6
     @test all(rx -> rx.kinetics.state_educt, kmtrs)
     byidx = Dict(rx.kinetics.index => sum(values(rx.reactants)) for rx in kmtrs)
@@ -2911,10 +2911,10 @@ end
         @test rx.products[sid] == -1.0
         @test rx.reactants[sid] == 1.0
     end
-    n_state_upt = count(rx.kinetics isa GeosHetUptake &&
+    n_state_upt = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                         rx.kinetics.state_second_order !== nothing
                         for rx in mech.reactions)
-    n_pres_upt = count(rx.kinetics isa GeosHetUptake &&
+    n_pres_upt = count(rx.kinetics isa GEOS_Chem_HetUptake &&
                        rx.kinetics.second_order !== nothing
                        for rx in mech.reactions)
     @test n_pres_upt == 0            # NO prescribed rows left in the variant

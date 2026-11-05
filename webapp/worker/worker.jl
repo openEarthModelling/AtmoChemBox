@@ -45,7 +45,7 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
 # GEOS_Chem_Gas is the superset host (the WRF handler surface + the six gc-*
-# classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
+# classes; WRF_Chem_Photolysis re-exported) — the ONE handler table for EVERY
 # mechanism.  Never also include WRF_Chem.jl in this session (a second copy
 # would re-apply its _parse_terms method replacement as a distinct module).
 include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
@@ -88,8 +88,8 @@ function lower_cached(mech::String)
     end
     src = find_mech_yaml(mech)
     t_low = @elapsed lb = load_and_lower(src;
-                                         rate_handlers = geos_rate_handlers(),
-                                         photo_type = WrfPhotolysis)
+                                         rate_handlers = geos_chem_gas_handlers(),
+                                         photo_type = WRF_Chem_Photolysis)
     BOXES[mech] = lb
     push!(BOX_ORDER, mech)
     while length(BOX_ORDER) > LRU_CAP

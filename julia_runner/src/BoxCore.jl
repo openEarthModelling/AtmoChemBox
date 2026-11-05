@@ -12,8 +12,8 @@
 # opt-in driver helpers (print_summary) and write_csv print only when called.
 #
 #     include("BoxCore.jl"); using .BoxCore
-#     lb  = load_and_lower(yaml; rate_handlers = geos_rate_handlers(),
-#                          photo_type = WrfPhotolysis)
+#     lb  = load_and_lower(yaml; rate_handlers = geos_chem_gas_handlers(),
+#                          photo_type = WRF_Chem_Photolysis)
 #     yaml = find_mech_yaml(mech_name)                # mechanisms/<family>/<name>.yaml
 #     jt  = load_jtable(data_dir, "diurnal", mech_name)
 #     u0, dropped = build_u0(lb, xinit, c_air)         # xinit: mole fractions
@@ -90,9 +90,9 @@ struct BoxResult; t::Vector{Float64}; names::Vector{String}; u::Matrix{Float64};
 (`BatchReactor(mech; mode = :kinetic, checks = false)` — checks=false: the MTK
 unit validator cannot fold large atmospheric mechanisms in reasonable time,
 same rationale as mcm_box.jl).  `rate_handlers` is the handler table of the
-caller's rate module (GeosRates.geos_rate_handlers() — the superset host — or
-WrfRates.wrf_rate_handlers()); `photo_type` the photolysis kinetics type of
-that same module (WrfPhotolysis), used to pick the photo reactions out of the
+caller's rate module (GeosRates.geos_chem_gas_handlers() — the superset host — or
+WrfRates.wrf_chem_handlers()); `photo_type` the photolysis kinetics type of
+that same module (WRF_Chem_Photolysis), used to pick the photo reactions out of the
 mechanism."""
 function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
     mech = load_mechanism(yaml_path; rate_type_handlers = rate_handlers)
@@ -105,7 +105,7 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     ps = parameters(sys)
     pindex = Dict(String(getname(p)) => p for p in ps)
     # T is a parameter only when some law needs it (gas Arrhenius laws do;
-    # GeosHetUptake's resistor does since direction A step 2).
+    # GEOS_Chem_HetUptake's resistor does since direction A step 2).
     Tparam = get(pindex, "T", nothing)
     sysnames = Set(String.(getname.(unknowns(sys))))
     skipped = count(sp -> String(sp.name) ∉ sysnames, mech.species)
@@ -128,7 +128,7 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     # Heterogeneous uptake rows (optional; Gap 2 / direction A step 2): the
     # law lowers through its own symbolic_rate extension (GeosRates-style),
     # so there is no shared k_{j}_A contract here — the law module's refresh
-    # layer (solve_run's `het_layer`, e.g. GeosHetRates.geos_het_layer)
+    # layer (solve_run's `het_layer`, e.g. GeosHetRates.geos_chem_het_layer)
     # resolves its minted parameter names through pindex itself.
     hets = Any[]
     if het_type !== nothing
@@ -273,7 +273,7 @@ end
     table between nodes (zero-order hold made NO/NO2 jump at hour marks),
     saveat 600;
   * het layer (optional): `het_layer` is the refresh protocol BUILT BY THE
-    LAW MODULE (e.g. `GeosHetRates.geos_het_layer(lb; scenario, dt)`) — a
+    LAW MODULE (e.g. `GeosHetRates.geos_chem_het_layer(lb; scenario, dt)`) — a
     `(init, cb, tstops)` triple BoxCore applies mechanically: `init(u0)`
     pairs once at t=0, the `cb` DiscreteCallback on the law's dt grid,
     `tstops(t_end)` merged into the solve's forced stops.  BoxCore stays

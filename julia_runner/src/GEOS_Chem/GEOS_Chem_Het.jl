@@ -6,7 +6,7 @@
 #
 #     include("GeosHetRates.jl"); using .GeosHetRates
 #     mech = load_mechanism("fullchem_het.yaml";
-#                           rate_type_handlers = geos_het_handlers())
+#                           rate_type_handlers = geos_chem_het_handlers())
 #
 # == Hosted env module (restructure stage ②b, 2026-11-05) ====================
 # The env-computation subsystem — HetScenario (the State_Het analog) + the
@@ -23,14 +23,14 @@
 #
 # Families: `gc-het-uptake` (62 rows; 14.8.0 P4 adds the 5 SO2uptkby* rows —
 # state-second-order educt-limiting kIIR1Ltd, γ refs to scenario fields,
-# gate rh>=50) + `gc-het-sulfate-seasalt` (GeosKMT, 6 K_MT rows) +
-# `gc-het-halide-uptake` (41 rows, P2 2026-10-31 — same GeosHetUptake struct
+# gate rh>=50) + `gc-het-sulfate-seasalt` (GEOS_Chem_KMT, 6 K_MT rows) +
+# `gc-het-halide-uptake` (41 rows, P2 2026-10-31 — same GEOS_Chem_HetUptake struct
 # via the state-second-order/tail/branch extensions) + `gc-het-aqueous`
-# (GeosKCld, 6 K_CLD rows, P3 2026-10-31 — in-cloud S(IV) chemistry; no γ,
+# (GEOS_Chem_KCld, 6 K_CLD rows, P3 2026-10-31 — in-cloud S(IV) chemistry; no γ,
 # the RHS keeps the AQCHEM_SO2 product formulas over ~29 shared
-# tick-resolved parameters) + `gc-het-so2-mp` (GeosSo2MP, 2 HMS rows, P4
+# tick-resolved parameters) + `gc-het-so2-mp` (GEOS_Chem_So2MP, 2 HMS rows, P4
 # 2026-11-01 — pure KaqHMS/KaqHMS2 scenario-param passthrough) +
-# `gc-het-cloud-mdl` (GeosCloudMDL, the K_MDL row, P4 — Cloud_CH2O_MDL's
+# `gc-het-cloud-mdl` (GEOS_Chem_CloudMDL, the K_MDL row, P4 — Cloud_CH2O_MDL's
 # closed form: CH2O → methanediol in-cloud condensation).
 #
 # == Schema contract =========================================================
@@ -118,7 +118,7 @@
 #
 # == Units / lowering ========================================================
 # All evaluation is CGS exactly as the Fortran (cm, molec, s; areas cm²/cm³,
-# radii cm, T K, NUMDEN molec/cm³): geos_het_k returns s⁻¹ for order-1 and
+# radii cm, T K, NUMDEN molec/cm³): geos_chem_het_k returns s⁻¹ for order-1 and
 # prescribed rows (option B: the kIIR1Ltd fold returns the effective
 # first-order rate with the prescribed educt concentration already folded
 # in — see HetScenario.educt_conc); state-second-order rows return the
@@ -127,7 +127,7 @@
 # lowers the law through its own ChemMechSim.symbolic_rate extension (the
 # six gc-* gas-law seam, GeosRates.jl): the ars_l1k resistor lives IN the
 # RHS over named default-0 scenario parameters (het_xArea_S, het_NUMDEN, …)
-# that the law's refresh layer (geos_het_layer) writes on a dt grid.  All
+# that the law's refresh layer (geos_chem_het_layer) writes on a dt grid.  All
 # parameters default 0 — a layerless box is structurally zero-perturbation
 # (γ=0 → area/Inf = 0, the float semantics of the Fortran γ<1e-30 guard).
 #
@@ -180,13 +180,13 @@ import .GEOS_Chem_State: ODE_X, KPP_STATEHET_COLS, KPP_TIMELINE_HEADER,
 
 # (HetScenario, HET_SURFACES, with_overrides, statechain and the scenario
 # machine are re-exported below from GEOS_Chem_State via `using` above.)
-export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
-       GammaSpec, geos_het_handlers,
-       geos_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
+export GEOS_Chem_HetUptake, GEOS_Chem_KMT, GEOS_Chem_KCld, GEOS_Chem_So2MP, GEOS_Chem_CloudMDL, HetScenario,
+       GammaSpec, geos_chem_het_handlers,
+       geos_chem_het_k, HET_SURFACES, ars_l1k, cloud_het, gam_no3, gam_o3_br,
        gam_epox, n2o5_inorgorg, kiir1_ltd,
        gam_clno2, gam_clno3_aer, gam_clno3_ice, gam_hobr_aer, gam_hobr_cld,
        gam_hobr_ice, gam_hocl_cld, gam_hocl_aer, br2_yield,
-       geos_het_c_species, geos_het_layer, with_overrides, statechain,
+       geos_chem_het_c_species, geos_chem_het_layer, with_overrides, statechain,
        prescribed_scenario, so2mp_scenario, scenario_fun, relhum_t,
        state_scenario, deplete_scenario
 
@@ -198,12 +198,12 @@ include("het/kernels.jl")    # kernel groups 1-4: ars_l1k, kiir1_ltd, cloud_het,
                              # reactive γ (gam_no3/gam_o3_br/gam_epox), n2o5
 include("het/gammas.jl")     # kernel group 5: the 8 Schwartz-γ templates
 include("het/terms.jl")      # GammaSpec/eval_gamma, branch grammar, term structs
-include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
-include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
-include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
-include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
-include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
-include("het/layer.jl")      # geos_het_c_species + the refresh layer + the KPP
+include("het/uptake.jl")     # GEOS_Chem_HetUptake law + symbolic_rate + row plans
+include("het/kmt.jl")        # GEOS_Chem_KMT (gc-het-sulfate-seasalt)
+include("het/kcld.jl")       # GEOS_Chem_KCld (gc-het-aqueous) + _gate_on
+include("het/so2mp.jl")      # GEOS_Chem_So2MP + GEOS_Chem_CloudMDL (P4, 14.8.0)
+include("het/parse.jl")      # het-params YAML parsing + geos_chem_het_handlers
+include("het/layer.jl")      # geos_chem_het_c_species + the refresh layer + the KPP
                              # timeline exporter (kpp_dump_row!, ②a)
 
 end # module GEOS_Chem_Het

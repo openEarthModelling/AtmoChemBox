@@ -204,8 +204,8 @@ def test_het_box_export_wiring():
     src = HET_BOX.read_text()
     assert '"--export-scenario"' in src
     assert "KPP_TIMELINE_HEADER" in src
-    assert re.search(r"geos_het_k\s*\(", src), \
-        "export k_cld/k_mdl columns must ride GeosHetRates.geos_het_k"
+    assert re.search(r"geos_chem_het_k\s*\(", src), \
+        "export k_cld/k_mdl columns must ride GeosHetRates.geos_chem_het_k"
     # the sole sanctioned instrumented re-run must not write the frozen
     # reference outputs: export mode diverts the solve CSV under the
     # export dir

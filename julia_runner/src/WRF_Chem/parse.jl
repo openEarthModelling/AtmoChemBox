@@ -83,45 +83,45 @@ function _wrf_falloff_parser(rxn_dict, reactants, name_to_id, ctx)
 end
 
 """
-    wrf_rate_handlers() -> Dict{String,Function}
+    wrf_chem_handlers() -> Dict{String,Function}
 
 Handlers for the converter's WRF reaction types, for
-`load_mechanism(path; rate_type_handlers=wrf_rate_handlers())`. Also overrides the
+`load_mechanism(path; rate_type_handlers=wrf_chem_handlers())`. Also overrides the
 built-in `three-body` / `falloff` parsers with default-efficiency-aware versions.
 YAML `units:` conversions are applied here — file units are CGS molec/cm³/s with Ea
 in K (KPP R=1 convention, kept in Kelvin).
 """
-function wrf_rate_handlers()
+function wrf_chem_handlers()
     D = Dict{String,Function}()
 
     D["wrf-troe-fc"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        low = WrfArrLimit(convert_afactor(Float64(rxn["low-A"]), ctx, ord + 1),
+        low = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["low-A"]), ctx, ord + 1),
                           Float64(rxn["low-b"]), Float64(rxn["low-Ea"]))
-        high = WrfArrLimit(convert_afactor(Float64(rxn["high-A"]), ctx, ord),
+        high = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["high-A"]), ctx, ord),
                            Float64(rxn["high-b"]), Float64(rxn["high-Ea"]))
-        WrfTroeFc(low, high, Float64(rxn["Fc"]), _unitctx(rxn, "N", 1.0))
+        WRF_Chem_TroeFc(low, high, Float64(rxn["Fc"]), _unitctx(rxn, "N", 1.0))
     end
 
     # racm_soa_vbs k57 / racm_soa_vbs_het k63 (CO+OH): pure (300/T)^n limits, no
     # Ea anywhere in the Fortran bodies — Ea hardwired to 0. n0/ninf/nact/ninf_act
-    # are (300/T) exponents, hence the leading minus into the (T/300)^b WrfArrLimit.
+    # are (300/T) exponents, hence the leading minus into the (T/300)^b WRF_Chem_ArrLimit.
     D["wrf-chem-act"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        low = WrfArrLimit(convert_afactor(Float64(rxn["k0"]), ctx, ord + 1),
+        low = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["k0"]), ctx, ord + 1),
                           -Float64(rxn["n0"]), 0.0)
-        high = WrfArrLimit(convert_afactor(Float64(rxn["kinf"]), ctx, ord),
+        high = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["kinf"]), ctx, ord),
                            -Float64(rxn["ninf"]), 0.0)
-        act = WrfArrLimit(convert_afactor(Float64(rxn["kact"]), ctx, ord),
+        act = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["kact"]), ctx, ord),
                           -Float64(rxn["nact"]), 0.0)
-        actkinf = WrfArrLimit(convert_afactor(Float64(rxn["kinf_act"]), ctx, 1),
+        actkinf = WRF_Chem_ArrLimit(convert_afactor(Float64(rxn["kinf_act"]), ctx, 1),
                               -Float64(get(rxn, "ninf_act", 0.0)), 0.0)
-        WrfChemAct(low, high, Float64(rxn["Fc"]), act, actkinf, _unitctx(rxn, "N", 1.0))
+        WRF_Chem_ChemAct(low, high, Float64(rxn["Fc"]), act, actkinf, _unitctx(rxn, "N", 1.0))
     end
 
     D["wrf-dransfield"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfDransfield(Float64(rxn["beta"]),
+        WRF_Chem_Dransfield(Float64(rxn["beta"]),
                       convert_afactor(Float64(rxn["k0"]), ctx, ord + 1),
                       Float64(get(rxn, "k0-b", 0.0)),
                       convert_afactor(Float64(rxn["kinf"]), ctx, ord),
@@ -130,7 +130,7 @@ function wrf_rate_handlers()
 
     D["wrf-ep2"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfEP2(convert_afactor(Float64(rxn["a0"]), ctx, ord), Float64(rxn["c0"]),
+        WRF_Chem_EP2(convert_afactor(Float64(rxn["a0"]), ctx, ord), Float64(rxn["c0"]),
                convert_afactor(Float64(rxn["a2"]), ctx, ord), Float64(rxn["c2"]),
                convert_afactor(Float64(rxn["a3"]), ctx, ord + 1), Float64(rxn["c3"]))
     end
@@ -139,7 +139,7 @@ function wrf_rate_handlers()
         ord = sum(values(reactants))
         bath = get(rxn, "bath", nothing) === nothing || rxn["bath"] == "" ?
                nothing : _species_id(rxn, "bath", name_to_id)
-        WrfEP3(convert_afactor(Float64(rxn["a1"]), ctx, ord), _unitctx(rxn, "b1", 0.0),
+        WRF_Chem_EP3(convert_afactor(Float64(rxn["a1"]), ctx, ord), _unitctx(rxn, "b1", 0.0),
                Float64(rxn["c1"]),
                convert_afactor(Float64(rxn["a2"]), ctx, ord + 1), _unitctx(rxn, "b2", 0.0),
                Float64(rxn["c2"]), bath)
@@ -159,19 +159,19 @@ function wrf_rate_handlers()
         bdiag = Float64.(rxn["b-diag"])
         a13 = haskey(rxn, "a13") ? convert_afactor(Float64(rxn["a13"]), ctx, 2) : nothing
         b13 = haskey(rxn, "b13") ? Float64(rxn["b13"]) : nothing
-        WrfPeroxy(Int(rxn["row"]), species, adiag, bdiag, a13, b13)
+        WRF_Chem_Peroxy(Int(rxn["row"]), species, adiag, bdiag, a13, b13)
     end
 
     D["wrf-keff"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfKeff(convert_afactor(Float64(rxn["A0"]), ctx, ord), Float64(rxn["B0"]),
+        WRF_Chem_Keff(convert_afactor(Float64(rxn["A0"]), ctx, ord), Float64(rxn["B0"]),
                 Float64(rxn["C0"]), Float64(rxn["y1"]), Float64(rxn["y2"]),
                 _species_id(rxn, "nume", name_to_id), _species_id(rxn, "den", name_to_id))
     end
 
     D["wrf-keff2"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfKeff2(convert_afactor(Float64(rxn["C0"]), ctx, ord), Float64(rxn["y1"]),
+        WRF_Chem_Keff2(convert_afactor(Float64(rxn["C0"]), ctx, ord), Float64(rxn["y1"]),
                  Float64(rxn["y2"]), _species_id(rxn, "nume", name_to_id),
                  _species_id(rxn, "den", name_to_id))
     end
@@ -183,23 +183,23 @@ function wrf_rate_handlers()
         # DIMENSIONLESS channel weight: converting it as an order-2 rate
         # constant inflates it by X = 6.022e17 and gated the mozart_aq
         # titration basin. Dimensional multipliers (5.4e-11 etc.) keep the
-        # order-2 fold. (WrfVbsYield's own mass action supplies the reactant
+        # order-2 fold. (WRF_Chem_VbsYield's own mass action supplies the reactant
         # concentrations; the yield itself is dimensionless.)
-        WrfVbsYield(convert_afactor(pf, ctx, pf == 1.0 ? 1 : ord),
+        WRF_Chem_VbsYield(convert_afactor(pf, ctx, pf == 1.0 ? 1 : ord),
                     Float64(rxn["alpha-hi"]), Float64(rxn["alpha-lo"]),
                     Float64(rxn["mw-ratio"]), _species_id(rxn, "nume", name_to_id),
                     _species_id(rxn, "den", name_to_id))
     end
 
     D["wrf-usr9"] = function (rxn, reactants, name_to_id, ctx)
-        WrfUsr9H2O(convert_afactor(Float64(rxn["ko"]), ctx, 2), Float64(rxn["ko-ea"]),
+        WRF_Chem_Usr9H2O(convert_afactor(Float64(rxn["ko"]), ctx, 2), Float64(rxn["ko-ea"]),
                    convert_afactor(Float64(rxn["kinf"]), ctx, 3), Float64(rxn["kinf-ea"]),
                    convert_afactor(Float64(rxn["fc"]), ctx, 2), Float64(rxn["fc-ea"]),
                    _species_id(rxn, "h2o", name_to_id))
     end
 
     D["wrf-ho2ho2-h2o"] = function (rxn, reactants, name_to_id, ctx)
-        WrfHo2Ho2H2O(convert_afactor(Float64(rxn["rx1"]), ctx, 2), Float64(rxn["rx1-ea"]),
+        WRF_Chem_Ho2Ho2H2O(convert_afactor(Float64(rxn["rx1"]), ctx, 2), Float64(rxn["rx1-ea"]),
                      convert_afactor(Float64(rxn["rx2"]), ctx, 3), Float64(rxn["rx2-ea"]),
                      convert_afactor(Float64(rxn["rx3"]), ctx, 2), Float64(rxn["rx3-ea"]),
                      _species_id(rxn, "h2o", name_to_id))
@@ -207,7 +207,7 @@ function wrf_rate_handlers()
 
     D["wrf-k46"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))
-        WrfK46(convert_afactor(Float64(rxn["k0"]), ctx, ord), Float64(rxn["k0-ea"]),
+        WRF_Chem_K46(convert_afactor(Float64(rxn["k0"]), ctx, ord), Float64(rxn["k0-ea"]),
                convert_afactor(Float64(rxn["k2"]), ctx, ord), Float64(rxn["k2-ea"]),
                convert_afactor(Float64(rxn["k3"]), ctx, ord), Float64(rxn["k3-ea"]))
     end
@@ -220,7 +220,7 @@ function wrf_rate_handlers()
             push!(channels, String(ch["name"]) => Float64(ch["scale"]))
         end
         cap = haskey(rxn, "cap") ? Float64(rxn["cap"]) : NaN
-        WrfPhotolysis(channels, cap, 0.0)
+        WRF_Chem_Photolysis(channels, cap, 0.0)
     end
 
     D["sigmoid-branching"] = function (rxn, reactants, name_to_id, ctx)

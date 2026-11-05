@@ -5,21 +5,21 @@
 #
 #     include("GeosRates.jl"); using .GeosRates
 #     mech = load_mechanism("../mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml";
-#                           rate_type_handlers = geos_rate_handlers())
+#                           rate_type_handlers = geos_chem_gas_handlers())
 #
 # == Module dependency choice ==============================================
 # geoschem_fullchem_tuvx.yaml mixes the six gc-* custom-rate rows with 177
 # wrf-photolysis rows and 1 native three-body row (O + O2 + M => O3 + M; the
 # 2026-10-29 chemmechsim-dialect re-freeze keeps catalyst rows verbatim, so
 # the 110 converted three-body rows of the old freeze are plain arrhenius
-# now), whose handlers (WrfPhotolysis + the three-body/falloff parser
+# now), whose handlers (WRF_Chem_Photolysis + the three-body/falloff parser
 # overrides) live in WRF_Chem.jl.
 # Rather than making every caller include two modules in the right order, this
 # module HOSTS WRF_Chem internally (include + using, exactly what wrf_box.jl
-# does) and geos_rate_handlers() returns merge(wrf_rate_handlers(), gc_dict):
+# does) and geos_chem_gas_handlers() returns merge(wrf_chem_handlers(), gc_dict):
 # callers pass ONE handler table. The hosted WRF_Chem surface is re-exported
-# (WrfPhotolysis, wrf_rate_handlers, ...) so stage-3 drivers can identify
-# photolysis reactions as `rx.kinetics isa GEOS_Chem_Gas.WrfPhotolysis`.
+# (WRF_Chem_Photolysis, wrf_chem_handlers, ...) so stage-3 drivers can identify
+# photolysis reactions as `rx.kinetics isa GEOS_Chem_Gas.WRF_Chem_Photolysis`.
 # Consequence: do NOT also include WRF_Chem.jl separately in the same session —
 # it would mint a second, distinct WRF_Chem module (and re-apply its documented
 # _parse_terms method replacement).
@@ -59,7 +59,7 @@
 #   * Troe broadening uses the row's explicit N (Fortran fexp exponent); the
 #     classic 0.75-1.27·log10(Fc) substitution is NEVER re-derived (GC_PAN rows
 #     carry N = 1.4140560065060288 pre-expanded by the extractor).
-#   * Numeric counterparts `geos_k(...)` are the single-definition formulas for
+#   * Numeric counterparts `geos_chem_k(...)` are the single-definition formulas for
 #     stage-3 golden tests (canonical m-mol-s units, same structs the YAML
 #     handlers build).
 #
@@ -79,12 +79,12 @@ using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor
 # module-dependency note in the header — one include, one handler table.)
 include(joinpath(@__DIR__, "../WRF_Chem/WRF_Chem.jl"))
 using .WRF_Chem
-import .WRF_Chem: WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
+import .WRF_Chem: WRF_Chem_Photolysis, WRF_Chem_ArrLimit, wrf_chem_handlers, wrf_chem_k
 
 export GcTroeBranch, GcJpl, GcRationalM, GcArrMobius, GcHo2ho2, GcTunnelingPlus,
-       geos_rate_handlers, geos_k
+       geos_chem_gas_handlers, geos_chem_k
 # Re-export the hosted WRF surface so callers never need a second include.
-export WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
+export WRF_Chem_Photolysis, WRF_Chem_ArrLimit, wrf_chem_handlers, wrf_chem_k
 
 
 # —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——

@@ -87,7 +87,7 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
     kin = rx.kinetics
     own(kmap) = prod(get(kmap, get(id2name, sid, "?"), 0.0)^coef
                      for (sid, coef) in rx.reactants; init = 1.0)
-    if kin isa WrfPhotolysis
+    if kin isa WRF_Chem_Photolysis
         jv = 0.0
         for (ch, scale) in kin.channels
             jv += scale * get(Jrow, ch, 0.0)
@@ -120,7 +120,7 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
         # broadening is the Cantera Fcent form, NOT a fixed-Fc/N form: the runtime
         # derives c and N from Fcent(T) via _troe_F_from_fcent (c = -0.4-0.67·lFc,
         # N = 0.75-1.27·lFc, F = 10^(lFc/(1+((lPr+c)/(N-0.14·(lPr+c)))²))). Lindemann
-        # is the F≡1 special case. The 1e-30 Pr floor matches WrfTroeFc's
+        # is the F≡1 special case. The 1e-30 Pr floor matches WRF_Chem_TroeFc's
         # _WRF_PR_FLOOR and only engages on degenerate (zero-concentration) states.
         meff = sum(values(conc_sim))
         for (sid, a) in kin.efficiencies
@@ -145,22 +145,22 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
     cmap = custom_scale == 1.0 ? conc_cgs : conc_sim
     cbyid = Dict(id => get(cmap, nm, 0.0) for (id, nm) in id2name)
     M = get(cmap, "AIR", 0.0)
-    k = if kin isa WrfK46 || kin isa SigmoidBranching
-            wrf_k(kin, T)
-        elseif kin isa Union{WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2}
-            # WrfChemAct (racm_soa_vbs k57 / racm_soa_vbs_het k63, CO+OH) shares the
-            # wrf_k single definition with the runtime — equality by construction.
-            wrf_k(kin, T, M)
-        elseif kin isa WrfEP3
+    k = if kin isa WRF_Chem_K46 || kin isa SigmoidBranching
+            wrf_chem_k(kin, T)
+        elseif kin isa Union{WRF_Chem_TroeFc, WRF_Chem_ChemAct, WRF_Chem_Dransfield, WRF_Chem_EP2}
+            # WRF_Chem_ChemAct (racm_soa_vbs k57 / racm_soa_vbs_het k63, CO+OH) shares the
+            # wrf_chem_k single definition with the runtime — equality by construction.
+            wrf_chem_k(kin, T, M)
+        elseif kin isa WRF_Chem_EP3
             # F2b: bath is a SpeciesID (= Int), so `== ""` never fired and the
             # Dict{String} lookup by Int silently returned the M=AIR default even
             # for named baths (nmhc9's single bath:H2O row was over-audited ~80x).
             x = kin.bath === nothing ? M : get(cmap, id2name[kin.bath], M)
-            wrf_k(kin, T, x)
-        elseif kin isa Union{WrfPeroxy, WrfKeff, WrfKeff2, WrfVbsYield}
-            wrf_k(kin, T; c = cbyid)
-        elseif kin isa Union{WrfUsr9H2O, WrfHo2Ho2H2O}
-            wrf_k(kin, T; M = M, c = cbyid)
+            wrf_chem_k(kin, T, x)
+        elseif kin isa Union{WRF_Chem_Peroxy, WRF_Chem_Keff, WRF_Chem_Keff2, WRF_Chem_VbsYield}
+            wrf_chem_k(kin, T; c = cbyid)
+        elseif kin isa Union{WRF_Chem_Usr9H2O, WRF_Chem_Ho2Ho2H2O}
+            wrf_chem_k(kin, T; M = M, c = cbyid)
         else
             error("flux_audit: no evaluator for $(typeof(kin))")
         end
@@ -324,11 +324,11 @@ function selfcheck()
     @printf("selfcheck Troe(sentinel)/Lindemann equivalence: %.6e vs %.6e  %s\n",
             fl_deg, fl_lin, ok2 ? "OK" : "FAIL")
 
-    # 3) WrfChemAct — racm_soa_vbs k57 (CO + OH, registry values): k0=5.9e-33 n0=1.4;
+    # 3) WRF_Chem_ChemAct — racm_soa_vbs k57 (CO + OH, registry values): k0=5.9e-33 n0=1.4;
     #    kinf=1.1e-12 ninf=-1.3; Fc=0.6; kact=1.5e-13 nact=-0.6; kinf_act=2.9e9
     #    ninf_act=-6.1 (registry handler maps b = -n, Ea = 0).
-    chem_kin = WrfChemAct(WrfArrLimit(5.9e-33, -1.4, 0.0), WrfArrLimit(1.1e-12, 1.3, 0.0),
-                          0.6, WrfArrLimit(1.5e-13, 0.6, 0.0), WrfArrLimit(2.9e9, 6.1, 0.0),
+    chem_kin = WRF_Chem_ChemAct(WRF_Chem_ArrLimit(5.9e-33, -1.4, 0.0), WRF_Chem_ArrLimit(1.1e-12, 1.3, 0.0),
+                          0.6, WRF_Chem_ArrLimit(1.5e-13, 0.6, 0.0), WRF_Chem_ArrLimit(2.9e9, 6.1, 0.0),
                           1.0)
     rxc = ReactionData(reactants=Dict(1 => 1.0, 2 => 1.0), products=Dict(3 => 1.0),
                        kinetics=chem_kin)
@@ -336,7 +336,7 @@ function selfcheck()
     csim = Dict(nm => v / NA for (nm, v) in ccgs)
     idc = Dict{Any,String}(1 => "OH", 2 => "CO", 3 => "HOCO")
     fl2 = row_flux(rxc, T, csim, ccgs, idc, Dict{String,Float64}(), 1.0)
-    # independent transcription of wrf_k(::WrfChemAct, T, M):
+    # independent transcription of wrf_chem_k(::WRF_Chem_ChemAct, T, M):
     M = 4.09e19
     k0c = 5.9e-33 * (T / 300.0)^(-1.4)
     kinfc = 1.1e-12 * (T / 300.0)^(1.3)
@@ -349,13 +349,13 @@ function selfcheck()
     fl2_hand = (troe + cact) * (1.0e10 * 2.0e12)
     ok3 = isapprox(fl2, fl2_hand; rtol = 1e-12)
     ok &= ok3
-    @printf("selfcheck WrfChemAct (racm_soa_vbs k57): audit=%.6e hand=%.6e rel=%.1e  %s\n",
+    @printf("selfcheck WRF_Chem_ChemAct (racm_soa_vbs k57): audit=%.6e hand=%.6e rel=%.1e  %s\n",
             fl2, fl2_hand, abs(fl2 - fl2_hand) / fl2, ok3 ? "OK" : "FAIL")
     # equality with the runtime evaluator itself (the acceptance):
-    fl2_wrf = wrf_k(chem_kin, T, M) * 1.0e10 * 2.0e12
+    fl2_wrf = wrf_chem_k(chem_kin, T, M) * 1.0e10 * 2.0e12
     ok4 = isapprox(fl2, fl2_wrf; rtol = 1e-14)
     ok &= ok4
-    @printf("selfcheck WrfChemAct == wrf_k(runtime): %.6e vs %.6e  %s\n",
+    @printf("selfcheck WRF_Chem_ChemAct == wrf_chem_k(runtime): %.6e vs %.6e  %s\n",
             fl2, fl2_wrf, ok4 ? "OK" : "FAIL")
 
     ok || error("flux_audit --selfcheck FAILED")
@@ -385,7 +385,7 @@ function main(argv)
         hit
     end
     mech = ChemMechSim.load_mechanism(src;
-                                      rate_type_handlers = wrf_rate_handlers())
+                                      rate_type_handlers = wrf_chem_handlers())
     jpath = occursin("diurnal", csv) ? "photolysis_j_diurnal.csv" : "photolysis_j.csv"
     jtimes, jtable = load_jtable(joinpath(@__DIR__, "..", "data", jpath))
     id2name = Dict{Any,String}()

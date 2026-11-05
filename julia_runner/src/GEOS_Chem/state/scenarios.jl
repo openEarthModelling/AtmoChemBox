@@ -219,7 +219,7 @@ end
 #                  (derived by tests/test_kpp_phase1_export.py from the
 #                  origin Fortran).  NOT exported: TurnOffHetRates (the
 #                  driver hard-sets .false.) and the constants PI/AVO (set
-#                  once at init).  k_cld/k_mdl = GeosHetRates.geos_het_k at
+#                  once at init).  k_cld/k_mdl = GeosHetRates.geos_chem_het_k at
 #                  scenario(t) and the live solution state — the PURE-CGS
 #                  Fortran-reference evaluator (NOT symbolic_rate, which
 #                  applies the ODE unit fold; the Fortran K_CLD/K_MDL
@@ -383,5 +383,5 @@ const KPP_TIMELINE_HEADER = "t_s,suncos,relhum,temp,numden,h2o,natSurface,stratB
 
 # _kpp_statehet_val / _kpp_derived_header / kpp_dump_row! moved VERBATIM
 # to het/layer.jl (restructure stage ②a, 2026-11-05 — the dump machinery
-# is runtime export glue calling geos_het_k); the header CONSTANTS stay
+# is runtime export glue calling geos_chem_het_k); the header CONSTANTS stay
 # here for the tests/test_kpp_phase1_export.py path contract.

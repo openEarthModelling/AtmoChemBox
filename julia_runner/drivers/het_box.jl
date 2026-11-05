@@ -21,7 +21,7 @@
 # product formulas in the RHS over ~29 shared tick-resolved chain params —
 # no γ, no resistor, the SET_SO2 entry gate resolves the chain to nothing
 # off-cloud) refreshed on a 60 s grid by the law module's
-# own layer (GEOS_Chem_Het.geos_het_layer) — this driver only builds the
+# own layer (GEOS_Chem_Het.geos_chem_het_layer) — this driver only builds the
 # layer and hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
@@ -170,10 +170,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("loading ", basename(SRC), " ...")
     t_low = @elapsed lb = load_and_lower(SRC;
                                          rate_handlers = het_box_handlers(),
-                                         photo_type = WrfPhotolysis,
-                                         het_type = Union{GeosHetUptake,GeosKMT,
-                                                          GeosKCld,GeosSo2MP,
-                                                          GeosCloudMDL})
+                                         photo_type = WRF_Chem_Photolysis,
+                                         het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
+                                                          GEOS_Chem_KCld,GEOS_Chem_So2MP,
+                                                          GEOS_Chem_CloudMDL})
     mech = lb.mech
     @printf("  %d species, %d reactions (%d het rows)\n",
             length(mech.species), length(mech.reactions), length(lb.hets))
@@ -254,7 +254,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # c-species derivation, callback grid) lives in the LAW module — the
     # driver builds the layer and hands it to BoxCore, nothing else.
     layer = scenario === nothing ? nothing :
-            geos_het_layer(lb; scenario = scenario)
+            geos_chem_het_layer(lb; scenario = scenario)
 
     # —— deplete-mode wiring (the knife-edge experiment — see the header) ——
     # fix ④: on the UNSTRIPPED variant the reservoirs are state REACTANTS and
@@ -292,10 +292,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # kin, reactants).  ν=2 on K_MT(1)/(4) mirrors the original equations'
         # `- SALAAL`/`- SALCAL` alkalinity-return product tokens (gckpp Vdot
         # ground truth: Vdot(SALAAL) = -2·A(1) - A(2) - A(3)); every
-        # GeosHetUptake strip is ν=1.  Reactants are the POST-strip row's,
+        # GEOS_Chem_HetUptake strip is ν=1.  Reactants are the POST-strip row's,
         # name-resolved (ReactionData.reactants is Dict{SpeciesID,Float64})
         # — the mass action the RHS itself uses; the reservoir's own factor
-        # comes folded through geos_het_k's kIIR1Ltd educt fold.  The
+        # comes folded through geos_chem_het_k's kIIR1Ltd educt fold.  The
         # stripped GAS educts (H2O/HCl/HBr on the 4 uptake rows) are
         # consumers too: their educt_conc goes live as well (KPP parity —
         # its ODE reads the evolving tracers), they just take no seed
@@ -313,9 +313,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
         for h in lb.hets
             rxs = lb.mech.reactions[h.j].reactants
             named = Dict(spname[i] => v for (i, v) in rxs)
-            if h.kin isa GeosHetUptake && h.kin.second_order !== nothing
+            if h.kin isa GEOS_Chem_HetUptake && h.kin.second_order !== nothing
                 push!(consumers, (h.kin.second_order, 1.0, h.kin, named))
-            elseif h.kin isa GeosKMT && !h.kin.state_educt
+            elseif h.kin isa GEOS_Chem_KMT && !h.kin.state_educt
                 nu = (h.kin.index == 1 || h.kin.index == 4) ? 2.0 : 1.0
                 push!(consumers, (h.kin.educt, nu, h.kin, named))
             end
@@ -323,9 +323,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
         global positive_guard = isempty(consumers) ? DEPLETE_RESERVOIRS : nothing
         if isempty(consumers)
             @printf("  deplete (unstripped variant): %d keeper rows consume the ",
-                    count(h -> (h.kin isa GeosHetUptake &&
+                    count(h -> (h.kin isa GEOS_Chem_HetUptake &&
                                 h.kin.state_second_order !== nothing) ||
-                               (h.kin isa GeosKMT && h.kin.state_educt), lb.hets))
+                               (h.kin isa GEOS_Chem_KMT && h.kin.state_educt), lb.hets))
             println(" reservoirs natively (no Euler wrap; positivity guard ",
                     "on ", join(DEPLETE_RESERVOIRS, "/"), ")")
         else
@@ -345,11 +345,11 @@ if abspath(PROGRAM_FILE) == @__FILE__
             f = Dict(e => 0.0 for e in live_educts)
             for (educt, nu, kin, reactants) in consumers
                 ma = prod(get(c, sp, 0.0)^v for (sp, v) in reactants)
-                f[educt] += nu * geos_het_k(kin, sc, c) * ma
+                f[educt] += nu * geos_chem_het_k(kin, sc, c) * ma
             end
             return f
         end
-        cspecies = geos_het_c_species(lb.hets)
+        cspecies = geos_chem_het_c_species(lb.hets)
         cvec = u -> Dict{String,Float64}(nm => u[uidx[nm]] * Xd
                                          for nm in cspecies if haskey(uidx, nm))
         c0map = d -> Dict{String,Float64}(nm => d[nm] * Xd
@@ -387,22 +387,22 @@ if abspath(PROGRAM_FILE) == @__FILE__
     if EXPORT_DIR !== nothing
         scenario === nothing &&
             error("--export-scenario needs a live het scenario (zero mode has nothing to export)")
-        kclds = [h.kin for h in lb.hets if h.kin isa GeosKCld]
-        mdl_kins = [h.kin for h in lb.hets if h.kin isa GeosCloudMDL]
+        kclds = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_KCld]
+        mdl_kins = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_CloudMDL]
         length(kclds) == 6 ||
-            error("export: want exactly 6 GeosKCld rows, got ", length(kclds))
+            error("export: want exactly 6 GEOS_Chem_KCld rows, got ", length(kclds))
         length(mdl_kins) == 1 ||
-            error("export: want exactly 1 GeosCloudMDL row, got ", length(mdl_kins))
+            error("export: want exactly 1 GEOS_Chem_CloudMDL row, got ", length(mdl_kins))
         [k.index for k in kclds] == collect(1:6) ||
-            error("export: GeosKCld rows are not K_CLD(1..6) in YAML reaction order")
+            error("export: GEOS_Chem_KCld rows are not K_CLD(1..6) in YAML reaction order")
         GEOS_Chem_Het._kpp_derived_header() == GEOS_Chem_Het.KPP_TIMELINE_HEADER ||
             error("export: KPP_TIMELINE_HEADER literal drifted from KPP_STATEHET_COLS")
         # the dumped c dict mirrors the layer's own state read (same names,
         # same mol/m³ -> molec/cm³ fold); the K fallback columns ride
-        # geos_het_k — pure CGS, the Fortran module-array contract
+        # geos_chem_het_k — pure CGS, the Fortran module-array contract
         kpp_X = GEOS_Chem_Het.ODE_X
         kpp_scen_at = scenario isa Function ? scenario : (_ -> scenario)
-        kpp_cspecies = geos_het_c_species(lb.hets)
+        kpp_cspecies = geos_chem_het_c_species(lb.hets)
         kpp_uidx = Dict(String(getname(u)) => i
                         for (i, u) in enumerate(unknowns(lb.sys)))
         haskey(kpp_uidx, "H2O") ||
@@ -465,15 +465,15 @@ if abspath(PROGRAM_FILE) == @__FILE__
     elseif SCEN == "state" || SCEN == "deplete"
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het STATE-DERIVED scenario;",
                 " $(length(lb.hets)) rows, c reads ",
-                length(geos_het_c_species(lb.hets)), " species) ...")
+                length(geos_chem_het_c_species(lb.hets)), " species) ...")
     elseif scenario isa Function
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het TIME-INTERPOLATED scenario;",
                 " $(length(lb.hets)) rows, c reads ",
-                length(geos_het_c_species(lb.hets)), " species) ...")
+                length(geos_chem_het_c_species(lb.hets)), " species) ...")
     else
         println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het constant scenario;",
                 " $(length(lb.hets)) rows, c reads ",
-                length(geos_het_c_species(lb.hets)), " species) ...")
+                length(geos_chem_het_c_species(lb.hets)), " species) ...")
     end
     suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
     csv = joinpath(OUTDIR, SCEN == "zero" ? suffix * ".csv" : suffix * "_" * SCEN * ".csv")

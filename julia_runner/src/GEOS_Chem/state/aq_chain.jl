@@ -3,7 +3,7 @@
 # `_set_so2_open` / the §1.5 equilibrium chain `_kcl_chain`.  Split verbatim
 # from het/kcld.jl (restructure stage ②a, 2026-11-05): aqueous physics BOTH
 # sides consume — the law-side tick glue that stays in het/kcld.jl
-# (_kcl_param / _KCL_ROW_PARAMS / GeosKCld / geos_het_k) and the
+# (_kcl_param / _KCL_ROW_PARAMS / GEOS_Chem_KCld / geos_chem_het_k) and the
 # state-derivation chain (state/halides.jl ⑤c, state/so2_chain.jl ⑥).  The
 # Fortran shares the same layer: AQCHEM_SO2 is solved once inside SET_SO2
 # and its products feed the State_Chm writeback and the K_CLD/K_MDL
@@ -41,7 +41,7 @@ end
 
 """
 The §1.5 equilibrium chain resolved at one tick (shared by every row's
-plan closure and geos_het_k): gate → the full AQCHEM_SO2 intermediate
+plan closure and geos_chem_het_k): gate → the full AQCHEM_SO2 intermediate
 set.  Returns `nothing` when the entry gate fails — every parameter
 refreshes to 0.  Chain field names ARE the parameter names minus the
 `het_` prefix (the `_row_plan` mapping relies on it).  Fix ③

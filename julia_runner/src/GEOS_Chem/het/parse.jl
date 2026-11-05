@@ -256,22 +256,22 @@ function _parse_term(d, eq::String)
 end
 
 """
-    geos_het_handlers() -> Dict{String,Function}
+    geos_chem_het_handlers() -> Dict{String,Function}
 
 Handlers for the converter's heterogeneous reaction types, for
-`load_mechanism(path; rate_type_handlers = geos_het_handlers())`:
-`gc-het-uptake` (→ `GeosHetUptake`; het-params mw/mw-species/terms/gates +
+`load_mechanism(path; rate_type_handlers = geos_chem_het_handlers())`:
+`gc-het-uptake` (→ `GEOS_Chem_HetUptake`; het-params mw/mw-species/terms/gates +
 the educt flavors — `second-order` names the PRESCRIBED educt of an
 option-B-stripped order-1 row, `state-second-order` the kept state educt of
 an order-2 row, `kii-limiting` which gas limits the kIIR1Ltd fold — P4's
 SO2uptkby* rows invert the default), `gc-het-halide-uptake` (same law, the
 Schwartz-γ templates + branch grammar), `gc-het-sulfate-seasalt` (→
-`GeosKMT`), `gc-het-aqueous` (→ `GeosKCld`, FLAT index), `gc-het-so2-mp`
-(→ `GeosSo2MP`, FLAT function + kparam, 14.8.0) and `gc-het-cloud-mdl` (→
-`GeosCloudMDL`, FLAT type only, 14.8.0).  All parameters stay CGS (the
+`GEOS_Chem_KMT`), `gc-het-aqueous` (→ `GEOS_Chem_KCld`, FLAT index), `gc-het-so2-mp`
+(→ `GEOS_Chem_So2MP`, FLAT function + kparam, 14.8.0) and `gc-het-cloud-mdl` (→
+`GEOS_Chem_CloudMDL`, FLAT type only, 14.8.0).  All parameters stay CGS (the
 units block's molec/cm³ convention).
 """
-function geos_het_handlers()
+function geos_chem_het_handlers()
     D = Dict{String,Function}()
     D["gc-het-uptake"] = function (rxn, reactants, name_to_id, ctx)
         eq = String(rxn["equation"])
@@ -338,7 +338,7 @@ function geos_het_handlers()
                                 "prescribed scenario concentrations, not reactants); ",
                                 "got ", order)
         end
-        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order,
+        return GEOS_Chem_HetUptake(fname, mw_species, mw, gates, terms, second_order,
                              state_second_order, :none, kii_limiting)
     end
     D["gc-het-halide-uptake"] = function (rxn, reactants, name_to_id, ctx)
@@ -403,7 +403,7 @@ function geos_het_handlers()
             error("geos_het_rates: \"", eq, "\": halide row carries neither ",
                   "second-order nor state-second-order")
         end
-        return GeosHetUptake(fname, mw_species, mw, gates, terms, second_order,
+        return GEOS_Chem_HetUptake(fname, mw_species, mw, gates, terms, second_order,
                              state_second_order, tail)
     end
     D["gc-het-sulfate-seasalt"] = function (rxn, reactants, name_to_id, ctx)
@@ -462,7 +462,7 @@ function geos_het_handlers()
                 "geos_het_rates: \"", eq, "\": keeper K_MT order is ",
                 div_o3 ? 3 : 2, " (educt stays a state reactant; div-o3 ",
                 "rows keep O3 and the educt); got ", order)
-            return GeosKMT(fname, index, mw_species, mw, surface, gamma,
+            return GEOS_Chem_KMT(fname, index, mw_species, mw, surface, gamma,
                            educt, div_o3, true)
         end
         second_order !== nothing || error(
@@ -472,7 +472,7 @@ function geos_het_handlers()
             "geos_het_rates: \"", eq, "\": K_MT order is ", div_o3 ? 2 : 1,
             " after the option-B freeze (educt stripped from both sides; ",
             "div-o3 rows keep O3); got ", order)
-        return GeosKMT(fname, index, mw_species, mw, surface, gamma, educt, div_o3)
+        return GEOS_Chem_KMT(fname, index, mw_species, mw, surface, gamma, educt, div_o3)
     end
     D["gc-het-aqueous"] = function (rxn, reactants, name_to_id, ctx)
         # the FLAT converter shape (heterogeneous.py _extract_k_cld): type +
@@ -493,7 +493,7 @@ function geos_het_handlers()
             "geos_het_rates: \"", eq, "\": K_CLD(", index, ") equation order ",
             "is ", want, " (native equations — SO2+H2O2 / SO2+O3 / SO2 / ",
             "CH2O+SO2 / HMS / HMS+OH+SO2); got ", order)
-        return GeosKCld("K_CLD", index)
+        return GEOS_Chem_KCld("K_CLD", index)
     end
     D["gc-het-so2-mp"] = function (rxn, reactants, name_to_id, ctx)
         # 14.8.0 (P4): the SO2 multiphase HMS rows — FLAT like gc-het-aqueous
@@ -523,7 +523,7 @@ function geos_het_handlers()
             "geos_het_rates: \"", eq, "\": ", fname, " equation order is ",
             want, " (HMS => SO2 + CH2O + LHMSMP / HMS + OH + SO2 => …); got ",
             order)
-        return GeosSo2MP(fname, Symbol(kparam))
+        return GEOS_Chem_So2MP(fname, Symbol(kparam))
     end
     D["gc-het-cloud-mdl"] = function (rxn, reactants, name_to_id, ctx)
         # 14.8.0 (P4): K_MDL — CH2O's in-cloud conversion to methanediol,
@@ -537,7 +537,7 @@ function geos_het_handlers()
         order == 1 || error(
             "geos_het_rates: \"", eq, "\": K_MDL is order 1 (CH2O => MDL); ",
             "got ", order)
-        return GeosCloudMDL("K_MDL")
+        return GEOS_Chem_CloudMDL("K_MDL")
     end
     return D
 end

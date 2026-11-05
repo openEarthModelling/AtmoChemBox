@@ -55,17 +55,17 @@ _gc_fvec(rxn, key) = begin
 end
 
 """
-    geos_rate_handlers() -> Dict{String,Function}
+    geos_chem_gas_handlers() -> Dict{String,Function}
 
 Handlers for the converter's GEOS-Chem gas reaction types, for
-`load_mechanism(path; rate_type_handlers=geos_rate_handlers())`. Returns the
-six gc-* parsers MERGED OVER wrf_rate_handlers() — the mechanism also hosts
+`load_mechanism(path; rate_type_handlers=geos_chem_gas_handlers())`. Returns the
+six gc-* parsers MERGED OVER wrf_chem_handlers() — the mechanism also hosts
 wrf-photolysis and default-efficiency three-body rows, so this ONE table loads
 the whole file (gc-* entries win on any key collision; none exists today).
 YAML `units:` conversions are applied here per the class docs — file units are
 CGS molec/cm³/s with Ea in K (KPP R = 1, kept in Kelvin).
 """
-function geos_rate_handlers()
+function geos_chem_gas_handlers()
     D = Dict{String,Function}()
 
     D["gc-troe-branch"] = function (rxn, reactants, name_to_id, ctx)
@@ -198,6 +198,6 @@ function geos_rate_handlers()
                                _gc_fopt(rxn, "scale", 1.0))
     end
 
-    return merge(wrf_rate_handlers(), D)   # gc-* wins on collision (none today)
+    return merge(wrf_chem_handlers(), D)   # gc-* wins on collision (none today)
 end
 

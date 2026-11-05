@@ -201,7 +201,7 @@ def test_het_host_jl_and_scenario_constructors():
     host = REPO / "julia_runner" / "src" / "GEOS_Chem" / "host.jl"
     assert host.is_file(), "GEOS_Chem/host.jl missing"
     host_src = host.read_text(encoding="utf-8")
-    assert "geos_het_handlers" in host_src
+    assert "geos_chem_het_handlers" in host_src
     assert "het_box_handlers() = merge(" in host_src
     # C1: both named constructors defined in the scenarios shard
     scen_src = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl").read_text(encoding="utf-8")

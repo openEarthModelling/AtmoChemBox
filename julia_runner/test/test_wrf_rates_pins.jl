@@ -4,13 +4,13 @@
 # T-sensitive family.
 #
 # Pattern: RAW (CGS molec/cm³, Ea-in-K) YAML params go through the REAL load-time
-# path — wrf_rate_handlers + the WRF units ctx (cm / molec / K), whose
+# path — wrf_chem_handlers + the WRF units ctx (cm / molec / K), whose
 # convert_afactor folds X^(order-1) into each A — and are evaluated numerically
-# with wrf_k at SI (mol/m³) concentrations. The audited invariant is
+# with wrf_chem_k at SI (mol/m³) concentrations. The audited invariant is
 #
 #   fidelity = X^(1 + Σ(ord_i − 1) − Σ p_j) = 1  exactly,
 #
-# so: actual flux = wrf_k(kin, T; SI inputs) × mass-action(SI concs) × X
+# so: actual flux = wrf_chem_k(kin, T; SI inputs) × mass-action(SI concs) × X
 # must equal the literal WRF Fortran formula written INLINE with RAW params ×
 # CGS concentrations — an independent code path. rtol = 1e-10 (the load-time
 # conversion is an exact power of X). These pins freeze the F3 verdict: NO
@@ -38,7 +38,7 @@ using .WRF_Chem
 
 const X = 6.02214076e17                                      # molec/cm³ per mol/m³
 const CTX = ChemMechSim._UnitCtx(0.01, 8.314, 6.02214076e23) # WRF file units block
-const HANDLERS = wrf_rate_handlers()
+const HANDLERS = wrf_chem_handlers()
 
 mech = ChemMechSim.load_mechanism(
     joinpath(@__DIR__, "..", "..", "mechanisms", "wrf_chem_v4.8.0", "mozart_mosaic_4bin.yaml");
@@ -55,7 +55,7 @@ c_si(name) = CGS[name] / X
 
 @testset "WrfRates family pins (handler load path vs inline WRF-Fortran formula)" begin
 
-    @testset "1 WrfTroeFc — fixed-Fc Troe" begin
+    @testset "1 WRF_Chem_TroeFc — fixed-Fc Troe" begin
         rxn = Dict("equation" => "OH + ISOP => products",
                    "low-A" => 6.0e-31, "low-b" => 0.0, "low-Ea" => 0.0,
                    "high-A" => 1.0e-12, "high-b" => 0.0, "high-Ea" => 0.0,
@@ -63,7 +63,7 @@ c_si(name) = CGS[name] / X
         rcs = Dict{SpeciesID,Float64}(sid("OH") => 1.0, sid("ISOP") => 1.0)
         kin = HANDLERS["wrf-troe-fc"](rxn, rcs, name_to_id, CTX)
         M_si = c_si("M")
-        actual = wrf_k(kin, 298.0, M_si) * c_si("OH") * c_si("ISOP") * X
+        actual = wrf_chem_k(kin, 298.0, M_si) * c_si("OH") * c_si("ISOP") * X
         Pr = 6.0e-31 * CGS["M"] / 1.0e-12
         F = 0.85^(1 / (1 + (log10(Pr) / 1.0)^2))
         expected = 1.0e-12 * (Pr / (1 + Pr)) * F * CGS["OH"] * CGS["ISOP"]
@@ -74,7 +74,7 @@ c_si(name) = CGS[name] / X
                                "high-b" => -1.3, "high-Ea" => 300.0))
         kin2 = HANDLERS["wrf-troe-fc"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2, M_si) * c_si("OH") * c_si("ISOP") * X
+        actual2 = wrf_chem_k(kin2, T2, M_si) * c_si("OH") * c_si("ISOP") * X
         k0h = 6.0e-31 * (T2 / 300.0)^(-2.8) * exp(120.0 / T2)
         kinfh = 1.0e-12 * (T2 / 300.0)^(-1.3) * exp(-300.0 / T2)
         Pr2 = k0h * CGS["M"] / kinfh
@@ -82,13 +82,13 @@ c_si(name) = CGS[name] / X
         @test actual2 ≈ kinfh * (Pr2 / (1 + Pr2)) * F2 * CGS["OH"] * CGS["ISOP"] rtol = 1e-10
     end
 
-    @testset "2 WrfDransfield — TROE2" begin
+    @testset "2 WRF_Chem_Dransfield — TROE2" begin
         rxn = Dict("equation" => "OH + NO2 => HNO3", "beta" => 0.62,
                    "k0" => 1.0e-30, "k0-b" => 0.0, "kinf" => 1.0e-11, "Tc" => 300.0)
         rcs = Dict{SpeciesID,Float64}(sid("OH") => 1.0, sid("NO2") => 1.0)
         kin = HANDLERS["wrf-dransfield"](rxn, rcs, name_to_id, CTX)
         M_si = c_si("M")
-        actual = wrf_k(kin, 298.0, M_si) * c_si("OH") * c_si("NO2") * X
+        actual = wrf_chem_k(kin, 298.0, M_si) * c_si("OH") * c_si("NO2") * X
         bcrit = 0.62 * CGS["M"] * 1.0e-30 / 1.0e-11
         Trat = 298.0 / 300.0
         dN = (1 - bcrit >= 0 ? 1 : -1) * abs(0.1 - 0.2605766891419492 * Trat)
@@ -102,7 +102,7 @@ c_si(name) = CGS[name] / X
         rxn2 = merge(rxn, Dict("k0-b" => -1.5))
         kin2 = HANDLERS["wrf-dransfield"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2, M_si) * c_si("OH") * c_si("NO2") * X
+        actual2 = wrf_chem_k(kin2, T2, M_si) * c_si("OH") * c_si("NO2") * X
         k0t2 = 1.0e-30 * (T2 / 300.0)^(-1.5)
         bcrit2 = 0.62 * CGS["M"] * k0t2 / 1.0e-11
         Trat2 = T2 / 300.0
@@ -113,12 +113,12 @@ c_si(name) = CGS[name] / X
                         exp(-Trat2 / (1 + Bx2 * Bx2)) * CGS["OH"] * CGS["NO2"] rtol = 1e-10
     end
 
-    @testset "3 WrfEP2 — thermal + Lindemann-saturating" begin
+    @testset "3 WRF_Chem_EP2 — thermal + Lindemann-saturating" begin
         rxn = Dict("equation" => "OH + NO2 => HNO3", "a0" => 1.0e-14, "c0" => 0.0,
                    "a2" => 2.6e-11, "c2" => 0.0, "a3" => 6.0e-31, "c3" => 0.0)
         rcs = Dict{SpeciesID,Float64}(sid("OH") => 1.0, sid("NO2") => 1.0)
         kin = HANDLERS["wrf-ep2"](rxn, rcs, name_to_id, CTX)
-        actual = wrf_k(kin, 298.0, c_si("M")) * c_si("OH") * c_si("NO2") * X
+        actual = wrf_chem_k(kin, 298.0, c_si("M")) * c_si("OH") * c_si("NO2") * X
         km = 6.0e-31 * CGS["M"]
         expected = (1.0e-14 + km / (1 + km / 2.6e-11)) * CGS["OH"] * CGS["NO2"]
         @test actual ≈ expected rtol = 1e-10
@@ -128,19 +128,19 @@ c_si(name) = CGS[name] / X
                     "a2" => 2.7e-17, "c2" => -2199.0, "a3" => 6.5e-34, "c3" => -1335.0)
         kin2 = HANDLERS["wrf-ep2"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2, c_si("M")) * c_si("OH") * c_si("NO2") * X
+        actual2 = wrf_chem_k(kin2, T2, c_si("M")) * c_si("OH") * c_si("NO2") * X
         k0 = 2.4e-14 * exp(460.0 / T2)
         k2 = 2.7e-17 * exp(2199.0 / T2)
         k3 = 6.5e-34 * exp(1335.0 / T2) * CGS["M"]
         @test actual2 ≈ (k0 + k2 * k3 / (k2 + k3)) * CGS["OH"] * CGS["NO2"] rtol = 1e-10
     end
 
-    @testset "4 WrfEP3 — named bath pins the @ord / @ord+1 split of a1/a2" begin
+    @testset "4 WRF_Chem_EP3 — named bath pins the @ord / @ord+1 split of a1/a2" begin
         rxn = Dict("equation" => "HO2 + HO2 => H2O2 + O2", "a1" => 3.0e-13, "b1" => 0.0,
                    "c1" => 0.0, "a2" => 1.0e-33, "b2" => 0.0, "c2" => 0.0, "bath" => "O2")
         rcs = Dict{SpeciesID,Float64}(sid("HO2") => 2.0)
         kin = HANDLERS["wrf-ep3"](rxn, rcs, name_to_id, CTX)
-        actual = wrf_k(kin, 298.0, c_si("O2")) * c_si("HO2")^2 * X
+        actual = wrf_chem_k(kin, 298.0, c_si("O2")) * c_si("HO2")^2 * X
         expected = (3.0e-13 + 1.0e-33 * CGS["O2"]) * CGS["HO2"]^2
         @test actual ≈ expected rtol = 1e-10
         @test expected ≈ 3.05e3 rtol = 1e-6         # hand anchor, k=3.05e-13 × 1e16
@@ -148,13 +148,13 @@ c_si(name) = CGS[name] / X
         rxn2 = merge(rxn, Dict("b1" => -2.0, "c1" => 250.0, "c2" => -500.0))
         kin2 = HANDLERS["wrf-ep3"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2, c_si("O2")) * c_si("HO2")^2 * X
+        actual2 = wrf_chem_k(kin2, T2, c_si("O2")) * c_si("HO2")^2 * X
         expected2 = (3.0e-13 * (T2 / 300.0)^(-2.0) * exp(-250.0 / T2) +
                      1.0e-33 * exp(500.0 / T2) * CGS["O2"]) * CGS["HO2"]^2
         @test actual2 ≈ expected2 rtol = 1e-10
     end
 
-    @testset "5 WrfPeroxy — unimolecular row; hardcoded @2 a-diag (+ F3 guard)" begin
+    @testset "5 WRF_Chem_Peroxy — unimolecular row; hardcoded @2 a-diag (+ F3 guard)" begin
         xnames = ["HO2", "CH3O2", "CO", "NO2", "O3", "H2O2", "CH4", "NO", "OH", "HNO3"]
         rxn = Dict("equation" => "XO2 => HO2", "row" => 1)
         for (j, nm) in enumerate(xnames)
@@ -168,7 +168,7 @@ c_si(name) = CGS[name] / X
         c_state = Dict{SpeciesID,Float64}(
             sid(nm) => (nm == "HO2" ? CGS["HO2"] :
                         nm == "CH3O2" ? CGS["CH3O2"] : 0.0) / X for nm in xnames)
-        actual = wrf_k(kin, 298.0; c = c_state) * c_si("HO2") * X
+        actual = wrf_chem_k(kin, 298.0; c = c_state) * c_si("HO2") * X
         factor_hand = 2.0e-13 * CGS["HO2"] +
                       2.0 * sqrt(2.0e-13 * 1.0e-12) * CGS["CH3O2"]
         expected = factor_hand * CGS["HO2"]
@@ -182,19 +182,19 @@ c_si(name) = CGS[name] / X
         rxn_b["b-diag"] = [190.0, 0.0, 500.0, 0.0, 0.0, 1980.0, 1000.0, 1000.0, 1000.0, 1000.0]
         kin_b = HANDLERS["wrf-peroxy"](rxn_b, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual_b = wrf_k(kin_b, T2; c = c_state) * c_si("HO2") * X
+        actual_b = wrf_chem_k(kin_b, T2; c = c_state) * c_si("HO2") * X
         fb = 2.0e-13 * exp(190.0 / T2) * CGS["HO2"] +
              2.0 * sqrt(2.0e-13 * 1.0e-12) * exp(0.5 * (190.0 + 0.0) / T2) * CGS["CH3O2"]
         @test actual_b ≈ fb * CGS["HO2"] rtol = 1e-10
     end
 
-    @testset "6 WrfKeff — NUME/DEN branching weight" begin
+    @testset "6 WRF_Chem_Keff — NUME/DEN branching weight" begin
         rxn = Dict("equation" => "ISOP + OH => ISOP + OH", "A0" => 1.0e-11, "B0" => 0.0,
                    "C0" => 0.0, "y1" => 0.9, "y2" => 0.1, "nume" => "NUME", "den" => "DEN")
         rcs = Dict{SpeciesID,Float64}(sid("ISOP") => 1.0, sid("OH") => 1.0)
         kin = HANDLERS["wrf-keff"](rxn, rcs, name_to_id, CTX)
         c_nd = Dict{SpeciesID,Float64}(sid("NUME") => c_si("NUME"), sid("DEN") => c_si("DEN"))
-        actual = wrf_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
+        actual = wrf_chem_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
         w = 2.0e8 / (2.0e8 + 2.0e8 + 1.0e-38)
         expected = 1.0e-11 * (0.9 * w + 0.1 * (1 - w)) * CGS["ISOP"] * CGS["OH"]
         @test actual ≈ expected rtol = 1e-10
@@ -204,47 +204,47 @@ c_si(name) = CGS[name] / X
                                "y1" => 0.0104, "y2" => 0.0078))
         kin2 = HANDLERS["wrf-keff"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2; c = c_nd) * c_si("ISOP") * c_si("OH") * X
+        actual2 = wrf_chem_k(kin2, T2; c = c_nd) * c_si("ISOP") * c_si("OH") * X
         expected2 = 2.5e-11 * exp(408.0 / T2) * (T2 / 300.0)^(-1.5) *
                     (0.0104 * w + 0.0078 * (1 - w)) * CGS["ISOP"] * CGS["OH"]
         @test actual2 ≈ expected2 rtol = 1e-10
     end
 
-    @testset "7 WrfKeff2 — T-free branch weight" begin
+    @testset "7 WRF_Chem_Keff2 — T-free branch weight" begin
         rxn = Dict("equation" => "ISOP + OH => ISOP + OH", "C0" => 1.0e-11, "y1" => 0.7,
                    "y2" => 0.3, "nume" => "NUME", "den" => "DEN")
         rcs = Dict{SpeciesID,Float64}(sid("ISOP") => 1.0, sid("OH") => 1.0)
         kin = HANDLERS["wrf-keff2"](rxn, rcs, name_to_id, CTX)
         c_nd = Dict{SpeciesID,Float64}(sid("NUME") => c_si("NUME"), sid("DEN") => c_si("DEN"))
-        actual = wrf_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
+        actual = wrf_chem_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
         w = 2.0e8 / (2.0e8 + 2.0e8 + 1.0e-38)
         expected = 1.0e-11 * (0.7 * w + 0.3 * (1 - w)) * CGS["ISOP"] * CGS["OH"]
         @test actual ≈ expected rtol = 1e-10
         @test expected ≈ 5.0e4 rtol = 1e-6          # hand anchor, k=5e-12 × 1e16
     end
 
-    @testset "8 WrfVbsYield — T-free (0 rows in current mechanisms; regression)" begin
+    @testset "8 WRF_Chem_VbsYield — T-free (0 rows in current mechanisms; regression)" begin
         rxn = Dict("equation" => "ISOP + OH => ISOP + OH", "prefactor" => 1.0e-11,
                    "alpha-hi" => 1.3, "alpha-lo" => 0.7, "mw-ratio" => 1.0,
                    "nume" => "NUME", "den" => "DEN")
         rcs = Dict{SpeciesID,Float64}(sid("ISOP") => 1.0, sid("OH") => 1.0)
         kin = HANDLERS["wrf-vbs-yield"](rxn, rcs, name_to_id, CTX)
         c_nd = Dict{SpeciesID,Float64}(sid("NUME") => c_si("NUME"), sid("DEN") => c_si("DEN"))
-        actual = wrf_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
+        actual = wrf_chem_k(kin, 298.0; c = c_nd) * c_si("ISOP") * c_si("OH") * X
         w = 2.0e8 / (2.0e8 + 2.0e8 + 1.0e-38)
         expected = 1.0e-11 * (1.3 * w + 0.7 * (1 - w)) * 1.0 * CGS["ISOP"] * CGS["OH"]
         @test actual ≈ expected rtol = 1e-10
         @test expected ≈ 1.0e5 rtol = 1e-6          # hand anchor, k=1e-11 × 1e16
     end
 
-    @testset "9 WrfUsr9H2O — real mozart row (EXTERNAL-ENV H2O; order-3 row)" begin
+    @testset "9 WRF_Chem_Usr9H2O — real mozart row (EXTERNAL-ENV H2O; order-3 row)" begin
         rxn = Dict("equation" => "2 HO2 + H2O => H2O2", "ko" => 2.3e-13,
                    "ko-ea" => -600.0, "kinf" => 1.7e-33, "kinf-ea" => -1000.0,
                    "fc" => 1.4e-21, "fc-ea" => -2200.0, "h2o" => "H2O")
         rcs = Dict{SpeciesID,Float64}(sid("HO2") => 2.0, sid("H2O") => 1.0)
         kin = HANDLERS["wrf-usr9"](rxn, rcs, name_to_id, CTX)
         c_h2o = Dict{SpeciesID,Float64}(sid("H2O") => c_si("H2O"))
-        actual = wrf_k(kin, 298.0; M = c_si("M"), c = c_h2o) *
+        actual = wrf_chem_k(kin, 298.0; M = c_si("M"), c = c_h2o) *
                  c_si("HO2")^2 * c_si("H2O") * X
         ko = 2.3e-13 * exp(600.0 / 298.0)
         kinf = 1.7e-33 * exp(1000.0 / 298.0) * CGS["M"]
@@ -253,7 +253,7 @@ c_si(name) = CGS[name] / X
         @test actual ≈ expected rtol = 1e-10
         @test expected ≈ 4.926417e4 rtol = 1e-6     # hand anchor (probe saw 4.89e4)
         # Second T (all three Ea active)
-        actual2 = wrf_k(kin, 260.0; M = c_si("M"), c = c_h2o) *
+        actual2 = wrf_chem_k(kin, 260.0; M = c_si("M"), c = c_h2o) *
                   c_si("HO2")^2 * c_si("H2O") * X
         ko2 = 2.3e-13 * exp(600.0 / 260.0)
         kinf2 = 1.7e-33 * exp(1000.0 / 260.0) * CGS["M"]
@@ -261,14 +261,14 @@ c_si(name) = CGS[name] / X
         @test actual2 ≈ (ko2 + kinf2) * fc2 * CGS["HO2"]^2 * CGS["H2O"] rtol = 1e-10
     end
 
-    @testset "10 WrfHo2Ho2H2O — (rx1 + rx2·M)(1 + rx3·[H2O])" begin
+    @testset "10 WRF_Chem_Ho2Ho2H2O — (rx1 + rx2·M)(1 + rx3·[H2O])" begin
         rxn = Dict("equation" => "2 HO2 => H2O2 + O2", "rx1" => 3.0e-13, "rx1-ea" => 0.0,
                    "rx2" => 2.0e-33, "rx2-ea" => 0.0, "rx3" => 1.4e-21, "rx3-ea" => 0.0,
                    "h2o" => "H2O")
         rcs = Dict{SpeciesID,Float64}(sid("HO2") => 2.0)
         kin = HANDLERS["wrf-ho2ho2-h2o"](rxn, rcs, name_to_id, CTX)
         c_h2o = Dict{SpeciesID,Float64}(sid("H2O") => c_si("H2O"))
-        actual = wrf_k(kin, 298.0; M = c_si("M"), c = c_h2o) * c_si("HO2")^2 * X
+        actual = wrf_chem_k(kin, 298.0; M = c_si("M"), c = c_h2o) * c_si("HO2")^2 * X
         expected = (3.0e-13 + 2.0e-33 * CGS["M"]) * (1 + 1.4e-21 * CGS["H2O"]) *
                    CGS["HO2"]^2
         @test actual ≈ expected rtol = 1e-10
@@ -278,18 +278,18 @@ c_si(name) = CGS[name] / X
                                "rx2-ea" => -1000.0, "rx3-ea" => -2200.0))
         kin2 = HANDLERS["wrf-ho2ho2-h2o"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2; M = c_si("M"), c = c_h2o) * c_si("HO2")^2 * X
+        actual2 = wrf_chem_k(kin2, T2; M = c_si("M"), c = c_h2o) * c_si("HO2")^2 * X
         expected2 = (1.5e-12 * exp(19.0 / T2) + 2.0e-33 * exp(1000.0 / T2) * CGS["M"]) *
                     (1 + 1.4e-21 * exp(2200.0 / T2) * CGS["H2O"]) * CGS["HO2"]^2
         @test actual2 ≈ expected2 rtol = 1e-10
     end
 
-    @testset "11 WrfK46 — rational Arrhenius k0 + k2·k3/(k2+k3)" begin
+    @testset "11 WRF_Chem_K46 — rational Arrhenius k0 + k2·k3/(k2+k3)" begin
         rxn = Dict("equation" => "OH + ISOP => products", "k0" => 1.0e-12, "k0-ea" => 0.0,
                    "k2" => 2.0e-12, "k2-ea" => 0.0, "k3" => 3.0e-12, "k3-ea" => 0.0)
         rcs = Dict{SpeciesID,Float64}(sid("OH") => 1.0, sid("ISOP") => 1.0)
         kin = HANDLERS["wrf-k46"](rxn, rcs, name_to_id, CTX)
-        actual = wrf_k(kin, 298.0) * c_si("OH") * c_si("ISOP") * X
+        actual = wrf_chem_k(kin, 298.0) * c_si("OH") * c_si("ISOP") * X
         expected = (1.0e-12 + (2.0e-12 * 3.0e-12) / (2.0e-12 + 3.0e-12)) *
                    CGS["OH"] * CGS["ISOP"]
         @test actual ≈ expected rtol = 1e-10
@@ -298,7 +298,7 @@ c_si(name) = CGS[name] / X
         rxn2 = merge(rxn, Dict("k0-ea" => -785.0, "k2-ea" => -1440.0, "k3-ea" => -725.0))
         kin2 = HANDLERS["wrf-k46"](rxn2, rcs, name_to_id, CTX)
         T2 = 260.0
-        actual2 = wrf_k(kin2, T2) * c_si("OH") * c_si("ISOP") * X
+        actual2 = wrf_chem_k(kin2, T2) * c_si("OH") * c_si("ISOP") * X
         k0 = 1.0e-12 * exp(785.0 / T2)
         k2 = 2.0e-12 * exp(1440.0 / T2)
         k3 = 3.0e-12 * exp(725.0 / T2)
@@ -312,7 +312,7 @@ c_si(name) = CGS[name] / X
         sig(T) = 1 / (1 + 2.0 * exp(600.0 / T))
         for comp in (false, true)
             kin = HANDLERS["sigmoid-branching"](mk(comp), rcs, name_to_id, CTX)
-            actual = wrf_k(kin, 298.0) * c_si("OH") * c_si("ISOP") * X
+            actual = wrf_chem_k(kin, 298.0) * c_si("OH") * c_si("ISOP") * X
             expected = (comp ? 1 - sig(298.0) : sig(298.0)) * 1.0e-12 *
                        CGS["OH"] * CGS["ISOP"]
             @test actual ≈ expected rtol = 1e-10
@@ -321,16 +321,16 @@ c_si(name) = CGS[name] / X
         @test 1.0e-12 * (1 - sig(298.0)) ≈ 9.374132e-13 rtol = 1e-6
         # Second T
         kin = HANDLERS["sigmoid-branching"](mk(false), rcs, name_to_id, CTX)
-        actual2 = wrf_k(kin, 260.0) * c_si("OH") * c_si("ISOP") * X
+        actual2 = wrf_chem_k(kin, 260.0) * c_si("OH") * c_si("ISOP") * X
         @test actual2 ≈ sig(260.0) * 1.0e-12 * CGS["OH"] * CGS["ISOP"] rtol = 1e-10
     end
 
-    @testset "13 WrfPhotolysis — scenario J channels with cap (unit-free)" begin
+    @testset "13 WRF_Chem_Photolysis — scenario J channels with cap (unit-free)" begin
         rxn = Dict("equation" => "H2O2 => 2 OH",
                    "channels" => [Dict("name" => "j1", "scale" => 2.0)], "cap" => 1.0e-4)
         rcs = Dict{SpeciesID,Float64}(sid("H2O2") => 1.0)
         kin = HANDLERS["wrf-photolysis"](rxn, rcs, name_to_id, CTX)
-        @test kin isa WrfPhotolysis
+        @test kin isa WRF_Chem_Photolysis
         @test kin.A == 0.0 && kin.cap == 1.0e-4 && kin.channels == ["j1" => 2.0]
         jrate(k, J) = begin                          # mirrors the audit's evaluator
             jv = sum(s * J for (_, s) in k.channels)
@@ -367,7 +367,7 @@ c_si(name) = CGS[name] / X
 end
 println("test_wrf_rates_pins.jl: DONE")
 
-@testset "14 WrfVbsYield — dimensionless channel weight (prefactor 1.0)" begin
+@testset "14 WRF_Chem_VbsYield — dimensionless channel weight (prefactor 1.0)" begin
     # mozart_aq's bare vbs_yield callsites carry coef = 1.0: a pure
     # dimensionless channel weight. Folding it as an order-2 rate constant
     # inflated it by X = 6.022e17 and gated the mozart_aq titration basin.
@@ -383,7 +383,7 @@ println("test_wrf_rates_pins.jl: DONE")
     @test kin2.prefactor ≈ 5.4e-11 * X             # order-2 fold applies
 end
 
-@testset "15 WrfChemAct — Troe + chemical activation (racm_soa_vbs k57 CO+OH)" begin
+@testset "15 WRF_Chem_ChemAct — Troe + chemical activation (racm_soa_vbs k57 CO+OH)" begin
     # racm_soa_vbs.def k57 == racm_soa_vbs_het.def k63 (byte-identical bodies):
     # troe limb k0 = 5.9e-33*(300/T)^1.4*M, kinf = 1.1e-12*(300/T)^-1.3, Fc = 0.6;
     # chem-act limb kact/(1+Pr_a)*F(Pr_a) with kact = 1.5e-13*(300/T)^-0.6 and
@@ -410,7 +410,7 @@ end
     @test k57(298.0, 2.46e19) ≈ 2.378375e-13 rtol = 1e-6
     @test k57(298.0, 1.0e16) ≈ 1.475761e-13 rtol = 1e-6
     for (T, M) in ((298.0, 2.46e19), (298.0, 1.0e16), (260.0, 2.46e19))
-        actual = wrf_k(kin, T, M / X) * c_si("CO") * c_si("OH") * X
+        actual = wrf_chem_k(kin, T, M / X) * c_si("CO") * c_si("OH") * X
         @test actual ≈ k57(T, M) * CGS["CO"] * CGS["OH"] rtol = 1e-10
     end
 end

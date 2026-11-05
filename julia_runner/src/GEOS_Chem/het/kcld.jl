@@ -4,7 +4,7 @@
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosKCld(function_name, index)
+    GEOS_Chem_KCld(function_name, index)
 
 The `gc-het-aqueous` kinetics law — K_CLD(index), in-cloud aqueous S(IV)
 chemistry (AQCHEM_SO2, fullchem_SulfurChemFuncs.F90 :3272 + the K_CLD
@@ -58,12 +58,12 @@ Two design-doc abbreviations the Fortran does NOT make (found by
 transcription, 2026-10-31): KaqH2O2 carries plain HCSO2 (not FHCSO2),
 and KaqHCHO carries the HCHO Henry factors P·HCHCHO·XCH2Og.
 """
-struct GeosKCld <: AbstractKinetics
+struct GEOS_Chem_KCld <: AbstractKinetics
     function_name::String
     index::Int                  # K_CLD(1..6) — selects the row formula
 end
 
-ChemMechSim.needs_T(::GeosKCld) = false
+ChemMechSim.needs_T(::GEOS_Chem_KCld) = false
 
 # R_AQ / MINDAT_VV / _set_so2_open / _kcl_chain moved VERBATIM to
 # state/aq_chain.jl (restructure stage ②a, 2026-11-05 — the SET_SO2 solved
@@ -93,11 +93,11 @@ const _KCL_ROW_PARAMS = (
     (:het_KHMS2, :het_FC),                                                 # 6 (+ so2inv)
 )
 
-function ChemMechSim.symbolic_rate(kin::GeosKCld, rx::ReactionData,
+function ChemMechSim.symbolic_rate(kin::GEOS_Chem_KCld, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
     want = (2, 2, 1, 2, 1, 3)[kin.index]
     ctx.order == want || error(
-        "symbolic_rate(GeosKCld): K_CLD(", kin.index, ") equation order is ",
+        "symbolic_rate(GEOS_Chem_KCld): K_CLD(", kin.index, ") equation order is ",
         want, " (native — no freeze strips in this family); got ", ctx.order)
     j = ctx.j
     p = _rp
@@ -130,7 +130,7 @@ function ChemMechSim.symbolic_rate(kin::GeosKCld, rx::ReactionData,
     return k * fold * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function _row_plan(kin::GeosKCld, j::Int)
+function _row_plan(kin::GEOS_Chem_KCld, j::Int)
     out = Pair{Symbol,Any}[]
     for s in _KCL_ROW_PARAMS[kin.index]
         f = Symbol(String(s)[5:end])                # het_X ↔ chain field X
@@ -146,7 +146,7 @@ end
 """Direct Fortran-transcription evaluation (the tests' reference path):
 gate → AQCHEM_SO2 intermediates → the K_CLD(index) assembly (:1355).
 Row 6 divides by [SO2] molec/cm³ exactly as the Fortran does."""
-function geos_het_k(kin::GeosKCld, sc::HetScenario, c)
+function geos_chem_het_k(kin::GEOS_Chem_KCld, sc::HetScenario, c)
     ch = _kcl_chain(sc, c)
     ch === nothing && return 0.0
     i = kin.index
@@ -170,7 +170,7 @@ function geos_het_k(kin::GeosKCld, sc::HetScenario, c)
     end
 end
 
-"""Single-source gate predicate (geos_het_k short-circuit + the symbolic
+"""Single-source gate predicate (geos_chem_het_k short-circuit + the symbolic
 side's k_{j}_on refresh value)."""
 function _gate_on(gate::String, sc::HetScenario)
     gate == "troposphere"  && return !sc.stratBox
@@ -180,6 +180,6 @@ function _gate_on(gate::String, sc::HetScenario)
     error("geos_het_rates: unknown gate \"", gate, "\"")
 end
 
-_gates_on(kin::GeosHetUptake, sc::HetScenario) =
+_gates_on(kin::GEOS_Chem_HetUptake, sc::HetScenario) =
     all(_gate_on(g, sc) for g in kin.gates)
 

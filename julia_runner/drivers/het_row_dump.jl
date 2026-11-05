@@ -11,7 +11,7 @@
 # states the KPP dump consumed (state 0 = IC + the 6 aerosol pins at t=0;
 # states 1..N = every KPP box_states.csv row at its own t, name-indexed,
 # CGS molec/cm3 as written), and archives per het row the pure-CGS
-# Fortran-reference row rate geos_het_k(kin, sc, c) — the identical
+# Fortran-reference row rate geos_chem_het_k(kin, sc, c) — the identical
 # quantity KPP's RCONST(i) carries for these rows (the second
 # Update_RCONST, post-chain).
 #
@@ -38,7 +38,7 @@
 # lives in the GeosHetRates scenarios shard, so this driver includes the
 # modules directly).
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GEOS_Chem_Gas          # geos_rate_handlers + WrfPhotolysis
+using .GEOS_Chem_Gas          # geos_chem_gas_handlers + WRF_Chem_Photolysis
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GEOS_Chem_Het          # scenario machine + het laws + KPP timeline table
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
@@ -56,10 +56,10 @@ mkpath(OUT_DIR)
 println("loading $(MECH_NAME).yaml ...")
 t_low = @elapsed lb = load_and_lower(find_mech_yaml(MECH_NAME);
                                      rate_handlers = het_box_handlers(),
-                                     photo_type = WrfPhotolysis,
-                                     het_type = Union{GeosHetUptake, GeosKMT,
-                                                      GeosKCld, GeosSo2MP,
-                                                      GeosCloudMDL})
+                                     photo_type = WRF_Chem_Photolysis,
+                                     het_type = Union{GEOS_Chem_HetUptake, GEOS_Chem_KMT,
+                                                      GEOS_Chem_KCld, GEOS_Chem_So2MP,
+                                                      GEOS_Chem_CloudMDL})
 @printf("  %d species, %d reactions (%d het rows); lowered in %.1f s\n",
         length(lb.mech.species), length(lb.mech.reactions), length(lb.hets), t_low)
 
@@ -117,15 +117,15 @@ rows_io = open(joinpath(OUT_DIR, "julia_hetrow_rows.csv"), "w")
 println(rows_io, "yaml_index,function,family,second_order_educt,kmt_index")
 for h in lb.hets
     kin = h.kin
-    fam = kin isa GeosHetUptake ? "uptake" :
-          kin isa GeosKMT ? "kmt" :
-          kin isa GeosKCld ? "kcld" :
-          kin isa GeosSo2MP ? "so2mp" : "cloudmdl"
-    ed = kin isa GeosHetUptake ?
+    fam = kin isa GEOS_Chem_HetUptake ? "uptake" :
+          kin isa GEOS_Chem_KMT ? "kmt" :
+          kin isa GEOS_Chem_KCld ? "kcld" :
+          kin isa GEOS_Chem_So2MP ? "so2mp" : "cloudmdl"
+    ed = kin isa GEOS_Chem_HetUptake ?
          (kin.second_order === nothing ? (kin.state_second_order === nothing ? "" : kin.state_second_order * "(state)") :
           kin.second_order) :
-         kin isa GeosKMT ? kin.educt : ""
-    kmti = kin isa GeosKMT ? kin.index : ""
+         kin isa GEOS_Chem_KMT ? kin.educt : ""
+    kmti = kin isa GEOS_Chem_KMT ? kin.index : ""
     println(rows_io, h.j, ",", kin.function_name, ",", fam, ",", ed, ",", kmti)
 end
 close(rows_io)
@@ -135,7 +135,7 @@ fnames = String[h.kin.function_name for h in lb.hets]
 # K_CLD ×6) are VALUE-IDENTICAL across occurrences on both sides when the
 # call is Func(State_Het) (no row-specific arguments); the array-backed
 # K_MT(i)/K_CLD(i) occur in index order on both sides (KMT rows yaml_index
-# 1..6 == kmt_index 1..6; GeosKCld rows are K_CLD(1..6) in YAML order —
+# 1..6 == kmt_index 1..6; GEOS_Chem_KCld rows are K_CLD(1..6) in YAML order —
 # the export block asserts both).  Column key = (function, occurrence),
 # the KPP side built the same way in RCONST-index order by the diff.
 occ = Dict{String,Int}()
@@ -155,7 +155,7 @@ dump_state(t, c) = begin
     sc = scenario(t, c)
     print(rates_io, t)
     for h in lb.hets
-        print(rates_io, ",", geos_het_k(h.kin, sc, c))
+        print(rates_io, ",", geos_chem_het_k(h.kin, sc, c))
     end
     println(rates_io)
     print(inputs_io, t)

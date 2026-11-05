@@ -4,15 +4,15 @@
 # ═════════════════════════════════════════════════════════════════════════════
 
 """Species whose state concentrations feed the refresh walk's c dict
-(molec/cm³): the γ kernels read O3 (gam_o3_br, and GeosKMT's div-o3 gate);
+(molec/cm³): the γ kernels read O3 (gam_o3_br, and GEOS_Chem_KMT's div-o3 gate);
 the N2O5 reactor reads NIT/SALACL + NITs/SALCCL; every second-order row
-reads its mw_species for the kIIR1Ltd guards (GeosKMT's γ cap too); the P2
+reads its mw_species for the kIIR1Ltd guards (GEOS_Chem_KMT's γ cap too); the P2
 `state-second-order` rows additionally read their gas educt (H2O/HCl/HBr/
 SO2 — kept as state reactants, so kII's educt-side lifetime floor follows
 the tracer; P4's SO2uptkby* rows the same, educt-limiting fold).  The
 PRESCRIBED educts (option B) are scenario values, NOT state reads.
-P4: GeosCloudMDL reads CH2O + MDL (the SafeDiv yield ratio — no
-mw_species-style uptake); GeosSo2MP reads NOTHING (pure scenario-param
+P4: GEOS_Chem_CloudMDL reads CH2O + MDL (the SafeDiv yield ratio — no
+mw_species-style uptake); GEOS_Chem_So2MP reads NOTHING (pure scenario-param
 passthrough).  Gap 3 (statechain seam, 2026-11-03): the base list also
 carries SO4/SO4s/HMS/HCl/HNO3/HCOOH/ACTA — the SET_SO2 state-derivation
 chain's reads (box-constant tracers with no KPP reactions of their own);
@@ -27,36 +27,36 @@ reactor's SALACL/SALCCL read the same evolving values.  Derived from the
 loaded laws — no name guessing; absent-from-state names are simply
 missing from c (the kernels' own get(c,·,0.0) reads 0: an eliminated or
 never-initialized tracer)."""
-function geos_het_c_species(hets)
+function geos_chem_het_c_species(hets)
     names = String["O3", "NIT", "SALACL", "NITs", "SALCCL",
                    "SO4", "SO4s", "HMS", "HCl", "HNO3", "HCOOH", "ACTA"]
     for h in hets
-        if h.kin isa GeosKCld
+        if h.kin isa GEOS_Chem_KCld
             # no mw_species — its state reads are SO2 only (the entry gate's
             # v/v floor and row 6's ÷[SO2] compensation)
             push!(names, "SO2")
-        elseif h.kin isa GeosCloudMDL
+        elseif h.kin isa GEOS_Chem_CloudMDL
             append!(names, ("MDL", "CH2O"))
-        elseif h.kin isa GeosSo2MP
+        elseif h.kin isa GEOS_Chem_So2MP
             # pure passthrough — no state reads
         else
             push!(names, h.kin.mw_species)
         end
-        if h.kin isa GeosHetUptake && h.kin.state_second_order !== nothing
+        if h.kin isa GEOS_Chem_HetUptake && h.kin.state_second_order !== nothing
             push!(names, h.kin.state_second_order)
         end
         # the option-B STRIPPED educt reservoirs (deplete-experiment state
         # reads — see the docstring; extra inert entries in the pin modes)
-        h.kin isa GeosHetUptake && h.kin.second_order !== nothing &&
+        h.kin isa GEOS_Chem_HetUptake && h.kin.second_order !== nothing &&
             push!(names, h.kin.second_order)
-        h.kin isa GeosKMT && push!(names, h.kin.educt)
+        h.kin isa GEOS_Chem_KMT && push!(names, h.kin.educt)
     end
     return unique(names)
 end
 
 """    scenario_applier(scenario) -> (t, c) -> HetScenario
 
-Normalize `geos_het_layer`'s scenario into a 2-arg applier: a constant
+Normalize `geos_chem_het_layer`'s scenario into a 2-arg applier: a constant
 `HetScenario` ignores both args; a 1-arg Function `t -> HetScenario`
 (the time-interpolated form) is wrapped ignoring `c`; a 2-arg Function
 `(t, c) -> HetScenario` (the statechain seam — `c` the refresh walk's
@@ -70,13 +70,13 @@ function scenario_applier(scenario)
     return (t, _) -> scenario(t)
 end
 
-"""    geos_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
+"""    geos_chem_het_layer(lb; scenario, dt = 60.0) -> (init, cb, tstops)
 
 The gc-het refresh layer, owned by the LAW module (any driver can host it;
 the mechanism + a scenario is all it needs).  From a lowered box carrying
-GeosHetUptake / GeosKMT / GeosKCld / GeosSo2MP / GeosCloudMDL rows
+GEOS_Chem_HetUptake / GEOS_Chem_KMT / GEOS_Chem_KCld / GEOS_Chem_So2MP / GEOS_Chem_CloudMDL rows
 (BoxCore.load_and_lower(...;
-het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,GeosSo2MP,GeosCloudMDL}))
+het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,GEOS_Chem_KCld,GEOS_Chem_So2MP,GEOS_Chem_CloudMDL}))
 and a scenario — a
 `HetScenario` (constant), a
 Function `t -> HetScenario` (time-interpolated, evaluated at t=0 and once
@@ -94,7 +94,7 @@ K_CLD chain's ~29 shared intermediates):
                   decay lag; het uptake runs day and night, so unlike
                   photolysis there is no benign all-zero first interval)
   `cb`          -> DiscreteCallback refreshing every parameter on the dt grid;
-                  c maps the geos_het_c_species names to state concentrations
+                  c maps the geos_chem_het_c_species names to state concentrations
                   [molec/cm³] (u [mol/m³] × X = 6.02214076e17; missing/
                   eliminated species read as 0)
   `tstops(t_end)` -> Vector{Float64}: the dt grid through t_end
@@ -102,14 +102,14 @@ K_CLD chain's ~29 shared intermediates):
 The scenario's T must equal the box temperature (the resistor reads the box
 T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
 `het_layer` and stays mechanism-generic (it never imports this module)."""
-function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
+function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
     isempty(lb.hets) &&
-        error("geos_het_layer: no gc-het rows in the lowered box — load ",
-              "with het_type = Union{GeosHetUptake,GeosKMT,GeosKCld,",
-              "GeosSo2MP,GeosCloudMDL}")
+        error("geos_chem_het_layer: no gc-het rows in the lowered box — load ",
+              "with het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,GEOS_Chem_KCld,",
+              "GEOS_Chem_So2MP,GEOS_Chem_CloudMDL}")
     scen_at = scenario_applier(scenario)
     sys = lb.sys
-    cspecies = geos_het_c_species(lb.hets)
+    cspecies = geos_chem_het_c_species(lb.hets)
     uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
     # one (setter, value-fn) per DISTINCT minted name — shared params deduped
     # (same name, same value); a name the walk emits but the system lacks
@@ -124,7 +124,7 @@ function geos_het_layer(lb; scenario, dt::Float64 = 60.0)
     for name in sort!(collect(keys(plans)))   # deterministic refresh order
         sym = get(lb.pindex, String(name), nothing)
         sym === nothing && error(
-            "geos_het_layer: plan parameter ", name, " not in the lowered ",
+            "geos_chem_het_layer: plan parameter ", name, " not in the lowered ",
             "system — the symbolic_rate/_row_plan walk diverged; reload the ",
             "mechanism")
         # sym feeds init's ODEProblem op pairs; set (the setp callable) feeds
@@ -157,7 +157,7 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 # KPP reference-box timeline export — moved verbatim from
 # state/scenarios.jl (restructure stage ②a, 2026-11-05): the dump
-# machinery is runtime export glue (kpp_dump_row! calls geos_het_k,
+# machinery is runtime export glue (kpp_dump_row! calls geos_chem_het_k,
 # defined law-side), while the header CONSTANTS KPP_TIMELINE_HEADER /
 # KPP_STATEHET_COLS stay in the scenarios shard (the
 # tests/test_kpp_phase1_export.py path contract).
@@ -189,8 +189,8 @@ function kpp_dump_row!(io, last_t::Base.RefValue{Float64}, t::Float64,
         print(io, ',', _kpp_statehet_val(sc, f, i))
     end
     for kin in kclds
-        print(io, ',', geos_het_k(kin, sc, c))
+        print(io, ',', geos_chem_het_k(kin, sc, c))
     end
-    println(io, ',', geos_het_k(mdl_kin, sc, c))
+    println(io, ',', geos_chem_het_k(mdl_kin, sc, c))
     return nothing
 end

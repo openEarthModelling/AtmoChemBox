@@ -23,32 +23,32 @@
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosSo2MP(function_name, kparam)
+    GEOS_Chem_So2MP(function_name, kparam)
 
 The `gc-het-so2-mp` kinetics law — HMSDecomp (`kparam = :KaqHMS`, order 1,
 `HMS => SO2 + CH2O + LHMSMP`) and HMSOxidation (`:KaqHMS2`, order 3,
 `HMS + OH + SO2 => …`).  The law itself is PURE scenario-param passthrough:
 the Fortran bodies read `H%KaqHMS`/`H%KaqHMS2` with no further arithmetic, so
-`geos_het_k` returns the scenario value and the RHS is one default-0
+`geos_chem_het_k` returns the scenario value and the RHS is one default-0
 parameter (`k_{j}_khms`) times mass action × the ODE fold (order 3 →
 ODE_X²; order-1 rows are fold-exempt).  The DERIVATION lives scenario-side
 (fullChem_SetStateHet's aerosol channel :717-731) — see HetScenario.KaqHMS.
 needs_T = false: no T enters the lowered RHS (the scenario derives KaqHMS at
 its own T).
 """
-struct GeosSo2MP <: AbstractKinetics
+struct GEOS_Chem_So2MP <: AbstractKinetics
     function_name::String
     kparam::Symbol               # :KaqHMS | :KaqHMS2 — the HetScenario field
 end
 
-ChemMechSim.needs_T(::GeosSo2MP) = false
+ChemMechSim.needs_T(::GEOS_Chem_So2MP) = false
 
 """
-    GeosCloudMDL(function_name)
+    GEOS_Chem_CloudMDL(function_name)
 
 The `gc-het-cloud-mdl` kinetics law — K_MDL, the closed-form Cloud_CH2O_MDL
 (fullchem_SulfurChemFuncs.F90 :3793-3857): CH2O's in-cloud conversion to
-methanediol.  `geos_het_k` = `_k_mdl` (the Fortran's named-variable flow:
+methanediol.  `geos_chem_het_k` = `_k_mdl` (the Fortran's named-variable flow:
 LWC-gated yield Y_MDL, SafeDiv MDL/(CH2O+MDL) ratio, the S24 nonneg clamp,
 the S25 FC/TAUC fold); the RHS is one default-0 parameter `k_{j}_kmdl` times
 mass action (order 1 — no ODE fold).  needs_T = false: T enters only through
@@ -59,9 +59,9 @@ retires the former DEVIATION block): the Fortran computes K_MDL INSIDE the
 monolithic SET_SO2 entry gate (the IF at :1078 closes at :1578; the call
 sits at :1404, and the entry zeroing `K_MDL = 0.0_fp` :1033 keeps it 0 when
 the gate fails — the KPP deplete box's SO₂ exhaustion closes the chain
-there, hour 11 onward).  The Julia refresh — BOTH `geos_het_k` and the
+there, hour 11 onward).  The Julia refresh — BOTH `geos_chem_het_k` and the
 `_row_plan` closure the layer refreshes through (layer.jl applies plan
-closures, it never calls `geos_het_k`) — returns exactly 0.0 unless
+closures, it never calls `geos_chem_het_k`) — returns exactly 0.0 unless
 `_set_so2_open` (state/aq_chain.jl; the same five conjuncts `_kcl_chain` tests)
 holds.  `_k_mdl` itself is unchanged — the frozen Python contract
 `eval_k_mdl` stays the PURE closed form (the gate is Julia scenario-layer
@@ -70,11 +70,11 @@ passthrough (KaqHMS/KaqHMS2) stays ungated; its Fortran home is
 SetHetState's AEROSOL channel (fullchem_HetStateFuncs.F90 :717-731),
 OUTSIDE the SET_SO2 gate.
 """
-struct GeosCloudMDL <: AbstractKinetics
+struct GEOS_Chem_CloudMDL <: AbstractKinetics
     function_name::String
 end
 
-ChemMechSim.needs_T(::GeosCloudMDL) = false
+ChemMechSim.needs_T(::GEOS_Chem_CloudMDL) = false
 
 const MDL_TAUC = 3600.0          # s — cloud lifetime (Cloud_CH2O_MDL :3798)
 const MDL_F_AG = 0.664           # f_MDL_ag, the non-processed yield share (:3803)
@@ -104,11 +104,11 @@ function _k_mdl(sc::HetScenario, c)
     return max(0.0, y - (1.0 - y) * ratio) * (sc.CldFr / MDL_TAUC)
 end
 
-function ChemMechSim.symbolic_rate(kin::GeosSo2MP, rx::ReactionData,
+function ChemMechSim.symbolic_rate(kin::GEOS_Chem_So2MP, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
     want = kin.kparam === :KaqHMS ? 1 : 3
     ctx.order == want || error(
-        "symbolic_rate(GeosSo2MP): ", kin.function_name, " equation order ",
+        "symbolic_rate(GEOS_Chem_So2MP): ", kin.function_name, " equation order ",
         "is ", want, "; got ", ctx.order)
     # ODE unit fold: order-3 HMSOxidation ×X²; the order-1 HMSDecomp is exempt
     fold = want == 3 ? ODE_X^2 : 1.0
@@ -116,37 +116,37 @@ function ChemMechSim.symbolic_rate(kin::GeosSo2MP, rx::ReactionData,
            ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::GeosCloudMDL, rx::ReactionData,
+function ChemMechSim.symbolic_rate(kin::GEOS_Chem_CloudMDL, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
     ctx.order == 1 || error(
-        "symbolic_rate(GeosCloudMDL): K_MDL is order 1 (CH2O => MDL); got ",
+        "symbolic_rate(GEOS_Chem_CloudMDL): K_MDL is order 1 (CH2O => MDL); got ",
         ctx.order)
     return _rp(Symbol("k_", ctx.j, "_kmdl")) *
            ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function _row_plan(kin::GeosSo2MP, j::Int)
+function _row_plan(kin::GEOS_Chem_So2MP, j::Int)
     return Pair{Symbol,Any}[Symbol("k_", j, "_khms") =>
                             ((sc, c) -> getproperty(sc, kin.kparam))]
 end
 
-function _row_plan(kin::GeosCloudMDL, j::Int)
-    # ★ routed through geos_het_k (NOT bare _k_mdl): the layer refreshes via
-    # these plan closures (layer.jl :119-121/:140/:147), never geos_het_k —
+function _row_plan(kin::GEOS_Chem_CloudMDL, j::Int)
+    # ★ routed through geos_chem_het_k (NOT bare _k_mdl): the layer refreshes via
+    # these plan closures (layer.jl :119-121/:140/:147), never geos_chem_het_k —
     # a bare form here would leave the BOX ungated while the dump (which
-    # does call geos_het_k) reads 0, and desync the fixture decomposition
-    # invariant (plan-refreshed symbolic == geos_het_k) in gate-closed states
+    # does call geos_chem_het_k) reads 0, and desync the fixture decomposition
+    # invariant (plan-refreshed symbolic == geos_chem_het_k) in gate-closed states
     return Pair{Symbol,Any}[Symbol("k_", j, "_kmdl") =>
-                            ((sc, c) -> geos_het_k(kin, sc, c))]
+                            ((sc, c) -> geos_chem_het_k(kin, sc, c))]
 end
 
 """Passthrough (the Fortran body is `k = H%KaqHMS[2]`): the scenario value
 verbatim — a default-0 scenario gives the structural zero."""
-geos_het_k(kin::GeosSo2MP, sc::HetScenario, c) = getproperty(sc, kin.kparam)
+geos_chem_het_k(kin::GEOS_Chem_So2MP, sc::HetScenario, c) = getproperty(sc, kin.kparam)
 
 """Gated refresh (fix ①): gate-off is the Fortran's structural `K_MDL = 0`
 (entry zeroing SCF:1033 — the only assignment, :1404, sits inside the
 SET_SO2 IF).  Callers inheriting automatically: het_row_dump.jl's dump
 loop, het_box.jl's export k_mdl timeline column, both K_MDL testsets."""
-geos_het_k(kin::GeosCloudMDL, sc::HetScenario, c) =
+geos_chem_het_k(kin::GEOS_Chem_CloudMDL, sc::HetScenario, c) =
     _set_so2_open(sc, c) ? _k_mdl(sc, c) : 0.0

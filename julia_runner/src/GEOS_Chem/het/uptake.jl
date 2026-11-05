@@ -3,7 +3,7 @@
 # ═════════════════════════════════════════════════════════════════════════════
 
 """
-    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+    GEOS_Chem_HetUptake(function_name, mw_species, mw, gates, terms, second_order,
                   state_second_order, tail [, kii_limiting])
 
 The `gc-het-uptake` AND `gc-het-halide-uptake` kinetics law (P2 reuses the
@@ -12,7 +12,7 @@ too): parsed het-params + the schema evaluator.  Lowers through its own
 `ChemMechSim.symbolic_rate` extension (direction A step 2 — the six gc-*
 gas-law seam in GeosRates.jl): the rate-law expression lives IN the RHS over
 named default-0 scenario parameters that the law's refresh layer
-(`geos_het_layer`) writes on a dt grid from a `HetScenario` + concentrations.
+(`geos_chem_het_layer`) writes on a dt grid from a `HetScenario` + concentrations.
 `second_order` is the PRESCRIBED educt's scenario-dict key (`nothing` on
 order-1 rows; option B — the educt left the equation at freeze time, its
 concentration comes from HetScenario.educt_conc).  `state_second_order`
@@ -28,7 +28,7 @@ the 14.8.0 SO2uptkby* rows invert it — the Fortran calls
 `kIIR1Ltd(C(ind_EDUCT), C(ind_SO2), k)` (:1237/:1262/:1287/:1312): the OXIDANT
 educt limits and SO2 (the mw_species) is the abundant side.
 """
-struct GeosHetUptake <: AbstractKinetics
+struct GEOS_Chem_HetUptake <: AbstractKinetics
     function_name::String
     mw_species::String
     mw::Float64
@@ -40,17 +40,17 @@ struct GeosHetUptake <: AbstractKinetics
     kii_limiting::Symbol
 end
 
-GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order) =
-    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+GEOS_Chem_HetUptake(function_name, mw_species, mw, gates, terms, second_order) =
+    GEOS_Chem_HetUptake(function_name, mw_species, mw, gates, terms, second_order,
                   nothing, :none, :mw_species)
 
-GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+GEOS_Chem_HetUptake(function_name, mw_species, mw, gates, terms, second_order,
               state_second_order, tail) =
-    GeosHetUptake(function_name, mw_species, mw, gates, terms, second_order,
+    GEOS_Chem_HetUptake(function_name, mw_species, mw, gates, terms, second_order,
                   state_second_order, tail, :mw_species)
 
 # The resistor reads √T → the box's T parameter must exist (ctx.T).
-ChemMechSim.needs_T(::GeosHetUptake) = true
+ChemMechSim.needs_T(::GEOS_Chem_HetUptake) = true
 
 # —— minted-parameter naming (shared walk: symbolic_rate + _row_plan) ———————
 # All minted parameters default 0 and carry the dimensionless unit u"1"
@@ -133,7 +133,7 @@ function _term_expr(t::HetN2O5Term, j::Int, ti::Int, T, mw::Float64)
 end
 
 """
-    ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx, ctx) -> rate expression
+    ChemMechSim.symbolic_rate(kin::GEOS_Chem_HetUptake, rx, ctx) -> rate expression
 
 Direction A step 2: the rate law INSIDE the RHS.  Three row classes:
 
@@ -164,12 +164,12 @@ whole resistor per tick into k_K1/k_K2 (their RHS references no T at all —
 a pure-halide fixture lowers T-less, pinned by the halide fixture testset);
 the scenario's T must still equal the box temperature for the refresh.
 """
-function ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx::ReactionData,
+function ChemMechSim.symbolic_rate(kin::GEOS_Chem_HetUptake, rx::ReactionData,
                                    ctx::ChemMechSim.RateCtx)
     want = kin.second_order !== nothing ? 1 :
            kin.state_second_order !== nothing ? 2 : 1
     ctx.order == want || error(
-        "symbolic_rate(GeosHetUptake): order-", want, " rows only after the ",
+        "symbolic_rate(GEOS_Chem_HetUptake): order-", want, " rows only after the ",
         "option-B freeze (", kin.second_order !== nothing ?
             "prescribed educts are scenario concentrations" :
         kin.state_second_order !== nothing ?
@@ -191,7 +191,7 @@ function ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx::ReactionData,
     end
     # order-1 uptake path: the inline resistor reads ctx.T (see docstring)
     ctx.T === nothing && error(
-        "symbolic_rate(GeosHetUptake): the resistor needs the T parameter, ",
+        "symbolic_rate(GEOS_Chem_HetUptake): the resistor needs the T parameter, ",
         "but the box has none (", kin.function_name, ")")
     expr = 0.0
     for (ti, t) in enumerate(kin.terms)
@@ -217,18 +217,18 @@ the decomposition test pins value agreement).  Shared scenario inputs
 (het_xArea_S, het_NUMDEN, het_ClearFr, het_<field>, het_kheti_i) appear in
 many rows' plans — same name, same value function, deduped by the layer.
 """
-function _row_plan(kin::GeosHetUptake, j::Int)
+function _row_plan(kin::GEOS_Chem_HetUptake, j::Int)
     out = Pair{Symbol,Any}[]
     if kin.second_order !== nothing
-        # gates folded in via geos_het_k (no separate k_{j}_on for these rows)
-        push!(out, Symbol("k_", j, "_K1") => ((sc, c) -> geos_het_k(kin, sc, c)))
+        # gates folded in via geos_chem_het_k (no separate k_{j}_on for these rows)
+        push!(out, Symbol("k_", j, "_K1") => ((sc, c) -> geos_chem_het_k(kin, sc, c)))
         return out
     end
     if kin.state_second_order !== nothing
         # same fold shape, but the educt is a STATE species: k_K2 returns the
         # BARE second-order row constant kII (gates + terms + kIIR1Ltd, tail
         # NOT folded) — the tail rides its own k_{j}_tail parameter and the
-        # RHS multiplies it back, so feeding geos_het_k here would count the
+        # RHS multiplies it back, so feeding geos_chem_het_k here would count the
         # tail twice (caught by the fixture decomposition invariant)
         push!(out, Symbol("k_", j, "_K2") => ((sc, c) -> _state_kii(kin, sc, c)))
         kin.tail === :none ||
@@ -305,7 +305,7 @@ function _term_plan!(out, t::HetN2O5Term, j::Int, ti::Int, mw::Float64)
 end
 
 """
-    geos_het_k(kin, sc, c) -> k
+    geos_chem_het_k(kin, sc, c) -> k
 
 Evaluate the row's rate constant at scenario `sc` with concentrations `c`
 (Dict name → molec/cm³; kernels read O3 and the N2O5-reactor NIT/SALACL/
@@ -321,7 +321,7 @@ NITs/SALCCL entries).  Return semantics by row class:
   RHS keeps the tail on its own parameter and refreshes k_K2 BARE — see
   `_state_kii` / `_row_plan`.
 """
-function geos_het_k(kin::GeosHetUptake, sc::HetScenario, c)
+function geos_chem_het_k(kin::GEOS_Chem_HetUptake, sc::HetScenario, c)
     if kin.state_second_order !== nothing
         k = _state_kii(kin, sc, c)
         kin.tail === :none || (k *= getproperty(sc, kin.tail))
@@ -343,7 +343,7 @@ end
     _state_kii(kin, sc, c) -> kII
 
 The BARE second-order constant of a `state-second-order` row: row gates +
-surface terms + the kIIR1Ltd fold, WITHOUT the tail.  `geos_het_k` multiplies
+surface terms + the kIIR1Ltd fold, WITHOUT the tail.  `geos_chem_het_k` multiplies
 the tail back on top (full-k Fortran-ref semantics); the refresh plan lowers
 this bare value into `k_{j}_K2` so the RHS's own `k_{j}_tail` factor counts
 the θ fraction exactly once.  The kIIR1Ltd argument order follows
@@ -352,7 +352,7 @@ uptaking gas limits; :educt (P4 SO2uptkby*) passes (educt, mw_species) —
 the oxidant educt limits, SO2 abundant (the Fortran's own order at
 :1237/:1262/:1287/:1312).
 """
-function _state_kii(kin::GeosHetUptake, sc::HetScenario, c)
+function _state_kii(kin::GEOS_Chem_HetUptake, sc::HetScenario, c)
     _gates_on(kin, sc) || return 0.0
     k1 = 0.0
     for t in kin.terms

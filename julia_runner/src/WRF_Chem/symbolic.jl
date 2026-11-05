@@ -10,30 +10,30 @@ end
 
 # —— needs_T —————————————————————————————————————————————————————————————————————
 
-ChemMechSim.needs_T(::Union{WrfKeff2,WrfVbsYield,WrfPhotolysis}) = false
-ChemMechSim.needs_T(::Union{WrfTroeFc,WrfChemAct,WrfDransfield,WrfEP2,WrfEP3,WrfPeroxy,WrfKeff,
-                            WrfUsr9H2O,WrfHo2Ho2H2O,WrfK46,SigmoidBranching,
+ChemMechSim.needs_T(::Union{WRF_Chem_Keff2,WRF_Chem_VbsYield,WRF_Chem_Photolysis}) = false
+ChemMechSim.needs_T(::Union{WRF_Chem_TroeFc,WRF_Chem_ChemAct,WRF_Chem_Dransfield,WRF_Chem_EP2,WRF_Chem_EP3,WRF_Chem_Peroxy,WRF_Chem_Keff,
+                            WRF_Chem_Usr9H2O,WRF_Chem_Ho2Ho2H2O,WRF_Chem_K46,SigmoidBranching,
                             TunnelingArrhenius}) = true
 
 # —— numeric evaluation (validation / RCONST grids; canonical m-mol-s units) ——————
 
-_wrf_ep2_terms(k::WrfEP2, T::Real) =
+_wrf_ep2_terms(k::WRF_Chem_EP2, T::Real) =
     (k.a0 * exp(-k.c0 / T), k.a2 * exp(-k.c2 / T), k.a3 * exp(-k.c3 / T))
-_wrf_ep3_terms(k::WrfEP3, T::Real) =
+_wrf_ep3_terms(k::WRF_Chem_EP3, T::Real) =
     (k.a1 * (T / 300.0)^k.b1 * exp(-k.c1 / T), k.a2 * (T / 300.0)^k.b2 * exp(-k.c2 / T))
 
 "Numeric k(T) for T-only laws [canonical SI]."
-wrf_k(k::WrfK46, T::Real) = begin
+wrf_chem_k(k::WRF_Chem_K46, T::Real) = begin
     k0 = k.k0 * exp(-k.k0_ea / T); k2 = k.k2 * exp(-k.k2_ea / T); k3 = k.k3 * exp(-k.k3_ea / T)
     k0 + k2 * k3 / (k2 + k3)
 end
 
 "Numeric k(T, M) for air-density laws."
-wrf_k(k::WrfTroeFc, T::Real, M::Real) = begin
+wrf_chem_k(k::WRF_Chem_TroeFc, T::Real, M::Real) = begin
     k0 = k.low(T) * M; kinf = k.high(T); Pr = max(k0 / kinf, _WRF_PR_FLOOR)
     kinf * (Pr / (1 + Pr)) * k.Fc^(1 / (1 + (log10(Pr) / k.N)^2))
 end
-wrf_k(k::WrfChemAct, T::Real, M::Real) = begin
+wrf_chem_k(k::WRF_Chem_ChemAct, T::Real, M::Real) = begin
     k0 = k.low(T) * M; kinf = k.high(T); Pr = max(k0 / kinf, _WRF_PR_FLOOR)
     troe = kinf * (Pr / (1 + Pr)) * k.Fc^(1 / (1 + (log10(Pr) / k.N)^2))
     kact = k.act(T); kinf_a = k.act_kinf(T)
@@ -41,7 +41,7 @@ wrf_k(k::WrfChemAct, T::Real, M::Real) = begin
     cact = kact / (1 + Pra) * k.Fc^(1 / (1 + (log10(Pra) / k.N)^2))
     troe + cact
 end
-wrf_k(k::WrfDransfield, T::Real, M::Real) = begin
+wrf_chem_k(k::WRF_Chem_Dransfield, T::Real, M::Real) = begin
     k0t = k.k0 * (T / 300.0)^k.k0b
     bcrit = max(k.beta * M * k0t / k.kinf, _WRF_PR_FLOOR)
     Trat = T / k.Tc
@@ -52,23 +52,23 @@ wrf_k(k::WrfDransfield, T::Real, M::Real) = begin
     F = exp(-Trat / (1 + Bx * Bx))
     k0t * (k.beta * M / (1 + bcrit)) * F
 end
-wrf_k(k::WrfEP2, T::Real, M::Real) = begin
+wrf_chem_k(k::WRF_Chem_EP2, T::Real, M::Real) = begin
     k0t, k2t, k3t = _wrf_ep2_terms(k, T); km = k3t * M
     k0t + km / (1 + km / k2t)
 end
 
 "Numeric k(T, x) for EP3 with an explicit bath concentration x (total M or a species)."
-wrf_k(k::WrfEP3, T::Real, x::Real) = begin
+wrf_chem_k(k::WRF_Chem_EP3, T::Real, x::Real) = begin
     k1t, k2t = _wrf_ep3_terms(k, T)
     k1t + k2t * x
 end
 
 """
-    wrf_k(kin, T; M, c) — numeric k for species-referencing laws. Returns the effective
+    wrf_chem_k(kin, T; M, c) — numeric k for species-referencing laws. Returns the effective
 rate CONSTANT (the row factor for peroxy), so callers multiply by the reactant mass
 action themselves. `c` maps SpeciesID → concentration [mol/m³].
 """
-wrf_k(k::WrfPeroxy, T::Real; c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_Peroxy, T::Real; c::AbstractDict) = begin
     K = k.row
     total = 0.0
     for (J, sid) in enumerate(k.species)
@@ -82,39 +82,39 @@ wrf_k(k::WrfPeroxy, T::Real; c::AbstractDict) = begin
     end
     total
 end
-wrf_k(k::WrfKeff, T::Real; c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_Keff, T::Real; c::AbstractDict) = begin
     w = c[k.nume] / (c[k.nume] + c[k.den] + 1.0e-38)
     k.A0 * exp(-k.B0 / T) * (T / 300.0)^k.C0 * (k.y1 * w + k.y2 * (1 - w))
 end
-wrf_k(k::WrfKeff2, T::Real; c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_Keff2, T::Real; c::AbstractDict) = begin
     w = c[k.nume] / (c[k.nume] + c[k.den] + 1.0e-38)
     k.C0 * (k.y1 * w + k.y2 * (1 - w))
 end
-wrf_k(k::WrfVbsYield, T::Real; c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_VbsYield, T::Real; c::AbstractDict) = begin
     w = c[k.nume] / (c[k.nume] + c[k.den] + 1.0e-38)
     k.prefactor * (k.alpha_hi * w + k.alpha_lo * (1 - w)) * k.mw_ratio
 end
-wrf_k(k::WrfUsr9H2O, T::Real; M::Real, c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_Usr9H2O, T::Real; M::Real, c::AbstractDict) = begin
     ko = k.ko * exp(-k.ko_ea / T); kinf = k.kinf * exp(-k.kinf_ea / T) * M
     fc = 1 / c[k.h2o] + k.fc * exp(-k.fc_ea / T)
     (ko + kinf) * fc
 end
-wrf_k(k::WrfHo2Ho2H2O, T::Real; M::Real, c::AbstractDict) = begin
+wrf_chem_k(k::WRF_Chem_Ho2Ho2H2O, T::Real; M::Real, c::AbstractDict) = begin
     rx1 = k.rx1 * exp(-k.rx1_ea / T)
     rx2 = k.rx2 * exp(-k.rx2_ea / T) * M
     rx3 = k.rx3 * exp(-k.rx3_ea / T) * c[k.h2o]
     (rx1 + rx2) * (1 + rx3)
 end
-wrf_k(k::SigmoidBranching, T::Real) = begin
+wrf_chem_k(k::SigmoidBranching, T::Real) = begin
     σ = 1 / (1 + k.C * exp(k.D / T))
     k.is_complement ? k.A * exp(k.B / T) * (1 - σ) : k.A * exp(k.B / T) * σ
 end
-wrf_k(k::TunnelingArrhenius, T::Real) = k.A * T^k.b * exp(-k.Ea / T) * exp(k.C / T^3)
+wrf_chem_k(k::TunnelingArrhenius, T::Real) = k.A * T^k.b * exp(-k.Ea / T) * exp(k.C / T^3)
 
 # —— symbolic lowering (extensions of ChemMechSim.symbolic_rate) ——————————————————
 
-function ChemMechSim.symbolic_rate(kin::WrfTroeFc, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfTroeFc): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_TroeFc, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_TroeFc): T-dependent but no T parameter.")
     Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     k0   = _wrf_limit_sym(ctx, "_low", kin.low, ctx.order + 1, Tref)
     kinf = _wrf_limit_sym(ctx, "_high", kin.high, ctx.order, Tref)
@@ -124,8 +124,8 @@ function ChemMechSim.symbolic_rate(kin::WrfTroeFc, rx::ReactionData, ctx::ChemMe
     return kinf * (Pr / (1 + Pr)) * F * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfChemAct, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfChemAct): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_ChemAct, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_ChemAct): T-dependent but no T parameter.")
     Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     k0   = _wrf_limit_sym(ctx, "_low", kin.low, ctx.order + 1, Tref)
     kinf = _wrf_limit_sym(ctx, "_high", kin.high, ctx.order, Tref)
@@ -139,8 +139,8 @@ function ChemMechSim.symbolic_rate(kin::WrfChemAct, rx::ReactionData, ctx::ChemM
     return (troe + cact) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfDransfield, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfDransfield): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Dransfield, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_Dransfield): T-dependent but no T parameter.")
     Tref  = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     A     = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_k0A"), kin.k0, ChemMechSim._k_unit(ctx.order + 1, 0.0))
     θk0   = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_k0Ea"), 0.0, u"K")
@@ -159,8 +159,8 @@ function ChemMechSim.symbolic_rate(kin::WrfDransfield, rx::ReactionData, ctx::Ch
     return k0t * (kin.beta * M / (1 + bcrit)) * F * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfEP2, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfEP2): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_EP2, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_EP2): T-dependent but no T parameter.")
     Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     a0 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_a0A"), kin.a0, ChemMechSim._k_unit(ctx.order, 0.0))
     k0t = a0 * exp(-ChemMechSim.rate_param(Symbol("k_", ctx.j, "_a0Ea"), kin.c0, u"K") / ctx.T)
@@ -173,8 +173,8 @@ function ChemMechSim.symbolic_rate(kin::WrfEP2, rx::ReactionData, ctx::ChemMechS
     return (k0t + km / (1 + km / k2t)) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfEP3, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfEP3): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_EP3, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_EP3): T-dependent but no T parameter.")
     Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     a1 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_a1A"), kin.a1, ChemMechSim._k_unit(ctx.order, 0.0))
     k1t = a1 * (ctx.T / Tref)^kin.b1 *
@@ -186,8 +186,8 @@ function ChemMechSim.symbolic_rate(kin::WrfEP3, rx::ReactionData, ctx::ChemMechS
     return (k1t + k2t * x) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfPeroxy, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfPeroxy): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Peroxy, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_Peroxy): T-dependent but no T parameter.")
     K = kin.row
     factor = 0.0
     for (J, sid) in enumerate(kin.species)
@@ -204,8 +204,8 @@ function ChemMechSim.symbolic_rate(kin::WrfPeroxy, rx::ReactionData, ctx::ChemMe
     return factor * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfKeff, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfKeff): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Keff, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_Keff): T-dependent but no T parameter.")
     Tref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_Tref"), 300.0, u"K")
     A  = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_A"), kin.A0, ChemMechSim._k_unit(ctx.order, 0.0))
     θ  = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_theta"), kin.B0, u"K")
@@ -214,21 +214,21 @@ function ChemMechSim.symbolic_rate(kin::WrfKeff, rx::ReactionData, ctx::ChemMech
     return kf * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfKeff2, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Keff2, rx::ReactionData, ctx::ChemMechSim.RateCtx)
     w = _wrf_branch_weight(ctx, kin.nume, kin.den)
     C0 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_A"), kin.C0, ChemMechSim._k_unit(ctx.order, 0.0))
     return C0 * (kin.y1 * w + kin.y2 * (1 - w)) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfVbsYield, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_VbsYield, rx::ReactionData, ctx::ChemMechSim.RateCtx)
     pref = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_A"), kin.prefactor, ChemMechSim._k_unit(ctx.order, 0.0))
     w = _wrf_branch_weight(ctx, kin.nume, kin.den)
     yield = (kin.alpha_hi * w + kin.alpha_lo * (1 - w)) * kin.mw_ratio
     return pref * yield * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfUsr9H2O, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfUsr9H2O): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Usr9H2O, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_Usr9H2O): T-dependent but no T parameter.")
     ko = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_koA"), kin.ko, ChemMechSim._k_unit(2, 0.0)) *
          exp(-ChemMechSim.rate_param(Symbol("k_", ctx.j, "_koEa"), kin.ko_ea, u"K") / ctx.T)
     kinf = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_kiA"), kin.kinf, ChemMechSim._k_unit(3, 0.0)) *
@@ -241,8 +241,8 @@ function ChemMechSim.symbolic_rate(kin::WrfUsr9H2O, rx::ReactionData, ctx::ChemM
     return (ko + kinf) * fc * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfHo2Ho2H2O, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfHo2Ho2H2O): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_Ho2Ho2H2O, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_Ho2Ho2H2O): T-dependent but no T parameter.")
     rx1 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_r1A"), kin.rx1, ChemMechSim._k_unit(2, 0.0)) *
           exp(-ChemMechSim.rate_param(Symbol("k_", ctx.j, "_r1Ea"), kin.rx1_ea, u"K") / ctx.T)
     rx2 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_r2A"), kin.rx2, ChemMechSim._k_unit(3, 0.0)) *
@@ -255,8 +255,8 @@ function ChemMechSim.symbolic_rate(kin::WrfHo2Ho2H2O, rx::ReactionData, ctx::Che
     return (rx1 + rx2) * (1 + rx3) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-function ChemMechSim.symbolic_rate(kin::WrfK46, rx::ReactionData, ctx::ChemMechSim.RateCtx)
-    ctx.T === nothing && error("symbolic_rate(WrfK46): T-dependent but no T parameter.")
+function ChemMechSim.symbolic_rate(kin::WRF_Chem_K46, rx::ReactionData, ctx::ChemMechSim.RateCtx)
+    ctx.T === nothing && error("symbolic_rate(WRF_Chem_K46): T-dependent but no T parameter.")
     k0 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_k0A"), kin.k0, ChemMechSim._k_unit(ctx.order, 0.0)) *
          exp(-ChemMechSim.rate_param(Symbol("k_", ctx.j, "_k0Ea"), kin.k0_ea, u"K") / ctx.T)
     k2 = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_k2A"), kin.k2, ChemMechSim._k_unit(ctx.order, 0.0)) *
@@ -266,9 +266,9 @@ function ChemMechSim.symbolic_rate(kin::WrfK46, rx::ReactionData, ctx::ChemMechS
     return (k0 + k2 * k3 / (k2 + k3)) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-# WrfPhotolysis + SigmoidBranching ride the generic paramspec protocol.
-ChemMechSim.paramspec(kin::WrfPhotolysis) = (afactor(:A, "", 0.0),)
-ChemMechSim.body(kin::WrfPhotolysis) = (A, T) -> A
+# WRF_Chem_Photolysis + SigmoidBranching ride the generic paramspec protocol.
+ChemMechSim.paramspec(kin::WRF_Chem_Photolysis) = (afactor(:A, "", 0.0),)
+ChemMechSim.body(kin::WRF_Chem_Photolysis) = (A, T) -> A
 ChemMechSim.paramspec(kin::SigmoidBranching) =
     (afactor(:A, "", 0.0), kvalue(:B, "B"), plain(:C), kvalue(:D, "D"), plain(:is_complement))
 ChemMechSim.body(kin::SigmoidBranching) = _sigmoid_body

@@ -13,7 +13,7 @@
 # — written from the Fortran source, never by calling GeosRates.  Two layers:
 #
 #   * sweep    — every gc-* row of the frozen YAML, read as raw YAML dicts
-#                (YAML.jl), evaluated at pinned states against geos_k on the
+#                (YAML.jl), evaluated at pinned states against geos_chem_k on the
 #                LOADED structs: T ∈ {200, 250, 298.15, 320} K, bath [M] ∈
 #                {0, 2.46e19} molec/cm3, [H2O] ∈ {0, 1e17, 3.9e17} for
 #                gc-ho2ho2, plus T = 150 K on the T-only classes (fires the
@@ -49,7 +49,7 @@ const TS        = (200.0, 250.0, 298.15, 320.0)
 const TS_CLAMP  = (150.0, 200.0, 250.0, 298.15, 320.0)   # 150 K fires clamps
 
 println("loading ", basename(SRC), " ...")
-const MECH  = load_mechanism(SRC; rate_type_handlers = geos_rate_handlers())
+const MECH  = load_mechanism(SRC; rate_type_handlers = geos_chem_gas_handlers())
 const YROWS = YAML.load_file(SRC)["reactions"]
 @assert length(YROWS) == length(MECH.reactions)
 
@@ -352,7 +352,7 @@ end
     # three-body conversions are gone — those rows are plain ElementaryArrhenius
     # with the catalyst kept on both sides; only the native O+O2+M row remains.
     want = Dict("ElementaryArrhenius" => 652, "ThirdBodyArrhenius" => 1,
-                "WrfPhotolysis" => 177, "GcTroeBranch" => 95, "GcJpl" => 13,
+                "WRF_Chem_Photolysis" => 177, "GcTroeBranch" => 95, "GcJpl" => 13,
                 "GcRationalM" => 14, "GcArrMobius" => 10, "GcHo2ho2" => 1,
                 "GcTunnelingPlus" => 2)
     for k in sort(collect(keys(want)))
@@ -380,7 +380,7 @@ end
     tmap = Dict("gc-troe-branch" => GcTroeBranch, "gc-jpl" => GcJpl,
                 "gc-rational-M" => GcRationalM, "gc-arr-mobius" => GcArrMobius,
                 "gc-ho2ho2" => GcHo2ho2, "gc-tunneling-plus" => GcTunnelingPlus,
-                "wrf-photolysis" => WrfPhotolysis)
+                "wrf-photolysis" => WRF_Chem_Photolysis)
     for (i, r) in enumerate(YROWS)
         haskey(r, "type") && r["type"] isa String && haskey(tmap, String(r["type"])) ||
             continue
@@ -401,29 +401,29 @@ end
         eq  = String(r["equation"])
         if t in ("gc-troe-branch", "gc-jpl")
             for T in TS, Mcg in (0.0, M_CGS)
-                got = geos_k(kin, T, Mcg / XCONV)
+                got = geos_chem_k(kin, T, Mcg / XCONV)
                 kcheck("$t [$eq] T=$T M=$Mcg", got, toSI(ref_k(r, T, Mcg), r))
                 nsweep += 1
             end
         elseif t == "gc-rational-M"
             for T in TS, Mcg in (0.0, M_CGS)
-                got = geos_k(kin, T, Mcg / XCONV)
+                got = geos_chem_k(kin, T, Mcg / XCONV)
                 kcheck("$t [$eq] T=$T M=$Mcg", got, toSI(ref_k(r, T, Mcg), r))
                 nsweep += 1
             end
         elseif t == "gc-arr-mobius"
             for T in TS_CLAMP
-                kcheck("$t [$eq] T=$T", geos_k(kin, T), toSI(ref_k(r, T, 0.0), r))
+                kcheck("$t [$eq] T=$T", geos_chem_k(kin, T), toSI(ref_k(r, T, 0.0), r))
                 nsweep += 1
             end
         elseif t == "gc-tunneling-plus"
             for T in TS_CLAMP
-                kcheck("$t [$eq] T=$T", geos_k(kin, T), toSI(ref_k(r, T, 0.0), r))
+                kcheck("$t [$eq] T=$T", geos_chem_k(kin, T), toSI(ref_k(r, T, 0.0), r))
                 nsweep += 1
             end
         elseif t == "gc-ho2ho2"
             for T in TS, Mcg in (0.0, M_CGS), W in (0.0, 1.0e17, 3.9e17)
-                got = geos_k(kin, T; M = Mcg / XCONV, c = Dict(kin.h2o => W / XCONV))
+                got = geos_chem_k(kin, T; M = Mcg / XCONV, c = Dict(kin.h2o => W / XCONV))
                 kcheck("$t [$eq] T=$T M=$Mcg H2O=$W", got,
                        toSI(ref_k(r, T, Mcg; H2O = W), r))
                 nsweep += 1
@@ -519,10 +519,10 @@ end
         kin = locate(prefix, KT)
         for T in TS, Mcg in (0.0, M_CGS)
             got = kin isa GcHo2ho2 ?
-                  geos_k(kin, T; M = Mcg / XCONV,
+                  geos_chem_k(kin, T; M = Mcg / XCONV,
                          c = Dict(kin.h2o => 1.0e17 / XCONV)) :
-                  kin isa Union{GcArrMobius,GcTunnelingPlus} ? geos_k(kin, T) :
-                  geos_k(kin, T, Mcg / XCONV)
+                  kin isa Union{GcArrMobius,GcTunnelingPlus} ? geos_chem_k(kin, T) :
+                  geos_chem_k(kin, T, Mcg / XCONV)
             kcheck("anchor $label T=$T M=$Mcg", got, f(T, Mcg) * XCONV^(ord - 1))
         end
     end
@@ -543,7 +543,7 @@ end
         kin = locate(pre, GcTroeBranch)
         @test kin.scale == 0.67
         for T in TS
-            got     = geos_k(kin, T, M_CGS / XCONV)
+            got     = geos_chem_k(kin, T, M_CGS / XCONV)
             unscaled = f_gc_pan_abab(1.1e-5, -10100.0, 1.9e17, -14100.0, 0.3, T, M_CGS)
             @test isapprox(got, 0.67 * unscaled; rtol = 1e-12)   # order 1: identity SI
         end
@@ -584,7 +584,7 @@ end
     # x0 - T*y0 < 0 for T < 233 K -> the unclamped Fortran value is negative
     # and both implementations return exactly 0.
     kin = locate("IHOO1 + NO => IHN4", GcTroeBranch)
-    @test geos_k(kin, 200.0, M_CGS / XCONV) == 0.0
+    @test geos_chem_k(kin, 200.0, M_CGS / XCONV) == 0.0
     @test f_gc_nit(2.7e-12, 350.0, 1.421, 6.0, -0.1644, -7.05e-4, 200.0, M_CGS) == 0.0
     # the PRE-clamp value really is negative there: k4 = a0*(x0 - T*y0) < 0
     @test 2.7e-12 * (-0.1644 - 200.0 * (-7.05e-4)) < 0.0
@@ -592,15 +592,15 @@ end
     # 23.7*exp(-150/60) = 1.95 > 1 -> A channels clamp to exactly 0, B
     # channels to min1 (num = 1) -> k = A_SI*exp(c/T) (rtol 1e-12: the
     # convert_afactor X factor may differ from the XCONV literal by 1 ulp).
-    @test geos_k(locate("GLYC + OH => 0.732", GcArrMobius), 150.0) == 0.0
-    @test isapprox(geos_k(locate("GLYC + OH => HCOOH", GcArrMobius), 150.0),
+    @test geos_chem_k(locate("GLYC + OH => 0.732", GcArrMobius), 150.0) == 0.0
+    @test isapprox(geos_chem_k(locate("GLYC + OH => HCOOH", GcArrMobius), 150.0),
                    8.0e-12 * XCONV; rtol = 1e-12)
-    @test geos_k(locate("HAC + OH => MGLY", GcArrMobius), 150.0) == 0.0
-    @test isapprox(geos_k(locate("HAC + OH => 0.5 HCOOH", GcArrMobius), 150.0),
+    @test geos_chem_k(locate("HAC + OH => MGLY", GcArrMobius), 150.0) == 0.0
+    @test isapprox(geos_chem_k(locate("HAC + OH => 0.5 HCOOH", GcArrMobius), 150.0),
                    2.0e-12 * XCONV * exp(320.0 / 150.0); rtol = 1e-12)
     # TUNPLUS max(k, 0): d0 + T*e0 < 0 below ~250 K (IHOO1) / ~270 K (IHOO4)
-    @test geos_k(locate("IHOO1 => 0.15 HPALD3", GcTunnelingPlus), 200.0) == 0.0
-    @test geos_k(locate("IHOO4 => 0.15 HPALD4", GcTunnelingPlus), 250.0) == 0.0
+    @test geos_chem_k(locate("IHOO1 => 0.15 HPALD3", GcTunnelingPlus), 200.0) == 0.0
+    @test geos_chem_k(locate("IHOO4 => 0.15 HPALD4", GcTunnelingPlus), 250.0) == 0.0
     @test -0.0128 + 200.0 * 5.1242e-5 < 0.0
     @test -0.0306 + 250.0 * 1.1346e-4 < 0.0
 end
@@ -634,7 +634,7 @@ end
         pchans = Set(header)
         miss = String[]
         for rx in MECH.reactions
-            rx.kinetics isa WrfPhotolysis || continue
+            rx.kinetics isa WRF_Chem_Photolysis || continue
             for (ch, _) in rx.kinetics.channels
                 ch in pchans || push!(miss, ch)
             end

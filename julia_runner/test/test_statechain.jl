@@ -2,7 +2,7 @@
 # scenario arity ((t, c) -> HetScenario beside the constant and t -> sc
 # forms, normalized by scenario_applier), the HetScenario QL/chain_conc
 # fields the SET_SO2 state-derivation chain will consume, and the
-# geos_het_c_species extension (SO4/SO4s/HMS/HCl/HNO3/HCOOH/ACTA — the
+# geos_chem_het_c_species extension (SO4/SO4s/HMS/HCl/HNO3/HCOOH/ACTA — the
 # chain's box-constant tracer reads).  Task 2 adds the first two chain
 # segments (SCF = fullchem_SulfurChemFuncs.F90, 14.8.0): statechain_met
 # (① LWC/AIRDEN/P_atm) and statechain_ions (② the ten ion-balance
@@ -49,8 +49,8 @@ using .GEOS_Chem_Het: statechain_met, statechain_ions  # Task 2: SCF segments �
     f2 = scenario_applier((t, c) -> (seen[] = c["SO2"]; sc))
     @test f2(2.0, Dict("SO2"=>7.0)) === sc && seen[] == 7.0
     # c-species extension
-    hets = []  # geos_het_c_species base list already carries O3/NIT/SALACL/NITs/SALCCL
-    names = geos_het_c_species(hets)
+    hets = []  # geos_chem_het_c_species base list already carries O3/NIT/SALACL/NITs/SALCCL
+    names = geos_chem_het_c_species(hets)
     for nm in ("SO4","SO4s","HMS","HCl","HNO3","HCOOH","ACTA")
         @test nm in names
     end
@@ -440,7 +440,7 @@ end
 # the STATE-DERIVED scenario must reproduce the real-Fortran archive
 # (kpp_reference_box/output/host_t0_rates.csv — the instance
 # tests/test_host_t0_parity.py freezes).  The crown-jewel gate: every chain
-# segment composes into geos_het_k within tolerance.
+# segment composes into geos_chem_het_k within tolerance.
 # ═════════════════════════════════════════════════════════════════════════════
 
 @testset "statechain L2 t=0 oracle" begin
@@ -513,18 +513,18 @@ end
     kfort = (9.9066505313894029e-17, 9.1133642292157060e-23, 0.0,
              1.3080146890718427e-22, 1.3575177782877995e-09,
              9.3915471537104365e-23)
-    rows = ntuple(i -> GeosKCld("K_CLD", i), 6)
+    rows = ntuple(i -> GEOS_Chem_KCld("K_CLD", i), 6)
     for i in 1:5
         if kfort[i] == 0.0
             # row 3, the metal-catalyzed path: DUST = 0 → metcat = 0 → the
             # row is EXACTLY 0 both sides; the template's ratio form would
             # be 0/0 = NaN, so pin the zero directly
-            @test geos_het_k(rows[i], scp, c0) == 0.0
+            @test geos_chem_het_k(rows[i], scp, c0) == 0.0
         else
-            @test abs(geos_het_k(rows[i], scp, c0) / kfort[i] - 1) <= 1.0e-5
+            @test abs(geos_chem_het_k(rows[i], scp, c0) / kfort[i] - 1) <= 1.0e-5
         end
     end
-    @test abs(geos_het_k(rows[6], scp, c0) / kfort[6] - 1) <= 1.0e-12
+    @test abs(geos_chem_het_k(rows[6], scp, c0) / kfort[6] - 1) <= 1.0e-12
     @test abs(scp.LWC - 2.3698e-8) / 2.3698e-8 <= 1.0e-3
     # —— KaqHMS/KaqHMS2 vs the archive's kaqhms/kaqhms2 columns (the real
     #    chain's own SetHetState AEROSOL-channel values at this T)
@@ -554,16 +554,16 @@ end
     @test sc0p.LWC == statechain_met(sc0).LWC          # the ①-derived value
     @test sc0p.LWC <= 1.0e-20                          # consumer gate closed
     for i in 1:6                                       # structural zero
-        @test geos_het_k(rows[i], sc0p, c0) == 0.0
+        @test geos_chem_het_k(rows[i], sc0p, c0) == 0.0
     end
     # —— fix ① (2026-11-04): the K_MDL gate reads the DERIVED scenario
     #    members (the statechain frame — `_set_so2_open` sees phCloud = 0 +
     #    LWC ≤ 1e-20 on sc0p, the solved phCloud > 0 on scp).  The form is
     #    positive at both states (c0 carries no MDL/CH2O → S24 ratio 0),
     #    so these pin the gate, not the form's own guards
-    @test geos_het_k(GeosCloudMDL("K_MDL"), sc0p, c0) == 0.0
+    @test geos_chem_het_k(GEOS_Chem_CloudMDL("K_MDL"), sc0p, c0) == 0.0
     @test scp.phCloud > 0.0
-    @test geos_het_k(GeosCloudMDL("K_MDL"), scp, c0) > 0.0
+    @test geos_chem_het_k(GEOS_Chem_CloudMDL("K_MDL"), scp, c0) > 0.0
     @test sc0p.KaqHMS == scp.KaqHMS && sc0p.KaqHMS2 == scp.KaqHMS2
     # ⑤c gate-off arm: the SCF:1010-1011 entry pair (SafeDiv on it → the
     # fracs are EXACTLY 0.5), and the molar-ratio members 0 via LWC = 0
@@ -577,18 +577,18 @@ end
 #    hands a 2-arg scenario IS the u0-folded dict the row fns see ————————
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore                                # load_and_lower (the K_CLD fixture)
-@testset "geos_het_layer: (t, c) scenario sees the row-fn c dict" begin
+@testset "geos_chem_het_layer: (t, c) scenario sees the row-fn c dict" begin
     fx = joinpath(@__DIR__, "..", "fixtures", "het_k_cld_fixture.yaml")
-    lb = load_and_lower(fx; rate_handlers = geos_het_handlers(),
+    lb = load_and_lower(fx; rate_handlers = geos_chem_het_handlers(),
                         photo_type = Int,           # no photo rows in fixture
-                        het_type = GeosKCld)
+                        het_type = GEOS_Chem_KCld)
     captured = Ref{Union{Nothing,Dict{String,Float64}}}(nothing)
-    lay = geos_het_layer(lb;
+    lay = geos_chem_het_layer(lb;
         scenario = (t, c) -> (captured[] = c; HetScenario()))
     u0 = Dict{String,Float64}(String(sp.name) => Float64(i)
                               for (i, sp) in enumerate(lb.mech.species))
     lay.init(u0)                                    # the t=0 application
-    cspecies = geos_het_c_species(lb.hets)
+    cspecies = geos_chem_het_c_species(lb.hets)
     expected = Dict{String,Float64}(nm => u0[nm] * GEOS_Chem_Het.ODE_X
                                     for nm in cspecies if haskey(u0, nm))
     @test captured[] == expected                    # same dict, bit-identical

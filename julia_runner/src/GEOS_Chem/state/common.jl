@@ -23,7 +23,7 @@ const AIRMW_GEOS   = 28.9644              # g/mol dry air (physconstants.F90:26)
 # laws apply at load via convert_afactor; BoxCore's solve_run contract
 # assigns the fold to the law, not the driver).  Order-1 rows are exempt —
 # k_CGS ≡ k_SI numerically, which is why the prescribed-educt rows and the
-# uptake inline resistor never needed it.  geos_het_k stays pure CGS (the
+# uptake inline resistor never needed it.  geos_chem_het_k stays pure CGS (the
 # Fortran reference); symbolic_rate owns the fold, so the fixture
 # decomposition tests scale their refs by the same factor.  Found 2026-11-01
 # (P3): the order-2/3 rows had run raw-CGS since P1 — invisible to every
@@ -192,7 +192,7 @@ Base.@kwdef struct HetScenario
     # equations at freeze time — GEOS-Chem's box semantics, where the
     # aerosol/halide reservoir is external to the gas-phase ODE, never a
     # debited reactant (a kept-but-prescribed educt would drain the tracer
-    # below zero from its zero X_INIT).  geos_het_k folds this concentration
+    # below zero from its zero X_INIT).  geos_chem_het_k folds this concentration
     # into the kIIR1Ltd row constant (second-order rows return the EFFECTIVE
     # first-order rate kII·cE [s⁻¹]); the defaults are documented placeholders
     # — a real scenario sets its own values.

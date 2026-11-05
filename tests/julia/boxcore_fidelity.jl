@@ -52,8 +52,8 @@ function main()
 
     println("loading ", basename(src), " ...")
     t_low = @elapsed lb = BoxCore.load_and_lower(src;
-                                                 rate_handlers = geos_rate_handlers(),
-                                                 photo_type = WrfPhotolysis)
+                                                 rate_handlers = geos_chem_gas_handlers(),
+                                                 photo_type = WRF_Chem_Photolysis)
     @printf("  %d species, %d reactions, %d eliminated, lowered in %.1f s (peak %.2f GiB)\n",
             length(lb.mech.species), length(lb.mech.reactions), lb.skipped,
             t_low, Sys.maxrss() / 2^30)

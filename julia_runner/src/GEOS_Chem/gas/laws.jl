@@ -28,7 +28,7 @@ function _gc_limit_sym(ctx, tag::String, lim::GcArrLimit, ord::Real)
 end
 
 "Shared Troe1 core (contract formula): high·Pr/(1+Pr)·Fc^(1/(1+(log10(Pr)/N)²)).
- Generic over Float64 (geos_k) and symbolic Nums (symbolic_rate)."
+ Generic over Float64 (geos_chem_k) and symbolic Nums (symbolic_rate)."
 _gc_troe1(high, Pr, Fc::Float64, N::Float64) =
     high * (Pr / (1 + Pr)) * Fc^(1 / (1 + (log10(Pr) / N)^2))
 
@@ -208,7 +208,7 @@ ChemMechSim.needs_T(::Union{GcTroeBranch,GcJpl,GcRationalM,GcArrMobius,GcHo2ho2,
 # —— numeric evaluation (canonical SI; single-definition formulas for tests) —
 
 "Numeric k(T, M) [m³/mol/s or s⁻¹ per the row's order]; M in mol/m³."
-function geos_k(kin::GcTroeBranch, T::Real, M::Real)
+function geos_chem_k(kin::GcTroeBranch, T::Real, M::Real)
     if kin.mode == "plain"
         Pr = max(kin.low(T) * M / kin.high(T), _GC_PR_FLOOR)
         k  = _gc_troe1(kin.high(T), Pr, kin.Fc, kin.N)
@@ -223,7 +223,7 @@ function geos_k(kin::GcTroeBranch, T::Real, M::Real)
     return kin.scale * k
 end
 
-function geos_k(kin::GcJpl, T::Real, M::Real)
+function geos_chem_k(kin::GcJpl, T::Real, M::Real)
     Pr    = max(kin.low(T) * M / kin.high(T), _GC_PR_FLOOR)
     assoc = _gc_troe1(kin.high(T), Pr, kin.Fc, kin.N)
     if kin.mode == "eq"
@@ -233,7 +233,7 @@ function geos_k(kin::GcJpl, T::Real, M::Real)
     end
 end
 
-function geos_k(kin::GcRationalM, T::Real, M::Real)
+function geos_chem_k(kin::GcRationalM, T::Real, M::Real)
     s(v, e, hasM) = begin
         acc = 0.0
         for i in eachindex(v)
@@ -246,7 +246,7 @@ function geos_k(kin::GcRationalM, T::Real, M::Real)
     return kin.scale * num / den
 end
 
-function geos_k(kin::GcArrMobius, T::Real)
+function geos_chem_k(kin::GcArrMobius, T::Real)
     X   = kin.X_A * exp(kin.X_gamma * T + kin.X_delta / T + kin.X_eps / T^3)
     num = kin.u0 + kin.u1 * X
     kin.clamp_num == "max0" && (num = max(num, 0.0))
@@ -255,11 +255,11 @@ function geos_k(kin::GcArrMobius, T::Real)
 end
 
 "`c` maps SpeciesID → concentration [mol/m³] (supplies [H2O])."
-function geos_k(kin::GcHo2ho2, T::Real; M::Real, c::AbstractDict)
+function geos_chem_k(kin::GcHo2ho2, T::Real; M::Real, c::AbstractDict)
     base = kin.a0 * exp(kin.c0 / T) + kin.a1 * exp(kin.c1 / T) * M
     return kin.scale * base * (1 + kin.w_A * exp(kin.w_c / T) * c[kin.h2o])
 end
 
-geos_k(kin::GcTunnelingPlus, T::Real) =
+geos_chem_k(kin::GcTunnelingPlus, T::Real) =
     kin.scale * max(kin.a0 * (kin.d0 + T * kin.e0) * exp(kin.b0 / T) * exp(kin.c0 / T^3), 0.0)
 

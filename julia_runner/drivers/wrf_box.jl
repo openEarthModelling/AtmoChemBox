@@ -303,7 +303,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
 
     # Rate-handler family. WRF_Chem is the standalone extension module (this
     # repository); GEOS_Chem_Gas HOSTS WRF_Chem internally (one handler table =
-    # the WRF surface + the six gc-* classes) and re-exports WrfPhotolysis etc.
+    # the WRF surface + the six gc-* classes) and re-exports WRF_Chem_Photolysis etc.
     # Never include both in one session — a second WRF_Chem copy would re-apply
     # its _parse_terms method replacement with a distinct module.  Any
     # geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
@@ -321,9 +321,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("loading ", basename(SRC), " ...")
     # load + lower in one call (BoxCore); t_low covers both phases now.
     t_low = @elapsed lb = load_and_lower(SRC;
-                                         rate_handlers = GC_HOSTED ? geos_rate_handlers() :
-                                                                     wrf_rate_handlers(),
-                                         photo_type = WrfPhotolysis)
+                                         rate_handlers = GC_HOSTED ? geos_chem_gas_handlers() :
+                                                                     wrf_chem_handlers(),
+                                         photo_type = WRF_Chem_Photolysis)
     mech = lb.mech
     @printf("  %d species, %d reactions\n", length(mech.species), length(mech.reactions))
     @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
