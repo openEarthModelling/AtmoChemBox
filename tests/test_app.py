@@ -143,6 +143,8 @@ def test_family_map_covers_every_mechanism_exactly_once():
 
     names = list_mechanisms()
     assert len(names) == 32  # tripwire: a new YAML must be grouped deliberately
+    # (the `_fp` full-precision twin was retired 2026-11-05 — see
+    # docs/superpowers/specs/2026-11-05-writer-fullprecision-refreeze-design.md)
     assert all(mech_family(n) in FAMILY_ORDER for n in names)
 
     groups = group_by_family(names)

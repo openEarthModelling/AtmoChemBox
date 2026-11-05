@@ -163,12 +163,11 @@ def test_config_defaults():
             # --keep-educts variant — a Julia-only keeper dialect).
             # rglob: YAMLs live one per family subdir
             # (mechanisms/<family>/<mech>.yaml), no stray top-level YAMLs.
-            # The fp re-freeze (geoschem_fullchem_het_1480_fp.yaml) is owned
-            # by a separate thread and UNTRACKED here — excluded from the
-            # census so it holds on a clean checkout (39 tracked); the fp
-            # thread bumps this count when it lands.
+            # (the `_fp` full-precision twin was retired 2026-11-05 after an
+            # A/B box evaluation bounded its trajectory impact at <=1e-4 on
+            # trace organics / ~1e-6 headline — census back to a plain count)
             assert len(list(cfg.MECH_DIR.glob("*.yaml"))) == 0
-            assert len([p for p in cfg.MECH_DIR.rglob("*.yaml") if not p.name.endswith("_fp.yaml")]) == 39
+            assert len(list(cfg.MECH_DIR.rglob("*.yaml"))) == 39
             assert cfg.CROSSWALK_CSV.is_file()
             assert cfg.XINIT_DEFAULTS_JSON.is_file()
             assert cfg.WORKER_SCRIPT == cfg.REPO_ROOT / "webapp" / "worker" / "worker.jl"
