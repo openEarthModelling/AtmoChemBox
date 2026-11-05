@@ -33,8 +33,21 @@
 # Read-compute-write only (no solve).  Mech load is heavy -> srun with
 # explicit --threads/--mem.
 
-include(joinpath(@__DIR__, "het_box.jl"))  # library include: scenario
-# machinery, KPP_STATEHET_COLS, kpp dump helpers (main body guarded)
+# Library includes (2026-11-05 driver extraction: previously included
+# het_box.jl as a library for the scenario machinery — that machinery now
+# lives in the GeosHetRates scenarios shard, so this driver includes the
+# modules directly).
+include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+using .GeosRates          # geos_rate_handlers + WrfPhotolysis
+include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
+using .GeosHetRates       # scenario machine + het laws + KPP timeline table
+include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
+using .BoxCore            # load_and_lower / find_mech_yaml / load_solar
+using Printf
+
+# het rate handlers: gas superset + the het laws (het_box.jl's 1-liner —
+# GeosHetRates cannot host it: it needs GeosRates' gas handlers)
+het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
 
 const MECH_NAME = ARGS[1]
 const IC_CSV = ARGS[2]
@@ -141,7 +154,7 @@ rates_io = open(joinpath(OUT_DIR, "julia_hetrow_rates.csv"), "w")
 println(rates_io, join(vcat(["t_s"], ["j_" * f for f in cols]), ","))
 inputs_io = open(joinpath(OUT_DIR, "julia_hetrow_inputs.csv"), "w")
 println(inputs_io, join(vcat(["t_s"],
-        collect(first.(KPP_STATEHET_COLS))), ","))
+        collect(first.(GeosHetRates.KPP_STATEHET_COLS))), ","))
 
 dump_state(t, c) = begin
     sc = scenario(t, c)
@@ -151,8 +164,8 @@ dump_state(t, c) = begin
     end
     println(rates_io)
     print(inputs_io, t)
-    for (_, f, i) in KPP_STATEHET_COLS
-        print(inputs_io, ",", _kpp_statehet_val(sc, f, i))
+    for (_, f, i) in GeosHetRates.KPP_STATEHET_COLS
+        print(inputs_io, ",", GeosHetRates._kpp_statehet_val(sc, f, i))
     end
     println(inputs_io)
     return nothing

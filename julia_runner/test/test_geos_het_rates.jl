@@ -2928,3 +2928,30 @@ end
     println("14.8.0 unstripped variant: ", length(mech.reactions),
             " reactions; 61 keeper rows (55 uptake/halide + 6 K_MT), 0 prescribed")
 end
+
+# —— scenarios shard (driver extraction, 2026-11-05) —————————————————————————
+# het_box.jl's scenario machine (prescribed_scenario / so2mp_scenario /
+# scenario_fun / relhum_t, the T0/C_AIR/PPB constants, and the KPP timeline
+# serialization table) moved into this module as het/scenarios.jl (analysis
+# report architecture item 1) so het_row_dump.jl no longer includes the
+# driver as a library.  Pins the semantic invariants the move must not
+# disturb — every value is documented in the moved docstrings.
+@testset "scenarios shard (driver extraction)" begin
+    sc = GeosHetRates.prescribed_scenario()
+    @test sc.aClVol ≈ sc.aClArea * sc.aClRadi / 3      # wet-volume derivation fix (2026-11-04)
+    @test sc.xVol == sc.xArea .* sc.xRadi ./ 3
+    @test iszero(sc.H_PLUS)                            # upstream parity pin (SetStateHet :209)
+    @test sc.NUMDEN ≈ GeosHetRates.C_AIR * 6.022140857e23 / 1.0e6
+    @test GeosHetRates.T0 == 298.0
+    s2 = GeosHetRates.so2mp_scenario()
+    @test s2.KaqHMS == 3.6e-7 && s2.KaqHMS2 == 1.08e-21   # SetHetState :724/:731 closed forms
+    @test s2.gamma_SO2_H2O2 == 5.0e-5                     # representative mid-range literal
+    @test iszero(s2.H_PLUS)                              # overlay keeps the H_PLUS=0 pin
+    @test GeosHetRates.relhum_t(4.0 * 3600) ≈ 90.0     # pre-dawn max (mean 60, amp 30)
+    @test GeosHetRates.relhum_t(16.0 * 3600) ≈ 30.0    # mid-afternoon min
+    # KPP timeline serialization moved with the machine: the literal and the
+    # State_Het table agree (6-col prefix + table + 7-col K fallback)
+    @test GeosHetRates._kpp_derived_header() == GeosHetRates.KPP_TIMELINE_HEADER
+    @test length(split(GeosHetRates.KPP_TIMELINE_HEADER, ",")) ==
+          6 + length(GeosHetRates.KPP_STATEHET_COLS) + 7
+end

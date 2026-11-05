@@ -231,8 +231,8 @@ end
 """Rebuild the immutable @kwdef HetScenario with `kw...` fields overridden
 (merged NamedTuple splatted into the constructor).  Module-owned since Gap 3
 Task 4 (2026-11-03) — `statechain` composes derived fields through it; the
-het_box driver's pre-existing local definition shadows the export until
-Task 5 deletes it (harmless between tasks)."""
+het_box driver's scenario machine (het/scenarios.jl, 2026-11-05) composes
+its diurnal/so2mp overlays through it too."""
 function with_overrides(base::HetScenario; kw...)
     fields = NamedTuple{fieldnames(typeof(base))}(
         ntuple(i -> getfield(base, i), fieldcount(typeof(base))))

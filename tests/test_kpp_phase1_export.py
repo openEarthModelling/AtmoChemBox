@@ -34,6 +34,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 HET_BOX = REPO / "julia_runner" / "drivers" / "het_box.jl"
+# the KPP timeline serialization (KPP_TIMELINE_HEADER literal + the
+# State_Het column table) lives in the GeosHetRates scenarios shard since
+# the 2026-11-05 driver extraction
+HET_SCENARIOS = REPO / "julia_runner" / "src" / "het" / "scenarios.jl"
 DRIVER_F90 = REPO / "kpp_reference_box" / "gas_box" / "kpp_box_driver.F90"
 PARSE_GCKPP = REPO / "kpp_reference_box" / "precompute" / "parse_gckpp.py"
 ORIGIN = REPO / "origin_mechanisms" / "geoschem_14.8.0"
@@ -55,9 +59,10 @@ HEADER_RE = re.compile(r'const\s+KPP_TIMELINE_HEADER\s*=\s*"([^"]*)"')
 
 
 def het_box_header():
-    """The KPP_TIMELINE_HEADER literal from het_box.jl (must exist)."""
-    m = HEADER_RE.search(HET_BOX.read_text())
-    assert m, "KPP_TIMELINE_HEADER literal not found in het_box.jl"
+    """The KPP_TIMELINE_HEADER literal from het/scenarios.jl (must exist)."""
+    text = HET_SCENARIOS.read_text() if HET_SCENARIOS.exists() else ""
+    m = HEADER_RE.search(text)
+    assert m, "KPP_TIMELINE_HEADER literal not found in het/scenarios.jl"
     return m.group(1)
 
 
