@@ -18,9 +18,11 @@
 #      self-consistency check), and the committed copy is backup-gated here:
 #      any byte drift (e.g. the 'Source KPP:' provenance header embedding the
 #      input path) restores the committed bytes and exits 1.
-#   3. mechanisms/<family>/<tuvx stem>.yaml (+ the 4 photolysis CSV tables
-#      for the TABLES-OWNING family geoschem_14.5.0 only — 14.8.0 shares the
-#      '_geoschem'-suffixed table set and its freeze never rewrites them) —
+#   3. mechanisms/<family>/<tuvx stem>.yaml + the 4 shared photolysis CSV
+#      tables (julia_runner/data/photolysis_*_geoschem.csv — BOTH families
+#      gate them; the 14.8.0 freeze itself writes its YAML only, the
+#      Python-side "tables": False guard, so its CSV cmp is a tripwire in
+#      depth: any rewrite of the shared set by either family exits 1) —
 #      scripts/geoschem_tuvx_photolysis.py --family <family>. Gated: outputs
 #      are backed up first, regenerated, and cmp'd; any byte drift (including
 #      a provenance-header-only diff) exits 1 for adjudication.
@@ -40,7 +42,7 @@ bkdir="$(mktemp -d /tmp/convert_geoschem.XXXXXX.d)"
 trap 'rm -f "$tmp" "$log"; rm -rf "$bkdir"' EXIT
 
 freeze_family() {
-    local fam="$1" tables_owner="$2"
+    local fam="$1"
     local origin="origin_mechanisms/$fam"
     local gas_eqn="$origin/fullchem_gas.eqn"
     local suffix=""
@@ -104,11 +106,9 @@ freeze_family() {
     if [[ -f "$tuvx_yaml" ]]; then
         cp "$tuvx_yaml" "$bkdir/"
     fi
-    if [[ "$tables_owner" == 1 ]]; then
-        for csv in "${tuvx_csvs[@]}"; do
-            if [[ -f "$csv" ]]; then cp "$csv" "$bkdir/"; fi
-        done
-    fi
+    for csv in "${tuvx_csvs[@]}"; do
+        if [[ -f "$csv" ]]; then cp "$csv" "$bkdir/"; fi
+    done
     python3 scripts/geoschem_tuvx_photolysis.py --family "$fam" >"$log" 2>&1 || {
         echo "ERROR: geoschem_tuvx_photolysis.py failed:" >&2; cat "$log" >&2; exit 1
     }
@@ -117,27 +117,23 @@ freeze_family() {
         echo "DIFF: regenerated $tuvx_yaml drifted (committed bytes restored):" >&2
         diff "$bkdir/$(basename "$tuvx_yaml")" "$tuvx_yaml" | head -10 >&2 || true
         cp "$bkdir/$(basename "$tuvx_yaml")" "$tuvx_yaml"
-        if [[ "$tables_owner" == 1 ]]; then
-            for csv in "${tuvx_csvs[@]}"; do
-                if [[ -f "$bkdir/$(basename "$csv")" ]]; then
-                    cp "$bkdir/$(basename "$csv")" "$csv"
-                fi
-            done
-        fi
+        for csv in "${tuvx_csvs[@]}"; do
+            if [[ -f "$bkdir/$(basename "$csv")" ]]; then
+                cp "$bkdir/$(basename "$csv")" "$csv"
+            fi
+        done
         echo "  Known cause after the origin_mechanisms restructure: the YAML's" >&2
         echo "  'Source KPP:' provenance header embeds the input path" >&2
         echo "  (examples/... -> origin_mechanisms/$fam/...)." >&2
         exit 1
     fi
-    if [[ "$tables_owner" == 1 ]]; then
-        for csv in "${tuvx_csvs[@]}"; do
-            if ! cmp -s "$csv" "$bkdir/$(basename "$csv")"; then
-                echo "DIFF: regenerated $csv drifted (committed bytes restored)" >&2
-                cp "$bkdir/$(basename "$csv")" "$csv"
-                exit 1
-            fi
-        done
-    fi
+    for csv in "${tuvx_csvs[@]}"; do
+        if ! cmp -s "$csv" "$bkdir/$(basename "$csv")"; then
+            echo "DIFF: regenerated $csv drifted (committed bytes restored)" >&2
+            cp "$bkdir/$(basename "$csv")" "$csv"
+            exit 1
+        fi
+    done
 
     # --- final self-check ----------------------------------------------------
     if [[ ! -f "$het_yaml" || ! -f "$tuvx_yaml" ]]; then
@@ -150,8 +146,5 @@ freeze_family() {
 }
 
 for fam in "${FAMILIES[@]}"; do
-    # only geoschem_14.5.0 owns (and regenerates/gates) the shared CSV tables
-    tables_owner=0
-    [[ "$fam" == geoschem_14.5.0 ]] && tables_owner=1
-    freeze_family "$fam" "$tables_owner"
+    freeze_family "$fam"
 done
