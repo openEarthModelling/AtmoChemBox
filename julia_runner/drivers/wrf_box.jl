@@ -37,7 +37,6 @@ using ModelingToolkit: getname, parameters, setp
 using OrdinaryDiffEq
 using SciMLBase
 using Printf
-using YAML
 
 # —— scenario constants ————————————————————————————————————————————————
 const T0    = 298.0        # K
@@ -292,10 +291,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
     usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/wrf_box.jl <mech-name> [days] [solver] [frozen|diurnal]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
-    const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
-    const T_END = DAYS * 86400.0
-    const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
-    const MODE = length(ARGS) >= 4 ? ARGS[4] : "frozen"
+    const DAYS = parse(Float64, arg_or(ARGS, 2, "2.0"))
+    const SOLVER = arg_or(ARGS, 3, "rodas5p")
+    const MODE = arg_or(ARGS, 4, "frozen")
     MODE in ("frozen", "diurnal") || error("wrf_box: mode must be frozen|diurnal, got '$MODE'")
     # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
     # scans the family dirs; stems unique repo-wide)
@@ -363,47 +361,33 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # BoxCore.build_u0 (M_eff_* zeroing + eliminated-species carrier recovery
     # included; see its docstring).  Initial conditions come from the built-in
     # dicts, overridden per mechanism by the externalized Task 1 artifact when
-    # present (YAML.load is valid — the floats carry decimal dots; values sit
-    # within 1 ulp of the literals above, never compared with ==).  The
-    # geoschem gas freezes share one IC set — an unknown geoschem stem
+    # present (read by BoxCore.load_xinit — the floats carry decimal dots;
+    # values sit within 1 ulp of the literals above, never compared with ==).
+    # The geoschem gas freezes share one IC set — an unknown geoschem stem
     # (geoschem_fullchem_tuvx_1480: same species set + the 6 new tracers,
     # which seed at 0) falls back to the 14.5.0 entry instead of the generic
     # ISOP-only default, matching het_box.jl (its runs must share ICs).
     xinit_key = GC_HOSTED && !haskey(X_INIT, MECH_NAME) ?
                 "geoschem_fullchem_tuvx" : MECH_NAME
-    xinit = haskey(X_INIT, xinit_key) && !isempty(X_INIT[xinit_key]) ? X_INIT[xinit_key] :
-            merge(X_INIT_COMMON, Dict{String,Float64}("ISOP" => 2.0 * PPB))
-    xinit_json = joinpath(@__DIR__, "..", "data", "xinit_defaults.json")
-    if isfile(xinit_json)
-        jdoc = YAML.load(read(xinit_json, String))
-        key = GC_HOSTED && !haskey(jdoc, MECH_NAME) ?
-              "geoschem_fullchem_tuvx" : MECH_NAME
-        if jdoc isa Dict && haskey(jdoc, key) && jdoc[key] isa Dict
-            xinit = Dict{String,Float64}(String(k) => Float64(v) for (k, v) in jdoc[key])
-            println("  X_INIT defaults overridden from ", basename(xinit_json),
-                    " [$key]")
-        end
-    end
+    xinit = load_xinit(MECH_NAME;
+                       default = haskey(X_INIT, xinit_key) &&
+                                 !isempty(X_INIT[xinit_key]) ? X_INIT[xinit_key] :
+                                 merge(X_INIT_COMMON,
+                                       Dict{String,Float64}("ISOP" => 2.0 * PPB)),
+                       fallback = GC_HOSTED ? "geoschem_fullchem_tuvx" : nothing)
     u0, dropped = build_u0(lb, xinit, C_AIR)
     for k in dropped
         @warn "X_INIT key '$(k)' matches no species in $(MECH_NAME) — dropped"
     end
 
     println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis) ...")
-    t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,
-                                   solver_name = SOLVER, mode = MODE, j_scale = 1.0,
-                                   jtable = jt, progress = nothing)
-    @printf("  solved in %.1f s\n", t_sol)
-
-    # —— summary + export ————————————————————————————————————————————————
-    # (from the BoxResult rows — same values the driver printed via sol
-    # interpolation at those times: they are saved points of the solution)
-    print_summary(r; watch = ["O3", "NO", "NO2", "OH", "HO", "HO2", "ISOP",
-                              "HCHO", "H2O2", "PAN"], t_end = T_END)
-
     csv = joinpath(OUTDIR, MODE == "diurnal" ? "box_states_diurnal.csv" : "box_states.csv")
-    open(csv, "w") do io
-        write_csv(io, r)
-    end
-    println("\nstates written to ", csv)
+    # —— summary + export in one call (BoxCore.solve_and_write; the summary
+    # rows are the BoxResult's — same values the driver printed via sol
+    # interpolation at those times: they are saved points of the solution) ——
+    solve_and_write(lb; out_csv = csv,
+                    watch = ["O3", "NO", "NO2", "OH", "HO", "HO2", "ISOP",
+                             "HCHO", "H2O2", "PAN"],
+                    u0 = u0, days = DAYS, temperature = T0,
+                    solver_name = SOLVER, mode = MODE, jtable = jt)
 end

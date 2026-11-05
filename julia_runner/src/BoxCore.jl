@@ -30,10 +30,12 @@ using ModelingToolkit: getname, parameters, setp
 using OrdinaryDiffEq
 using SciMLBase
 using Printf
+using YAML
 
 export LoweredBox, BoxResult,
        load_and_lower, build_u0, load_jtable, load_solar, solve_run, write_csv,
-       find_mech_yaml, print_summary
+       find_mech_yaml, print_summary,
+       arg_or, flag_value, load_xinit, solve_and_write
 
 # —— mechanism resolution ————————————————————————————————————————————————————
 
@@ -477,6 +479,84 @@ function write_csv(io::IO, r::BoxResult)
         println(io, @sprintf("%.1f", t), ",", join(vals, ","))
     end
     return nothing
+end
+
+# —— driver orchestration helpers (law-free) ————————————————————————————————————
+# Extracted from the box drivers (2026-11-05 driver refactor, spec §3/§4):
+# pure compositions of the functions above — no law-module import, no new
+# semantics; the webapp worker and boxcore_fidelity only ever see additions.
+
+"""Positional-ARGS accessor: `args[i]` when present, else `default`.  A small
+helper, not a framework — every driver's positional parameter table stays
+explicitly parsed at its call site (was the drivers' inline
+`length(ARGS) >= k ? ARGS[k] : ...` forms until 2026-11-05)."""
+arg_or(args::Vector{String}, i::Int, default) = i <= length(args) ? args[i] : default
+
+"""Value of the argument following `flag` in `args`; `nothing` when the flag is
+absent, an error when the flag is the last argument (it needs a value).
+Consumed by het_box's `--export-scenario <dir>` (was driver-local parsing
+until 2026-11-05)."""
+function flag_value(args::Vector{String}, flag::String)
+    i = findfirst(==(flag), args)
+    i === nothing && return nothing
+    i == lastindex(args) &&
+        error("BoxCore: flag '", flag, "' must be followed by a value")
+    return args[i + 1]
+end
+
+"""Initial conditions for `mech` from `julia_runner/data/xinit_defaults.json`
+(the externalized defaults artifact — the same file both drivers read): on a
+hit the entry is coerced to `Dict{String,Float64}` and, when `verbose`, the
+provenance line `  X_INIT from xinit_defaults.json [<key>]` is printed.  Every
+miss path — file absent, document not a mapping, resolved key absent or not a
+mapping — returns `default`, the caller's pre-parsed built-in dict.  `fallback`
+parameterizes the two drivers' intentionally DIFFERENT key rules (behavior
+preserved, not unified): het_box passes `fallback = "geoschem_fullchem_tuvx"`
+(the het freezes share the gas freeze's species set — unconditional key
+fallback, the het_box.jl:203 rule), wrf_box passes `nothing` from its WRF
+branch and the tuvx literal only from its GC_HOSTED branch (was driver-local
+in wrf_box.jl + het_box.jl until 2026-11-05)."""
+function load_xinit(mech::AbstractString;
+                    default::Dict{String,Float64},
+                    fallback::Union{String,Nothing} = nothing,
+                    verbose::Bool = true)::Dict{String,Float64}
+    json = joinpath(@__DIR__, "..", "data", "xinit_defaults.json")
+    isfile(json) || return default
+    jdoc = YAML.load(read(json, String))
+    jdoc isa Dict || return default
+    key = (fallback !== nothing && !haskey(jdoc, mech)) ? fallback : mech
+    (haskey(jdoc, key) && jdoc[key] isa Dict) || return default
+    xinit = Dict{String,Float64}(String(k) => Float64(v) for (k, v) in jdoc[key])
+    verbose && println("  X_INIT from ", basename(json), " [$key]")
+    return xinit
+end
+
+"""Solve and export in one call — the tail skeleton wrf_box.jl and het_box.jl
+each carried (was driver-local until 2026-11-05): a timed `solve_run`, the
+`  solved in %.1f s` line, `print_summary` over the driver's `watch` list,
+`write_csv` to `out_csv`, and the closing `  states written to <csv>` line.
+Kwargs are the union of the two drivers' current `solve_run` calls with
+defaults aligned one-to-one (`j_scale = 1.0`, `progress = nothing`, and the
+het-only `het_layer`/`positive_species`, both `nothing` here); nothing is
+reinterpreted — every kwarg is forwarded verbatim.  Returns the `BoxResult`
+(the drivers read it in their post-solve blocks)."""
+function solve_and_write(lb; out_csv, watch,
+                         u0, days, temperature, solver_name, mode, jtable,
+                         j_scale = 1.0, progress::Union{Function,Nothing} = nothing,
+                         het_layer = nothing, positive_species = nothing)
+    t_sol = @elapsed r = solve_run(lb; u0 = u0, days = days,
+                                   temperature = temperature,
+                                   solver_name = solver_name, mode = mode,
+                                   j_scale = j_scale, jtable = jtable,
+                                   progress = progress, het_layer = het_layer,
+                                   positive_species = positive_species)
+    @printf("  solved in %.1f s\n", t_sol)
+    print_summary(r; watch = watch, t_end = days * 86400.0)
+    open(out_csv, "w") do io
+        write_csv(io, r)
+    end
+    println("\nstates written to ", out_csv)
+    return r
 end
 
 end # module BoxCore

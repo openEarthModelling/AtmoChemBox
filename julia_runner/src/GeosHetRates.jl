@@ -147,7 +147,8 @@ export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
        gam_clno2, gam_clno3_aer, gam_clno3_ice, gam_hobr_aer, gam_hobr_cld,
        gam_hobr_ice, gam_hocl_cld, gam_hocl_aer, br2_yield,
        geos_het_c_species, geos_het_layer, with_overrides, statechain,
-       prescribed_scenario, so2mp_scenario, scenario_fun, relhum_t
+       prescribed_scenario, so2mp_scenario, scenario_fun, relhum_t,
+       state_scenario, deplete_scenario
 
 # —— module shards (semantic split; the 2026-11-01 stage-b concatenation ————
 # constraint is retired 2026-11-05 — the statechain/scenarios shards are

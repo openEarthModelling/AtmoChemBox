@@ -99,7 +99,6 @@ using ModelingToolkit: getname
 using OrdinaryDiffEq
 using SciMLBase
 using Printf
-using YAML
 
 # the 6 option-B aerosol-educt reservoirs (deplete mode): seeded into the
 # state at the pin values (prescribed_scenario().educt_conc), production
@@ -117,11 +116,9 @@ include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates
 include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
 using .GeosHetRates
+include(joinpath(@__DIR__, "..", "src", "het", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
-
-# het rate handlers: gas superset (gc-* + wrf-photolysis) + the two het laws
-het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
 
 # —— scenario constants moved to GeosHetRates (het/scenarios.jl, 2026-11-05
 # driver extraction, verbatim); aliased here for the main block's
@@ -136,21 +133,22 @@ if abspath(PROGRAM_FILE) == @__FILE__
     usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>]"
     isempty(ARGS) && error(usage)
     const MECH_NAME = ARGS[1]
-    const DAYS = length(ARGS) >= 2 ? parse(Float64, ARGS[2]) : 2.0
+    const DAYS = parse(Float64, arg_or(ARGS, 2, "2.0"))
     const T_END = DAYS * 86400.0
-    const SOLVER = length(ARGS) >= 3 ? ARGS[3] : "rodas5p"
-    const MODE = length(ARGS) >= 4 ? ARGS[4] : "diurnal"
-    const SCEN = length(ARGS) >= 5 ? ARGS[5] : "zero"
-    # --export-scenario <dir> (ARGS[6]/[7]): the instrumented re-run — same
-    # scenario and solve, plus the same-grid dump (see the export bar above).
-    # Without the flag nothing below changes (purely additive mode).
-    const EXPORT_DIR = if length(ARGS) >= 6 && ARGS[6] == "--export-scenario"
-        length(ARGS) == 7 || error(usage, " — --export-scenario needs <dir>")
-        ARGS[7]
-    else
+    const SOLVER = arg_or(ARGS, 3, "rodas5p")
+    const MODE = arg_or(ARGS, 4, "diurnal")
+    const SCEN = arg_or(ARGS, 5, "zero")
+    # --export-scenario <dir> (trailing ARGS[6]/[7]): the instrumented
+    # re-run — same scenario and solve, plus the same-grid dump (see the
+    # export bar above).  Without the flag nothing below changes (purely
+    # additive mode).
+    export_dir = flag_value(ARGS, "--export-scenario")
+    if export_dir === nothing
         length(ARGS) <= 5 || error(usage)
-        nothing
+    else
+        length(ARGS) == 7 || error(usage, " — --export-scenario needs <dir>")
     end
+    const EXPORT_DIR = export_dir
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
     SCEN in ("zero", "het", "so2mp", "state", "deplete") ||
         error("het_box: scenario must be zero|het|so2mp|state|deplete, got '$SCEN'")
@@ -190,23 +188,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
     end
 
     # X_INIT: the het freeze shares the gas freeze's species set — reuse the
-    # geoschem X_INIT (xinit_defaults.json key or wrf_box's built-in dict).
-    xinit = Dict{String,Float64}(
-        "N2" => 0.779, "H2O" => 0.012, "O2" => 0.209,
-        "CH4" => 1.8e-6, "CO" => 1.5e-7, "O3" => 4.0e-8, "NO" => 5.0e-10,
-        "NO2" => 2.0e-9, "H2O2" => 1.0e-9, "HNO3" => 5.0e-10,
-        "ISOP" => 2.0 * PPB, "CH2O" => 1.0 * PPB, "MOH" => 1.0 * PPB,
-        "HCOOH" => 0.2 * PPB)
-    xinit_json = joinpath(@__DIR__, "..", "data", "xinit_defaults.json")
-    if isfile(xinit_json)
-        jdoc = YAML.load(read(xinit_json, String))
-        key = haskey(jdoc, MECH_NAME) ? MECH_NAME : "geoschem_fullchem_tuvx"
-        if jdoc isa Dict && haskey(jdoc, key) && jdoc[key] isa Dict
-            xinit = Dict{String,Float64}(String(k) => Float64(v)
-                                         for (k, v) in jdoc[key])
-            println("  X_INIT from ", basename(xinit_json), " [$key]")
-        end
-    end
+    # geoschem X_INIT (xinit_defaults.json key with the unconditional tuvx
+    # fallback — BoxCore.load_xinit; default = the built-in dict below).
+    xinit = load_xinit(MECH_NAME;
+                       default = Dict{String,Float64}(
+                           "N2" => 0.779, "H2O" => 0.012, "O2" => 0.209,
+                           "CH4" => 1.8e-6, "CO" => 1.5e-7, "O3" => 4.0e-8,
+                           "NO" => 5.0e-10, "NO2" => 2.0e-9, "H2O2" => 1.0e-9,
+                           "HNO3" => 5.0e-10, "ISOP" => 2.0 * PPB,
+                           "CH2O" => 1.0 * PPB, "MOH" => 1.0 * PPB,
+                           "HCOOH" => 0.2 * PPB),
+                       fallback = "geoschem_fullchem_tuvx")
     # SO2 seeding (P3): the gas freeze's X_INIT carries no SO2, so the S(IV)
     # chain (K_CLD × 6, K_MT(1/4), the 4 SO2 halide rows) stays dormant —
     # the entry gate's SO2 v/v floor 1e-20 kills it even with a live cloud.
@@ -245,22 +237,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
         base_at = MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             (_ -> with_overrides(base_scen; SUNCOS = suncos(0.0)))
-        if SCEN == "state"
-            (t, c) -> statechain(base_at(t), c)
-        else
-            # deplete: the SAME statechain seam, but every PRESCRIBED educt
-            # reads its LIVE state concentration instead of the constant
-            # literal — the 6 option-B reservoirs (seeded at the pin values
-            # below, depleted by the wrapped layer) AND the 4 gas-educt
-            # strips (H2O/HCl/HBr — their tracers evolve natively, exactly
-            # what the KPP ODE reads)
-            (t, c) -> begin
-                b = base_at(t)
-                statechain(with_overrides(b;
-                    educt_conc = Dict(k => get(c, k, v)
-                                      for (k, v) in b.educt_conc)), c)
-            end
-        end
+        # state = the pure statechain seam; deplete = the SAME seam with every
+        # PRESCRIBED educt reading its LIVE state concentration (the 6
+        # option-B reservoirs seeded below AND the 4 gas-educt strips' native
+        # tracers) — the named constructors live in GeosHetRates
+        # het/scenarios.jl (driver-kit refactor C1, 2026-11-05; was
+        # driver-local closures here)
+        SCEN == "state" ? state_scenario(base_at) : deplete_scenario(base_at)
     else
         base_scen = SCEN == "so2mp" ? so2mp_scenario() : prescribed_scenario()
         suncos = load_solar(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
@@ -492,12 +475,15 @@ if abspath(PROGRAM_FILE) == @__FILE__
                 " $(length(lb.hets)) rows, c reads ",
                 length(geos_het_c_species(lb.hets)), " species) ...")
     end
-    t_sol = @elapsed r = solve_run(lb; u0 = u0, days = DAYS, temperature = T0,
-                                   solver_name = SOLVER, mode = MODE, j_scale = 1.0,
-                                   jtable = jt, progress = nothing,
-                                   het_layer = layer,
-                                   positive_species = positive_guard)
-    @printf("  solved in %.1f s\n", t_sol)
+    suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
+    csv = joinpath(OUTDIR, SCEN == "zero" ? suffix * ".csv" : suffix * "_" * SCEN * ".csv")
+    r = solve_and_write(lb; out_csv = csv,
+                        watch = ["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP",
+                                 "CH2O", "H2O2", "HNO3", "N2O5", "SO2", "SO4",
+                                 "HMS", "PSO4AQ"],
+                        u0 = u0, days = DAYS, temperature = T0,
+                        solver_name = SOLVER, mode = MODE, jtable = jt,
+                        het_layer = layer, positive_species = positive_guard)
 
     if timeline_io !== nothing
         # the solver may return control at t_end without a final callback
@@ -513,15 +499,4 @@ if abspath(PROGRAM_FILE) == @__FILE__
                 round(Int, kpp_last_t[] ÷ 60.0) + 1, round(Int, T_END),
                 joinpath(EXPORT_DIR, "timeline.csv"))
     end
-
-    print_summary(r; watch = ["O3", "NO", "NO2", "OH", "HO2", "HO", "ISOP",
-                              "CH2O", "H2O2", "HNO3", "N2O5", "SO2", "SO4",
-                              "HMS", "PSO4AQ"], t_end = T_END)
-
-    suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
-    csv = joinpath(OUTDIR, SCEN == "zero" ? suffix * ".csv" : suffix * "_" * SCEN * ".csv")
-    open(csv, "w") do io
-        write_csv(io, r)
-    end
-    println("\nstates written to ", csv)
 end

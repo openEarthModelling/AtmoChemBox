@@ -176,6 +176,26 @@ function so2mp_scenario()
         KaqHMS = 3.6e-7, KaqHMS2 = 1.08e-21)
 end
 
+"""Named 2-arg statechain closures (driver-kit refactor C1, 2026-11-05) —
+was het_box.jl's state/deplete branch (≈:248-263) with het_row_dump.jl
+carrying a verbatim copy (:69-79); one definition now, both drivers
+consume.  `base_at` is the 1-arg time-interpolated base (`scenario_fun`
+diurnal shape or a frozen-mode constant `_ -> base`)."""
+state_scenario(base_at)   = (t, c) -> statechain(base_at(t), c)
+
+"""deplete: the SAME statechain seam as `state_scenario`, but every
+PRESCRIBED educt reads its LIVE state concentration instead of the
+constant literal — per-key `get(c, k, v)` backfill over the base
+`educt_conc` (absent keys keep the base literal, sibling keys untouched):
+the knife-edge experiment where the option-B reservoirs deplete through
+the solve and the gas-educt tracers evolve natively, exactly what the
+KPP ODE reads."""
+deplete_scenario(base_at) = (t, c) -> begin
+    b = base_at(t)
+    statechain(with_overrides(b;
+        educt_conc = Dict(k => get(c, k, v) for (k, v) in b.educt_conc)), c)
+end
+
 # ═════════════════════════════════════════════════════════════════════════════
 # KPP reference-box export (Phase-1 Task 3, kpp-cantera-converter_geoschem
 # kpp_reference_box/) — everything below this bar exists ONLY for the

@@ -41,13 +41,10 @@ include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
 using .GeosRates          # geos_rate_handlers + WrfPhotolysis
 include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
 using .GeosHetRates       # scenario machine + het laws + KPP timeline table
+include(joinpath(@__DIR__, "..", "src", "het", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore            # load_and_lower / find_mech_yaml / load_solar
 using Printf
-
-# het rate handlers: gas superset + the het laws (het_box.jl's 1-liner —
-# GeosHetRates cannot host it: it needs GeosRates' gas handlers)
-het_box_handlers() = merge(geos_rate_handlers(), geos_het_handlers())
 
 const MECH_NAME = ARGS[1]
 const IC_CSV = ARGS[2]
@@ -66,17 +63,15 @@ t_low = @elapsed lb = load_and_lower(find_mech_yaml(MECH_NAME);
 @printf("  %d species, %d reactions (%d het rows); lowered in %.1f s\n",
         length(lb.mech.species), length(lb.mech.reactions), length(lb.hets), t_low)
 
-# —— the deplete-run scenario closure (het_box.jl deplete wiring verbatim:
-#    diurnal base + QL, statechain + live educts — the five SO2uptkBy* γ's
-#    derive per tick via statechain segment ⑥, fix ② 2026-11-04) —————————
+# —— the deplete-run scenario closure (diurnal base + QL; the named
+#    deplete_scenario constructor lives in GeosHetRates het/scenarios.jl,
+#    driver-kit refactor C1 2026-11-05 — statechain + live educts; the five
+#    SO2uptkBy* γ's derive per tick via statechain segment ⑥, fix ②
+#    2026-11-04) ——————————————————————————————————————————————————————————
 base_scen = with_overrides(prescribed_scenario(); QL = 1.0e-6)
 suncos = load_solar(joinpath(@__DIR__, "..", "data"), "diurnal", MECH_NAME)
 base_at = scenario_fun(base_scen, suncos)
-scenario(t, c) = begin
-    b = base_at(t)
-    statechain(with_overrides(b;
-        educt_conc = Dict(k => get(c, k, v) for (k, v) in b.educt_conc)), c)
-end
+scenario = deplete_scenario(base_at)
 
 # —— states: KPP's exact inputs (byte-identical to what the Fortran dump
 #    read) — state 0 = IC + 6 aerosol pins; states 1..N = box rows ——

@@ -2955,3 +2955,16 @@ end
     @test length(split(GeosHetRates.KPP_TIMELINE_HEADER, ",")) ==
           6 + length(GeosHetRates.KPP_STATEHET_COLS) + 7
 end
+
+@testset "state/deplete scenario constructors (driver seam dedup, 2026-11-05)" begin
+    base = with_overrides(prescribed_scenario();
+                          educt_conc = Dict("HCl" => 2.0e8, "HBr" => 3.0e8))
+    base_at = _ -> base                       # frozen-mode 常量形状
+    s = state_scenario(base_at)(0.0, Dict{String,Float64}())
+    @test s isa HetScenario                  # statechain 透传（Gap 3 seam）
+    d0 = deplete_scenario(base_at)(0.0, Dict{String,Float64}())
+    @test d0.educt_conc["HCl"] == 2.0e8       # 缺席键保持 base 字面量
+    d1 = deplete_scenario(base_at)(0.0, Dict("HCl" => 1.0e8))
+    @test d1.educt_conc["HCl"] == 1.0e8       # live 键覆盖
+    @test d1.educt_conc["HBr"] == 3.0e8       # 兄弟键不动
+end

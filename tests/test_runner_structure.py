@@ -119,3 +119,29 @@ def test_byte_partition_claim_retired():
         text = f.read_text(encoding="utf-8")
         assert "byte-partition" not in text, f
         assert "reproduces the pre-split" not in text, f
+
+
+def test_het_host_jl_and_scenario_constructors():
+    """Driver-kit refactor Task 3 (C1+C2): the named state/deplete scenario
+    constructors — the 2-arg statechain closures het_box.jl built inline and
+    het_row_dump.jl copied verbatim — now live ONCE in GeosHetRates'
+    het/scenarios.jl (exported), and the het handler composition has its
+    single home het/host.jl: a plain include file, NOT a module (the drivers
+    include it after BOTH law modules — GeosHetRates cannot host it without
+    breaking the standalone load the golden suites pin)."""
+    host = REPO / "julia_runner" / "src" / "het" / "host.jl"
+    assert host.is_file(), "het/host.jl missing"
+    host_src = host.read_text(encoding="utf-8")
+    assert "geos_het_handlers" in host_src
+    assert "het_box_handlers() = merge(" in host_src
+    # C1: both named constructors defined in the scenarios shard
+    scen_src = (REPO / "julia_runner" / "src" / "het" / "scenarios.jl").read_text(encoding="utf-8")
+    for fn in ("state_scenario", "deplete_scenario"):
+        # assignment definition form (same regex family as the extraction pin above)
+        assert re.search(rf"^{fn}\([^)]*\) +=", scen_src, re.M), fn
+    # ... and both carried by the module's export statement
+    mod = (REPO / "julia_runner" / "src" / "GeosHetRates.jl").read_text(encoding="utf-8")
+    export_stmt = mod[mod.index("\nexport "):]
+    export_stmt = export_stmt[:export_stmt.index("\n\n")]
+    for fn in ("state_scenario", "deplete_scenario"):
+        assert fn in export_stmt, f"{fn} not exported"
