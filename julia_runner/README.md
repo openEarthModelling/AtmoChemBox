@@ -1,11 +1,13 @@
-# WRF-Chem mechanisms in ChemMechSim (standalone driver, this repository)
+# ChemMechSim box-model runners — WRF-Chem / GEOS-Chem / MCM (this repository)
 
-Box-model runs of WRF-Chem KPP mechanisms converted to Cantera YAML by this
-repository's converter (`parsers/rate_registry/wrf.py` — the WRF rate-function
-registry). The Julia side lives ENTIRELY in this folder and runs against an
-**unmodified** ChemMechSim package: `WrfRates.jl` is a standalone extension module
-(new rate-law types + methods on ChemMechSim's generic-function extension points,
-plus two documented override channels: `rate_type_handlers` for the built-in
+Box-model runs of every mechanism family this repository's converter emits:
+WRF-Chem KPP mechanisms (`parsers/rate_registry/wrf.py` — the WRF rate-function
+registry), the GEOS-Chem fullchem gas/het/tuvx freezes (GeosRates.jl +
+GeosHetRates.jl), and the MCM isoprene tuvx chain. The Julia side lives ENTIRELY
+in this folder and runs against an **unmodified** ChemMechSim package: each rate
+family is a standalone extension module (new rate-law types + methods on
+ChemMechSim's generic-function extension points; `WrfRates.jl` additionally
+documents two override channels: `rate_type_handlers` for the built-in
 three-body/falloff parsers with `default-efficiency` support, and a same-signature
 replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
 `O1D_CB4`).
@@ -16,10 +18,13 @@ helpers; GeosRates.jl superset host; GeosHetRates.jl het runtime; WrfRates.jl WR
 extension), each rate module a thin root (header contract + module + exports +
 include chain) over shard dirs: `geos/{laws,symbolic,parse}.jl`,
 `wrf/{laws,symbolic,parse}.jl`, `het/{common,kernels,gammas,terms,uptake,kmt,
-kcld,parse,layer}.jl` — byte-partition splits (the shards concatenated reproduce
-the pre-split single files exactly, so load behavior is unchanged by construction);
-`drivers/` — wrf_box.jl / het_box.jl / flux_audit.jl; `test/` — the 5 golden suites
-(srun; see each file header); `fixtures/` — hand-authored het fixture YAMLs;
+kcld,statechain_met,statechain_ions,statechain_hplus,statechain_halides,
+statechain_so2,so2mp,scenarios,parse,layer}.jl` — semantic shards (one per
+kernel/chain/scenario family; the 2026-11-01 stage-b concatenation constraint
+retired 2026-11-05, golden suites are the gate);
+`drivers/` — wrf_box.jl / het_box.jl / het_row_dump.jl / flux_audit.jl; `test/` —
+the 6 golden suites (srun; see each file header); `fixtures/` — hand-authored het
+fixture YAMLs;
 `data/` — species_crosswalk.csv, xinit_defaults.json, photolysis tables;
 `output/` — run artifacts (data/ = box_states CSVs + logs, figs/ = figures + QA,
 both untracked).
@@ -266,8 +271,10 @@ fixed-T/fixed-P kinetic convention; the `state` mode below is the Gap-3
 answer — it sources cloud water/pH/metals from the box state itself.
 
 **Gap 3 (2026-11-03): `state` mode — the SET_SO2 state-derivation chain in
-the scenario seam.**  `src/het/statechain.jl` (pure functions; the exported
-capstone is `statechain(sc, c)::HetScenario`) transcribes the derivation
+the scenario seam.**  `src/het/statechain_{met,ions,hplus,halides,so2}.jl`
+(pure functions, one shard per SET_SO2 segment family; the exported capstone
+`statechain(sc, c)::HetScenario` rides the chain tail in statechain_so2.jl)
+transcribes the derivation
 map of `docs/kpp_box_phase2_het_derivation_chain.md` §3 — in-cloud LWC
 (`max(0, QL·AIRDEN)·1e-3/FC`, AIRDEN from NUMDEN via AVO = 6.022140857e23
 and AIRMW_GEOS = 28.9644), the ten ion-balance inputs, Mn/Fe metals

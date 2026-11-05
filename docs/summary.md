@@ -134,7 +134,7 @@ aq 尖峰期的求解器噪声通道——三者均为机制级研究课题，�
 
 ```
 # 转换（.def 为入口）
-python3 kpp_cantera_converter.py wrf-chem-kpp路径/<mech>/<mech>.def -o julia/mechanisms/<mech>.yaml
+python3 kpp_cantera_converter.py wrf-chem-kpp路径/<mech>/<mech>.def -o mechanisms/wrf_chem_v4.8.0/<mech>.yaml
 
 # 2026-11-01 起的等价命令（源已馆藏在仓库内；冻结口径补 `--no-species-thermo --engine chemmechsim`）：
 python3 kpp_cantera_converter.py origin_mechanisms/wrf_chem_v4.8.0/<mech>/<mech>.def \
