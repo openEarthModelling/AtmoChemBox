@@ -33,7 +33,7 @@
 using Test
 using ChemMechSim
 
-include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WrfRates
 
 const X = 6.02214076e17                                      # molec/cm³ per mol/m³

@@ -311,10 +311,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # check here silently dropped the 14.8.0 freeze's 135 gc-* rows.
     const GC_HOSTED = startswith(MECH_NAME, "geoschem_fullchem_")
     if GC_HOSTED
-        include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+        include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
         using .GeosRates
     else
-        include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
+        include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
         using .WrfRates
     end
 

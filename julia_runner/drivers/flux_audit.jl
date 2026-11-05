@@ -18,7 +18,7 @@
 using ChemMechSim
 using Printf
 
-include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WrfRates
 
 const NA = 6.02214076e17

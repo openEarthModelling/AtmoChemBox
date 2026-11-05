@@ -63,8 +63,8 @@ export WrfArrLimit, WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2, WrfEP3, WrfPer
 
 # —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——
 # stage-b split is semantic since 2026-11-05 — golden suites are the gate)
-include("wrf/laws.jl")
-include("wrf/symbolic.jl")
-include("wrf/parse.jl")
+include("laws.jl")
+include("symbolic.jl")
+include("parse.jl")
 
 end # module WrfRates

@@ -29,9 +29,9 @@
 #        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
 #        julia_runner/test/test_statechain.jl
 
-include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates
-include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GeosHetRates
 using ChemMechSim
 using Test

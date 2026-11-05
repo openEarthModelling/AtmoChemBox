@@ -12,7 +12,7 @@ using OrdinaryDiffEq
 using SciMLBase
 using ModelingToolkit
 
-include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WrfRates
 
 @testset "WrfTroeFc: RJPL body (nmhc9 r31) pinned" begin

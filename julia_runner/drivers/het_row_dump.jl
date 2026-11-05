@@ -37,11 +37,11 @@
 # het_box.jl as a library for the scenario machinery — that machinery now
 # lives in the GeosHetRates scenarios shard, so this driver includes the
 # modules directly).
-include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates          # geos_rate_handlers + WrfPhotolysis
-include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GeosHetRates       # scenario machine + het laws + KPP timeline table
-include(joinpath(@__DIR__, "..", "src", "het", "host.jl"))  # het_box_handlers
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore            # load_and_lower / find_mech_yaml / load_solar
 using Printf

@@ -77,7 +77,7 @@ using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor
 # Host the WRF family: wrf-photolysis rows + the default-efficiency-aware
 # three-body/falloff parser overrides this mechanism also needs. (See the
 # module-dependency note in the header — one include, one handler table.)
-include(joinpath(@__DIR__, "WrfRates.jl"))
+include(joinpath(@__DIR__, "../WRF_Chem/WRF_Chem.jl"))
 using .WrfRates
 import .WrfRates: WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
 
@@ -89,8 +89,8 @@ export WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
 
 # —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——
 # stage-b split is semantic since 2026-11-05 — golden suites are the gate)
-include("geos/laws.jl")
-include("geos/symbolic.jl")
-include("geos/parse.jl")
+include("gas/laws.jl")
+include("gas/symbolic.jl")
+include("gas/parse.jl")
 
 end # module GeosRates

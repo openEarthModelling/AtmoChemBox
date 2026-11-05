@@ -55,8 +55,8 @@ def test_het_box_scenario_extraction():
     scenario_fun / relhum_t + the T0/C_AIR/PPB constants + the KPP timeline
     serialization), and het_row_dump.jl includes the module directly instead
     of including the driver as a library."""
-    scen = REPO / "julia_runner" / "src" / "het" / "scenarios.jl"
-    assert scen.is_file(), "het/scenarios.jl shard missing"
+    scen = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
+    assert scen.is_file(), "GEOS_Chem/state/scenarios.jl shard missing"
     scen_src = scen.read_text(encoding="utf-8")
     box = (REPO / "julia_runner" / "drivers" / "het_box.jl").read_text(encoding="utf-8")
     for fn in ("prescribed_scenario", "so2mp_scenario", "scenario_fun",
@@ -65,9 +65,9 @@ def test_het_box_scenario_extraction():
         assert re.search(rf"^(function {fn}\(|{fn}\([^)]*\) +=)", scen_src, re.M), fn
         assert f"function {fn}(" not in box, f"{fn} still defined in het_box.jl"
     # module include chain wires the shard (after so2mp.jl, before parse.jl)
-    mod = (REPO / "julia_runner" / "src" / "GeosHetRates.jl").read_text(encoding="utf-8")
-    assert 'include("het/scenarios.jl")' in mod
-    assert mod.index('include("het/so2mp.jl")') < mod.index('include("het/scenarios.jl")') \
+    mod = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
+    assert 'include("state/scenarios.jl")' in mod
+    assert mod.index('include("het/so2mp.jl")') < mod.index('include("state/scenarios.jl")') \
         < mod.index('include("het/parse.jl")')
     # the driver aliases the moved constants and reaches the KPP table
     # module-qualified
@@ -76,7 +76,7 @@ def test_het_box_scenario_extraction():
     # het_row_dump no longer includes the driver as a library
     dump = (REPO / "julia_runner" / "drivers" / "het_row_dump.jl").read_text(encoding="utf-8")
     assert 'include(joinpath(@__DIR__, "het_box.jl"))' not in dump
-    assert "GeosRates.jl" in dump and "GeosHetRates.jl" in dump
+    assert "GEOS_Chem_Gas.jl" in dump and "GEOS_Chem_Het.jl" in dump
 
 
 def test_statechain_semantic_shards():
@@ -85,26 +85,25 @@ def test_statechain_semantic_shards():
     the brief pre-dates fix ②'s segment ⑥) ⑥ so2-gammas + the composition
     capstone.  The export surface is unchanged: statechain(sc, c) stays the
     one exported symbol."""
-    het = REPO / "julia_runner" / "src" / "het"
-    assert not (het / "statechain.jl").exists(), "old single-file statechain remains"
-    shards = ("statechain_met", "statechain_ions", "statechain_hplus",
-              "statechain_halides", "statechain_so2")
+    state = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state"
+    assert not (state / "statechain.jl").exists(), "old single-file statechain remains"
+    shards = ("met", "ions", "hplus", "halides", "so2_chain")
     for s in shards:
-        assert (het / f"{s}.jl").is_file(), f"{s}.jl missing"
-    root = (REPO / "julia_runner" / "src" / "GeosHetRates.jl").read_text(encoding="utf-8")
+        assert (state / f"{s}.jl").is_file(), f"{s}.jl missing"
+    root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
     # include chain in segment order, each shard exactly once
-    pos = [root.index(f'include("het/{s}.jl")') for s in shards]
+    pos = [root.index(f'include("state/{s}.jl")') for s in shards]
     assert pos == sorted(pos)
     for s in shards:
-        assert root.count(f'include("het/{s}.jl")') == 1
+        assert root.count(f'include("state/{s}.jl")') == 1
     # capstone rides the chain tail (so2), the one exported symbol
-    so2 = (het / "statechain_so2.jl").read_text(encoding="utf-8")
+    so2 = (state / "so2_chain.jl").read_text(encoding="utf-8")
     assert "function statechain(sc::HetScenario, c)" in so2
     # segment content landed in the right shard
-    assert "function statechain_met(" in (het / "statechain_met.jl").read_text(encoding="utf-8")
-    assert "function statechain_ions(" in (het / "statechain_ions.jl").read_text(encoding="utf-8")
-    assert "function get_hplus(" in (het / "statechain_hplus.jl").read_text(encoding="utf-8")
-    assert "function statechain_halides(" in (het / "statechain_halides.jl").read_text(encoding="utf-8")
+    assert "function statechain_met(" in (state / "met.jl").read_text(encoding="utf-8")
+    assert "function statechain_ions(" in (state / "ions.jl").read_text(encoding="utf-8")
+    assert "function get_hplus(" in (state / "hplus.jl").read_text(encoding="utf-8")
+    assert "function statechain_halides(" in (state / "halides.jl").read_text(encoding="utf-8")
     assert "function statechain_so2_gammas(" in so2
 
 
@@ -112,9 +111,9 @@ def test_byte_partition_claim_retired():
     """Task 5: the 2026-11-01 stage-b concatenation claim ('shards reproduce
     the pre-split file exactly') is retired — scenarios.jl/statechain_* broke
     it by design; the golden suites are the gate now."""
-    for f in [REPO / "julia_runner" / "src" / "GeosHetRates.jl",
-              REPO / "julia_runner" / "src" / "GeosRates.jl",
-              REPO / "julia_runner" / "src" / "WrfRates.jl",
+    for f in [REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl",
+              REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Gas.jl",
+              REPO / "julia_runner" / "src" / "WRF_Chem" / "WRF_Chem.jl",
               REPO / "julia_runner" / "README.md"]:
         text = f.read_text(encoding="utf-8")
         assert "byte-partition" not in text, f
@@ -129,18 +128,18 @@ def test_het_host_jl_and_scenario_constructors():
     single home het/host.jl: a plain include file, NOT a module (the drivers
     include it after BOTH law modules — GeosHetRates cannot host it without
     breaking the standalone load the golden suites pin)."""
-    host = REPO / "julia_runner" / "src" / "het" / "host.jl"
-    assert host.is_file(), "het/host.jl missing"
+    host = REPO / "julia_runner" / "src" / "GEOS_Chem" / "host.jl"
+    assert host.is_file(), "GEOS_Chem/host.jl missing"
     host_src = host.read_text(encoding="utf-8")
     assert "geos_het_handlers" in host_src
     assert "het_box_handlers() = merge(" in host_src
     # C1: both named constructors defined in the scenarios shard
-    scen_src = (REPO / "julia_runner" / "src" / "het" / "scenarios.jl").read_text(encoding="utf-8")
+    scen_src = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl").read_text(encoding="utf-8")
     for fn in ("state_scenario", "deplete_scenario"):
         # assignment definition form (same regex family as the extraction pin above)
         assert re.search(rf"^{fn}\([^)]*\) +=", scen_src, re.M), fn
     # ... and both carried by the module's export statement
-    mod = (REPO / "julia_runner" / "src" / "GeosHetRates.jl").read_text(encoding="utf-8")
+    mod = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
     export_stmt = mod[mod.index("\nexport "):]
     export_stmt = export_stmt[:export_stmt.index("\n\n")]
     for fn in ("state_scenario", "deplete_scenario"):

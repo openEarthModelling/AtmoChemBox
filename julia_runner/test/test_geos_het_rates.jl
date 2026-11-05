@@ -37,9 +37,9 @@
 # Tolerance rtol 1e-9 (same as the Python suite): the fixture YAML round-trips
 # the table's exact doubles, so the only slack is transcription-level.
 
-include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates          # hosts WrfRates; the freeze census testset needs it
-include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GeosHetRates
 using ChemMechSim
 using Test

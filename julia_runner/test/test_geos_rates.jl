@@ -32,7 +32,7 @@
 # — and (ii) the GC_PAN_abab T = 200 K column where the physical k itself is
 # ~5e-14 s^-1.  Everything else compares at strict relative 1e-12.
 
-include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates
 using ChemMechSim
 using YAML

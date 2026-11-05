@@ -11,7 +11,7 @@
 using Test
 using ChemMechSim
 
-include(joinpath(@__DIR__, "..", "src", "WrfRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WrfRates
 
 @testset "TunnelingArrhenius: MCM 1580 CISOPAO2 => C5HPALD1 + HO2 pinned" begin

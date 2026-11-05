@@ -112,11 +112,11 @@ using Printf
 const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
                             "BrSALA", "BrSALC")
 
-include(joinpath(@__DIR__, "..", "src", "GeosRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates
-include(joinpath(@__DIR__, "..", "src", "GeosHetRates.jl"))
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GeosHetRates
-include(joinpath(@__DIR__, "..", "src", "het", "host.jl"))  # het_box_handlers
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
 

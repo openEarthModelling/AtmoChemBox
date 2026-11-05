@@ -37,7 +37,7 @@ HET_BOX = REPO / "julia_runner" / "drivers" / "het_box.jl"
 # the KPP timeline serialization (KPP_TIMELINE_HEADER literal + the
 # State_Het column table) lives in the GeosHetRates scenarios shard since
 # the 2026-11-05 driver extraction
-HET_SCENARIOS = REPO / "julia_runner" / "src" / "het" / "scenarios.jl"
+HET_SCENARIOS = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
 DRIVER_F90 = REPO / "kpp_reference_box" / "gas_box" / "kpp_box_driver.F90"
 PARSE_GCKPP = REPO / "kpp_reference_box" / "precompute" / "parse_gckpp.py"
 ORIGIN = REPO / "origin_mechanisms" / "geoschem_14.8.0"

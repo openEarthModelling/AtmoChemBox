@@ -31,7 +31,7 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # GeosRates is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
 # wrf_box.jl geoschem path.  Never also include WrfRates.jl separately.
-include(joinpath(JULIA_DIR, "src", "GeosRates.jl"))
+include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates
 
 # wrf_box.jl brings BoxCore (its own include) plus the scenario constants and

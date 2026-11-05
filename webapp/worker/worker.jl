@@ -48,7 +48,7 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
 # mechanism.  Never also include WrfRates.jl in this session (a second copy
 # would re-apply its _parse_terms method replacement as a distinct module).
-include(joinpath(JULIA_DIR, "src", "GeosRates.jl"))
+include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GeosRates
 
 include(joinpath(JULIA_DIR, "src", "BoxCore.jl"))
