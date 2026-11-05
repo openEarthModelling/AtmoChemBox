@@ -145,7 +145,7 @@
 # at 7 states, including the kernel-γ functions the Python suite defers
 # here); plus the decomposition invariant and the full-freeze census.
 
-module GeosHetRates
+module GEOS_Chem_Het
 
 import ChemMechSim
 using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData
@@ -206,4 +206,4 @@ include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
 include("het/layer.jl")      # geos_het_c_species + the refresh layer + the KPP
                              # timeline exporter (kpp_dump_row!, ②a)
 
-end # module GeosHetRates
+end # module GEOS_Chem_Het

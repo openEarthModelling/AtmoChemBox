@@ -48,7 +48,7 @@
 # counterparts `wrf_k(...)` are the single-definition formulas for tests and
 # RCONST-grid validation against the original Fortran.
 
-module WrfRates
+module WRF_Chem
 
 using DynamicQuantities: @u_str
 import ChemMechSim
@@ -67,4 +67,4 @@ include("laws.jl")
 include("symbolic.jl")
 include("parse.jl")
 
-end # module WrfRates
+end # module WRF_Chem

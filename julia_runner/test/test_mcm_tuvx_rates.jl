@@ -12,7 +12,7 @@ using Test
 using ChemMechSim
 
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
-using .WrfRates
+using .WRF_Chem
 
 @testset "TunnelingArrhenius: MCM 1580 CISOPAO2 => C5HPALD1 + HO2 pinned" begin
     # MCM: 8.14E9*EXP(-8591./TEMP)*EXP(1.00E8/TEMP**(3.))*0.5 → A=4.07e9, b=0,

@@ -13,15 +13,15 @@
 # 2026-10-29 chemmechsim-dialect re-freeze keeps catalyst rows verbatim, so
 # the 110 converted three-body rows of the old freeze are plain arrhenius
 # now), whose handlers (WrfPhotolysis + the three-body/falloff parser
-# overrides) live in WrfRates.jl.
+# overrides) live in WRF_Chem.jl.
 # Rather than making every caller include two modules in the right order, this
-# module HOSTS WrfRates internally (include + using, exactly what wrf_box.jl
+# module HOSTS WRF_Chem internally (include + using, exactly what wrf_box.jl
 # does) and geos_rate_handlers() returns merge(wrf_rate_handlers(), gc_dict):
-# callers pass ONE handler table. The hosted WrfRates surface is re-exported
+# callers pass ONE handler table. The hosted WRF_Chem surface is re-exported
 # (WrfPhotolysis, wrf_rate_handlers, ...) so stage-3 drivers can identify
-# photolysis reactions as `rx.kinetics isa GeosRates.WrfPhotolysis`.
-# Consequence: do NOT also include WrfRates.jl separately in the same session —
-# it would mint a second, distinct WrfRates module (and re-apply its documented
+# photolysis reactions as `rx.kinetics isa GEOS_Chem_Gas.WrfPhotolysis`.
+# Consequence: do NOT also include WRF_Chem.jl separately in the same session —
+# it would mint a second, distinct WRF_Chem module (and re-apply its documented
 # _parse_terms method replacement).
 #
 # == Expected handler census (frozen YAML, geoschem_fullchem_tuvx.yaml) =====
@@ -68,7 +68,7 @@
 # GC_DMSOH_acac, GC_GLYXNO3_ac, GC_GLYCOH_*, GC_HACOH_*, GC_RO2NO_A2/B2_aca,
 # GCJPLEQ_acabab, GCJPLPR_aa/aba/abab/abcabc, GCJPLAC_ababac, TUNPLUS_abcde).
 
-module GeosRates
+module GEOS_Chem_Gas
 
 using DynamicQuantities: @u_str
 import ChemMechSim
@@ -78,8 +78,8 @@ using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor
 # three-body/falloff parser overrides this mechanism also needs. (See the
 # module-dependency note in the header — one include, one handler table.)
 include(joinpath(@__DIR__, "../WRF_Chem/WRF_Chem.jl"))
-using .WrfRates
-import .WrfRates: WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
+using .WRF_Chem
+import .WRF_Chem: WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
 
 export GcTroeBranch, GcJpl, GcRationalM, GcArrMobius, GcHo2ho2, GcTunnelingPlus,
        geos_rate_handlers, geos_k
@@ -93,4 +93,4 @@ include("gas/laws.jl")
 include("gas/symbolic.jl")
 include("gas/parse.jl")
 
-end # module GeosRates
+end # module GEOS_Chem_Gas

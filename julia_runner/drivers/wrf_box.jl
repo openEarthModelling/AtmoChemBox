@@ -301,10 +301,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
-    # Rate-handler family. WrfRates is the standalone extension module (this
-    # repository); GeosRates HOSTS WrfRates internally (one handler table = the
-    # WRF surface + the six gc-* classes) and re-exports WrfPhotolysis etc.
-    # Never include both in one session — a second WrfRates copy would re-apply
+    # Rate-handler family. WRF_Chem is the standalone extension module (this
+    # repository); GEOS_Chem_Gas HOSTS WRF_Chem internally (one handler table =
+    # the WRF surface + the six gc-* classes) and re-exports WrfPhotolysis etc.
+    # Never include both in one session — a second WRF_Chem copy would re-apply
     # its _parse_terms method replacement with a distinct module.  Any
     # geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
     # freezes go through het_box.jl) rides the gc-* host table — a stem-equality
@@ -312,10 +312,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const GC_HOSTED = startswith(MECH_NAME, "geoschem_fullchem_")
     if GC_HOSTED
         include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-        using .GeosRates
+        using .GEOS_Chem_Gas
     else
         include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
-        using .WrfRates
+        using .WRF_Chem
     end
 
     println("loading ", basename(SRC), " ...")

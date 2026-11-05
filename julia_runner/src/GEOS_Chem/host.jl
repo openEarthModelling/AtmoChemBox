@@ -6,5 +6,5 @@
 # breaking the standalone load the golden suites pin); Main-scope names
 # resolve at call time, so no circular dependency.
 
-het_box_handlers() = merge(GeosRates.geos_rate_handlers(),
-                           GeosHetRates.geos_het_handlers())
+het_box_handlers() = merge(GEOS_Chem_Gas.geos_rate_handlers(),
+                           GEOS_Chem_Het.geos_het_handlers())

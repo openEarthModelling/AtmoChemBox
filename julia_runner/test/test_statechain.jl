@@ -30,13 +30,13 @@
 #        julia_runner/test/test_statechain.jl
 
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates
+using .GEOS_Chem_Gas
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
-using .GeosHetRates
+using .GEOS_Chem_Het
 using ChemMechSim
 using Test
-using .GeosHetRates: scenario_applier   # the seam under test (module-internal)
-using .GeosHetRates: statechain_met, statechain_ions  # Task 2: SCF segments ① ②
+using .GEOS_Chem_Het: scenario_applier   # the seam under test (module-internal)
+using .GEOS_Chem_Het: statechain_met, statechain_ions  # Task 2: SCF segments ① ②
 
 @testset "statechain seam" begin
     # arity dispatch: constant, t->sc, (t,c)->sc
@@ -159,9 +159,9 @@ end
 # AQCHEM_SO2 set in aq_chain.jl), the Newton oracle is the reference timeline's
 # t=0 instance ([CHAIN] §5), and the assembly mirror pins the Kw/Kw_T split.
 # ═════════════════════════════════════════════════════════════════════════════
-using .GeosHetRates: statechain_metals, get_hplus          # Task 3: ③ + ④
-using .GeosHetRates: kCO21, kCO22, kSO21, kSO22, kHNO3, kNH3, kHCl, kFA, kAA
-using .GeosHetRates: dkCO21, dkCO22, dkSO21, dkSO22, dkHNO3, dkNH3, dkHCl,
+using .GEOS_Chem_Het: statechain_metals, get_hplus          # Task 3: ③ + ④
+using .GEOS_Chem_Het: kCO21, kCO22, kSO21, kSO22, kHNO3, kNH3, kHCl, kFA, kAA
+using .GEOS_Chem_Het: dkCO21, dkCO22, dkSO21, dkSO22, dkHNO3, dkNH3, dkHCl,
     dkFA, dkAA, CaCO3_precip                               # the mirror's pieces
 
 @testset "statechain metals (SCF:1281-1344)" begin
@@ -589,7 +589,7 @@ using .BoxCore                                # load_and_lower (the K_CLD fixtur
                               for (i, sp) in enumerate(lb.mech.species))
     lay.init(u0)                                    # the t=0 application
     cspecies = geos_het_c_species(lb.hets)
-    expected = Dict{String,Float64}(nm => u0[nm] * GeosHetRates.ODE_X
+    expected = Dict{String,Float64}(nm => u0[nm] * GEOS_Chem_Het.ODE_X
                                     for nm in cspecies if haskey(u0, nm))
     @test captured[] == expected                    # same dict, bit-identical
     @test "SO2" in keys(captured[])                 # the K_CLD chain's read
@@ -604,8 +604,8 @@ end
 # SSC_is_Acid = true from t=0 (SALC ≡ 0), H_conc_SSA = 1.0 / H_conc_SSC = 1e-5
 # / phSSA1 = phSSA2 = 0 (the AteAeropH artifact family).
 # ═════════════════════════════════════════════════════════════════════════════
-using .GeosHetRates: statechain_halides, _ssa_conc   # ⑤ (module-internal)
-using .GeosHetRates: statechain_cld, _l2g_halide      # ⑤b (module-internal)
+using .GEOS_Chem_Het: statechain_halides, _ssa_conc   # ⑤ (module-internal)
+using .GEOS_Chem_Het: statechain_cld, _l2g_halide      # ⑤b (module-internal)
 @testset "statechain_halides: _ssa_conc (HSF:1155-1199)" begin
     AVO_T = 6.022140857e23
     # formula mirror: V_tot = (A·r/3)·1e-3 [L/cm³], conc = (n/AVO)/V_tot
@@ -856,7 +856,7 @@ end
 
 # ———— ⑥: the gamma_SO2 derivation chain (fix ② 2026-11-04, HSF:290-749) ————
 
-using .GeosHetRates: statechain_so2_gammas, _SURF_IDX   # ⑥ (module-internal)
+using .GEOS_Chem_Het: statechain_so2_gammas, _SURF_IDX   # ⑥ (module-internal)
 
 # the KPP pin state — t0_hetrow_dump row 0 of the deplete run: T = 298, the
 # timeline numden, box-IC SO2 + the four gas-educt pins, SUL/ORC area+radi
@@ -1038,7 +1038,7 @@ end
 # row ⑤b pre-validated to 16 digits (T = 298, timeline numden, seeded SO2,
 # pHCloud 3.040594513923701).
 # ═════════════════════════════════════════════════════════════════════════════
-using .GeosHetRates: statechain_siv                    # ⑤c (module-internal)
+using .GEOS_Chem_Het: statechain_siv                    # ⑤c (module-internal)
 
 # independent transcription of AQCHEM_SO2 :3346-3366 (SIV/hso3/so3, the
 # op order `_kcl_chain` spells) + HSF:199-201/:763-787 (TSO3/fracs/molar

@@ -86,8 +86,8 @@ def test_het_box_scenario_extraction():
     assert "using .GEOS_Chem_State" in mod
     # the driver aliases the moved constants and reaches the KPP table
     # module-qualified
-    assert "const T0    = GeosHetRates.T0" in box
-    assert "GeosHetRates.KPP_TIMELINE_HEADER" in box
+    assert "const T0    = GEOS_Chem_Het.T0" in box
+    assert "GEOS_Chem_Het.KPP_TIMELINE_HEADER" in box
     # het_row_dump no longer includes the driver as a library
     dump = (REPO / "julia_runner" / "drivers" / "het_row_dump.jl").read_text(encoding="utf-8")
     assert 'include(joinpath(@__DIR__, "het_box.jl"))' not in dump

@@ -33,7 +33,7 @@
 # ~5e-14 s^-1.  Everything else compares at strict relative 1e-12.
 
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates
+using .GEOS_Chem_Gas
 using ChemMechSim
 using YAML
 using Test
@@ -339,7 +339,7 @@ end
     fams   = Dict{String,Int}()
     for rx in MECH.reactions
         t = string(typeof(rx.kinetics))
-        t = startswith(t, "GeosRates.") ? t[11:end] : t
+        t = startswith(t, "GEOS_Chem_Gas.") ? t[15:end] : t
         counts[t] = get(counts, t, 0) + 1
     end
     for r in YROWS

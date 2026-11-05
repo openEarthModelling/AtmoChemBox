@@ -21,7 +21,7 @@
 # product formulas in the RHS over ~29 shared tick-resolved chain params —
 # no γ, no resistor, the SET_SO2 entry gate resolves the chain to nothing
 # off-cloud) refreshed on a 60 s grid by the law module's
-# own layer (GeosHetRates.geos_het_layer) — this driver only builds the
+# own layer (GEOS_Chem_Het.geos_het_layer) — this driver only builds the
 # layer and hands it to BoxCore.
 #
 # Scenario modes (last CLI arg):
@@ -29,7 +29,7 @@
 #          is dynamically identical to the gas-only freeze (the documented
 #          zero-perturbation regression mode; species set is the same 357;
 #          SO2 stays unseeded — the S(IV) chain stays dormant).
-#   het  — the prescribed HetScenario (GeosHetRates.prescribed_scenario,
+#   het  — the prescribed HetScenario (GEOS_Chem_Het.prescribed_scenario,
 #          Gap-2 wiring, step 3 adds time interpolation): mid-latitude
 #          polluted urban aerosol/cloud state,
 #          every field a documented literal, nothing diagnosed from the box
@@ -89,8 +89,8 @@
 #          stay scoped).  This is the shape that matches the KPP ODE
 #          one-to-one: same equations, same state, no re-pinning.
 #
-# ChemMechSim itself is unmodified: GeosRates.jl (gas, hosts WrfRates — never
-# include both) + GeosHetRates.jl (het kernels/handler) are standalone
+# ChemMechSim itself is unmodified: GEOS_Chem_Gas.jl (gas, hosts WRF_Chem —
+# never include both) + GEOS_Chem_Het.jl (het kernels/handler) are standalone
 # extension modules merged at the handler-table level.
 
 using ChemMechSim
@@ -113,9 +113,9 @@ const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
                             "BrSALA", "BrSALC")
 
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates
+using .GEOS_Chem_Gas
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
-using .GeosHetRates
+using .GEOS_Chem_Het
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
@@ -124,9 +124,9 @@ using .BoxCore
 # driver extraction, verbatim); aliased here for the main block's
 # X_INIT/temperature wiring.  P0/R_GAS moved unaliased — only the C_AIR
 # derivation inside prescribed_scenario() read them ————————————————————————
-const T0    = GeosHetRates.T0
-const C_AIR = GeosHetRates.C_AIR
-const PPB   = GeosHetRates.PPB
+const T0    = GEOS_Chem_Het.T0
+const C_AIR = GEOS_Chem_Het.C_AIR
+const PPB   = GEOS_Chem_Het.PPB
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
@@ -263,7 +263,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # K_CLD ÷[SO2] compensation rows; a global guard aborts rodas5p)
     positive_guard = nothing
     if SCEN == "deplete"
-        Xd = GeosHetRates.ODE_X
+        Xd = GEOS_Chem_Het.ODE_X
         # ⑤c (2026-11-04, row-792 closeout): the KPP chain stores sea-salt
         # ALKALINITY in H+-equivalent units — fullchem_ConvertAlkToEquiv
         # rescales C(SALAAL/SALCAL) *= MW·7e-5 (MW=31.4) before the K_MT
@@ -395,12 +395,12 @@ if abspath(PROGRAM_FILE) == @__FILE__
             error("export: want exactly 1 GeosCloudMDL row, got ", length(mdl_kins))
         [k.index for k in kclds] == collect(1:6) ||
             error("export: GeosKCld rows are not K_CLD(1..6) in YAML reaction order")
-        GeosHetRates._kpp_derived_header() == GeosHetRates.KPP_TIMELINE_HEADER ||
+        GEOS_Chem_Het._kpp_derived_header() == GEOS_Chem_Het.KPP_TIMELINE_HEADER ||
             error("export: KPP_TIMELINE_HEADER literal drifted from KPP_STATEHET_COLS")
         # the dumped c dict mirrors the layer's own state read (same names,
         # same mol/m³ -> molec/cm³ fold); the K fallback columns ride
         # geos_het_k — pure CGS, the Fortran module-array contract
-        kpp_X = GeosHetRates.ODE_X
+        kpp_X = GEOS_Chem_Het.ODE_X
         kpp_scen_at = scenario isa Function ? scenario : (_ -> scenario)
         kpp_cspecies = geos_het_c_species(lb.hets)
         kpp_uidx = Dict(String(getname(u)) => i
@@ -418,10 +418,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                            for nm in kpp_cspecies
                                            if haskey(d, nm))
         timeline_io = open(joinpath(EXPORT_DIR, "timeline.csv"), "w")
-        println(timeline_io, GeosHetRates.KPP_TIMELINE_HEADER)
+        println(timeline_io, GEOS_Chem_Het.KPP_TIMELINE_HEADER)
         # explicit t=0 dump (DiscreteCallbacks first fire at the END of the
         # first grid step — same construction as the layer's init pass)
-        GeosHetRates.kpp_dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
+        GEOS_Chem_Het.kpp_dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
                       kpp_c0(u0), u0["H2O"] * kpp_X, kclds, mdl_kins[1])
         open(joinpath(EXPORT_DIR, "ic_het.csv"), "w") do fh
             println(fh, "species,value_molec_cm3")
@@ -436,7 +436,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
             end
         end
         @printf("  export: timeline %d cols; ic_het %d species; educt_pin %d species\n",
-                length(split(GeosHetRates.KPP_TIMELINE_HEADER, ",")), length(u0),
+                length(split(GEOS_Chem_Het.KPP_TIMELINE_HEADER, ",")), length(u0),
                 length(base_scen.educt_conc))
         # wrap the layer callback: original refresh FIRST, then the dump on
         # the SAME DiscreteCallback (the layer's own condition/grid) — every
@@ -445,7 +445,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         layer = (init = layer.init,
                  cb = DiscreteCallback(orig_cb.condition,
                                        integ -> (orig_cb.affect!(integ);
-                                                 GeosHetRates.kpp_dump_row!(timeline_io,
+                                                 GEOS_Chem_Het.kpp_dump_row!(timeline_io,
                                                                kpp_last_t,
                                                                integ.t,
                                                                kpp_scen_at(integ.t),
@@ -490,7 +490,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # fire — emit the last tick from the final solution row so the grid
         # is exactly 0:60:t_end (5761 rows for the 4-day run)
         if kpp_last_t[] < T_END - 0.5
-            GeosHetRates.kpp_dump_row!(timeline_io, kpp_last_t, r.t[end],
+            GEOS_Chem_Het.kpp_dump_row!(timeline_io, kpp_last_t, r.t[end],
                           kpp_scen_at(r.t[end]), kpp_c(r.u[end, :]),
                           r.u[end, kpp_uidx["H2O"]] * kpp_X, kclds, mdl_kins[1])
         end

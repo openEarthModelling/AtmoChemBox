@@ -1,5 +1,5 @@
 # julia_runner/test/test_geos_het_rates.jl — golden tests for the GEOS-Chem heterogeneous
-# families hosted by julia_runner/src/GeosHetRates.jl, against the REAL fullchem
+# families hosted by julia_runner/src/GEOS_Chem_Het.jl, against the REAL fullchem
 # conversion rows: gc-het-uptake (julia_runner/geos_het_uptake_fixture.yaml: the 62
 # rows, with the option-B second-order rewrite — the 10 educt reactants
 # became prescribed HetScenario.educt_conc values, and geos_het_k returns
@@ -28,7 +28,7 @@
 # origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (function bodies) and
 # rateLawUtilFuncs.F90 (Ars_L1k :77 / kIIR1Ltd :98 / CloudHet :142 /
 # SafeDiv :459 / ReactoDiff_Corr :434) — written from the Fortran source,
-# never by calling GeosHetRates.  The 20 schema-level cases mirror
+# never by calling GEOS_Chem_Het.  The 20 schema-level cases mirror
 # tests/test_het_uptake_params.py (same states); the 10 kernel cases
 # (NO3hypsisClonSALA/SALC, N2O5uptkByH2O/SALACl/SALCCl, O3uptkByHBr/
 # BrSALA/BrSALC, IEPOXuptk1stOrd ×2) are the ones the Python suite defers
@@ -38,9 +38,9 @@
 # the table's exact doubles, so the only slack is transcription-level.
 
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates          # hosts WrfRates; the freeze census testset needs it
+using .GEOS_Chem_Gas          # hosts WRF_Chem; the freeze census testset needs it
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
-using .GeosHetRates
+using .GEOS_Chem_Het
 using ChemMechSim
 using Test
 
@@ -715,8 +715,8 @@ end
     # name-identity sharing: minting the same shared scenario name twice
     # yields the SAME parameter — one knob per scenario input across rows
     # (isequal, not ==: symbolic Nums equate symbolically, never return Bool)
-    @test isequal(GeosHetRates._rp(:het_NUMDEN), GeosHetRates._rp(:het_NUMDEN))
-    @test all(p -> isequal(GeosHetRates._rp(Symbol(getname(p))), p),
+    @test isequal(GEOS_Chem_Het._rp(:het_NUMDEN), GEOS_Chem_Het._rp(:het_NUMDEN))
+    @test all(p -> isequal(GEOS_Chem_Het._rp(Symbol(getname(p))), p),
               filter(p -> startswith(String(getname(p)), "het_"), params))
     println("lowering: ", length(params), " parameters (incl. T), all default 0")
 end
@@ -762,7 +762,7 @@ end
         for (sname, st) in STATES
             sc = to_scenario(st)
             got_ref = geos_het_k(kin, sc, st["C"])
-            plan = GeosHetRates._row_plan(kin, j)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             sub[T] = sc.T
             val = MTK.substitute(MTK.substitute(expr, sub), csub)
@@ -786,7 +786,7 @@ println("het totals: ", NCHECK[], " comparisons, ", NZERO[],
         " zero-reference columns (gates), max strict rel err ", MAXREL[])
 
 # —— Gap 2: driver wiring ———————————————————————————————————————————————————
-# The law module's refresh layer (GeosHetRates.geos_het_layer) applied
+# The law module's refresh layer (GEOS_Chem_Het.geos_het_layer) applied
 # through BoxCore's `het_layer` kwarg on a 2-row mini mechanism: rows R781
 # (HO2 => H2O) and R789 (N2O5 => ClNO2 + HNO3, second-order SALACL folded
 # into k_K1 by option B) from the fullchem_het freeze.
@@ -982,7 +982,7 @@ const KMT_MW = Dict("SO2" => 64.04, "HCl" => 36.45, "HNO3" => 63.01)
 kmt_kin(index::Int) = begin
     (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
     GeosKMT("K_MT", index, gas, KMT_MW[gas],
-            GeosHetRates._SURF_IDX[surf], gamma, educt, div)
+            GEOS_Chem_Het._SURF_IDX[surf], gamma, educt, div)
 end
 
 # K_MT-sampled states (mirrors the Python STATES): the shared STATES' four
@@ -1064,9 +1064,9 @@ end
         sc = to_scenario(st)
         for r in KMT_ROWS
             kin = kmt_kin(r[1])
-            area, radius = GeosHetRates._surface(sc, kin.surface)
+            area, radius = GEOS_Chem_Het._surface(sc, kin.surface)
             k = ars_l1k(sc, area, radius,
-                        GeosHetRates._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
+                        GEOS_Chem_Het._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
             kin.div_o3 && (k = k / st["C"]["O3"])
             kcheck("K_MTγ($(r[1]))/$sname", k, ref_k_mt_post(r[1], st))
         end
@@ -1101,7 +1101,7 @@ end
     sc.educt_conc["SALCAL"] = 0.0     # documented default — gate below 0.1
     for r in KMT_ROWS
         kin = kmt_kin(r[1])
-        @test GeosHetRates._kmt_gamma(kin, sc, st["C"]) == 0.0
+        @test GEOS_Chem_Het._kmt_gamma(kin, sc, st["C"]) == 0.0
         @test geos_het_k(kin, sc, st["C"]) == 0.0
     end
 end
@@ -1151,8 +1151,8 @@ end
             # symbolic_rate carries the ODE fold ODE_X^(order-1) (the
             # order-2 div-o3 rows); scale the CGS reference to match
             got_ref = geos_het_k(kin, sc, st["C"]) *
-                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
-            plan = GeosHetRates._row_plan(kin, j)
+                      GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             sub[T] = sc.T
             val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
@@ -1365,8 +1365,8 @@ end
             # ODE fold ODE_X^(order-1): rows 1/2/4 order 2 (×X), row 6
             # order 3 (×X²); rows 3/5 order 1 (×1)
             got_ref = geos_het_k(kin, sc, st["C"]) *
-                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
-            plan = GeosHetRates._row_plan(kin, j)
+                      GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
             if got_ref == 0.0
@@ -2209,8 +2209,8 @@ end
             # ODE fold ODE_X^(order-1): the 4 state rows are order 2 (×X),
             # the prescribed row order 1 (×1)
             got_ref = geos_het_k(kin, sc, st["C"]) *
-                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
-            plan = GeosHetRates._row_plan(kin, j)
+                      GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
             if got_ref == 0.0
@@ -2648,8 +2648,8 @@ end
         for (sname, st) in states
             sc = to_scenario(st)
             got_ref = geos_het_k(kin, sc, st["C"]) *
-                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
-            plan = GeosHetRates._row_plan(kin, j)
+                      GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             sub[tparam] = st["T"]
             val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
@@ -2673,13 +2673,13 @@ end
     kin_mdl = lb.hets[1].kin
     j_mdl = only(j for (j, rx) in enumerate(lb.mech.reactions)
                  if rx.kinetics isa GeosCloudMDL)
-    plan_mdl = GeosHetRates._row_plan(kin_mdl, j_mdl)
+    plan_mdl = GEOS_Chem_Het._row_plan(kin_mdl, j_mdl)
     @test length(plan_mdl) == 1
     @test last(plan_mdl[1])(sc_g, st_g["C"]) == 0.0
     @test geos_het_k(kin_mdl, sc_g, st_g["C"]) == 0.0
     # …and the form itself is POSITIVE there (gate-off is structural, not
     # the LWC/Y guard): the ungated closed form on the same state
-    @test GeosHetRates._k_mdl(sc_g, st_g["C"]) > 0.0
+    @test GEOS_Chem_Het._k_mdl(sc_g, st_g["C"]) > 0.0
     # zero-perturbation: the default scenario refreshes EVERY new-family row
     # to an exact structural zero (γ refs 0, KaqHMS 0, LWC 0)
     for h in lb.hets
@@ -2736,7 +2736,7 @@ end  # P4 outer testset
 kmt_keeper_kin(index::Int) = begin
     (_, gas, gamma, surf, educt, div) = KMT_ROWS[index]
     GeosKMT("K_MT", index, gas, KMT_MW[gas],
-            GeosHetRates._SURF_IDX[surf], gamma, educt, div, true)
+            GEOS_Chem_Het._SURF_IDX[surf], gamma, educt, div, true)
 end
 
 """gckpp_Rates :452-457 transcription — the keeper RCONST: gates →
@@ -2801,9 +2801,9 @@ end
     @test keeper != geos_het_k(kmt_kin(2), sc, st["C"])   # prescribed ≠ keeper
     # and the γ path follows the same state read (cap over state cE)
     kin = kmt_keeper_kin(2)
-    area, radius = GeosHetRates._surface(sc, kin.surface)
+    area, radius = GEOS_Chem_Het._surface(sc, kin.surface)
     kres = ars_l1k(sc, area, radius,
-                   GeosHetRates._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
+                   GEOS_Chem_Het._kmt_gamma(kin, sc, st["C"]), sqrt(kin.mw))
     cE = st["C"]["SALAAL"]
     kcheck("K_MTkγ-statecE", kres / cE,
            kiir1_ltd_f(st["C"]["HCl"], cE,
@@ -2822,7 +2822,7 @@ end
     # plan shape: k_{j}_K2 (+ k_{j}_o3inv on the div rows) — NO inline
     # resistor params (g1/area/radi/NUMDEN are the prescribed flavor's)
     for h in lb.hets
-        names = String.(first.(GeosHetRates._row_plan(h.kin, h.j)))
+        names = String.(first.(GEOS_Chem_Het._row_plan(h.kin, h.j)))
         want = h.kin.div_o3 ? ["k_$(h.j)_K2", "k_$(h.j)_o3inv"] :
                               ["k_$(h.j)_K2"]
         @test names == want
@@ -2865,8 +2865,8 @@ end
         for (sname, st) in KMT_ST
             sc = to_scenario(st)
             got_ref = geos_het_k(kin, sc, st["C"]) *
-                      GeosHetRates.ODE_X^(sum(values(rx.reactants)) - 1)
-            plan = GeosHetRates._row_plan(kin, j)
+                      GEOS_Chem_Het.ODE_X^(sum(values(rx.reactants)) - 1)
+            plan = GEOS_Chem_Het._row_plan(kin, j)
             sub = Dict(pindex[String(n)] => fn(sc, st["C"]) for (n, fn) in plan)
             val = Float64(numfold(MTK.substitute(MTK.substitute(expr, sub), csub)))
             if got_ref == 0.0
@@ -2937,23 +2937,23 @@ end
 # driver as a library.  Pins the semantic invariants the move must not
 # disturb — every value is documented in the moved docstrings.
 @testset "scenarios shard (driver extraction)" begin
-    sc = GeosHetRates.prescribed_scenario()
+    sc = GEOS_Chem_Het.prescribed_scenario()
     @test sc.aClVol ≈ sc.aClArea * sc.aClRadi / 3      # wet-volume derivation fix (2026-11-04)
     @test sc.xVol == sc.xArea .* sc.xRadi ./ 3
     @test iszero(sc.H_PLUS)                            # upstream parity pin (SetStateHet :209)
-    @test sc.NUMDEN ≈ GeosHetRates.C_AIR * 6.022140857e23 / 1.0e6
-    @test GeosHetRates.T0 == 298.0
-    s2 = GeosHetRates.so2mp_scenario()
+    @test sc.NUMDEN ≈ GEOS_Chem_Het.C_AIR * 6.022140857e23 / 1.0e6
+    @test GEOS_Chem_Het.T0 == 298.0
+    s2 = GEOS_Chem_Het.so2mp_scenario()
     @test s2.KaqHMS == 3.6e-7 && s2.KaqHMS2 == 1.08e-21   # SetHetState :724/:731 closed forms
     @test s2.gamma_SO2_H2O2 == 5.0e-5                     # representative mid-range literal
     @test iszero(s2.H_PLUS)                              # overlay keeps the H_PLUS=0 pin
-    @test GeosHetRates.relhum_t(4.0 * 3600) ≈ 90.0     # pre-dawn max (mean 60, amp 30)
-    @test GeosHetRates.relhum_t(16.0 * 3600) ≈ 30.0    # mid-afternoon min
+    @test GEOS_Chem_Het.relhum_t(4.0 * 3600) ≈ 90.0     # pre-dawn max (mean 60, amp 30)
+    @test GEOS_Chem_Het.relhum_t(16.0 * 3600) ≈ 30.0    # mid-afternoon min
     # KPP timeline serialization moved with the machine: the literal and the
     # State_Het table agree (6-col prefix + table + 7-col K fallback)
-    @test GeosHetRates._kpp_derived_header() == GeosHetRates.KPP_TIMELINE_HEADER
-    @test length(split(GeosHetRates.KPP_TIMELINE_HEADER, ",")) ==
-          6 + length(GeosHetRates.KPP_STATEHET_COLS) + 7
+    @test GEOS_Chem_Het._kpp_derived_header() == GEOS_Chem_Het.KPP_TIMELINE_HEADER
+    @test length(split(GEOS_Chem_Het.KPP_TIMELINE_HEADER, ",")) ==
+          6 + length(GEOS_Chem_Het.KPP_STATEHET_COLS) + 7
 end
 
 @testset "state/deplete scenario constructors (driver seam dedup, 2026-11-05)" begin

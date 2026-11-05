@@ -28,11 +28,11 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
 # since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
-# GeosRates is the superset host (WRF surface + gc-* classes, one handler
+# GEOS_Chem_Gas is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
-# wrf_box.jl geoschem path.  Never also include WrfRates.jl separately.
+# wrf_box.jl geoschem path.  Never also include WRF_Chem.jl separately.
 include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates
+using .GEOS_Chem_Gas
 
 # wrf_box.jl brings BoxCore (its own include) plus the scenario constants and
 # the X_INIT literals; the CLI driver block below them is @__FILE__-guarded

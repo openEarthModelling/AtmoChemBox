@@ -13,7 +13,7 @@ using SciMLBase
 using ModelingToolkit
 
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
-using .WrfRates
+using .WRF_Chem
 
 @testset "WrfTroeFc: RJPL body (nmhc9 r31) pinned" begin
     # RJPL(1.8D-31, 3.2, 4.7D-12, 1.4, M, TEMP) at T=298, M=2.46e19 (file units)

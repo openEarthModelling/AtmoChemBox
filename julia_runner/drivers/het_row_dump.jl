@@ -38,9 +38,9 @@
 # lives in the GeosHetRates scenarios shard, so this driver includes the
 # modules directly).
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GeosRates          # geos_rate_handlers + WrfPhotolysis
+using .GEOS_Chem_Gas          # geos_rate_handlers + WrfPhotolysis
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
-using .GeosHetRates       # scenario machine + het laws + KPP timeline table
+using .GEOS_Chem_Het          # scenario machine + het laws + KPP timeline table
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore            # load_and_lower / find_mech_yaml / load_solar
@@ -149,7 +149,7 @@ rates_io = open(joinpath(OUT_DIR, "julia_hetrow_rates.csv"), "w")
 println(rates_io, join(vcat(["t_s"], ["j_" * f for f in cols]), ","))
 inputs_io = open(joinpath(OUT_DIR, "julia_hetrow_inputs.csv"), "w")
 println(inputs_io, join(vcat(["t_s"],
-        collect(first.(GeosHetRates.KPP_STATEHET_COLS))), ","))
+        collect(first.(GEOS_Chem_Het.KPP_STATEHET_COLS))), ","))
 
 dump_state(t, c) = begin
     sc = scenario(t, c)
@@ -159,8 +159,8 @@ dump_state(t, c) = begin
     end
     println(rates_io)
     print(inputs_io, t)
-    for (_, f, i) in GeosHetRates.KPP_STATEHET_COLS
-        print(inputs_io, ",", GeosHetRates._kpp_statehet_val(sc, f, i))
+    for (_, f, i) in GEOS_Chem_Het.KPP_STATEHET_COLS
+        print(inputs_io, ",", GEOS_Chem_Het._kpp_statehet_val(sc, f, i))
     end
     println(inputs_io)
     return nothing
