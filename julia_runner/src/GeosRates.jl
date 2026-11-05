@@ -87,9 +87,8 @@ export GcTroeBranch, GcJpl, GcRationalM, GcArrMobius, GcHo2ho2, GcTunnelingPlus,
 export WrfPhotolysis, WrfArrLimit, wrf_rate_handlers, wrf_k
 
 
-# —— module shards (2026-11-01 stage-b split; byte-partition of the former ————
-# single file — laws/symbolic/parse in definition order; concatenating the
-# shards reproduces the pre-split file exactly)
+# —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——
+# stage-b split is semantic since 2026-11-05 — golden suites are the gate)
 include("geos/laws.jl")
 include("geos/symbolic.jl")
 include("geos/parse.jl")

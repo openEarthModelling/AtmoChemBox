@@ -61,9 +61,8 @@ export WrfArrLimit, WrfTroeFc, WrfChemAct, WrfDransfield, WrfEP2, WrfEP3, WrfPer
 
 # Pr/bcrit floor: solver overshoot can drive a trace species negative, and
 
-# —— module shards (2026-11-01 stage-b split; byte-partition of the former ————
-# single file — laws/symbolic/parse in definition order; concatenating the
-# shards reproduces the pre-split file exactly)
+# —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——
+# stage-b split is semantic since 2026-11-05 — golden suites are the gate)
 include("wrf/laws.jl")
 include("wrf/symbolic.jl")
 include("wrf/parse.jl")
