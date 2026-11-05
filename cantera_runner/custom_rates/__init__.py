@@ -1,3 +1,4 @@
+# 注：本文件注释写作时使用重组前路径/模块名（2026-11-05 家族化重组之前的布局）
 """Cantera extensible-rate implementations.
 
 Gas-phase GEOS-Chem ``gc-*`` classes are implemented only in Julia

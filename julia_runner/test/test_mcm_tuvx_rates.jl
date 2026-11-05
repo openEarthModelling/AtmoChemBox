@@ -1,5 +1,5 @@
 # MCM isoprene TUV-x hosting — Task 2 wiring tests: the TunnelingArrhenius rate
-# handler (WrfRates), the loader census over mechanisms/mcm_isoprene_tuvx.yaml
+# handler (WRF_Chem), the loader census over mechanisms/mcm_isoprene_tuvx.yaml
 # (Task-1 output, 308 zenith rows hosted on the WRF TUV-x table), diurnal-table
 # channel coverage, the sigmoid pair, and the species-crosswalk sync rows the box
 # driver's startup check enforces.

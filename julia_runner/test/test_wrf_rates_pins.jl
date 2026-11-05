@@ -1,4 +1,4 @@
-# test_wrf_rates_pins.jl — numeric pin tests for every WrfRates rate family
+# test_wrf_rates_pins.jl — numeric pin tests for every WRF_Chem rate family
 # (fix-spec F5). One pin per family at T = 298 K against the hand-computed
 # WRF-Faithful value in molec/cm³, plus a second temperature for every
 # T-sensitive family.
@@ -14,7 +14,7 @@
 # must equal the literal WRF Fortran formula written INLINE with RAW params ×
 # CGS concentrations — an independent code path. rtol = 1e-10 (the load-time
 # conversion is an exact power of X). These pins freeze the F3 verdict: NO
-# eval-time unit conversion may be added inside WrfRates.jl — any eval-time ×X
+# eval-time unit conversion may be added inside WRF_Chem.jl — any eval-time ×X
 # would break them by exactly X^±1.
 #
 # The mocha-colored numbers after each primary pin are the full-precision hand
@@ -53,7 +53,7 @@ const CGS = Dict{String,Float64}(
     "H2O2" => 1.0e8, "NUME" => 2.0e8, "DEN" => 2.0e8, "CO" => 2.4e10)
 c_si(name) = CGS[name] / X
 
-@testset "WrfRates family pins (handler load path vs inline WRF-Fortran formula)" begin
+@testset "WRF_Chem family pins (handler load path vs inline WRF-Fortran formula)" begin
 
     @testset "1 WRF_Chem_TroeFc — fixed-Fc Troe" begin
         rxn = Dict("equation" => "OH + ISOP => products",

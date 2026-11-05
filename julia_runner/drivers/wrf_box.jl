@@ -5,7 +5,7 @@
 #
 # <mech-name> selects mechanisms/<name>.yaml — converted from the WRF-Chem KPP
 # sources by this repository's converter (parsers/rate_registry/wrf.py) and loaded
-# through load_mechanism's rate_type_handlers with the WrfRates module (this folder).
+# through load_mechanism's rate_type_handlers with the WRF_Chem module (this folder).
 #
 # Photolysis modes (one CSV schema; frozen is a single-row diurnal table):
 #   frozen  — julia_runner/data/photolysis_j.csv (one TUV-x snapshot, default noon); each

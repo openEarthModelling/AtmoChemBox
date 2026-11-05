@@ -32,7 +32,7 @@ from webapp import config
 from webapp.scenario import Scenario
 from webapp.worker.protocol import WorkerProc, run_command
 
-#: Cold start (julia + preload + GeosRates/BoxCore includes) is 1-3 min.
+#: Cold start (julia + preload + GEOS_Chem_Gas/BoxCore includes) is 1-3 min.
 READY_TIMEOUT = 420.0
 #: One cbm4 frozen half-day solve (lowering included on the first run).
 RUN_TIMEOUT = 900.0

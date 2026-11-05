@@ -3,7 +3,7 @@
 #   julia --project=<ChemMechSim> --startup-file=no \
 #       tests/julia/boxcore_fidelity.jl <mech> <out_csv> <days>
 #
-# Solves one mechanism through BoxCore (GeosRates superset handler table for
+# Solves one mechanism through BoxCore (GEOS_Chem_Gas superset handler table for
 # ALL mechanisms, per the plan's global constraints) and writes the state CSV
 # in the wrf_box.jl format.  tests/test_boxcore_julia.py runs this for cbm4
 # diurnal days=0.5 and compares the first 73 rows (t=0..43200 s) against the

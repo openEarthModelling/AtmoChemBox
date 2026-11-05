@@ -14,7 +14,7 @@ families:
    calls (transitively through their Fortran call graph), arrays expanded
    name_i per the HetState declaration in commonIncludeVars.H.  This is a
    derivation from the vendored Fortran sources, never a copied list.
-3. het_box.jl carries the export wiring (flag, header constant, geos_het_k
+3. het_box.jl carries the export wiring (flag, header constant, geos_chem_het_k
    calls), and join_ic joins the exported IC/educt tables onto the KPP
    species table with the census-exception guard (a drifted name exits 1).
 
@@ -34,7 +34,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 HET_BOX = REPO / "julia_runner" / "drivers" / "het_box.jl"
-# the KPP timeline serialization lives in GeosHetRates since the
+# the KPP timeline serialization lives in GEOS_Chem_Het since the
 # 2026-11-05 driver extraction: the KPP_TIMELINE_HEADER literal + the
 # State_Het column table stay in the scenarios shard (this path), while
 # kpp_dump_row!/_kpp_derived_header/_kpp_statehet_val moved on to
@@ -205,7 +205,7 @@ def test_het_box_export_wiring():
     assert '"--export-scenario"' in src
     assert "KPP_TIMELINE_HEADER" in src
     assert re.search(r"geos_chem_het_k\s*\(", src), \
-        "export k_cld/k_mdl columns must ride GeosHetRates.geos_chem_het_k"
+        "export k_cld/k_mdl columns must ride GEOS_Chem_Het.geos_chem_het_k"
     # the sole sanctioned instrumented re-run must not write the frozen
     # reference outputs: export mode diverts the solve CSV under the
     # export dir

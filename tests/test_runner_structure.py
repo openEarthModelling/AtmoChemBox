@@ -54,7 +54,7 @@ def test_het_box_scenario_extraction():
     the scenarios shard (prescribed_scenario / so2mp_scenario / scenario_fun
     / relhum_t + the T0/C_AIR/PPB constants + the KPP timeline header
     constants; stage ②b: that shard rides module GEOS_Chem_State, hosted by
-    GeosHetRates), and het_row_dump.jl includes the module directly instead
+    GEOS_Chem_Het), and het_row_dump.jl includes the module directly instead
     of including the driver as a library.  Stage ②a (2026-11-05) moved the
     serialization FUNCTIONS (kpp_dump_row! and helpers) on to het/layer.jl."""
     scen = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
@@ -101,7 +101,7 @@ def test_statechain_semantic_shards():
     capstone.  Stage ②b (2026-11-05): the eight state shards form module
     GEOS_Chem_State, hosted by GEOS_Chem_Het.jl; the export surface is
     unchanged — statechain(sc, c) stays the one exported chain symbol (from
-    GEOS_Chem_State, re-exported by GeosHetRates)."""
+    GEOS_Chem_State, re-exported by GEOS_Chem_Het)."""
     state = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state"
     assert not (state / "statechain.jl").exists(), "old single-file statechain remains"
     shards = ("met", "ions", "hplus", "halides", "so2_chain")
@@ -109,7 +109,7 @@ def test_statechain_semantic_shards():
         assert (state / f"{s}.jl").is_file(), f"{s}.jl missing"
     root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
     # include chain in segment order, each shard exactly once (in the STATE
-    # root since stage ②b — the shards moved out of GeosHetRates wholesale,
+    # root since stage ②b — the shards moved out of the het root wholesale,
     # relative order preserved)
     state_root = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_State.jl").read_text(encoding="utf-8")
     assert "module GEOS_Chem_State" in state_root
@@ -159,7 +159,7 @@ def test_statechain_semantic_shards():
     assert "HOSTING CONTRACT" in state_root, "GEOS_Chem_State.jl header note"
     assert "HOSTING CONTRACT" in root or "hosting contract" in root, \
         "GEOS_Chem_Het.jl header note"
-    # the State module re-export surface (GeosHetRates re-exports via using)
+    # the State module re-export surface (GEOS_Chem_Het re-exports via using)
     for nm in ("HetScenario", "HET_SURFACES", "with_overrides", "statechain",
                "prescribed_scenario", "so2mp_scenario", "scenario_fun",
                "relhum_t", "state_scenario", "deplete_scenario"):
@@ -194,9 +194,9 @@ def test_het_host_jl_and_scenario_constructors():
     constructors — the 2-arg statechain closures het_box.jl built inline and
     het_row_dump.jl copied verbatim — now live ONCE in the scenarios shard
     (state/scenarios.jl, stage ②b: exported from GEOS_Chem_State and
-    re-exported by GeosHetRates), and the het handler composition has its
+    re-exported by GEOS_Chem_Het), and the het handler composition has its
     single home het/host.jl: a plain include file, NOT a module (the drivers
-    include it after BOTH law modules — GeosHetRates cannot host it without
+    include it after BOTH law modules — GEOS_Chem_Het cannot host it without
     breaking the standalone load the golden suites pin)."""
     host = REPO / "julia_runner" / "src" / "GEOS_Chem" / "host.jl"
     assert host.is_file(), "GEOS_Chem/host.jl missing"

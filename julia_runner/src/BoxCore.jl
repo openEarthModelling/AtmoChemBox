@@ -5,8 +5,8 @@
 # condition construction, photolysis-table loading, the solve in both
 # photolysis modes, and the state-CSV export.  The driver is the reference —
 # the semantics here are exactly the driver's today; the driver keeps CLI
-# parsing, OUTDIR, the handler-module include choice (GeosRates for geoschem,
-# WrfRates otherwise), the crosswalk staleness check, prints, and X_INIT (with
+# parsing, OUTDIR, the handler-module include choice (GEOS_Chem_Gas for geoschem,
+# WRF_Chem otherwise), the crosswalk staleness check, prints, and X_INIT (with
 # the julia_runner/xinit_defaults.json override).  This module never prints on
 # its own (worker context): diagnostics go to the caller; errors throw.  The
 # opt-in driver helpers (print_summary) and write_csv print only when called.
@@ -90,8 +90,8 @@ struct BoxResult; t::Vector{Float64}; names::Vector{String}; u::Matrix{Float64};
 (`BatchReactor(mech; mode = :kinetic, checks = false)` — checks=false: the MTK
 unit validator cannot fold large atmospheric mechanisms in reasonable time,
 same rationale as mcm_box.jl).  `rate_handlers` is the handler table of the
-caller's rate module (GeosRates.geos_chem_gas_handlers() — the superset host — or
-WrfRates.wrf_chem_handlers()); `photo_type` the photolysis kinetics type of
+caller's rate module (GEOS_Chem_Gas.geos_chem_gas_handlers() — the superset host — or
+WRF_Chem.wrf_chem_handlers()); `photo_type` the photolysis kinetics type of
 that same module (WRF_Chem_Photolysis), used to pick the photo reactions out of the
 mechanism."""
 function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
@@ -126,9 +126,9 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     end
 
     # Heterogeneous uptake rows (optional; Gap 2 / direction A step 2): the
-    # law lowers through its own symbolic_rate extension (GeosRates-style),
+    # law lowers through its own symbolic_rate extension (GEOS_Chem_Gas-style),
     # so there is no shared k_{j}_A contract here — the law module's refresh
-    # layer (solve_run's `het_layer`, e.g. GeosHetRates.geos_chem_het_layer)
+    # layer (solve_run's `het_layer`, e.g. GEOS_Chem_Het.geos_chem_het_layer)
     # resolves its minted parameter names through pindex itself.
     hets = Any[]
     if het_type !== nothing
@@ -273,7 +273,7 @@ end
     table between nodes (zero-order hold made NO/NO2 jump at hour marks),
     saveat 600;
   * het layer (optional): `het_layer` is the refresh protocol BUILT BY THE
-    LAW MODULE (e.g. `GeosHetRates.geos_chem_het_layer(lb; scenario, dt)`) — a
+    LAW MODULE (e.g. `GEOS_Chem_Het.geos_chem_het_layer(lb; scenario, dt)`) — a
     `(init, cb, tstops)` triple BoxCore applies mechanically: `init(u0)`
     pairs once at t=0, the `cb` DiscreteCallback on the law's dt grid,
     `tstops(t_end)` merged into the solve's forced stops.  BoxCore stays

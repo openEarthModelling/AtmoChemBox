@@ -83,7 +83,7 @@ additive-only change as the 14.5.0 twins, see that family's pins):
 Het census vs the 14.5.0 freeze (1080): +9 = 8 het (5 `SO2uptkby*` uptake +
 `HMSDecomp`/`HMSOxidation` so2-mp + `K_MDL` cloud-mdl) + 1 gas
 (`MDL + OH = HCOOH + HO2`); species 357 → 363; state-second-order 15 → 19.
-Julia runtime: `julia_runner/src/het/so2mp.jl` (`GeosSo2MP`/`GeosCloudMDL`)
+Julia runtime: `julia_runner/src/GEOS_Chem/het/so2mp.jl` (`GEOS_Chem_So2MP`/`GEOS_Chem_CloudMDL`)
 + the `kii-limiting` uptake extension — tests
 `julia_runner/test/test_geos_het_rates.jl` (P4 block) and fixture
 `julia_runner/fixtures/het_so2mp_fixture.yaml`.

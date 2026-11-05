@@ -6,9 +6,9 @@
 # ChemMechSim dependency, no rate law.
 #
 # Two load modes:
-#   * HOSTED (the default): GEOS_Chem_Het.jl (module GeosHetRates) includes
+#   * HOSTED (the default): GEOS_Chem_Het.jl (module GEOS_Chem_Het) includes
 #     this file once at the top of its shard chain, `using`s this module and
-#     re-exports its public surface, so every downstream `GeosHetRates.X`
+#     re-exports its public surface, so every downstream `GEOS_Chem_Het.X`
 #     access resolves exactly as before the split.
 #   * STANDALONE: include("GEOS_Chem_State.jl"); using .GEOS_Chem_State —
 #     the chain is self-contained (stage ②a moved the shared aqueous
@@ -17,10 +17,10 @@
 # HOSTING CONTRACT: once GEOS_Chem_Het.jl has included this file, it must
 # NOT be included again in the same session (neither re-hosted nor
 # standalone) — a second include redefines the submodule out from under
-# GeosHetRates' `using`/`import` bindings.
+# GEOS_Chem_Het's `using`/`import` bindings.
 #
 # Include order (verbatim relative order from the former interleaved
-# GeosHetRates chain — the ②b extraction is order-preserving for these
+# GEOS_Chem_Het chain — the ②b extraction is order-preserving for these
 # eight shards):
 #   common       constants + HetScenario + Fortran-exact SafeDiv + the ②a
 #                shared substrate (_coth/_reactodiff_corr)

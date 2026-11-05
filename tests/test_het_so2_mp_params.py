@@ -4,7 +4,7 @@ gc-het-so2-mp (HMSDecomp/HMSOxidation, Travis2025) and gc-het-cloud-mdl
 (K_MDL, Yang2025).  Like gc-het-aqueous the converter emits NO physics —
 flat ``class`` + ``function``/``kparam`` keys ride as top-level reaction
 entries (heterogeneous.py ``_extract_so2_mp``/``_extract_k_mdl``); this file
-pins where the numbers come from and how the Julia runtime (GeosHetRates)
+pins where the numbers come from and how the Julia runtime (GEOS_Chem_Het)
 must fold them:
 
   1. gc-het-so2-mp — pure scenario-param passthrough.  Upstream derives
@@ -29,7 +29,7 @@ sub-1e-12 comparisons vacuously true (the P2 audit lesson).
 Note (fix ①, 2026-11-04): ``eval_k_mdl`` below stays the PURE closed form —
 the SET_SO2 entry-gate coupling (fullchem_SulfurChemFuncs.F90 :1078-1085;
 gate-off ⇒ ``K_MDL = 0`` structurally, entry zeroing :1033) lives in the
-Julia refresh layer (``_set_so2_open``, GeosHetRates state/aq_chain.jl — the same
+Julia refresh layer (``_set_so2_open``, GEOS_Chem_State state/aq_chain.jl — the same
 predicate ``_kcl_chain`` tests), NOT in the Python contract.  See
 docs/het_parity_closeout_design.md §3.
 """
@@ -117,7 +117,7 @@ def ref_k_mdl(st):
 # ══════════════════════════════════════════════════════════════════════
 
 def eval_hms(name, st):
-    """GeosSo2MP row constant: the tick-resolved scenario param, passed
+    """GEOS_Chem_So2MP row constant: the tick-resolved scenario param, passed
     through verbatim (no T dependence inside the law — default-0
     HetScenario keeps the row structurally zero until a scenario sets
     it)."""
@@ -125,7 +125,7 @@ def eval_hms(name, st):
 
 
 def eval_k_mdl(st):
-    """GeosCloudMDL row constant: the per-tick closed form over state
+    """GEOS_Chem_CloudMDL row constant: the per-tick closed form over state
     [MDL]/[CH2O] and scenario CldFr/LWC/T — grouped as the refresh plan
     resolves it (yield first, then the state-dependent clamp), not the
     Fortran named-variable flow."""

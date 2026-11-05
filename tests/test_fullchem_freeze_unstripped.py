@@ -134,7 +134,17 @@ class TestInProcessPipeline:
         if not VARIANT.exists():
             pytest.skip("unstripped variant not frozen yet")
         out, *_ = regenerated
-        assert out == VARIANT.read_text()
+        # Stage 6 of the 2026-11-05 family restructure renamed the module
+        # path the freeze generator embeds in its provenance header; the
+        # FROZEN variant keeps its original bytes (RESTRUCTURE_PLAN.md §0.7),
+        # so map that one known line forward before the byte compare — any
+        # other drift, or the old line vanishing from the frozen file,
+        # still fails here.
+        frozen = VARIANT.read_text().replace(
+            "  layer — julia/GeosHetRates.jl).",
+            "  layer — julia_runner/src/GEOS_Chem/GEOS_Chem_Het.jl).",
+        )
+        assert out == frozen
 
     def test_keeper_variant_never_flags(self):
         """flag_strip_collisions in keeper mode must add 0 — generate()

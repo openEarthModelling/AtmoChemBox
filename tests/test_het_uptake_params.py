@@ -4,7 +4,7 @@ Two INDEPENDENT implementations must agree at sampled environmental states:
 
   1. the schema evaluator — evaluates the emitted het-params against a
      synthetic state dict.  This is the contract the Julia runtime
-     (GeosHetRates.jl) will implement; keeping it in the test file makes
+     (GEOS_Chem_Het.jl) will implement; keeping it in the test file makes
      the contract executable.
   2. the Fortran reference — direct transcription of the KPP function
      bodies in origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90

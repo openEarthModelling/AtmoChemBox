@@ -1,10 +1,10 @@
-# GeosHetRates.jl — GEOS-Chem heterogeneous rate families for ChemMechSim,
-# as a STANDALONE extension module (the GeosRates.jl/WrfRates.jl pattern:
+# GEOS_Chem_Het.jl — GEOS-Chem heterogeneous rate families for ChemMechSim,
+# as a STANDALONE extension module (the GEOS_Chem_Gas.jl/WRF_Chem.jl pattern:
 # no ChemMechSim source file is modified). Lives in the
 # kpp-cantera-converter_geoschem repository; loads into any unmodified
 # ChemMechSim via
 #
-#     include("GeosHetRates.jl"); using .GeosHetRates
+#     include("GEOS_Chem_Het.jl"); using .GEOS_Chem_Het
 #     mech = load_mechanism("fullchem_het.yaml";
 #                           rate_type_handlers = geos_chem_het_handlers())
 #
@@ -125,7 +125,7 @@
 # SECOND-order row constant kII [cm³/molec/s] (their RHS is kII·[gas]·[educt]
 # with both reactants in the equation, tail folded).  Direction A step 2
 # lowers the law through its own ChemMechSim.symbolic_rate extension (the
-# six gc-* gas-law seam, GeosRates.jl): the ars_l1k resistor lives IN the
+# six gc-* gas-law seam, GEOS_Chem_Gas.jl): the ars_l1k resistor lives IN the
 # RHS over named default-0 scenario parameters (het_xArea_S, het_NUMDEN, …)
 # that the law's refresh layer (geos_chem_het_layer) writes on a dt grid.  All
 # parameters default 0 — a layerless box is structurally zero-perturbation
@@ -161,8 +161,8 @@ using .GEOS_Chem_State
 
 # Everything off GEOS_Chem_State's export list that the law shards below or
 # the module-qualified downstream surface need (drivers/tests:
-# `GeosHetRates.ODE_X`, `const T0 = GeosHetRates.T0`,
-# `using .GeosHetRates: kCO21, …`) is bound by explicit import — underscore
+# `GEOS_Chem_Het.ODE_X`, `const T0 = GEOS_Chem_Het.T0`,
+# `using .GEOS_Chem_Het: kCO21, …`) is bound by explicit import — underscore
 # names are never exported.
 import .GEOS_Chem_State: ODE_X, KPP_STATEHET_COLS, KPP_TIMELINE_HEADER,
     T0, P0, C_AIR, PPB,

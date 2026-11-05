@@ -4,7 +4,7 @@ Unlike the other het families the converter emits NO physics — the schema is
 the flat ``gc-het-aqueous`` class plus ``index`` (heterogeneous.py
 ``_extract_k_cld``); every constant lives in the Fortran body of
 AQCHEM_SO2 (fullchem_SulfurChemFuncs.F90 :3272-3541), transcribed into the
-Julia runtime (GeosHetRates.GeosKCld).  This file pins that transcription:
+Julia runtime (GEOS_Chem_Het.GEOS_Chem_KCld).  This file pins that transcription:
 
   1. the schema evaluator — the Julia runtime contract: the SET_SO2 entry
      gate (:1069, plus the H⁺ > 0 division guard) resolves the whole
@@ -95,11 +95,11 @@ def ref_k_cld(index, st):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# Schema evaluator — the Julia GeosKCld refresh contract
+# Schema evaluator — the Julia GEOS_Chem_KCld refresh contract
 # ══════════════════════════════════════════════════════════════════════
 
 def _chain(st):
-    """The per-tick chain (GeosHetRates._kcl_chain): None on gate-off —
+    """The per-tick chain (GEOS_Chem_Het._kcl_chain): None on gate-off —
     every row's parameters then refresh to 0 and the pure-product RHS
     folds structural zero (the gate can only zero RESOLVED intermediates,
     never raw inputs: an H⁺ = 0 param inside an RHS division is Inf)."""

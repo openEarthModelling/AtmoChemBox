@@ -105,7 +105,7 @@ PROGRAM kpp_box_driver
   ! HENRY_K0/HENRY_CR are FILLED by the glue (classic fullchem_mod.F90
   ! :3726-3734 parity, ruling C): the chain's CALC_KH hard-fails RC=-999
   ! on K0=0 — the Fortran has NO fallback (the "MACOEFF limit" behavior
-  ! is Julia GeosHetRates semantics, not this chain).  Host inputs that
+  ! is Julia GEOS_Chem_Het semantics, not this chain).  Host inputs that
   ! stay degenerate (disclosed): the Ate* block (AteAeropH/AteIONIC/
   ! AteBisulfate/AteNitrate/AteSulfate/AteAeroH2O) = 0 -> the chain
   ! computes from its own state instead.  These differ from the Julia

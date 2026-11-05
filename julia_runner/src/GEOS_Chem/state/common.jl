@@ -19,7 +19,7 @@ const AIRMW_GEOS   = 28.9644              # g/mol dry air (physconstants.F90:26)
 
 # ChemMechSim lowers the ODE in mol/m³ and _mass_action is a pure product
 # ∏c^ν, so a CGS row constant multiplying an order-N mass action must carry
-# the factor ODE_X^(N-1) (the same per-order fold the gas-phase GeosRates
+# the factor ODE_X^(N-1) (the same per-order fold the gas-phase GEOS_Chem_Gas
 # laws apply at load via convert_afactor; BoxCore's solve_run contract
 # assigns the fold to the law, not the driver).  Order-1 rows are exempt —
 # k_CGS ≡ k_SI numerically, which is why the prescribed-educt rows and the

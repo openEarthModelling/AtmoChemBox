@@ -66,7 +66,7 @@ end
 @test length(KINS) == 62
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Fortran reference kernels — INDEPENDENT of GeosHetRates (verbatim :transcripts)
+# Fortran reference kernels — INDEPENDENT of GEOS_Chem_Het (verbatim :transcripts)
 # ═════════════════════════════════════════════════════════════════════════════
 
 fexp_f(x) = x == 0.0 ? 0 : exponent(x)     # Fortran EXPONENT(0.0) == 0
@@ -963,7 +963,7 @@ end
 # ═════════════════════════════════════════════════════════════════════════════
 # K_MT (P1, 2026-10-31) — the gc-het-sulfate-seasalt family (6 rows).
 # Fortran reference: fullchem_SulfurAqChem (fullchem_SulfurChemFuncs.F90
-# :120-:314) transcribed INDEPENDENTLY of GeosHetRates (mirrors
+# :120-:314) transcribed INDEPENDENTLY of GEOS_Chem_Het (mirrors
 # tests/test_het_k_mt_params.py — same states, same γ-cap contract).
 # ═════════════════════════════════════════════════════════════════════════════
 

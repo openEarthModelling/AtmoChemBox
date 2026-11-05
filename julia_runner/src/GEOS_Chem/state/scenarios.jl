@@ -8,7 +8,7 @@
 # Contents (definition order preserved from the driver):
 #   * scenario constants T0/P0/R_GAS/C_AIR/PPB (same physical setup as
 #     wrf_box.jl) — module-owned, NOT exported; drivers alias
-#     (`const T0 = GeosHetRates.T0`)
+#     (`const T0 = GEOS_Chem_Het.T0`)
 #   * prescribed_scenario() — the Gap-2 first-wiring mid-latitude polluted
 #     aerosol box (P2 halide proxies, P3 aqueous inputs, ⑤b pH-value
 #     semantics, the 2026-11-04 derived wet volumes + H_PLUS=0 pin)
@@ -219,7 +219,7 @@ end
 #                  (derived by tests/test_kpp_phase1_export.py from the
 #                  origin Fortran).  NOT exported: TurnOffHetRates (the
 #                  driver hard-sets .false.) and the constants PI/AVO (set
-#                  once at init).  k_cld/k_mdl = GeosHetRates.geos_chem_het_k at
+#                  once at init).  k_cld/k_mdl = GEOS_Chem_Het.geos_chem_het_k at
 #                  scenario(t) and the live solution state — the PURE-CGS
 #                  Fortran-reference evaluator (NOT symbolic_rate, which
 #                  applies the ODE unit fold; the Fortran K_CLD/K_MDL

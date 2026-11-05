@@ -3,7 +3,7 @@
 Task 5 extracted the wrf_box.jl driver core into BoxCore (shared with Task 6's
 persistent worker).  The acceptance bar is fidelity against the frozen driver
 output: tests/julia/boxcore_fidelity.jl solves cbm4 diurnal days=0.5 through
-BoxCore alone (GeosRates superset handlers), and this test compares the CSV
+BoxCore alone (GEOS_Chem_Gas superset handlers), and this test compares the CSV
 against the frozen reference.  The harness deliberately feeds the DRIVER's
 X_INIT literals, NOT julia_runner/data/xinit_defaults.json — the JSON extractions sit
 <= 1 ulp off the literals and amplify far past the 1e-9 bar through the stiff

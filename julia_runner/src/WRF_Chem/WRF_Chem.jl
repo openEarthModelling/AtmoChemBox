@@ -1,8 +1,8 @@
-# WrfRates.jl — WRF-Chem KPP rate-law family for ChemMechSim, as a STANDALONE
+# WRF_Chem.jl — WRF-Chem KPP rate-law family for ChemMechSim, as a STANDALONE
 # extension module. Lives in the kpp-cantera-converter_geoschem repository; loads
 # into any unmodified ChemMechSim via
 #
-#     include("WrfRates.jl"); using .WrfRates
+#     include("WRF_Chem.jl"); using .WRF_Chem
 #
 # No ChemMechSim source file is modified. Three extension mechanisms are used, all
 # documented Julia behavior:

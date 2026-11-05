@@ -1,3 +1,5 @@
+> 注：本文档写作时使用重组前路径/模块名（2026-11-05 家族化重组之前的布局）
+
 # Direction A step 2 — design note (2026-10-31; option B landed same day)
 
 Step 1 landed in commit `0e2de70`: the refresh protocol (t=0 init, dt-grid

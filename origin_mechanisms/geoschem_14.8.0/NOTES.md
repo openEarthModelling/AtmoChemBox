@@ -28,7 +28,7 @@ WRF/MCM families untouched.
    - `SO2uptkby*` = K_MT-shaped: `Ars_L1k(xArea(SUL)+xArea(ORC), γ_SO2_*)`
      with new **rh>=50** gate (existing gates are rh>=35); the 4
      limited-educt variants add the `kIIR1Ltd(C(oxidant), C(SO2), k)` fold —
-     both kernels already live in Julia `GeosHetRates` (`ars_l1k`,
+     both kernels already live in Julia `GEOS_Chem_Het` (`ars_l1k`,
      `kiir1_ltd`; `HO2uptk1stOrd` already sums the same SUL=8+ORC=10 pair).
      Order-2 rows keep both gas educts in the equation (state-second-order,
      like the P2 halide gas-educt rows) → remember the `ODE_X^(N-1)` unit
@@ -42,7 +42,7 @@ WRF/MCM families untouched.
 3. `scripts/geoschem_het_freeze.py` — census pins 1080→~1089 (post-freeze
    arithmetic TBD: +8 kept rows, K_MDL row, strip decisions for the new
    order-2/3 rows).
-4. Julia `GeosHetRates.jl` — new shard + handlers; HetScenario fields
+4. Julia `GEOS_Chem_Het.jl` — new shard + handlers; HetScenario fields
    (`gamma_SO2_*`×5, `KaqHMS`, `KaqHMS2`, K_MDL inputs FC/LWC already
    exist for K_CLD, SUL/ORC already indexable in xArea/xRadi).
 5. Tests per the 3-step recipe (registry EXPECTED_FUNCTIONS + Julia
@@ -68,10 +68,10 @@ All five work items above are done; the 14.8.0 family is fully wired:
    committed (34253a8): het 1089 / tuvx 966 rows, byte-gated via
    `bash scripts/convert_geoschem.sh geoschem_14.8.0`.
 4. ✅ Julia runtime (P4, commits 423f94e..9249462):
-   `julia_runner/src/het/so2mp.jl` (`GeosSo2MP` pure passthrough with the
-   order-3 ODE_X² fold; `GeosCloudMDL` = the `Cloud_CH2O_MDL` closed form
+   `julia_runner/src/GEOS_Chem/het/so2mp.jl` (`GEOS_Chem_So2MP` pure passthrough with the
+   order-3 ODE_X² fold; `GEOS_Chem_CloudMDL` = the `Cloud_CH2O_MDL` closed form
    over scenario FC/LWC/T + state MDL/CH2O), the `kii_limiting` field on
-   `GeosHetUptake` (the SO2uptkby* rows INVERT the kIIR1Ltd argument
+   `GEOS_Chem_HetUptake` (the SO2uptkby* rows INVERT the kIIR1Ltd argument
    order — Fortran :1237/:1262/:1287/:1312), `rh>=50` gate, 7 new
    `HetScenario` fields, parser handlers + `het_box.jl` wiring.
 5. ✅ tests: the P4 block in `julia_runner/test/test_geos_het_rates.jl`

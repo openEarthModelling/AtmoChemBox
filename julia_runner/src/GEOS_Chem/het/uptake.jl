@@ -10,7 +10,7 @@ The `gc-het-uptake` AND `gc-het-halide-uptake` kinetics law (P2 reuses the
 struct — the driver's het_type is unchanged; P4's 5 SO2uptkby* rows ride it
 too): parsed het-params + the schema evaluator.  Lowers through its own
 `ChemMechSim.symbolic_rate` extension (direction A step 2 — the six gc-*
-gas-law seam in GeosRates.jl): the rate-law expression lives IN the RHS over
+gas-law seam in GEOS_Chem_Gas.jl): the rate-law expression lives IN the RHS over
 named default-0 scenario parameters that the law's refresh layer
 (`geos_chem_het_layer`) writes on a dt grid from a `HetScenario` + concentrations.
 `second_order` is the PRESCRIBED educt's scenario-dict key (`nothing` on

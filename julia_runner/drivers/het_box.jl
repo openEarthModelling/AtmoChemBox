@@ -4,7 +4,7 @@
 #   julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete]
 #          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
 #                                       Task 3 — the timeline serialization
-#                                       lives in GeosHetRates het/scenarios.jl)
+#                                       lives in GEOS_Chem_Het state/scenarios.jl)
 #
 # <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
@@ -120,7 +120,7 @@ include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_hand
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
 
-# —— scenario constants moved to GeosHetRates (het/scenarios.jl, 2026-11-05
+# —— scenario constants moved to GEOS_Chem_Het (state/scenarios.jl, 2026-11-05
 # driver extraction, verbatim); aliased here for the main block's
 # X_INIT/temperature wiring.  P0/R_GAS moved unaliased — only the C_AIR
 # derivation inside prescribed_scenario() read them ————————————————————————
@@ -240,7 +240,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # state = the pure statechain seam; deplete = the SAME seam with every
         # PRESCRIBED educt reading its LIVE state concentration (the 6
         # option-B reservoirs seeded below AND the 4 gas-educt strips' native
-        # tracers) — the named constructors live in GeosHetRates
+        # tracers) — the named constructors live in GEOS_Chem_Het
         # het/scenarios.jl (driver-kit refactor C1, 2026-11-05; was
         # driver-local closures here)
         SCEN == "state" ? state_scenario(base_at) : deplete_scenario(base_at)

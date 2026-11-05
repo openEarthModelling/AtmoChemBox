@@ -5,7 +5,7 @@ Two INDEPENDENT implementations must agree at sampled environmental states:
   1. the schema evaluator — evaluates the emitted het-params with the
      gamma-resolution contract (refresh tick resolves gamma_eff, NOT an
      opaque k_j; the kIIR1Ltd lifetime floors become the gamma_max cap).
-     This is the contract the Julia runtime (GeosHetRates.GeosKMT)
+     This is the contract the Julia runtime (GEOS_Chem_Het.GEOS_Chem_KMT)
      implements; keeping it in the test file makes it executable.
   2. the Fortran reference — direct transcription of fullchem_SulfurAqChem
      (fullchem_SulfurChemFuncs.F90 :120-:314) over verbatim Ars_L1k/

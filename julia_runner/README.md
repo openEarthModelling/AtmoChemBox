@@ -2,24 +2,28 @@
 
 Box-model runs of every mechanism family this repository's converter emits:
 WRF-Chem KPP mechanisms (`parsers/rate_registry/wrf.py` — the WRF rate-function
-registry), the GEOS-Chem fullchem gas/het/tuvx freezes (GeosRates.jl +
-GeosHetRates.jl), and the MCM isoprene tuvx chain. The Julia side lives ENTIRELY
+registry), the GEOS-Chem fullchem gas/het/tuvx freezes (GEOS_Chem_Gas.jl +
+GEOS_Chem_Het.jl), and the MCM isoprene tuvx chain. The Julia side lives ENTIRELY
 in this folder and runs against an **unmodified** ChemMechSim package: each rate
 family is a standalone extension module (new rate-law types + methods on
-ChemMechSim's generic-function extension points; `WrfRates.jl` additionally
+ChemMechSim's generic-function extension points; `WRF_Chem.jl` additionally
 documents two override channels: `rate_type_handlers` for the built-in
 three-body/falloff parsers with `default-efficiency` support, and a same-signature
 replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
 `O1D_CB4`).
 
-Layout (2026-11-01 split, stage-b shards same day): `src/` — the four modules
-(BoxCore.jl shared box core — incl. `find_mech_yaml`/`print_summary`, the driver
-helpers; GeosRates.jl superset host; GeosHetRates.jl het runtime; WrfRates.jl WRF
-extension), each rate module a thin root (header contract + module + exports +
-include chain) over shard dirs: `geos/{laws,symbolic,parse}.jl`,
-`wrf/{laws,symbolic,parse}.jl`, `het/{common,kernels,gammas,terms,uptake,kmt,
-kcld,statechain_met,statechain_ions,statechain_hplus,statechain_halides,
-statechain_so2,so2mp,scenarios,parse,layer}.jl` — semantic shards (one per
+Layout (2026-11-01 split, stage-b shards same day; family tree 2026-11-05):
+`src/` — BoxCore.jl (shared box core — incl. `find_mech_yaml`/`print_summary`,
+the driver helpers) beside two family trees: `GEOS_Chem/` (GEOS_Chem_Gas.jl
+superset host over `gas/{laws,symbolic,parse}.jl`; GEOS_Chem_Het.jl het runtime
+over `het/{kernels,gammas,terms,uptake,kmt,kcld,so2mp,parse,layer}.jl`; the
+hosted env module GEOS_Chem_State.jl — module `GEOS_Chem_State`: HetScenario +
+the SET_SO2 equilibrium chain + scenario machinery — over
+`state/{common,aq_chain,met,ions,hplus,halides,so2_chain,scenarios}.jl`; and
+family-root `host.jl`, the gas+het handler-table combiner) and `WRF_Chem/`
+(WRF_Chem.jl WRF extension over flat `laws/symbolic/parse.jl`) — each rate
+module a thin root (header contract + module + exports + include chain) over its
+shard dir: semantic shards (one per
 kernel/chain/scenario family; the 2026-11-01 stage-b concatenation constraint
 retired 2026-11-05, golden suites are the gate);
 `drivers/` — wrf_box.jl / het_box.jl / het_row_dump.jl / flux_audit.jl; `test/` —
@@ -37,7 +41,7 @@ WRF-Chem KPP (.def) --converter + wrf_preprocess-->  mechanisms/wrf_chem_v4.8.0/
         scripts/tuv_photolysis.py (TUV-x via musica) -> julia_runner/data/photolysis_j.csv
                                                               |
                               julia_runner/drivers/wrf_box.jl  <-------------+
-                        (load_mechanism + WrfRates handlers, Rodas5P box run)
+                        (load_mechanism + WRF_Chem handlers, Rodas5P box run)
 ```
 
 ```
@@ -183,7 +187,7 @@ of stretching it.
 
 ## GEOS-Chem heterogeneous uptake (`gc-het-uptake`)
 
-`GeosHetRates.jl` extends the same standalone-module pattern to the first
+`GEOS_Chem_Het.jl` extends the same standalone-module pattern to the first
 heterogeneous family: the 62 `gc-het-uptake` rows of fullchem (HO2/O3/NO3/N2O5/
 halogen uptake on dust–sulfate–BC–OC–seasalt–cloud). The mechanism physics
 lives in the YAML, not the runtime — commit 7926112's hand-authored lookup
@@ -209,7 +213,7 @@ from a full-conversion run (post option-B strip) plus the loader-required
 top-level species section.
 
 **Direction A step 2 (2026-10-31, option B): the rate law lives in the RHS.**
-`GeosHetRates.jl` extends `ChemMechSim.symbolic_rate(kin::GeosHetUptake, rx,
+`GEOS_Chem_Het.jl` extends `ChemMechSim.symbolic_rate(kin::GEOS_Chem_HetUptake, rx,
 ctx)` — the same seam the gc-* gas laws use — so lowering mints **named
 default-0 scenario parameters** (119 incl. T, replacing the former one
 opaque `k_{j}_A` per row): the `ars_l1k` resistor over `het_xArea_i` /
@@ -226,12 +230,12 @@ makes a layerless box **structurally zero-perturbation** (γ=0 → area/Inf=0,
 the float semantics of the Fortran γ<1e-30 guard); minting a shared name
 twice yields the same parameter, so one knob per scenario input.  The
 scenario's T must equal the box temperature (the resistor reads ctx.T —
-`needs_T(::GeosHetUptake) = true`).
+`needs_T(::GEOS_Chem_HetUptake) = true`).
 
 **Gap 2 (driver wiring, 2026-10-31; step 1 same day: the protocol moved
 into the law module).** The minted parameters are driven per step by the
 **law-owned refresh layer**:
-`GeosHetRates.geos_het_layer(lb; scenario, dt = 60.0)` builds an
+`GEOS_Chem_Het.geos_chem_het_layer(lb; scenario, dt = 60.0)` builds an
 `(init, cb, tstops)` triple that `BoxCore.solve_run`'s `het_layer` kwarg
 applies mechanically (absent → parameters keep 0 and the solve path is
 identical to the gas-only freeze; BoxCore never imports the law module).
@@ -243,7 +247,7 @@ SAME walk `symbolic_rate` minted from (a name missing from the system
 errors loudly; the decomposition testset pins value agreement), with `c`
 holding the state concentrations [molec/cm³] of the species the kernels
 read (O3, NIT/SALACL, NITs/SALCCL, each row's mw-species — derived from the
-loaded laws by `geos_het_c_species`, no name guessing); between ticks the
+loaded laws by `geos_chem_het_c_species`, no name guessing); between ticks the
 values are zero-order-held.  `scenario` may be a scenario object (constant)
 or a **Function `t -> scenario`** — time-interpolated, evaluated at t=0 and
 once per tick (step 3).  The driven mechanism is the frozen
@@ -271,9 +275,9 @@ fixed-T/fixed-P kinetic convention; the `state` mode below is the Gap-3
 answer — it sources cloud water/pH/metals from the box state itself.
 
 **Gap 3 (2026-11-03): `state` mode — the SET_SO2 state-derivation chain in
-the scenario seam.**  `src/het/statechain_{met,ions,hplus,halides,so2}.jl`
+the scenario seam.**  `src/GEOS_Chem/state/{met,ions,hplus,halides,so2_chain}.jl`
 (pure functions, one shard per SET_SO2 segment family; the exported capstone
-`statechain(sc, c)::HetScenario` rides the chain tail in statechain_so2.jl)
+`statechain(sc, c)::HetScenario` rides the chain tail in so2_chain.jl)
 transcribes the derivation
 map of `docs/kpp_box_phase2_het_derivation_chain.md` §3 — in-cloud LWC
 (`max(0, QL·AIRDEN)·1e-3/FC`, AIRDEN from NUMDEN via AVO = 6.022140857e23
@@ -323,7 +327,7 @@ prescribed educt — sweeps all 62 rows for finiteness, lowers the
 fixture through the real `load_mechanism` handler path (param census: all
 default 0, no `k_{j}_A`, name-identity sharing), pins the **decomposition
 invariant** (substituting the plan's refreshed values into `symbolic_rate`'s
-expression reproduces `geos_het_k`, all 62 rows × 4 states, rtol 1e-12), and
+expression reproduces `geos_chem_het_k`, all 62 rows × 4 states, rtol 1e-12), and
 drives the 2-row analytic fixture (`het_analytic_fixture.yaml`: R781 HO2 +
 R789 N2O5=>ClNO2+HNO3, both order 1 after option B, verbatim from the
 freeze) through the full BoxCore callback stack — zero mode frozen exactly,

@@ -429,7 +429,7 @@ class RateEquationSolver:
         if ct == "three-body":
             # WRF third-body laws (e.g. cbmz ARR3MS): same A/b/Ea shape as
             # arrhenius, emitted with the three-body type so ChemMechSim's
-            # wrf_rate_handlers parse them with default-efficiency support.
+            # wrf_chem_handlers parse them with default-efficiency support.
             return {
                 "type": "three-body",
                 "params": {

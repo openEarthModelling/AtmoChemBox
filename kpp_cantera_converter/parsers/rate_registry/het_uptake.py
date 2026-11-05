@@ -5,7 +5,7 @@ their physics parameters hardcoded in Fortran bodies.  There are only ~60 of
 them, so instead of a Fortran-parsing extractor we transcribe the bodies ONCE,
 by hand, into this table.  The extractor merges mechanism-specific literals
 (gamma, srMw) from the KPP call site; everything else ships in the YAML
-``het-params`` section.  The runtime (Julia GeosHetRates.jl) evaluates the
+``het-params`` section.  The runtime (Julia GEOS_Chem_Het.jl) evaluates the
 schema — it never sees the Fortran.
 
 Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90`` (all 27

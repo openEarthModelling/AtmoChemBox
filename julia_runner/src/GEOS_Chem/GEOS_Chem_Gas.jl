@@ -1,9 +1,9 @@
-# GeosRates.jl — GEOS-Chem fullchem gas-phase rate-law family for ChemMechSim,
-# as a STANDALONE extension module (the WrfRates.jl pattern: no ChemMechSim
+# GEOS_Chem_Gas.jl — GEOS-Chem fullchem gas-phase rate-law family for ChemMechSim,
+# as a STANDALONE extension module (the WRF_Chem.jl pattern: no ChemMechSim
 # source file is modified). Lives in the kpp-cantera-converter_geoschem
 # repository; loads into any unmodified ChemMechSim via
 #
-#     include("GeosRates.jl"); using .GeosRates
+#     include("GEOS_Chem_Gas.jl"); using .GEOS_Chem_Gas
 #     mech = load_mechanism("../mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml";
 #                           rate_type_handlers = geos_chem_gas_handlers())
 #

@@ -19,7 +19,7 @@ Sign conventions (verified against the Fortran):
 - RJPL(...)/(f*exp(g/TEMP)) equilibrium dissociations (preprocessor-emitted
   RJPLEQ) divide both limits by f*exp(g/T): A/f, Ea+g — also exact.
 
-Targets that ChemMechSim.jl evaluates via ``wrf_rate_handlers()``:
+Targets that ChemMechSim.jl evaluates via ``wrf_chem_handlers()``:
 wrf-troe-fc, wrf-chem-act, wrf-dransfield, wrf-ep2, wrf-ep3, wrf-peroxy, wrf-keff,
 wrf-keff2, wrf-vbs-yield, wrf-usr9, wrf-ho2ho2-h2o, wrf-k46, wrf-photolysis.
 """
@@ -611,7 +611,7 @@ def _extract_k57(args, raw_args=None, coef=1.0):
     NOTE the activation numerator carries NO *M — the Fortran divides kinf_act
     by C_M (k57cact = k0_T'/(1+k_ratio)*F with kinf_T' = 2.9e9*(300/T)^-6.1/C_M):
     first-order (-> kact) at zero pressure, vanishing at high pressure. The new
-    'wrf-chem-act' custom-rate class evaluates exactly this form (WrfChemAct).
+    'wrf-chem-act' custom-rate class evaluates exactly this form (WRF_Chem_ChemAct).
     """
     return {"cantera_type": "custom-rate", "class": "wrf-chem-act",
             "k0": 5.9e-33, "n0": 1.4,

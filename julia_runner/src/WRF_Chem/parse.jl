@@ -2,7 +2,7 @@
 # WRF species like O1D_CB4. Julia replaces ChemMechSim's method with a warning; late
 # binding makes the module's internal call sites use the widened class.
 
-@warn "WrfRates: replacing ChemMechSim._parse_terms (species-name regex gains `_` for WRF names like O1D_CB4)"
+@warn "WRF_Chem: replacing ChemMechSim._parse_terms (species-name regex gains `_` for WRF names like O1D_CB4)"
 
 function ChemMechSim._parse_terms(s::AbstractString)
     result = Dict{String,Float64}()

@@ -14,8 +14,9 @@ FILTERED to the heterogeneous families the Julia runtime covers:
 
   kept    gc-het-uptake (62 rows) + gc-het-sulfate-seasalt (6 K_MT rows)
           + gc-het-halide-uptake (41 rows) + gc-het-aqueous (6 K_CLD rows,
-          P3 2026-10-31) — julia_runner/src/GeosHetRates.jl (GeosHetUptake + GeosKMT
-          + GeosKCld; the halide rows reuse GeosHetUptake via the
+          P3 2026-10-31) — julia_runner/src/GEOS_Chem/GEOS_Chem_Het.jl
+          (GEOS_Chem_HetUptake + GEOS_Chem_KMT
+          + GEOS_Chem_KCld; the halide rows reuse GEOS_Chem_HetUptake via the
           state-second-order/tail extensions)
   dropped none — every heterogeneous family with fullchem.eqn rows now
           has a Julia runtime.  (gc-het-n2o5 / gc-het-iepox standalone
@@ -26,7 +27,7 @@ FILTERED to the heterogeneous families the Julia runtime covers:
 The 115 kept rows lower through the law's own symbolic_rate extension
 (direction A step 2): the ars_l1k resistor lives in the RHS over named
 default-0 scenario parameters, refreshed on a 60 s grid by the law's layer
-(GeosHetRates.geos_het_layer).  The second-order rows are REWRITTEN at
+(GEOS_Chem_Het.geos_chem_het_layer).  The second-order rows are REWRITTEN at
 freeze time (option B, 2026-10-31): the educt species leaves the equation
 and becomes a prescribed scenario concentration (HetScenario.educt_conc)
 — GEOS-Chem's own box semantics, where the aerosol/halide reservoir is
@@ -76,9 +77,9 @@ OUT_YAML = os.path.join(
 )
 
 # Heterogeneous families WITHOUT a Julia runtime — dropped at freeze time.
-# (gc-het-sulfate-seasalt joined the kept set 2026-10-31: GeosKMT;
-#  gc-het-halide-uptake joined 2026-10-31: the GeosHetUptake P2 extensions;
-#  gc-het-aqueous joined 2026-10-31: GeosKCld, P3 — the list is now empty.)
+# (gc-het-sulfate-seasalt joined the kept set 2026-10-31: GEOS_Chem_KMT;
+#  gc-het-halide-uptake joined 2026-10-31: the GEOS_Chem_HetUptake P2 extensions;
+#  gc-het-aqueous joined 2026-10-31: GEOS_Chem_KCld, P3 — the list is now empty.)
 DROPPED_CLASSES = ()
 
 
@@ -190,7 +191,7 @@ _PROVENANCE_HEAD = (
     "  through the law's\n"
     "  symbolic_rate extension (ars_l1k resistor in the RHS over named\n"
     "  default-0 scenario parameters, refreshed per step by the law's\n"
-    "  layer — julia/GeosHetRates.jl).  Option B (2026-10-31): the 42\n"
+    "  layer — julia_runner/src/GEOS_Chem/GEOS_Chem_Het.jl).  Option B (2026-10-31): the 42\n"
     "  aerosol-educt second-order rows are rewritten — the educt species\n"
     "  left the equation and is a prescribed HetScenario.educt_conc\n"
     "  background concentration instead (the K_MT rows strip BOTH sides:\n"
@@ -325,7 +326,8 @@ def drop_unsupported_het(yaml_text: str) -> tuple[str, Counter]:
 def strip_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, int]:
     """Option B (2026-10-31): the second-order educt (SALACL, HCl, H2O,
     SALAAL, …) leaves the EQUATION and becomes a prescribed scenario
-    concentration (HetScenario.educt_conc in julia_runner/src/GeosHetRates.jl) —
+    concentration (HetScenario.educt_conc in julia_runner/src/GEOS_Chem/state/common.jl,
+    module GEOS_Chem_State hosted by GEOS_Chem_Het.jl) —
     GEOS-Chem's own box semantics, where the aerosol/halide reservoir is
     external to the gas-phase ODE, never a debited reactant (a
     kept-but-prescribed educt would drain the tracer below zero from its
@@ -425,7 +427,7 @@ def keep_second_order_educts(yaml_text: str, ind: int = 2) -> tuple[str, int, in
     rows keep their ``- SALAAL/- SALCAL`` alkalinity-return product tokens)
     and only the het-params KEY is renamed ``second-order: X`` ->
     ``state-second-order: X`` — the P2 gas-educt-keeper schema (Julia
-    ``GeosHetUptake.state_second_order`` / the fix-④ ``GeosKMT`` keeper
+    ``GEOS_Chem_HetUptake.state_second_order`` / the fix-④ ``GEOS_Chem_KMT`` keeper
     flavor), so the educt is a STATE reactant the ODE evolves natively.
     All 42 rows use the DEFAULT kIIR1Ltd call orientation (mw_species gas
     limiting — verified at every Fortran call site), so NO ``kii-limiting``

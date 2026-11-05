@@ -5,7 +5,7 @@ Same design as ``het_uptake.py`` (2026-10-30): the physics is hardcoded in
 the Fortran body (``fullchem_SulfurAqChem``, fullchem_SulfurChemFuncs.F90
 :120-:314), transcribed ONCE by hand; the call site carries only the index.
 Everything ships in the YAML ``het-params``; the runtime (Julia
-GeosHetRates.jl, struct ``GeosKMT``) evaluates the schema and never sees the
+GEOS_Chem_Het.jl, struct ``GEOS_Chem_KMT``) evaluates the schema and never sees the
 Fortran.
 
 Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_SulfurChemFuncs.F90``

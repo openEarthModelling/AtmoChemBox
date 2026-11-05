@@ -5,7 +5,7 @@ Same two-implementation contract as test_het_uptake_params.py:
   1. the schema evaluator — evaluates the emitted het-params (the 8 Schwartz
      gamma templates, the branch grammar, per-term trop/strat gates,
      state-second-order fold + tail) against a synthetic state dict.  This is
-     the contract the Julia runtime (GeosHetRates.jl) implements for P2.
+     the contract the Julia runtime (GEOS_Chem_Het.jl) implements for P2.
   2. the Fortran reference — direct transcription of the 33 halide bodies in
      origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (:803-2542).
 
@@ -45,7 +45,7 @@ from test_het_uptake_params import (
 MW = HET_MW
 
 # Physical constants (fullchem_RateLawFuncs.F90 commonIncludeVars /
-# GeosUtil; values as pinned in julia_runner/src/GeosHetRates.jl — EIGHT_RSTARG_T is SI,
+# GeosUtil; values as pinned in julia_runner/src/GEOS_Chem/GEOS_Chem_Het.jl — EIGHT_RSTARG_T is SI,
 # FOUR_R_T pairs with H_X in M/bar so R is L·bar/(mol·K))
 RSTARG = 8.31446            # J/(mol·K)
 R_LBAR = RSTARG / 100.0     # L·bar/(mol·K)

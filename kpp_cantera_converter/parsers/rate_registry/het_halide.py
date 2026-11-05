@@ -5,8 +5,8 @@ Same design decision as ``het_uptake.py`` (2026-10-30): the halide rate
 functions carry their physics hardcoded in Fortran bodies — transcribed ONCE,
 by hand, into this table.  The extractor merges mechanism-specific literals
 (srMw, the Ibrkdn gamma) from the KPP call site; everything else ships in the
-YAML ``het-params`` section.  The runtime (Julia GeosHetRates.jl, the SAME
-``GeosHetUptake`` law as gc-het-uptake — one law, two YAML classes) evaluates
+YAML ``het-params`` section.  The runtime (Julia GEOS_Chem_Het.jl, the SAME
+``GEOS_Chem_HetUptake`` law as gc-het-uptake — one law, two YAML classes) evaluates
 the schema; it never sees the Fortran.
 
 Ground truth: ``origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90`` —

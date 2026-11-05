@@ -1,5 +1,5 @@
 # WRF-Chem rate-law family tests — standalone, against an UNMODIFIED ChemMechSim
-# plus the WrfRates extension module from this repository (julia_runner/src/WrfRates.jl).
+# plus the WRF_Chem extension module from this repository (julia_runner/src/WRF_Chem/WRF_Chem.jl).
 #
 # Numeric formulas are pinned against the original WRF Fortran bodies
 # (WRFUserRateLaws.f90 + the nmhc9/cbmz_bb/mozart_mosaic_4bin INLINE blocks);

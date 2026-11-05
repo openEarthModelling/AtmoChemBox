@@ -170,7 +170,7 @@ Phase-2 起(下节)het 对的数据源与产物改用 `het_1480_phase2` / `_phas
   K_MT 块(:220-303;SALAAL/SALCAL >0.1 门、bin 11/12 的 xArea/xRadi、
   γ 阶梯 0.11/0.07/0.5、K_MT(1)/(4) 的 O3>1e10 门 + /C(ind_O3) 折叠),
   唯一改写是数据源改道注释(State_Chm%WetAeroArea/AeroRadi →
-  State_Het%xArea/xRadi,取 Julia 导出的 timeline 列,即 Julia 侧 GeosKMT
+  State_Het%xArea/xRadi,取 Julia 导出的 timeline 列,即 Julia 侧 GEOS_Chem_KMT
   所读的同一 xArea/xRadi(common.jl:204)——是角色顶替而非
   fullChem_SetStateHet 的拷贝::188 把干 AeroArea 拷入 xArea,湿
   WetAeroArea 的拷贝在 :191 落到 H%wetArea,只有 xRadi 半边(:189)
@@ -255,7 +255,7 @@ REMARKS :2800-:2805 定"硫速率在 SetStateHet 前"、:911-:916 定"格点值�
 1. **fullchem_HetDropChem 未调用**:`SulfurCldChem` 的 `size_res` 出参被忽略
    —— 其 TRUE 分支会调 HetDropChem(Yuen 1996 硫酸盐云滴沉降,size-resolved),
    盒子永不走该路径,size_res 丢弃。
-2. **K_MDL/KaqHMS 的 Julia 文档化偏离**:Julia `GeosCloudMDL` 取纯闭式,
+2. **K_MDL/KaqHMS 的 Julia 文档化偏离**:Julia `GEOS_Chem_CloudMDL` 取纯闭式,
    Fortran 在 SET_SO2 单体门内计算(t=0 fortran/julia 比值实测 0.5606,
    `tests/test_host_t0_parity.py` 报告无门);KaqHMS Julia 为 scenario 钉值
    (het 场景 0)而 Fortran 链在 SetHetState 的 AEROSOL 通道内推导(NO×0.7、

@@ -57,7 +57,7 @@ from webapp.worker.protocol import WorkerProc  # noqa: E402
 #: of earlier ones — the growth is visible across the sweep).
 SWEEP_LRU = "40"
 
-READY_TIMEOUT = 420.0  # cold start (julia + preload + GeosRates/BoxCore): 1-3 min
+READY_TIMEOUT = 420.0  # cold start (julia + preload + GEOS_Chem_Gas/BoxCore): 1-3 min
 LOWER_TIMEOUT = 900.0  # one cold lower: 30-200 s typical, headroom for the big mechs
 
 #: Sizing budget: pool_size * lru_cap * max_rss_gib must stay within this.

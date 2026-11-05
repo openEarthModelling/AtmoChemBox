@@ -35,7 +35,7 @@
 
 # Library includes (2026-11-05 driver extraction: previously included
 # het_box.jl as a library for the scenario machinery — that machinery now
-# lives in the GeosHetRates scenarios shard, so this driver includes the
+# lives in the GEOS_Chem_Het scenarios shard (state/scenarios.jl), so this driver includes the
 # modules directly).
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas          # geos_chem_gas_handlers + WRF_Chem_Photolysis
@@ -64,7 +64,7 @@ t_low = @elapsed lb = load_and_lower(find_mech_yaml(MECH_NAME);
         length(lb.mech.species), length(lb.mech.reactions), length(lb.hets), t_low)
 
 # —— the deplete-run scenario closure (diurnal base + QL; the named
-#    deplete_scenario constructor lives in GeosHetRates het/scenarios.jl,
+#    deplete_scenario constructor lives in GEOS_Chem_Het state/scenarios.jl,
 #    driver-kit refactor C1 2026-11-05 — statechain + live educts; the five
 #    SO2uptkBy* γ's derive per tick via statechain segment ⑥, fix ②
 #    2026-11-04) ——————————————————————————————————————————————————————————

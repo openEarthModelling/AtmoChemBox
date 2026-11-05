@@ -1,5 +1,5 @@
 # julia_runner/test_geos_rates.jl — golden tests for the six GEOS-Chem custom-rate
-# classes hosted by julia_runner/src/GeosRates.jl (mechanism geoschem_fullchem_tuvx).
+# classes hosted by julia_runner/src/GEOS_Chem/GEOS_Chem_Gas.jl (mechanism geoschem_fullchem_tuvx).
 #
 # Run (Slurm):
 #   srun -c 8 --mem=16G julia --threads 8 \
@@ -10,7 +10,7 @@
 # julia_runner/test_mcm_tuvx_rates.jl): every reference formula below is a
 # transcription of the ORIGINAL FORTRAN —
 # origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN, H2O)
-# — written from the Fortran source, never by calling GeosRates.  Two layers:
+# — written from the Fortran source, never by calling GEOS_Chem_Gas.  Two layers:
 #
 #   * sweep    — every gc-* row of the frozen YAML, read as raw YAML dicts
 #                (YAML.jl), evaluated at pinned states against geos_chem_k on the
@@ -26,8 +26,8 @@
 #                (0.75 − 1.27·log10(Fc)), and the 0.67 scale on GC_PAN_abab.
 #
 # Tolerance: rtol 1e-12 with an absolute floor of 1e-12 (canonical SI).  The
-# floor absorbs (i) GeosRates' Pr floor 1e-30 artifact at [M] = 0 — the
-# Fortran transcription gives exactly 0 there while GeosRates returns
+# floor absorbs (i) GEOS_Chem_Gas' Pr floor 1e-30 artifact at [M] = 0 — the
+# Fortran transcription gives exactly 0 there while GEOS_Chem_Gas returns
 # high·1e-30·Fc^… ≤ 6e-14 SI for the largest high-A (GC_PAN_abab 1.9e17 s^-1)
 # — and (ii) the GC_PAN_abab T = 200 K column where the physical k itself is
 # ~5e-14 s^-1.  Everything else compares at strict relative 1e-12.
@@ -106,7 +106,7 @@ end
 # ============================================================================
 # Reference implementations — verbatim transcriptions of
 # origin_mechanisms/geoschem_14.5.0/fullchem_RateLawFuncs.F90 (CGS: TEMP, NUMDEN,
-# H2O).  NOTHING below calls GeosRates.
+# H2O).  NOTHING below calls GEOS_Chem_Gas.
 # ============================================================================
 
 # GCJPLPR_aa (F90 ~662-666), _aba (~694-698), _abab (~736-740), _abcabc

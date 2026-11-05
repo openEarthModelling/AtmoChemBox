@@ -33,7 +33,7 @@
 # driver-literal runs by ~1e-4 in trace species over 12 h (1-ulp double
 # differences amplified by stiff radical chemistry) — expected and accepted.
 
-using ChemMechSim      # preloaded once, before `ready`: BoxCore/GeosRates
+using ChemMechSim      # preloaded once, before `ready`: BoxCore/GEOS_Chem_Gas
 using ModelingToolkit  # load them too, so the first command after ready does
 using OrdinaryDiffEq   # not pay package-load latency
 using YAML
