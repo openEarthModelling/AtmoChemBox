@@ -51,19 +51,27 @@ def test_photo_table_suffix_defined_once():
 
 def test_het_box_scenario_extraction():
     """Task 4: het_box.jl carries no scenario machine — it moved verbatim to
-    GeosHetRates' het/scenarios.jl (prescribed_scenario / so2mp_scenario /
+    GeosHetRates' scenarios shard (prescribed_scenario / so2mp_scenario /
     scenario_fun / relhum_t + the T0/C_AIR/PPB constants + the KPP timeline
-    serialization), and het_row_dump.jl includes the module directly instead
-    of including the driver as a library."""
+    header constants), and het_row_dump.jl includes the module directly
+    instead of including the driver as a library.  Stage ②a (2026-11-05)
+    moved the serialization FUNCTIONS (kpp_dump_row! and helpers) on to
+    het/layer.jl."""
     scen = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
     assert scen.is_file(), "GEOS_Chem/state/scenarios.jl shard missing"
     scen_src = scen.read_text(encoding="utf-8")
     box = (REPO / "julia_runner" / "drivers" / "het_box.jl").read_text(encoding="utf-8")
     for fn in ("prescribed_scenario", "so2mp_scenario", "scenario_fun",
-               "relhum_t", "kpp_dump_row!"):
+               "relhum_t"):
         # both definition forms: `function f(` and assignment `f(args) =`
         assert re.search(rf"^(function {fn}\(|{fn}\([^)]*\) +=)", scen_src, re.M), fn
         assert f"function {fn}(" not in box, f"{fn} still defined in het_box.jl"
+    # the timeline serialization functions live in the layer shard since
+    # stage ②a (2026-11-05); the header CONSTANTS stay in the scenarios
+    # shard (the test_kpp_phase1_export.py path contract)
+    layer_src = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "het" / "layer.jl").read_text(encoding="utf-8")
+    assert re.search(r"^function kpp_dump_row!\(", layer_src, re.M)
+    assert "function kpp_dump_row!(" not in box
     # module include chain wires the shard (after so2mp.jl, before parse.jl)
     mod = (REPO / "julia_runner" / "src" / "GEOS_Chem" / "GEOS_Chem_Het.jl").read_text(encoding="utf-8")
     assert 'include("state/scenarios.jl")' in mod
@@ -96,6 +104,11 @@ def test_statechain_semantic_shards():
     assert pos == sorted(pos)
     for s in shards:
         assert root.count(f'include("state/{s}.jl")') == 1
+    # stage ②a (2026-11-05): the SET_SO2 solved-core substrate shard —
+    # included exactly once, BEFORE its het/kcld.jl consumer
+    assert root.count('include("state/aq_chain.jl")') == 1
+    assert root.index('include("state/aq_chain.jl")') < \
+        root.index('include("het/kcld.jl")')
     # capstone rides the chain tail (so2), the one exported symbol
     so2 = (state / "so2_chain.jl").read_text(encoding="utf-8")
     assert "function statechain(sc::HetScenario, c)" in so2

@@ -153,13 +153,15 @@ export GeosHetUptake, GeosKMT, GeosKCld, GeosSo2MP, GeosCloudMDL, HetScenario,
 # —— module shards (semantic split; the 2026-11-01 stage-b concatenation ————
 # constraint is retired 2026-11-05 — the statechain/scenarios shards are
 # semantic families, and the golden suites are the gate)
-include("state/common.jl")   # constants + HetScenario + _safe_div helpers
+include("state/common.jl")   # constants + HetScenario + _safe_div + the ②a
+                             # substrate (_coth/_reactodiff_corr)
 include("het/kernels.jl")    # kernel groups 1-4: ars_l1k, kiir1_ltd, cloud_het,
                              # reactive γ (gam_no3/gam_o3_br/gam_epox), n2o5
 include("het/gammas.jl")     # kernel group 5: the 8 Schwartz-γ templates
 include("het/terms.jl")      # GammaSpec/eval_gamma, branch grammar, term structs
 include("het/uptake.jl")     # GeosHetUptake law + symbolic_rate + row plans
 include("het/kmt.jl")        # GeosKMT (gc-het-sulfate-seasalt)
+include("state/aq_chain.jl") # ②a substrate: R_AQ/MINDAT_VV/_set_so2_open/_kcl_chain
 include("het/kcld.jl")       # GeosKCld (gc-het-aqueous) + _gate_on
 include("state/met.jl")      # SET_SO2 chain ① met: LWC/AIRDEN/P_atm
 include("state/ions.jl")     # ② ten ion-balance inputs + ③ metals
@@ -169,9 +171,10 @@ include("state/so2_chain.jl")  # ⑥ gamma_SO2 chain + composition capstone
                              # (the exported statechain(sc, c) — Gap 3, 2026-11-03)
 include("het/so2mp.jl")      # GeosSo2MP + GeosCloudMDL (P4, 14.8.0)
 include("state/scenarios.jl")  # prescribed/diurnal/so2mp scenario machine + KPP
-                             # timeline serialization (2026-11-05, verbatim
-                             # from drivers/het_box.jl)
+                             # timeline header constants (2026-11-05, verbatim
+                             # from drivers/het_box.jl; the dump row → het/layer.jl)
 include("het/parse.jl")      # het-params YAML parsing + geos_het_handlers
-include("het/layer.jl")      # geos_het_c_species + the refresh layer
+include("het/layer.jl")      # geos_het_c_species + the refresh layer + the KPP
+                             # timeline exporter (kpp_dump_row!, ②a)
 
 end # module GeosHetRates

@@ -14,11 +14,13 @@
 #     semantics, the 2026-11-04 derived wet volumes + H_PLUS=0 pin)
 #   * relhum_t / scenario_fun — the time-interpolated diurnal closure
 #   * so2mp_scenario() — the 14.8.0 SO2-multiphase overlay
-#   * KPP_STATEHET_COLS / KPP_TIMELINE_HEADER / _kpp_derived_header /
-#     kpp_dump_row! — the --export-scenario timeline serialization
-#     (Phase-1 Task 3; tests/test_kpp_phase1_export.py extracts the header
-#     literal from THIS file).  Not exported: drivers reach them
-#     module-qualified.
+#   * KPP_STATEHET_COLS / KPP_TIMELINE_HEADER — the --export-scenario
+#     timeline serialization CONSTANTS (Phase-1 Task 3;
+#     tests/test_kpp_phase1_export.py extracts the header literal from
+#     THIS file).  The serialization functions (_kpp_statehet_val /
+#     _kpp_derived_header / kpp_dump_row!) moved verbatim to het/layer.jl
+#     (restructure stage ②a, 2026-11-05).  Not exported: drivers reach
+#     them module-qualified.
 
 # —— scenario constants (same physical setup as wrf_box.jl) ————————————————
 const T0    = 298.0        # K
@@ -379,34 +381,7 @@ byte-equal).  Column order == the dump order — kpp_export_wiring asserts the
 literal and the table agree at every export run."""
 const KPP_TIMELINE_HEADER = "t_s,suncos,relhum,temp,numden,h2o,natSurface,stratBox,aClArea,aClRadi,aClVol,aIce,aLiq,aWater_1,aWater_2,Br_conc_Cld,Br_conc_SSA,Br_conc_SSC,Br_over_Cl_Cld,Br_over_Cl_SSA,Br_over_Cl_SSC,Cl_conc_Cld,Cl_conc_SSA,Cl_conc_SSC,cldFr,clearFr,frac_Br_CldA,frac_Br_CldC,frac_Br_CldG,frac_Cl_CldA,frac_Cl_CldC,frac_Cl_CldG,frac_HSO3_aq,frac_SALACL,frac_SO3_aq,gamma_HO2,gamma_SO2_TMI,gamma_SO2_H2O2,gamma_SO2_O3,gamma_SO2_NO2,gamma_SO2_CH2O,KaqHMS,KaqHMS2,HBr_theta,HCl_theta,H_conc_LCl,H_conc_SSA,H_conc_SSC,HNO3_theta,HSO3_aq,SO3_aq,HSO3m,SO3mm,TSO3_aq,H_plus,KHETI_SLA_1,KHETI_SLA_2,KHETI_SLA_3,KHETI_SLA_4,KHETI_SLA_5,KHETI_SLA_6,KHETI_SLA_7,KHETI_SLA_8,KHETI_SLA_9,KHETI_SLA_10,KHETI_SLA_11,HSO4_molal,NO3_molal,SO4_molal,pHCloud,pHSSA_1,pHSSA_2,OMOC_POA,OMOC_OPOA,rIce,rLiq,f_Acid_SSA,f_Acid_SSC,f_Alk_SSA,f_Alk_SSC,SSA_is_Alk,SSA_is_Acid,SSC_is_Alk,SSC_is_Acid,xArea_1,xArea_2,xArea_3,xArea_4,xArea_5,xArea_6,xArea_7,xArea_8,xArea_9,xArea_10,xArea_11,xArea_12,xArea_13,xArea_14,xH2O_1,xH2O_2,xH2O_3,xH2O_4,xH2O_5,xH2O_6,xH2O_7,xH2O_8,xH2O_9,xH2O_10,xH2O_11,xH2O_12,xH2O_13,xH2O_14,xRadi_1,xRadi_2,xRadi_3,xRadi_4,xRadi_5,xRadi_6,xRadi_7,xRadi_8,xRadi_9,xRadi_10,xRadi_11,xRadi_12,xRadi_13,xRadi_14,xVol_1,xVol_2,xVol_3,xVol_4,xVol_5,xVol_6,xVol_7,xVol_8,xVol_9,xVol_10,xVol_11,xVol_12,xVol_13,xVol_14,k_cld_1,k_cld_2,k_cld_3,k_cld_4,k_cld_5,k_cld_6,k_mdl"
 
-_kpp_statehet_val(sc::HetScenario, f::Symbol, i::Int) =
-    i == 0 ? Float64(getproperty(sc, f)) : getproperty(sc, f)[i]
-
-"""Derived header (prefix + State_Het table + K fallback) — must equal the
-KPP_TIMELINE_HEADER literal (drift = the table and the literal diverged)."""
-_kpp_derived_header() = join(vcat(["t_s", "suncos", "relhum", "temp", "numden",
-                                   "h2o"],
-                                  collect(first.(KPP_STATEHET_COLS)),
-                                  ["k_cld_1", "k_cld_2", "k_cld_3", "k_cld_4",
-                                   "k_cld_5", "k_cld_6", "k_mdl"]), ",")
-
-"""Append one timeline row.  Monotonic-tick guard: the explicit t=0 dump,
-the per-tick callback rows and the explicit final t_end row bookend the
-grid exactly once each (a repeated/zero-length callback step must not
-double-dump)."""
-function kpp_dump_row!(io, last_t::Base.RefValue{Float64}, t::Float64,
-                       sc::HetScenario, c::Dict{String,Float64},
-                       h2o_cgs::Float64, kclds, mdl_kin)
-    t <= last_t[] && return nothing
-    last_t[] = t
-    print(io, repr(round(Int, t)), ',', sc.SUNCOS, ',', sc.RELHUM, ',',
-          sc.T, ',', sc.NUMDEN, ',', h2o_cgs)
-    for (_, f, i) in KPP_STATEHET_COLS
-        print(io, ',', _kpp_statehet_val(sc, f, i))
-    end
-    for kin in kclds
-        print(io, ',', geos_het_k(kin, sc, c))
-    end
-    println(io, ',', geos_het_k(mdl_kin, sc, c))
-    return nothing
-end
+# _kpp_statehet_val / _kpp_derived_header / kpp_dump_row! moved VERBATIM
+# to het/layer.jl (restructure stage ②a, 2026-11-05 — the dump machinery
+# is runtime export glue calling geos_het_k); the header CONSTANTS stay
+# here for the tests/test_kpp_phase1_export.py path contract.

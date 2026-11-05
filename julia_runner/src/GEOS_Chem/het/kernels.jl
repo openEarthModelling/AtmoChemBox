@@ -109,17 +109,9 @@ end
 # Kernel 3 — reactive gammas
 # ═════════════════════════════════════════════════════════════════════════════
 
-"coth(x) = (1+exp(−2x))/(1−exp(−2x)) — rateLawUtilFuncs.F90:419."
-_coth(x::Float64) = ((y = exp(-2.0 * x); (1.0 + y) / (1.0 - y)))
-
-"ReactoDiff_Corr(radius, l) (rateLawUtilFuncs.F90:434): COTH(x)−1/x for
-x = radius/l, with the x>1000 → 1 and x<0.1 → x/3 short-circuits."
-function _reactodiff_corr(radius::Float64, l::Float64)
-    x = radius / l
-    x > 1000.0 && return 1.0
-    x < 0.1 && return x / 3.0
-    return _coth(x) - 1.0 / x
-end
+# (_coth + _reactodiff_corr moved verbatim to state/common.jl — the shared
+# aqueous-physics substrate, restructure stage ②a 2026-11-05; the kernels
+# below and the SET_SO2 state chain consume the one definition)
 
 """
     gam_no3(sc, aArea, aRadi, aWater, c_x, mw) -> gamma [1]

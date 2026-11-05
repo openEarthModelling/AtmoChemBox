@@ -62,7 +62,7 @@ the gate fails — the KPP deplete box's SO₂ exhaustion closes the chain
 there, hour 11 onward).  The Julia refresh — BOTH `geos_het_k` and the
 `_row_plan` closure the layer refreshes through (layer.jl applies plan
 closures, it never calls `geos_het_k`) — returns exactly 0.0 unless
-`_set_so2_open` (kcld.jl; the same five conjuncts `_kcl_chain` tests)
+`_set_so2_open` (state/aq_chain.jl; the same five conjuncts `_kcl_chain` tests)
 holds.  `_k_mdl` itself is unchanged — the frozen Python contract
 `eval_k_mdl` stays the PURE closed form (the gate is Julia scenario-layer
 semantics).  Scope guard: ONLY K_MDL is gated — the flat `gc-het-so2-mp`

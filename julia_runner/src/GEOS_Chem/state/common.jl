@@ -262,3 +262,23 @@ function _is_safe_div(num::Float64, denom::Float64)
     ediff = _fexp(num) - _fexp(denom)
     return !(ediff < -1020 || ediff > 1023 || denom == 0.0)
 end
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Shared aqueous-physics substrate — moved verbatim from het/kernels.jl
+# (restructure stage ②a, 2026-11-05).  Fortran role: the rateLawUtilFuncs
+# shared utils (:419/:434), solved once for BOTH the reactive-γ kernels
+# (het/kernels.jl, het/gammas.jl) and the SET_SO2 state chain's γ_SO2
+# terms (state/so2_chain.jl).
+# ═════════════════════════════════════════════════════════════════════════════
+
+"coth(x) = (1+exp(−2x))/(1−exp(−2x)) — rateLawUtilFuncs.F90:419."
+_coth(x::Float64) = ((y = exp(-2.0 * x); (1.0 + y) / (1.0 - y)))
+
+"ReactoDiff_Corr(radius, l) (rateLawUtilFuncs.F90:434): COTH(x)−1/x for
+x = radius/l, with the x>1000 → 1 and x<0.1 → x/3 short-circuits."
+function _reactodiff_corr(radius::Float64, l::Float64)
+    x = radius / l
+    x > 1000.0 && return 1.0
+    x < 0.1 && return x / 3.0
+    return _coth(x) - 1.0 / x
+end

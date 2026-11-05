@@ -156,7 +156,7 @@ end
 # SCF:3129-3179 (CaCO3_PRECIP).  k-function expectations are MIRROR
 # hand-transcriptions from those SCF lines carrying the GET_HPLUS-OWN
 # constant set (Ks2 = 6.6e-8, Hso2 = 1.23, Tref 298 — deliberately NOT the
-# AQCHEM_SO2 set in kcld.jl), the Newton oracle is the reference timeline's
+# AQCHEM_SO2 set in aq_chain.jl), the Newton oracle is the reference timeline's
 # t=0 instance ([CHAIN] §5), and the assembly mirror pins the Kw/Kw_T split.
 # ═════════════════════════════════════════════════════════════════════════════
 using .GeosHetRates: statechain_metals, get_hplus          # Task 3: ③ + ④
@@ -223,7 +223,7 @@ end
 
     # kSO21 mirror (:2211-2220): Hso2 = 1.23/Dh 3.14e3, Ks1 = 1.3e-2/Dhr 1960,
     # Ks2 = 6.6e-8/Dhr 1500, exp(D·(1/T − 1/298)) — the ★ set that is NOT
-    # kcld.jl's AQCHEM_SO2 set (Ks2 6.31e-8/B 5.05, HCSO2 1.22/10.55, Tref
+    # aq_chain.jl's AQCHEM_SO2 set (Ks2 6.31e-8/B 5.05, HCSO2 1.22/10.55, Tref
     # 298.15); the ∉ pin makes the separation explicit
     kso21_m(P, T, LWC, h, so2) = begin
         Hso2_T = 1.23 * exp(3.14e3 * ((1 / T) - (1 / 298.0)))
@@ -233,7 +233,7 @@ end
         xSO2 = 1 / (1 + (Hso2eff * 0.08205 * T * LWC))
         Hso2_T * Ks1_T * so2 * P * xSO2 / h
     end
-    kso21_kcldflavor(P, T, LWC, h, so2) = begin  # kcld.jl's _kcl_chain set
+    kso21_kcldflavor(P, T, LWC, h, so2) = begin  # aq_chain.jl's _kcl_chain set
         tref = 298.15 / T - 1.0
         HCSO2 = 1.22 * exp(10.55 * tref)
         Ks1 = 1.30e-2 * exp(6.75 * tref)

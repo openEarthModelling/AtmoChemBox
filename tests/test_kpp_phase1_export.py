@@ -34,9 +34,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 HET_BOX = REPO / "julia_runner" / "drivers" / "het_box.jl"
-# the KPP timeline serialization (KPP_TIMELINE_HEADER literal + the
-# State_Het column table) lives in the GeosHetRates scenarios shard since
-# the 2026-11-05 driver extraction
+# the KPP timeline serialization lives in GeosHetRates since the
+# 2026-11-05 driver extraction: the KPP_TIMELINE_HEADER literal + the
+# State_Het column table stay in the scenarios shard (this path), while
+# kpp_dump_row!/_kpp_derived_header/_kpp_statehet_val moved on to
+# het/layer.jl (restructure stage ②a, 2026-11-05)
 HET_SCENARIOS = REPO / "julia_runner" / "src" / "GEOS_Chem" / "state" / "scenarios.jl"
 DRIVER_F90 = REPO / "kpp_reference_box" / "gas_box" / "kpp_box_driver.F90"
 PARSE_GCKPP = REPO / "kpp_reference_box" / "precompute" / "parse_gckpp.py"

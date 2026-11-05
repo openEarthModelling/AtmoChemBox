@@ -6,14 +6,14 @@
 # once.  Temperature form throughout: exp(D·(1/T − 1/298)) — Tref 298.
 #
 # ★ TWO CONSTANT SETS, NEVER UNIFIED: these are deliberately DIFFERENT from
-# the AQCHEM_SO2 set already in kcld.jl (`_kcl_chain`: Ks2 = 6.31e-8 with
-# B 5.05, HCSO2 = 1.22 with 10.55, Tref 298.15, the (298.15/T − 1) form).
-# The Fortran itself carries two sets — GET_HPLUS vs AQCHEM_SO2 — and the
-# Julia seam mirrors that split: do NOT share, alias, or deduplicate these
-# with kcld.jl's locals.  Unifying them would silently shift the pH root and
-# break Task 4's 1e-5 gate through K_CLD(5) ∝ 1/h.  (kcld.jl's same-named
-# Ks1/Ks2/HCSO2 are function-LOCAL and keep shadowing these — its behavior
-# is untouched.)
+# the AQCHEM_SO2 set already in state/aq_chain.jl (`_kcl_chain`: Ks2 =
+# 6.31e-8 with B 5.05, HCSO2 = 1.22 with 10.55, Tref 298.15, the
+# (298.15/T − 1) form).  The Fortran itself carries two sets — GET_HPLUS vs
+# AQCHEM_SO2 — and the Julia seam mirrors that split: do NOT share, alias,
+# or deduplicate these with aq_chain.jl's locals.  Unifying them would
+# silently shift the pH root and break Task 4's 1e-5 gate through K_CLD(5)
+# ∝ 1/h.  (aq_chain.jl's same-named Ks1/Ks2/HCSO2 are function-LOCAL and
+# keep shadowing these — its behavior is untouched.)
 # ═════════════════════════════════════════════════════════════════════════════
 
 # CO2 dissociation constants — SCF:1909-1916 (kCO21/dkCO21/kCO22/dkCO22,
@@ -28,9 +28,9 @@ const CO2_VV = 390.0e-6          # CO2 mixing ratio [v/v] — SCF:1916
 
 # SO2 dissociation constants — SCF:2194-2199 (kSO21/dkSO21/kSO22/dkSO22)
 const Ks1      = 1.3e-2
-const Ks2      = 6.6e-8          # ★ ≠ kcld.jl's 6.31e-8 (AQCHEM set)
-const Hso2     = 1.23            # ★ ≠ kcld.jl's HCSO2 = 1.22
-const Dhso2    = 3.14e3          # ★ ≠ kcld.jl's 10.55 (298.15-form B)
+const Ks2      = 6.6e-8          # ★ ≠ aq_chain.jl's 6.31e-8 (AQCHEM set)
+const Hso2     = 1.23            # ★ ≠ aq_chain.jl's HCSO2 = 1.22
+const Dhso2    = 3.14e3          # ★ ≠ aq_chain.jl's 10.55 (298.15-form B)
 const DhrKso21 = 1960.0
 const DhrKso22 = 1500.0
 
@@ -136,7 +136,7 @@ end
 
 SCF:2175-2222 verbatim — the ★ GET_HPLUS-own SO2 set (:2194-2199: Ks1 =
 1.3e-2/Dhr 1960, Ks2 = 6.6e-8/Dhr 1500, Hso2 = 1.23/Dh 3.14e3), NOT
-kcld.jl's AQCHEM_SO2 set (see the constants block above)."""
+aq_chain.jl's AQCHEM_SO2 set (see the constants block above)."""
 function kSO21(P::Float64, T::Float64, LWC::Float64, HPLUS::Float64, SO2::Float64)
     Hso2_T = Hso2 * exp(Dhso2 * ((1.0 / T) - (1.0 / 298.0)))
     Ks1_T = Ks1 * exp(DhrKso21 * ((1.0 / T) - (1.0 / 298.0)))

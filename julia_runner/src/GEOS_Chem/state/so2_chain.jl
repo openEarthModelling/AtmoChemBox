@@ -75,7 +75,7 @@ own kchem:
 
 Shared aqueous frame (HSF:243-308): the AQCHEM-form tref = 298.15/T−1 and
 Ks1/Ks2/HCSO2_a locals (1.30e-2/6.75, 6.31e-8/5.05, 1.22/10.55 — the same
-VALUES as kcld.jl's `_kcl_chain` set but HSF's own home, so function-LOCAL
+VALUES as state/aq_chain.jl's `_kcl_chain` set but HSF's own home, so function-LOCAL
 here, shadowing nothing: the module-level Ks1/Ks2 are the GET_HPLUS set),
 HEFF_a, the S(IV) speciation fractions XSO2aq/XHSO3/XSO3 (:267-269),
 SIV_a = HEFF_a·XSO2g_a·H%SO2·PATM (:281) with H%SO2 = C(SO2)·CNVFAC (:237,
@@ -348,7 +348,7 @@ reading of SCF:1081-1085; the K dump pins pHCloud = 0 at the gate-off
 hours) and H_conc_lCl = 1.0 = 10⁰ on it; MnII/FeIII keep base (SET_SO2
 writes them gate-on only and the zeroing list spares them — persistence
 is genuinely theirs), but LWC carries the ①-derived value: a dry QL≈0
-drives it ≤1e-20, closing `_kcl_chain`'s consumer gate (kcld.jl) → the
+drives it ≤1e-20, closing `_kcl_chain`'s consumer gate (state/aq_chain.jl) → the
 six K_CLD rows are structurally zero — faithful to the Fortran's
 unconditional K_CLD entry zeroing (SCF:1006-1034).  Gate ON → ② ions →
 ③ metals → ④ the GET_HPLUS Newton with SO2_AfterSS = SO2·CNVFAC passed
@@ -368,7 +368,7 @@ AEROSOL channel (fullchem_HetStateFuncs.F90 :717-731), which sits OUTSIDE
 the SET_SO2 gate:  KaqHMS = KHMS(T)·Kw1(T)/Hplus_a (:724),  KaqHMS2 =
 KHMS2(T)·dOH with dOH = 10^(−14+pH_a)/RHO_num (:163, :730-731), over the
 file's precomputed T298_over_TK_m1 = 298.15/T − 1 (the same AQCHEM-tref
-form kcld.jl's KHMS/Kw1/KHMS2 carry; NOT the GET_HPLUS exp(D·(1/T − 1/298))
+form aq_chain.jl's KHMS/Kw1/KHMS2 carry; NOT the GET_HPLUS exp(D·(1/T − 1/298))
 set above).  ★ pH_a = State_Chm%AteAeropH, which the KPP box closure NEVER
 fills: pH_a = 0 → Hplus_a = 1 mol/L, hydroxide = 1e-14 — the documented
 artifact, spec §6.5 ruling (a); real aerosol pH is Gap 4.  At the t=0
@@ -423,9 +423,10 @@ function statechain(sc::HetScenario, c)
                               H_conc_lCl = 10.0^(-pH_cloud))
     else
         # LWC carries the ①-derived value even gate-off: a dry QL≈0 makes it
-        # ≤1e-20, closing `_kcl_chain`'s consumer gate (kcld.jl, sc.LWC > 1e-20
-        # conjunct) → the six K_CLD rows structurally zero — faithful to the
-        # Fortran's unconditional entry zeroing of K_CLD on the early return
+        # ≤1e-20, closing `_kcl_chain`'s consumer gate (state/aq_chain.jl,
+        # sc.LWC > 1e-20 conjunct) → the six K_CLD rows structurally zero —
+        # faithful to the Fortran's unconditional entry zeroing of K_CLD on
+        # the early return
         # (SCF:1006-1034, `K_CLD = 0.0_fp` :1032).  phCloud = 0.0: SCF's
         # UNCONDITIONAL entry zeroing (:1006-1007 `State_Chm%pHCloud = 0`,
         # `HPlusCloud = 0`) — the gate-off member is 0, NOT the previous

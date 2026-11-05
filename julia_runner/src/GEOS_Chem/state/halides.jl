@@ -331,7 +331,7 @@ fullchem_SulfurChemFuncs.F90, HSF = fullchem_HetStateFuncs.F90, both
   SO3_aq       gate-open writeback (:1575-1576) of AQCHEM_SO2's HSO3aq =
                SIV·XHSO3 / SO3aq = SIV·XSO3 (:3363/:3366) over SIV =
                FHCSO2·XSO2g·SO2·P (:3359) — every input already lives in
-               `_kcl_chain` (kcld.jl), whose extended return carries
+               `_kcl_chain` (state/aq_chain.jl), whose extended return carries
                SIV/hso3/so3.  Gate-off keeps the 1e-32 entry values (the
                VERBATIM convention, chosen over the equivalent design-doc
                "0": SetStateHet's consumers run on them either way and
