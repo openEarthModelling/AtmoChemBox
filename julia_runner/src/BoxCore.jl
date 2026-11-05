@@ -50,6 +50,19 @@ function find_mech_yaml(name::AbstractString;
     error("BoxCore: no mechanism $name.yaml under any mechanisms/<family>/")
 end
 
+"""Mechanism stem → photolysis-table filename suffix: the geoschem TUV-x
+hosting family owns its own channel universe (`_geoschem` tables, shared
+byte-identically by every geoschem freeze variant — both 14.5.0 and
+14.8.0); every other mechanism shares the suite tables (empty suffix).
+Single source for `load_jtable` and `load_solar` (was two identical local
+`p_suffix` dicts until 2026-11-05)."""
+const PHOTO_TABLE_SUFFIX = Dict{String,String}(
+    "geoschem_fullchem_tuvx" => "_geoschem",
+    "geoschem_fullchem_het" => "_geoschem",
+    "geoschem_fullchem_tuvx_1480" => "_geoschem",
+    "geoschem_fullchem_het_1480" => "_geoschem",
+    "geoschem_fullchem_het_1480_unstripped" => "_geoschem")
+
 # —— types ————————————————————————————————————————————————————————————————————
 
 """Lowered box system: a loaded mechanism plus its `:kinetic` ODESystem and the
@@ -187,12 +200,7 @@ mechanism shares the suite tables byte-identically."""
 function load_jtable(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
-    p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
-                                   "geoschem_fullchem_het" => "_geoschem",
-                                   "geoschem_fullchem_tuvx_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480_unstripped" => "_geoschem")
-    psuf = get(p_suffix, mech_name, "")
+    psuf = get(PHOTO_TABLE_SUFFIX, mech_name, "")
     pfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_j$(psuf).csv" :
                                         "photolysis_j_diurnal$(psuf).csv")
@@ -224,12 +232,7 @@ negative."""
 function load_solar(data_dir, mode::String, mech_name::String)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
-    p_suffix = Dict{String,String}("geoschem_fullchem_tuvx" => "_geoschem",
-                                   "geoschem_fullchem_het" => "_geoschem",
-                                   "geoschem_fullchem_tuvx_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480" => "_geoschem",
-                                   "geoschem_fullchem_het_1480_unstripped" => "_geoschem")
-    psuf = get(p_suffix, mech_name, "")
+    psuf = get(PHOTO_TABLE_SUFFIX, mech_name, "")
     sfile = joinpath(data_dir,
                      mode == "frozen" ? "photolysis_solar$(psuf).csv" :
                                         "photolysis_solar_diurnal$(psuf).csv")

@@ -24,16 +24,9 @@
 using Printf
 
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
-const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
-# Family layout: mechanisms/<family>/<mech>.yaml (stems unique repo-wide)
-function mech_yaml(name::AbstractString)
-    for d in readdir(MECH_DIR)
-        p = joinpath(MECH_DIR, d, name * ".yaml")
-        isfile(p) && return p
-    end
-    error("boxcore_fidelity: no mechanism $name.yaml under any mechanisms/<family>/")
-end
+# Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
+# since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
 # GeosRates is the superset host (WRF surface + gc-* classes, one handler
 # table) — used for ALL mechanisms here and by the Task 6 worker, matching the
@@ -55,7 +48,7 @@ function main()
     days = parse(Float64, ARGS[3])
     mode = "diurnal"           # fidelity reference is the diurnal CSV
 
-    src = mech_yaml(mech_name)
+    src = find_mech_yaml(mech_name)
 
     println("loading ", basename(src), " ...")
     t_low = @elapsed lb = BoxCore.load_and_lower(src;

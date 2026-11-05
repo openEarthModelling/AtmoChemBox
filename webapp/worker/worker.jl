@@ -40,17 +40,9 @@ using YAML
 using Printf
 
 const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
-const MECH_DIR = normpath(joinpath(JULIA_DIR, "..", "mechanisms"))
 
-# Family layout: mechanisms/<family>/<mech>.yaml (stems are unique repo-wide,
-# pinned by the test_scenario census — a name resolves to at most one file).
-function mech_yaml(mech::AbstractString)
-    for d in readdir(MECH_DIR)
-        p = joinpath(MECH_DIR, d, mech * ".yaml")
-        isfile(p) && return p
-    end
-    error("worker: no converted mechanism for '$mech' under $MECH_DIR")
-end
+# Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
+# since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
 # GeosRates is the superset host (the WRF handler surface + the six gc-*
 # classes; WrfPhotolysis re-exported) — the ONE handler table for EVERY
@@ -94,7 +86,7 @@ function lower_cached(mech::String)
         push!(BOX_ORDER, mech)                 # refresh recency
         return BOXES[mech], true, 0.0
     end
-    src = mech_yaml(mech)
+    src = find_mech_yaml(mech)
     t_low = @elapsed lb = load_and_lower(src;
                                          rate_handlers = geos_rate_handlers(),
                                          photo_type = WrfPhotolysis)
