@@ -31,6 +31,14 @@ from webapp.jsonflat import dumps
 # 1.8 * PPM, H2O_MOLFRAC, plain floats) — wrf_box.jl's scenario constants.
 NAMESPACE = {"PPB": 1e-9, "PPM": 1e-6, "H2O_MOLFRAC": 1.2e-2}
 
+# GC-hosted stems WITHOUT their own X_INIT block resolve at runtime to the
+# 14.5.0 geoschem entry (wrf_box.jl's `xinit_key` fallback); the committed
+# artifact carries each alias EXPLICITLY right after its target so the
+# 14.8.0 tuvx twin reads its own key (pinned by test_webapp_coverage.py).
+# extract() re-derives the same mirrors, keeping the round-trip contract
+# (committed artifact == extract(wrf_box.jl)) — see test_extract_xinit.py.
+_GEOSCHEM_ALIASES = {"geoschem_fullchem_tuvx_1480": "geoschem_fullchem_tuvx"}
+
 _CONST_DEF = r"const\s+{name}\s*="
 
 
@@ -181,7 +189,17 @@ def extract(src_text: str) -> dict[str, dict[str, float]]:
     end = src_text.index("# —— driver")
     block = src_text[start:end]
     eq = block.index("=")
-    return _Parser(src_text, start + eq + 1).parse_dict()
+    out = _Parser(src_text, start + eq + 1).parse_dict()
+    # alias mirrors inserted right after their target (the artifact's own
+    # ordering — span-copied there originally), so regeneration is
+    # position-stable, not just content-equal
+    mirrored = {}
+    for mech, table in out.items():
+        mirrored[mech] = table
+        for alias, target in _GEOSCHEM_ALIASES.items():
+            if target == mech and alias not in out:
+                mirrored[alias] = dict(table)
+    return mirrored
 
 
 def main(argv=None):

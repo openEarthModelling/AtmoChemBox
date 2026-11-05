@@ -147,14 +147,14 @@ def test_config_defaults():
             cfg = _reload_config()
             assert cfg.REPO_ROOT == Path(__file__).resolve().parents[1]
             assert cfg.MECH_DIR.is_dir()
-            # 32 webapp-visible + eight hidden: the gc-het-uptake freeze and
+            # 33 webapp-visible + six hidden: the gc-het-uptake freeze and
             # the mcm_isoprene conversion INTERMEDIATE (pinned bytes, installed
             # once from cantera_runner/examples/mcm — convert_mcm.sh gates but never installs
             # over them at HEAD; app.WEBAPP_HIDDEN_MECHS — the worker can't
-            # lower either) plus the two 14.8.0 freezes (geoschem_fullchem_
-            # {het,tuvx}_1480 — paper artifacts of the 14.8.0 upgrade, not
-            # webapp-official: the crosswalk/X_INIT defaults don't cover the
-            # 6 new multiphase species) plus geoschem_carbon (frozen 2026-11-02;
+            # lower either) plus the 14.8.0 het freeze (geoschem_fullchem_
+            # het_1480 — paper artifact of the 14.8.0 upgrade, hidden for the
+            # same scenario reason as the 14.5.0 het twin) plus
+            # geoschem_carbon (frozen 2026-11-02;
             # its 6 geoschem-host-rate slot rows have no Julia runtime handler
             # yet) plus geoschem_hg (frozen 2026-11-02; its 35 gc-het-hg rows
             # and 23 host-J photolysis placeholders have no Julia handlers

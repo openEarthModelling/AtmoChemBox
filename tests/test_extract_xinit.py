@@ -1,7 +1,9 @@
 """Tests for scripts/extract_xinit_defaults.py — X_INIT externalization.
 
 extract() re-derives the per-mechanism initial-condition tables from
-julia_runner/drivers/wrf_box.jl (32 mechanisms); the committed julia_runner/data/xinit_defaults.json
+julia_runner/drivers/wrf_box.jl (32 X_INIT blocks) plus the geoschem alias
+mirror (geoschem_fullchem_tuvx_1480 = the 14.5.0 entry, wrf_box.jl's
+`xinit_key` fallback made explicit — 33 keys); the committed julia_runner/data/xinit_defaults.json
 artifact is its flat-JSON serialization.  Species keys keep the case each
 mechanism's spc file uses (cb05_* are lowercase) — quoting in the JSON is
 what keeps keys like "no" from being read as booleans by YAML 1.1 loaders.
@@ -27,7 +29,8 @@ def _xinit():
 
 
 def test_extract_finds_all_32_mechanisms():
-    assert len(_xinit()) == 32
+    # 32 X_INIT blocks + the geoschem_fullchem_tuvx_1480 alias mirror
+    assert len(_xinit()) == 33
 
 
 def test_cbm4_spot_values():

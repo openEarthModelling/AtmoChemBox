@@ -142,9 +142,11 @@ def test_family_map_covers_every_mechanism_exactly_once():
     from webapp.app import FAMILY_ORDER, group_by_family, list_mechanisms, mech_family
 
     names = list_mechanisms()
-    assert len(names) == 32  # tripwire: a new YAML must be grouped deliberately
+    # tripwire: a new YAML must be grouped deliberately. 33 since 2026-11-05
+    # (geoschem_fullchem_tuvx_1480 unhidden — crosswalk/X_INIT coverage landed).
     # (the `_fp` full-precision twin was retired 2026-11-05 — see
     # docs/superpowers/specs/2026-11-05-writer-fullprecision-refreeze-design.md)
+    assert len(names) == 33
     assert all(mech_family(n) in FAMILY_ORDER for n in names)
 
     groups = group_by_family(names)
@@ -343,7 +345,7 @@ def test_mechanism_search_filters_family_groups(app):
     assert sorted(ctl.selected_mechs()) == ["cbm4", "racm"]
 
     ctl.search.value = ""
-    assert len(ctl.visible_mechs()) == 32
+    assert len(ctl.visible_mechs()) == 33
 
 
 # ----------------------------------------------------------------- cards

@@ -145,10 +145,13 @@ def mech_family(name: str) -> str:
 #: yet — the app lists exactly what the worker can lower.
 #: ``mcm_isoprene_converted_v2`` (2026-11-01) is the mcm chain's conversion
 #: intermediate — an input to ``scripts/mcm_tuvx_photolysis.py``, not a
-#: box mechanism the worker offers.  The two 14.8.0 freezes
-#: (geoschem_fullchem_{het,tuvx}_1480) are paper artifacts of the 14.8.0
-#: upgrade — not webapp-official until the crosswalk/X_INIT defaults
-#: cover the 6 new multiphase species.  ``geoschem_carbon`` (2026-11-02)
+#: box mechanism the worker offers.  The 14.8.0 het freeze
+#: (``geoschem_fullchem_het_1480``) is a paper artifact of the 14.8.0
+#: upgrade, hidden for the same scenario reason as the 14.5.0 het twin.
+#: (``geoschem_fullchem_tuvx_1480`` was unhidden 2026-11-05 once the
+#: crosswalk/X_INIT defaults covered the mechanism — its 6 new multiphase
+#: species LHMSAQ/LHMSMP/MDL/PHMSAQ/PHMSMP/PSO4MP start implicit-0 as
+#: products.)  ``geoschem_carbon`` (2026-11-02)
 #: is frozen but its 6 ``geoschem-host-rate`` slot rows have no Julia
 #: runtime handler yet (ChemMechSim can't lower them) — unhide when the
 #: handler lands.  ``geoschem_hg`` (2026-11-02) likewise: its 35
@@ -160,10 +163,37 @@ def mech_family(name: str) -> str:
 #: experiment — not Cantera-loadable and not webapp-official.
 WEBAPP_HIDDEN_MECHS = ("geoschem_fullchem_het", "mcm_isoprene_converted_v2",
                        "geoschem_fullchem_het_1480",
-                       "geoschem_fullchem_tuvx_1480",
                        "geoschem_fullchem_het_1480_unstripped",
                        "geoschem_carbon",
                        "geoschem_hg")
+
+#: Why each hidden mechanism is hidden (2026-11-05, plan Task 3) — one line
+#: per entry, keyed exactly by ``WEBAPP_HIDDEN_MECHS`` (pinned by
+#: tests/test_webapp_coverage.py).  A name here without a reason is a name
+#: nobody will remember how to unhide.
+WEBAPP_HIDDEN_REASONS = {
+    "geoschem_fullchem_het":
+        "het scenario freeze (14.5.0) — comparison baseline for the "
+        "1480-vs-1450 / het-vs-gas / family-ledger figures; the worker "
+        "cannot drive het scenarios",
+    "mcm_isoprene_converted_v2":
+        "conversion INTERMEDIATE of the MCM chain — the tuvx twin is the "
+        "entry point, this is an input to scripts/mcm_tuvx_photolysis.py",
+    "geoschem_fullchem_het_1480":
+        "het scenario freeze (14.8.0) — same comparison-baseline role and "
+        "worker limitation as the 14.5.0 het twin",
+    "geoschem_fullchem_het_1480_unstripped":
+        "fix-4 --keep-educts keeper dialect (61 state-second-order rows, "
+        "sea-salt reservoirs as state reactants) — Julia-only, driven by "
+        "het_box.jl's deplete experiment, not Cantera-loadable",
+    "geoschem_carbon":
+        "converter-completeness artifact — its 6 geoschem-host-rate slot "
+        "rows have no Julia handler (handlers not scheduled; unhide if "
+        "that ever lands)",
+    "geoschem_hg":
+        "converter-completeness artifact — 35 gc-het-hg rows + 23 host-J "
+        "photolysis placeholders have no Julia handlers (not scheduled)",
+}
 
 
 def list_mechanisms(mech_dir=config.MECH_DIR) -> list[str]:
