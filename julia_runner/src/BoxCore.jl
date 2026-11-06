@@ -90,8 +90,10 @@ struct BoxResult; t::Vector{Float64}; names::Vector{String}; u::Matrix{Float64};
 (`BatchReactor(mech; mode = :kinetic, checks = false)` — checks=false: the MTK
 unit validator cannot fold large atmospheric mechanisms in reasonable time,
 same rationale as mcm_box.jl).  `rate_handlers` is the handler table of the
-caller's rate module (GEOS_Chem_Gas.geos_chem_gas_handlers() — the superset host — or
-WRF_Chem.wrf_chem_handlers()); `photo_type` the photolysis kinetics type
+caller's rate module (GEOS_Chem_Gas.geos_chem_gas_handlers() — the gc-family
+table: gc-* + wrf-photolysis only — or WRF_Chem.wrf_chem_handlers(); sessions
+needing both families merge the two tables, e.g. webapp/worker/worker.jl);
+`photo_type` the photolysis kinetics type
 (Photolysis, from the preloaded shared module src/Photolysis.jl — module
 PhotolysisCore), used to pick the photo reactions out of the
 mechanism."""

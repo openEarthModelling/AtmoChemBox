@@ -3,6 +3,7 @@
 # source file is modified). Lives in the kpp-cantera-converter_geoschem
 # repository; loads into any unmodified ChemMechSim via
 #
+#     include("../Photolysis.jl")          # shared core FIRST (see below)
 #     include("GEOS_Chem_Gas.jl"); using .GEOS_Chem_Gas
 #     mech = load_mechanism("../mechanisms/geoschem_14.5.0/geoschem_fullchem_tuvx.yaml";
 #                           rate_type_handlers = geos_chem_gas_handlers())

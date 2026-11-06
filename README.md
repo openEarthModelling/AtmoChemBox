@@ -5,7 +5,7 @@ A unified toolkit for atmospheric chemistry mechanism conversion and simulation.
 ## Repository layout
 
 - `kpp_cantera_converter/` (+ root CLI) — the converter pipeline (Aggregate → Parse → Transform → Write).
-- `julia_runner/` — the Julia/ChemMechSim runtime: `src/` (BoxCore + the GEOS_Chem/ family tree — GEOS_Chem_Gas.jl, GEOS_Chem_Het.jl, the hosted env module GEOS_Chem_State.jl, host.jl, over gas/ het/ state/ shards — and the WRF_Chem/ family tree: WRF_Chem.jl over laws/symbolic/parse.jl), `drivers/` (wrf_box, het_box, flux_audit), `test/` (golden suites), `fixtures/`, `data/` (crosswalk, X_INIT defaults, photolysis tables), `output/{data,figs}`.
+- `julia_runner/` — the Julia/ChemMechSim runtime: `src/` (BoxCore + the shared photolysis core Photolysis.jl + the GEOS_Chem/ family tree — GEOS_Chem_Gas.jl, GEOS_Chem_Het.jl, the hosted env module GEOS_Chem_State.jl, host.jl, over gas/ het/ state/ shards — and the WRF_Chem/ family tree: WRF_Chem.jl over laws/symbolic/parse.jl), `drivers/` (wrf_box, het_box, flux_audit), `test/` (golden suites), `fixtures/`, `data/` (crosswalk, X_INIT defaults, photolysis tables), `output/{data,figs}`.
 - `cantera_runner/` — the Python/Cantera runtime: `cantera_sim/` package + CLI, `custom_rates/` extensible-rate classes, `examples/` (fixcit, mcm, small_strato).
 - `tools/` — runner-side analysis/QA tooling (8 plot scripts, rerun_output_boxes.sh, zero-perturbation/N-ledger audits, measure_lowering, figure_qa).
 - `scripts/` — the conversion pipeline drivers (convert_*.sh, freeze + photolysis generators).
