@@ -3,8 +3,9 @@
 #   julia --project=<ChemMechSim> --startup-file=no \
 #       tests/julia/boxcore_fidelity.jl <mech> <out_csv> <days>
 #
-# Solves one mechanism through BoxCore (GEOS_Chem_Gas superset handler table for
-# ALL mechanisms, per the plan's global constraints) and writes the state CSV
+# Solves one mechanism through BoxCore (the both-families handler superset —
+# merge(wrf_chem_handlers(), geos_chem_gas_handlers()) — for ALL mechanisms,
+# matching webapp/worker/worker.jl) and writes the state CSV
 # in the wrf_box.jl format.  tests/test_boxcore_julia.py runs this for cbm4
 # diurnal days=0.5 and compares the first 73 rows (t=0..43200 s) against the
 # frozen driver CSV at julia_runner/output/data/cbm4/box_states_diurnal.csv.
@@ -28,9 +29,14 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
 # since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
-# GEOS_Chem_Gas is the superset host (WRF surface + gc-* classes, one handler
-# table) — used for ALL mechanisms here and by the Task 6 worker, matching the
-# wrf_box.jl geoschem path.  Never also include WRF_Chem.jl separately.
+# Worker superset shape (2026-11-06 preload contract, replaces the old
+# GEOS_Chem_Gas-hosts-WRF_Chem contract): shared photolysis core preloaded
+# ONCE, then BOTH family roots beside it; the handler superset for ALL
+# mechanisms is the dict-level merge of the two tables (WRF inclusion also
+# re-applies the _parse_terms widening cbm4's underscore species need).
+include(joinpath(JULIA_DIR, "src", "Photolysis.jl"))
+include(joinpath(JULIA_DIR, "src", "WRF_Chem", "WRF_Chem.jl"))
+using .WRF_Chem
 include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas
 
@@ -52,8 +58,9 @@ function main()
 
     println("loading ", basename(src), " ...")
     t_low = @elapsed lb = BoxCore.load_and_lower(src;
-                                                 rate_handlers = geos_chem_gas_handlers(),
-                                                 photo_type = WRF_Chem_Photolysis)
+                                                 rate_handlers = merge(wrf_chem_handlers(),
+                                                                       geos_chem_gas_handlers()),
+                                                 photo_type = Photolysis)
     @printf("  %d species, %d reactions, %d eliminated, lowered in %.1f s (peak %.2f GiB)\n",
             length(lb.mech.species), length(lb.mech.reactions), lb.skipped,
             t_low, Sys.maxrss() / 2^30)

@@ -58,10 +58,13 @@ end
     geos_chem_gas_handlers() -> Dict{String,Function}
 
 Handlers for the converter's GEOS-Chem gas reaction types, for
-`load_mechanism(path; rate_type_handlers=geos_chem_gas_handlers())`. Returns the
-six gc-* parsers MERGED OVER wrf_chem_handlers() — the mechanism also hosts
-wrf-photolysis and default-efficiency three-body rows, so this ONE table loads
-the whole file (gc-* entries win on any key collision; none exists today).
+`load_mechanism(path; rate_type_handlers=geos_chem_gas_handlers())`. Returns
+the six gc-* parsers PLUS the shared photolysis handler under its frozen YAML
+key `wrf-photolysis` — this ONE table loads the whole gas file. Plain
+three-body/falloff rows (no `efficiencies` keys exist in any GEOS-family
+mechanism) fall back to ChemMechSim's built-in parsers; the WRF-only handler
+keys are NOT merged in (no GEOS-family mechanism uses them — sessions needing
+both families merge the two tables, e.g. webapp/worker/worker.jl).
 YAML `units:` conversions are applied here per the class docs — file units are
 CGS molec/cm³/s with Ea in K (KPP R = 1, kept in Kelvin).
 """
@@ -198,6 +201,11 @@ function geos_chem_gas_handlers()
                                _gc_fopt(rxn, "scale", 1.0))
     end
 
-    return merge(wrf_chem_handlers(), D)   # gc-* wins on collision (none today)
+    # gc table = gc-* + photolysis ONLY (2026-11-06 de-host): the wrf-photolysis
+    # rows ride the shared handler (same object as WRF_Chem's entry — one type
+    # identity); WRF-only keys are dropped — no GEOS-family mechanism uses them
+    # (verified by grep of mechanisms/geoschem_*).
+    D["wrf-photolysis"] = photolysis_handler
+    return D
 end
 

@@ -37,8 +37,9 @@
 # Tolerance rtol 1e-9 (same as the Python suite): the fixture YAML round-trips
 # the table's exact doubles, so the only slack is transcription-level.
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GEOS_Chem_Gas          # hosts WRF_Chem; the freeze census testset needs it
+using .GEOS_Chem_Gas          # photolysis shared core + gas handlers
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GEOS_Chem_Het
 using ChemMechSim

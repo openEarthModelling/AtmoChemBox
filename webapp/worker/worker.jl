@@ -33,7 +33,7 @@
 # driver-literal runs by ~1e-4 in trace species over 12 h (1-ulp double
 # differences amplified by stiff radical chemistry) — expected and accepted.
 
-using ChemMechSim      # preloaded once, before `ready`: BoxCore/GEOS_Chem_Gas
+using ChemMechSim      # preloaded once, before `ready`: BoxCore/Photolysis/WRF_Chem/GEOS_Chem_Gas
 using ModelingToolkit  # load them too, so the first command after ready does
 using OrdinaryDiffEq   # not pay package-load latency
 using YAML
@@ -44,10 +44,15 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
 # since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
-# GEOS_Chem_Gas is the superset host (the WRF handler surface + the six gc-*
-# classes; WRF_Chem_Photolysis re-exported) — the ONE handler table for EVERY
-# mechanism.  Never also include WRF_Chem.jl in this session (a second copy
-# would re-apply its _parse_terms method replacement as a distinct module).
+# Photolysis superset (2026-11-06): the shared photolysis core is preloaded
+# ONCE, then BOTH family roots are included next to it — one type identity per
+# session.  The handler superset is the DICT-LEVEL merge of the two families'
+# tables (type-coherent because the shared module is a single copy); both
+# families re-export the same Photolysis binding, so the bare name below
+# resolves unambiguously.
+include(joinpath(JULIA_DIR, "src", "Photolysis.jl"))
+include(joinpath(JULIA_DIR, "src", "WRF_Chem", "WRF_Chem.jl"))
+using .WRF_Chem
 include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas
 
@@ -88,8 +93,9 @@ function lower_cached(mech::String)
     end
     src = find_mech_yaml(mech)
     t_low = @elapsed lb = load_and_lower(src;
-                                         rate_handlers = geos_chem_gas_handlers(),
-                                         photo_type = WRF_Chem_Photolysis)
+                                         rate_handlers = merge(wrf_chem_handlers(),
+                                                               geos_chem_gas_handlers()),
+                                         photo_type = Photolysis)
     BOXES[mech] = lb
     push!(BOX_ORDER, mech)
     while length(BOX_ORDER) > LRU_CAP

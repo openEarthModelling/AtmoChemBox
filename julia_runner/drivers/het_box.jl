@@ -112,6 +112,7 @@ using Printf
 const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
                             "BrSALA", "BrSALC")
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
@@ -170,7 +171,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("loading ", basename(SRC), " ...")
     t_low = @elapsed lb = load_and_lower(SRC;
                                          rate_handlers = het_box_handlers(),
-                                         photo_type = WRF_Chem_Photolysis,
+                                         photo_type = Photolysis,
                                          het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
                                                           GEOS_Chem_KCld,GEOS_Chem_So2MP,
                                                           GEOS_Chem_CloudMDL})

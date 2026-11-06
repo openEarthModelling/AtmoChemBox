@@ -12,17 +12,18 @@
 # wrf-photolysis rows and 1 native three-body row (O + O2 + M => O3 + M; the
 # 2026-10-29 chemmechsim-dialect re-freeze keeps catalyst rows verbatim, so
 # the 110 converted three-body rows of the old freeze are plain arrhenius
-# now), whose handlers (WRF_Chem_Photolysis + the three-body/falloff parser
-# overrides) live in WRF_Chem.jl.
-# Rather than making every caller include two modules in the right order, this
-# module HOSTS WRF_Chem internally (include + using, exactly what wrf_box.jl
-# does) and geos_chem_gas_handlers() returns merge(wrf_chem_handlers(), gc_dict):
-# callers pass ONE handler table. The hosted WRF_Chem surface is re-exported
-# (WRF_Chem_Photolysis, wrf_chem_handlers, ...) so stage-3 drivers can identify
-# photolysis reactions as `rx.kinetics isa GEOS_Chem_Gas.WRF_Chem_Photolysis`.
-# Consequence: do NOT also include WRF_Chem.jl separately in the same session —
-# it would mint a second, distinct WRF_Chem module (and re-apply its documented
-# _parse_terms method replacement).
+# now).
+# Since 2026-11-06 photolysis arrives via the SHARED top-level module
+# src/Photolysis.jl (module PhotolysisCore — the family-neutral photolysis
+# core), which the ENTRY POINT preloads before this file; this module imports
+# and re-exports it. The plain GEOS-family three-body/falloff rows carry no
+# `efficiencies`/`default-efficiency` keys, so they fall back to ChemMechSim's
+# built-in parsers — behaviorally identical for plain rows (equivalence pinned
+# by the three-body fallback testset in test_geos_rates.jl). WRF-only handler
+# keys (wrf-*, three-body/falloff overrides, sigmoid/tunneling) are NOT part
+# of the gc table — no GEOS-family mechanism uses them (verified by grep of
+# mechanisms/geoschem_*); sessions needing both families include BOTH roots
+# next to one preloaded Photolysis and merge the handler tables (worker.jl).
 #
 # == Expected handler census (frozen YAML, geoschem_fullchem_tuvx.yaml) =====
 #   gc-troe-branch    95   (54 branch: GC_NIT 21 + GC_ALK 21 + GC_RO2NO_A2 6
@@ -33,7 +34,7 @@
 #   gc-arr-mobius     10   (4 GC_ISO1/2 + 2 GC_TBRANCH_1 + 2 GC_GLYCOH + 2 GC_HACOH)
 #   gc-ho2ho2          1   (GC_HO2HO2_acac)
 #   gc-tunneling-plus  2   (TUNPLUS_abcde)
-#   plus 177 wrf-photolysis (hosted), 652 native arrhenius, 1 three-body.
+#   plus 177 wrf-photolysis (shared module), 652 native arrhenius, 1 three-body.
 #
 # == Units / conventions (kpp_cantera_converter/parsers/rate_registry/CLAUDE.md,
 #    the binding schema contract) ===========================================
@@ -74,17 +75,20 @@ using DynamicQuantities: @u_str
 import ChemMechSim
 using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData, convert_afactor
 
-# Host the WRF family: wrf-photolysis rows + the default-efficiency-aware
-# three-body/falloff parser overrides this mechanism also needs. (See the
-# module-dependency note in the header — one include, one handler table.)
-include(joinpath(@__DIR__, "../WRF_Chem/WRF_Chem.jl"))
-using .WRF_Chem
-import .WRF_Chem: WRF_Chem_Photolysis, WRF_Chem_ArrLimit, wrf_chem_handlers, wrf_chem_k
+# Shared photolysis core (2026-11-06): the entry point must have included
+# src/Photolysis.jl (module PhotolysisCore) into the ENCLOSING scope before
+# this file — one copy per session keeps a single Photolysis type identity
+# (BoxCore's isa photo_type filter would silently drop rows from a second
+# copy).
+isdefined(parentmodule(@__MODULE__), :PhotolysisCore) ||
+    error("GEOS_Chem_Gas requires the shared Photolysis module (module PhotolysisCore in src/Photolysis.jl): include \"<runner>/src/Photolysis.jl\" into the enclosing scope BEFORE this file")
+import ..PhotolysisCore: Photolysis, photolysis_handler
 
 export GcTroeBranch, GcJpl, GcRationalM, GcArrMobius, GcHo2ho2, GcTunnelingPlus,
        geos_chem_gas_handlers, geos_chem_k
-# Re-export the hosted WRF surface so callers never need a second include.
-export WRF_Chem_Photolysis, WRF_Chem_ArrLimit, wrf_chem_handlers, wrf_chem_k
+# Re-export the shared photolysis surface so GEOS-side callers (drivers,
+# tests, the worker) never need a second include.
+export Photolysis
 
 
 # —— module shards (laws/symbolic/parse in definition order; the 2026-11-01——

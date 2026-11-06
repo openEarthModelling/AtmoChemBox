@@ -29,6 +29,7 @@
 #        --project=/home/zhangfan/Project/20260529_ChemSim/ChemMechSim.jl \
 #        julia_runner/test/test_statechain.jl
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))

@@ -37,8 +37,9 @@
 # het_box.jl as a library for the scenario machinery — that machinery now
 # lives in the GEOS_Chem_Het scenarios shard (state/scenarios.jl), so this driver includes the
 # modules directly).
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GEOS_Chem_Gas          # geos_chem_gas_handlers + WRF_Chem_Photolysis
+using .GEOS_Chem_Gas          # geos_chem_gas_handlers + Photolysis (re-exported)
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
 using .GEOS_Chem_Het          # scenario machine + het laws + KPP timeline table
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
@@ -56,7 +57,7 @@ mkpath(OUT_DIR)
 println("loading $(MECH_NAME).yaml ...")
 t_low = @elapsed lb = load_and_lower(find_mech_yaml(MECH_NAME);
                                      rate_handlers = het_box_handlers(),
-                                     photo_type = WRF_Chem_Photolysis,
+                                     photo_type = Photolysis,
                                      het_type = Union{GEOS_Chem_HetUptake, GEOS_Chem_KMT,
                                                       GEOS_Chem_KCld, GEOS_Chem_So2MP,
                                                       GEOS_Chem_CloudMDL})
