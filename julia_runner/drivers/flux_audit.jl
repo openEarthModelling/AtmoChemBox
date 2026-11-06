@@ -18,6 +18,7 @@
 using ChemMechSim
 using Printf
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WRF_Chem
 
@@ -87,7 +88,7 @@ function row_flux(rx, T, conc_sim, conc_cgs, id2name, Jrow, custom_scale)
     kin = rx.kinetics
     own(kmap) = prod(get(kmap, get(id2name, sid, "?"), 0.0)^coef
                      for (sid, coef) in rx.reactants; init = 1.0)
-    if kin isa WRF_Chem_Photolysis
+    if kin isa Photolysis
         jv = 0.0
         for (ch, scale) in kin.channels
             jv += scale * get(Jrow, ch, 0.0)

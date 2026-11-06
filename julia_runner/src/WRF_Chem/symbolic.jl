@@ -10,7 +10,7 @@ end
 
 # —— needs_T —————————————————————————————————————————————————————————————————————
 
-ChemMechSim.needs_T(::Union{WRF_Chem_Keff2,WRF_Chem_VbsYield,WRF_Chem_Photolysis}) = false
+ChemMechSim.needs_T(::Union{WRF_Chem_Keff2,WRF_Chem_VbsYield}) = false
 ChemMechSim.needs_T(::Union{WRF_Chem_TroeFc,WRF_Chem_ChemAct,WRF_Chem_Dransfield,WRF_Chem_EP2,WRF_Chem_EP3,WRF_Chem_Peroxy,WRF_Chem_Keff,
                             WRF_Chem_Usr9H2O,WRF_Chem_Ho2Ho2H2O,WRF_Chem_K46,SigmoidBranching,
                             TunnelingArrhenius}) = true
@@ -266,9 +266,8 @@ function ChemMechSim.symbolic_rate(kin::WRF_Chem_K46, rx::ReactionData, ctx::Che
     return (k0 + k2 * k3 / (k2 + k3)) * ChemMechSim._mass_action(rx.reactants, ctx.cvar)
 end
 
-# WRF_Chem_Photolysis + SigmoidBranching ride the generic paramspec protocol.
-ChemMechSim.paramspec(kin::WRF_Chem_Photolysis) = (afactor(:A, "", 0.0),)
-ChemMechSim.body(kin::WRF_Chem_Photolysis) = (A, T) -> A
+# SigmoidBranching rides the generic paramspec protocol (Photolysis's
+# paramspec/body moved to the shared module src/Photolysis.jl, 2026-11-06).
 ChemMechSim.paramspec(kin::SigmoidBranching) =
     (afactor(:A, "", 0.0), kvalue(:B, "B"), plain(:C), kvalue(:D, "D"), plain(:is_complement))
 ChemMechSim.body(kin::SigmoidBranching) = _sigmoid_body

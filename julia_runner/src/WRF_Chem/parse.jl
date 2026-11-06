@@ -212,16 +212,9 @@ function wrf_chem_handlers()
                convert_afactor(Float64(rxn["k3"]), ctx, ord), Float64(rxn["k3-ea"]))
     end
 
-    D["wrf-photolysis"] = function (rxn, reactants, name_to_id, ctx)
-        ord = sum(values(reactants))
-        ord == 1 || error("wrf_rates: photolysis \"$(rxn["equation"])\" has order $ord (expected 1)")
-        channels = Pair{String,Float64}[]
-        for ch in rxn["channels"]
-            push!(channels, String(ch["name"]) => Float64(ch["scale"]))
-        end
-        cap = haskey(rxn, "cap") ? Float64(rxn["cap"]) : NaN
-        WRF_Chem_Photolysis(channels, cap, 0.0)
-    end
+    # wrf-photolysis rows ride the SHARED photolysis core (src/Photolysis.jl,
+    # imported at the module root — the same handler serves the GEOS family).
+    D["wrf-photolysis"] = photolysis_handler
 
     D["sigmoid-branching"] = function (rxn, reactants, name_to_id, ctx)
         ord = sum(values(reactants))

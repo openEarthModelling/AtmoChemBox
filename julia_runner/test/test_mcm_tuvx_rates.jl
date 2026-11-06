@@ -11,6 +11,7 @@
 using Test
 using ChemMechSim
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WRF_Chem
 
@@ -43,7 +44,7 @@ const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_chem_handlers())
     # load_mechanism SKIPS unknown rate types with a warning, so the full 1981
     # IS the zero-failure assertion: all 6 tunneling rows parsed into real laws.
     @test nrx == 1981
-    photo = [rx.kinetics for rx in MECH.reactions if rx.kinetics isa WRF_Chem_Photolysis]
+    photo = [rx.kinetics for rx in MECH.reactions if rx.kinetics isa Photolysis]
     tun   = [rx.kinetics for rx in MECH.reactions if rx.kinetics isa TunnelingArrhenius]
     sigs  = [rx.kinetics for rx in MECH.reactions if rx.kinetics isa SigmoidBranching]
     tb  = count(rx -> rx.kinetics isa ChemMechSim.ThirdBodyArrhenius, MECH.reactions)
@@ -77,14 +78,14 @@ const MECH = load_mechanism(MCM_YAML; rate_type_handlers = wrf_chem_handlers())
     @test all(kin -> kin.Ea > 0 && kin.C > 0, tun)
 end
 
-@testset "every WRF_Chem_Photolysis channel exists in the diurnal TUV-x table" begin
+@testset "every Photolysis channel exists in the diurnal TUV-x table" begin
     plines = filter(!isempty, readlines(joinpath(@__DIR__, "..", "data", "photolysis_j_diurnal.csv")))
     header = String.(strip.(split(replace(first(plines), "t_s," => ""), ",")))
     pchans = Set(header)
     println("diurnal table: ", length(pchans), " channels")
     missing_ch = String[]
     for rx in MECH.reactions
-        rx.kinetics isa WRF_Chem_Photolysis || continue
+        rx.kinetics isa Photolysis || continue
         for (ch, _) in rx.kinetics.channels
             ch in pchans || push!(missing_ch, ch)
         end

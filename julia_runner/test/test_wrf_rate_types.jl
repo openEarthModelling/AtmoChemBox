@@ -12,6 +12,7 @@ using OrdinaryDiffEq
 using SciMLBase
 using ModelingToolkit
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WRF_Chem
 
@@ -160,8 +161,8 @@ end
     @test wrf_chem_k(kinep2, T, M * conc_f) ≈ (k0r + k2r * k3r / (k2r + k3r)) / conc_f rtol = 1e-10
 end
 
-@testset "WRF_Chem_Photolysis + SigmoidBranching ride the generic paramspec protocol" begin
-    kin = WRF_Chem_Photolysis(["Pj_no2" => 3.7], NaN, 0.0)
+@testset "Photolysis + SigmoidBranching ride the generic paramspec protocol" begin
+    kin = Photolysis(["Pj_no2" => 3.7], NaN, 0.0)
     @test needs_T(kin) == false
     spec = ChemMechSim.paramspec(kin)
     @test length(spec) == 1 && spec[1][1] == :A && spec[1][2] isa ChemMechSim.AFactor
@@ -223,7 +224,7 @@ end
     @test keff.y1 == 0.0104
     @test mech.reactions[3].kinetics isa WRF_Chem_Dransfield
     photo = mech.reactions[4].kinetics
-    @test photo isa WRF_Chem_Photolysis && photo.channels == ["Pj_no2" => 3.7]
+    @test photo isa Photolysis && photo.channels == ["Pj_no2" => 3.7]
     chemact = mech.reactions[6].kinetics
     @test chemact isa WRF_Chem_ChemAct
     @test chemact.low.A ≈ 5.9e-33 * (1e-2)^6 * 6.02214076e23^2 rtol = 1e-12

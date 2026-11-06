@@ -148,19 +148,6 @@ struct WRF_Chem_K46 <: AbstractKinetics
     k3::Float64; k3_ea::Float64
 end
 
-"""
-    WRF_Chem_Photolysis(channels, cap, A)
-
-WRF host photolysis: metadata (name => scale pairs; cap = NaN when uncapped) with ONE
-materialized s⁻¹ A-parameter (generic paramspec protocol) that the box driver updates.
-Default A = 0 — no J data lives in the KPP tree; J values are scenario inputs.
-"""
-struct WRF_Chem_Photolysis <: AbstractKinetics
-    channels::Vector{Pair{String,Float64}}
-    cap::Float64
-    A::Float64
-end
-
 "Sigmoid branching (MCM/WRF Elrod pairs): k = A·e^(B/T)·σ, σ = 1/(1 + C·e^(D/T)); complement selects (1−σ)."
 struct SigmoidBranching <: AbstractKinetics
     A::Float64

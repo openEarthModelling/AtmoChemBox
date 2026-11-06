@@ -33,6 +33,7 @@
 using Test
 using ChemMechSim
 
+include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WRF_Chem
 
@@ -325,12 +326,12 @@ c_si(name) = CGS[name] / X
         @test actual2 ≈ sig(260.0) * 1.0e-12 * CGS["OH"] * CGS["ISOP"] rtol = 1e-10
     end
 
-    @testset "13 WRF_Chem_Photolysis — scenario J channels with cap (unit-free)" begin
+    @testset "13 Photolysis — scenario J channels with cap (unit-free)" begin
         rxn = Dict("equation" => "H2O2 => 2 OH",
                    "channels" => [Dict("name" => "j1", "scale" => 2.0)], "cap" => 1.0e-4)
         rcs = Dict{SpeciesID,Float64}(sid("H2O2") => 1.0)
         kin = HANDLERS["wrf-photolysis"](rxn, rcs, name_to_id, CTX)
-        @test kin isa WRF_Chem_Photolysis
+        @test kin isa Photolysis
         @test kin.A == 0.0 && kin.cap == 1.0e-4 && kin.channels == ["j1" => 2.0]
         jrate(k, J) = begin                          # mirrors the audit's evaluator
             jv = sum(s * J for (_, s) in k.channels)

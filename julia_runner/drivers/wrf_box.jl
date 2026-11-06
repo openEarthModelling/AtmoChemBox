@@ -301,14 +301,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
-    # Rate-handler family. WRF_Chem is the standalone extension module (this
-    # repository); GEOS_Chem_Gas HOSTS WRF_Chem internally (one handler table =
-    # the WRF surface + the six gc-* classes) and re-exports WRF_Chem_Photolysis etc.
+    # Rate-handler family. The shared Photolysis module is preloaded ONCE here
+    # (before BOTH family branches — one type identity per session). WRF_Chem is
+    # the standalone extension module (this repository); GEOS_Chem_Gas HOSTS
+    # WRF_Chem internally (one handler table = the WRF surface + the six gc-*
+    # classes) and re-exports WRF_Chem_Photolysis etc.
     # Never include both in one session — a second WRF_Chem copy would re-apply
     # its _parse_terms method replacement with a distinct module.  Any
     # geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
     # freezes go through het_box.jl) rides the gc-* host table — a stem-equality
     # check here silently dropped the 14.8.0 freeze's 135 gc-* rows.
+    include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
     const GC_HOSTED = startswith(MECH_NAME, "geoschem_fullchem_")
     if GC_HOSTED
         include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
@@ -323,7 +326,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     t_low = @elapsed lb = load_and_lower(SRC;
                                          rate_handlers = GC_HOSTED ? geos_chem_gas_handlers() :
                                                                      wrf_chem_handlers(),
-                                         photo_type = WRF_Chem_Photolysis)
+                                         photo_type = Photolysis)
     mech = lb.mech
     @printf("  %d species, %d reactions\n", length(mech.species), length(mech.reactions))
     @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
