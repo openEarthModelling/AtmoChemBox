@@ -301,16 +301,15 @@ if abspath(PROGRAM_FILE) == @__FILE__
     const OUTDIR = joinpath(@__DIR__, "..", "output", "data", MECH_NAME)  # data/figs split
     mkpath(OUTDIR)
 
-    # Rate-handler family. The shared Photolysis module is preloaded ONCE here
-    # (before BOTH family branches — one type identity per session). WRF_Chem is
-    # the standalone extension module (this repository); GEOS_Chem_Gas HOSTS
-    # WRF_Chem internally (one handler table = the WRF surface + the six gc-*
-    # classes) and re-exports WRF_Chem_Photolysis etc.
-    # Never include both in one session — a second WRF_Chem copy would re-apply
-    # its _parse_terms method replacement with a distinct module.  Any
-    # geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
-    # freezes go through het_box.jl) rides the gc-* host table — a stem-equality
-    # check here silently dropped the 14.8.0 freeze's 135 gc-* rows.
+    # Rate-handler family. Preload contract (2026-11-06): the shared photolysis
+    # core (src/Photolysis.jl) is preloaded ONCE here, BEFORE the one family
+    # root this driver needs — one Photolysis type identity per session. The
+    # families are now independent: WRF mechanisms ride wrf_chem_handlers();
+    # any geoschem_fullchem_* stem (the 14.5.0/14.8.0 tuvx gas freezes; the het
+    # freezes go through het_box.jl) rides the gc table (gc-* + photolysis) —
+    # a stem-equality check here silently dropped the 14.8.0 freeze's 135
+    # gc-* rows. Sessions needing BOTH families include both roots beside the
+    # preload and merge the tables at dict level (worker.jl).
     include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
     const GC_HOSTED = startswith(MECH_NAME, "geoschem_fullchem_")
     if GC_HOSTED

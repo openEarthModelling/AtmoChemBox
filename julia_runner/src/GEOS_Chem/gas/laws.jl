@@ -1,4 +1,4 @@
-# log10(Pr) guard: identical role to WRF_Chem._WRF_PR_FLOOR — Pr is a positive
+# log10(Pr) guard: identical role to the WRF family's Pr floor (_WRF_PR_FLOOR) — Pr is a positive
 # ratio by construction; the floor keeps the broadening factor smooth (F ≈ Fc)
 # if a solver overshoot ever drives a trace concentration negative.
 const _GC_PR_FLOOR = 1.0e-30
@@ -18,7 +18,7 @@ end
 
 "Symbolic A·(T/Tref)^b·exp(−θ/T); `ord` is the limit's OWN physical order
 (not necessarily ctx.order — see the per-class docs). Param names mirror
-WRF_Chem's `k_{j}{tag}_A/_theta` convention, plus an explicit Tref param."
+the WRF family's `k_{j}{tag}_A/_theta` convention, plus an explicit Tref param."
 function _gc_limit_sym(ctx, tag::String, lim::GcArrLimit, ord::Real)
     A    = ChemMechSim.rate_param(Symbol("k_", ctx.j, tag, "_A"), lim.A,
                                   ChemMechSim._k_unit(ord, 0.0))
@@ -200,7 +200,7 @@ struct GcTunnelingPlus <: AbstractKinetics
     scale::Float64
 end
 
-# —— needs_T (all six are T-dependent; declared explicitly like WRF_Chem) ————
+# —— needs_T (all six are T-dependent; declared explicitly, as the WRF family does) ————
 
 ChemMechSim.needs_T(::Union{GcTroeBranch,GcJpl,GcRationalM,GcArrMobius,GcHo2ho2,
                             GcTunnelingPlus}) = true

@@ -13,7 +13,7 @@
 #
 #     include("BoxCore.jl"); using .BoxCore
 #     lb  = load_and_lower(yaml; rate_handlers = geos_chem_gas_handlers(),
-#                          photo_type = WRF_Chem_Photolysis)
+#                          photo_type = Photolysis)
 #     yaml = find_mech_yaml(mech_name)                # mechanisms/<family>/<name>.yaml
 #     jt  = load_jtable(data_dir, "diurnal", mech_name)
 #     u0, dropped = build_u0(lb, xinit, c_air)         # xinit: mole fractions
@@ -91,8 +91,9 @@ struct BoxResult; t::Vector{Float64}; names::Vector{String}; u::Matrix{Float64};
 unit validator cannot fold large atmospheric mechanisms in reasonable time,
 same rationale as mcm_box.jl).  `rate_handlers` is the handler table of the
 caller's rate module (GEOS_Chem_Gas.geos_chem_gas_handlers() — the superset host — or
-WRF_Chem.wrf_chem_handlers()); `photo_type` the photolysis kinetics type of
-that same module (WRF_Chem_Photolysis), used to pick the photo reactions out of the
+WRF_Chem.wrf_chem_handlers()); `photo_type` the photolysis kinetics type
+(Photolysis, from the preloaded shared module src/Photolysis.jl — module
+PhotolysisCore), used to pick the photo reactions out of the
 mechanism."""
 function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
     mech = load_mechanism(yaml_path; rate_type_handlers = rate_handlers)

@@ -12,10 +12,14 @@ three-body/falloff parsers with `default-efficiency` support, and a same-signatu
 replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
 `O1D_CB4`).
 
-Layout (2026-11-01 split, stage-b shards same day; family tree 2026-11-05):
+Layout (2026-11-01 split, stage-b shards same day; family tree 2026-11-05;
+photolysis core de-hosted 2026-11-06):
 `src/` — BoxCore.jl (shared box core — incl. `find_mech_yaml`/`print_summary`,
-the driver helpers) beside two family trees: `GEOS_Chem/` (GEOS_Chem_Gas.jl
-superset host over `gas/{laws,symbolic,parse}.jl`; GEOS_Chem_Het.jl het runtime
+the driver helpers), the shared photolysis core `Photolysis.jl` (module
+`PhotolysisCore` — the family-neutral `Photolysis` rate type; every entry point
+includes it ONCE, into the enclosing scope, BEFORE any family root), beside two
+INDEPENDENT family trees: `GEOS_Chem/` (GEOS_Chem_Gas.jl gas family root over
+`gas/{laws,symbolic,parse}.jl`; GEOS_Chem_Het.jl het runtime
 over `het/{kernels,gammas,terms,uptake,kmt,kcld,so2mp,parse,layer}.jl`; the
 hosted env module GEOS_Chem_State.jl — module `GEOS_Chem_State`: HetScenario +
 the SET_SO2 equilibrium chain + scenario machinery — over
@@ -25,7 +29,11 @@ family-root `host.jl`, the gas+het handler-table combiner) and `WRF_Chem/`
 module a thin root (header contract + module + exports + include chain) over its
 shard dir: semantic shards (one per
 kernel/chain/scenario family; the 2026-11-01 stage-b concatenation constraint
-retired 2026-11-05, golden suites are the gate);
+retired 2026-11-05, golden suites are the gate). Neither family root includes
+the other anymore: photolysis rides the preloaded shared core, and sessions
+needing both families (the webapp worker) include both roots beside one preload
+and merge the handler tables at dict level (`merge(wrf_chem_handlers(),
+geos_chem_gas_handlers())`);
 `drivers/` — wrf_box.jl / het_box.jl / het_row_dump.jl / flux_audit.jl; `test/` —
 the 6 golden suites (srun; see each file header); `fixtures/` — hand-authored het
 fixture YAMLs;

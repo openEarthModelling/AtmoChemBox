@@ -202,7 +202,7 @@ function geos_chem_gas_handlers()
     end
 
     # gc table = gc-* + photolysis ONLY (2026-11-06 de-host): the wrf-photolysis
-    # rows ride the shared handler (same object as WRF_Chem's entry — one type
+    # rows ride the shared handler (same object the WRF family table uses — one type
     # identity); WRF-only keys are dropped — no GEOS-family mechanism uses them
     # (verified by grep of mechanisms/geoschem_*).
     D["wrf-photolysis"] = photolysis_handler

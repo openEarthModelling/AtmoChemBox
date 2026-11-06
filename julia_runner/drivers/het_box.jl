@@ -89,9 +89,10 @@
 #          stay scoped).  This is the shape that matches the KPP ODE
 #          one-to-one: same equations, same state, no re-pinning.
 #
-# ChemMechSim itself is unmodified: GEOS_Chem_Gas.jl (gas, hosts WRF_Chem —
-# never include both) + GEOS_Chem_Het.jl (het kernels/handler) are standalone
-# extension modules merged at the handler-table level.
+# ChemMechSim itself is unmodified: GEOS_Chem_Gas.jl (gas) +
+# GEOS_Chem_Het.jl (het kernels/handler) are standalone extension modules
+# (photolysis via the preloaded shared core src/Photolysis.jl) merged at the
+# handler-table level.
 
 using ChemMechSim
 using ModelingToolkit

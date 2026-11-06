@@ -1,5 +1,5 @@
 # GEOS_Chem_Gas.jl — GEOS-Chem fullchem gas-phase rate-law family for ChemMechSim,
-# as a STANDALONE extension module (the WRF_Chem.jl pattern: no ChemMechSim
+# as a STANDALONE extension module (the standalone-family pattern: no ChemMechSim
 # source file is modified). Lives in the kpp-cantera-converter_geoschem
 # repository; loads into any unmodified ChemMechSim via
 #

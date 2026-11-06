@@ -214,3 +214,60 @@ def test_het_host_jl_and_scenario_constructors():
     export_stmt = export_stmt[:export_stmt.index("\n\n")]
     for fn in ("state_scenario", "deplete_scenario"):
         assert fn in export_stmt, f"{fn} not exported"
+
+
+def test_photolysis_shared_core_zero_coupling():
+    """Photolysis shared-core stage 3 (2026-11-06, branch shared-photolysis):
+    the GEOS_Chem ↔ WRF_Chem module coupling is gone — photolysis rides the
+    shared top-level module src/Photolysis.jl (module PhotolysisCore, one
+    deliberate deviation from the plan sketch: the module identifier must not
+    be `Photolysis`, or the module binding shadows the struct at every
+    entry point).  The gate pins four invariants:
+      (i)   no cross-family string references: `WRF_Chem` nowhere under
+            src/GEOS_Chem/, `GEOS_Chem` nowhere under src/WRF_Chem/;
+      (ii)  both family roots reach the shared core the same way — the
+            `isdefined(...PhotolysisCore)` preload guard + the
+            `import ..PhotolysisCore:` line;
+      (iii) src/Photolysis.jl exists, declares `module PhotolysisCore`,
+            defines `struct Photolysis` and exports both surface names;
+      (iv)  no include path crosses the family boundary (../WRF_Chem from
+            the GEOS tree or ../GEOS_Chem from the WRF tree) — subsumed by
+            (i) textually, kept for its own error message.
+    Plus the rename-completeness pin: the pre-refactor struct name
+    `WRF_Chem_Photolysis` appears in no Julia source (code trees only)."""
+    geos_dir = REPO / "julia_runner" / "src" / "GEOS_Chem"
+    wrf_dir = REPO / "julia_runner" / "src" / "WRF_Chem"
+    # (i) cross-family strings — headers/comments included, so a doc mention
+    # of the other family re-trips the gate (the de-host must be total)
+    for f in geos_dir.rglob("*.jl"):
+        src = f.read_text(encoding="utf-8")
+        assert "WRF_Chem" not in src, f"stale WRF_Chem reference in {f.relative_to(REPO)}"
+    for f in wrf_dir.rglob("*.jl"):
+        src = f.read_text(encoding="utf-8")
+        assert "GEOS_Chem" not in src, f"stale GEOS_Chem reference in {f.relative_to(REPO)}"
+    # (ii) both family roots: preload guard + import, in that order
+    for root_name, root_path in (("GEOS_Chem_Gas.jl", geos_dir / "GEOS_Chem_Gas.jl"),
+                                 ("WRF_Chem.jl", wrf_dir / "WRF_Chem.jl")):
+        src = root_path.read_text(encoding="utf-8")
+        guard = "isdefined(parentmodule(@__MODULE__), :PhotolysisCore)"
+        assert guard in src, f"{root_name}: preload guard missing"
+        assert "import ..PhotolysisCore: Photolysis, photolysis_handler" in src, \
+            f"{root_name}: shared-core import missing"
+        assert src.index(guard) < src.index("import ..PhotolysisCore:"), \
+            f"{root_name}: guard must precede the import"
+    # (iii) the shared core itself
+    core = REPO / "julia_runner" / "src" / "Photolysis.jl"
+    assert core.is_file(), "src/Photolysis.jl missing"
+    core_src = core.read_text(encoding="utf-8")
+    assert "module PhotolysisCore" in core_src        # NOT `module Photolysis` (shadowing)
+    assert "struct Photolysis <: AbstractKinetics" in core_src
+    assert re.search(r"^export Photolysis, photolysis_handler", core_src, re.M)
+    # (iv) no include path crosses the family boundary
+    for f in geos_dir.rglob("*.jl"):
+        assert "../WRF_Chem" not in f.read_text(encoding="utf-8"), f.relative_to(REPO)
+    for f in wrf_dir.rglob("*.jl"):
+        assert "../GEOS_Chem" not in f.read_text(encoding="utf-8"), f.relative_to(REPO)
+    # rename completeness: the old struct name is gone from every Julia source
+    for f in _jl_sources():
+        assert "WRF_Chem_Photolysis" not in f.read_text(encoding="utf-8"), \
+            f"stale WRF_Chem_Photolysis in {f.relative_to(REPO)}"

@@ -1,5 +1,5 @@
 # GEOS_Chem_Het.jl — GEOS-Chem heterogeneous rate families for ChemMechSim,
-# as a STANDALONE extension module (the GEOS_Chem_Gas.jl/WRF_Chem.jl pattern:
+# as a STANDALONE extension module (the sibling family roots' pattern:
 # no ChemMechSim source file is modified). Lives in the
 # kpp-cantera-converter_geoschem repository; loads into any unmodified
 # ChemMechSim via
