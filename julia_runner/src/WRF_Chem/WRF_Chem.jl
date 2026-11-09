@@ -9,14 +9,13 @@
 # documented Julia behavior:
 #   1. NEW types + NEW generic-function methods (symbolic_rate / needs_T /
 #      paramspec / body) — plain open extension.
-#   2. rate_type_handlers OVERRIDES for the built-in `three-body` and `falloff` YAML
-#      parsers (load_mechanism's documented override contract), adding Cantera
-#      `default-efficiency` support used by the converter's catalytic-species
-#      three-body workaround.
-#   3. One same-signature method replacement: `ChemMechSim._parse_terms` gains `_`
-#      in the species-name character class (WRF names like O1D_CB4). Julia replaces
-#      the method with a warning; late binding makes the module's own `_parse_equation`
-#      call sites pick it up.
+#
+# Until ChemMechSim 1.3/1.4 this module also carried two patch mechanisms —
+# rate_type_handlers overrides for `three-body`/`falloff` (Cantera
+# `default-efficiency`, the catalytic-species workaround) and a
+# `_parse_terms` method replacement (underscore species names). Both are
+# parsed natively now and the overrides are deleted (parse.jl records the
+# history); this module is back to pure open extension.
 #
 # The wrf-photolysis rate type is NOT defined here: it lives in the family-neutral
 # shared module src/Photolysis.jl (2026-11-06 extraction) — preload that module
