@@ -3,7 +3,8 @@
 Task 5 extracted the wrf_box.jl driver core into BoxCore (shared with Task 6's
 persistent worker).  The acceptance bar is fidelity against the frozen driver
 output: tests/julia/boxcore_fidelity.jl solves cbm4 diurnal days=0.5 through
-BoxCore alone (GEOS_Chem_Gas superset handlers), and this test compares the CSV
+BoxCore alone (WRF-family handlers only — no GEOS include, the independence
+proof), and this test compares the CSV
 against the frozen reference.  The harness deliberately feeds the DRIVER's
 X_INIT literals, NOT julia_runner/data/xinit_defaults.json — the JSON extractions sit
 <= 1 ulp off the literals and amplify far past the 1e-9 bar through the stiff
@@ -18,6 +19,7 @@ From a worktree the main root is the dirname of `git rev-parse
 """
 
 import os
+import shlex
 import subprocess
 
 import numpy as np
@@ -27,6 +29,11 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CMS_PROJECT = os.path.expanduser(
     os.environ.get("CMS_PROJECT", "~/Project/20260529_ChemSim/ChemMechSim.jl")
 )
+# The frozen reference was produced under julia 1.12.7 (ChemMechSim compat is
+# "1.12").  A bare `julia` that resolves to another version (e.g. 1.13) can
+# differ in the last ulp of the generated rate kernels, which the stiff
+# diurnal solve amplifies past the 1e-9 bar — pin via CMS_JULIA="julia +1.12.7".
+JULIA_CMD = shlex.split(os.environ.get("CMS_JULIA", "julia"))
 HARNESS = os.path.join(REPO, "tests", "julia", "boxcore_fidelity.jl")
 
 # t = 0 .. 43200 s at saveat 600 (0.5 days) = 73 saved rows
@@ -65,7 +72,7 @@ def test_boxcore_matches_frozen_cbm4_diurnal(tmp_path):
 
     out_csv = tmp_path / "boxcore_cbm4_diurnal.csv"
     cmd = [
-        "julia",
+        *JULIA_CMD,
         f"--project={CMS_PROJECT}",
         "--startup-file=no",
         HARNESS,

@@ -3,9 +3,10 @@
 #   julia --project=<ChemMechSim> --startup-file=no \
 #       tests/julia/boxcore_fidelity.jl <mech> <out_csv> <days>
 #
-# Solves one mechanism through BoxCore (the both-families handler superset —
-# merge(wrf_chem_handlers(), geos_chem_gas_handlers()) — for ALL mechanisms,
-# matching webapp/worker/worker.jl) and writes the state CSV
+# Solves one mechanism through BoxCore (WRF-family handlers ALONE — this
+# harness doubles as the independence proof that WRF mechanisms load and solve
+# with no GEOS-family include; the webapp worker keeps the two-family merge
+# superset, which resolves cbm4's rows identically) and writes the state CSV
 # in the wrf_box.jl format.  tests/test_boxcore_julia.py runs this for cbm4
 # diurnal days=0.5 and compares the first 73 rows (t=0..43200 s) against the
 # frozen driver CSV at julia_runner/output/data/cbm4/box_states_diurnal.csv.
@@ -18,6 +19,10 @@
 # radicals) over 12 h of stiff diurnal chemistry — far past the 1e-9 fidelity
 # bar.  Fidelity isolates the BoxCore refactor, so it feeds the reference
 # run's exact u0.  (The worker/JSON path is exercised by Tasks 1/6 tests.)
+# The same amplification applies to the JULIA VERSION: the frozen reference
+# was produced under 1.12.7 (ChemMechSim compat "1.12"); another version's
+# codegen can differ in the last ulp and blow the bar.  Pin via the pytest
+# side's CMS_JULIA="julia +1.12.7" when in doubt.
 #
 # Any failure (load, lower, solve retcode) throws — Julia exits non-zero with
 # the message, which the pytest side turns into the assertion text.
@@ -29,16 +34,15 @@ const JULIA_DIR = normpath(joinpath(@__DIR__, "..", "..", "julia_runner"))
 # Mechanism resolution goes through BoxCore.find_mech_yaml (the ONE resolver
 # since 2026-11-05; this file's own mech_yaml loop was a stale copy of it).
 
-# Worker superset shape (2026-11-06 preload contract, replaces the old
-# GEOS_Chem_Gas-hosts-WRF_Chem contract): shared photolysis core preloaded
-# ONCE, then BOTH family roots beside it; the handler superset for ALL
-# mechanisms is the dict-level merge of the two tables (WRF inclusion also
-# re-applies the _parse_terms widening cbm4's underscore species need).
+# Single-family form (2026-11-09, evolution-proposals P1+P2 shipped in
+# ChemMechSim 1.3/1.4): the shared photolysis core preloaded once, then the
+# WRF root beside it — and NOTHING else.  ChemMechSim >= 1.3 parses cbm4's
+# underscore species names and default-efficiency rows natively, so the WRF
+# family no longer leans on GEOS_Chem_Gas for anything; running cbm4 here
+# without the GEOS include is exactly the independence the proposals demanded.
 include(joinpath(JULIA_DIR, "src", "Photolysis.jl"))
 include(joinpath(JULIA_DIR, "src", "WRF_Chem", "WRF_Chem.jl"))
 using .WRF_Chem
-include(joinpath(JULIA_DIR, "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
-using .GEOS_Chem_Gas
 
 # wrf_box.jl brings BoxCore (its own include) plus the scenario constants and
 # the X_INIT literals; the CLI driver block below them is @__FILE__-guarded
@@ -58,8 +62,7 @@ function main()
 
     println("loading ", basename(src), " ...")
     t_low = @elapsed lb = BoxCore.load_and_lower(src;
-                                                 rate_handlers = merge(wrf_chem_handlers(),
-                                                                       geos_chem_gas_handlers()),
+                                                 rate_handlers = wrf_chem_handlers(),
                                                  photo_type = Photolysis)
     @printf("  %d species, %d reactions, %d eliminated, lowered in %.1f s (peak %.2f GiB)\n",
             length(lb.mech.species), length(lb.mech.reactions), lb.skipped,
