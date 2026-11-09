@@ -1,24 +1,13 @@
-# —— one same-signature override: species-name regex gains `_` ———————————————————
-# WRF species like O1D_CB4. Julia replaces ChemMechSim's method with a warning; late
-# binding makes the module's internal call sites use the widened class.
-
-@warn "WRF_Chem: replacing ChemMechSim._parse_terms (species-name regex gains `_` for WRF names like O1D_CB4)"
-
-function ChemMechSim._parse_terms(s::AbstractString)
-    result = Dict{String,Float64}()
-    s = replace(s, r"\s-\s" => " + -")
-    for term in split(s, "+")
-        term = strip(term)
-        isempty(term) && continue
-        m = match(r"^(-)?\s*((?:\d+\.?\d*|\.\d+))?\s*([A-Za-z][A-Za-z0-9_()\-*,#]*)$", term)
-        m === nothing && error("_parse_terms: cannot parse term \"$term\"")
-        mag  = isnothing(m.captures[2]) ? 1.0 : parse(Float64, m.captures[2])
-        coef = isnothing(m.captures[1]) ? mag : -mag
-        name = m.captures[3]
-        result[name] = get(result, name, 0.0) + coef
-    end
-    return result
-end
+# —— parsed natively by ChemMechSim since v1.3/v1.4 ————————————————————————————
+# This file used to carry three ChemMechSim patches; all are upstreamed, so the
+# built-in parsers now cover them and no method is replaced here:
+#   * species names with `_` (WRF names like O1D_CB4) — v1.3.0;
+#   * `default-efficiency` on three-body/falloff rows (the converter's
+#     catalytic-species workaround emits `default-efficiency: 0.0`) — v1.3.0;
+#   * ` - ` negative product terms (e.g. `... + 0.11 ALD - 0.11 HC3`) — v1.4.0.
+# ChemMechSim's `_parse_efficiencies` docstring records that its logic was
+# aligned with this module's former override, so dropping the overrides is a
+# no-op for every previously loadable mechanism.
 
 # —— YAML handlers ——————————————————————————————————————————————————————————————
 
@@ -31,63 +20,13 @@ _species_id(rxn, key, name_to_id) = begin
     name_to_id[name]
 end
 
-# default-efficiency-aware efficiencies parser (mirrors the Cantera extensible-rate
-# convention emitted by the converter's catalytic-species three-body workaround).
-function _wrf_parse_efficiencies(eff_dict::Union{Dict,Nothing}, default_α::Float64,
-                                 name_to_id::Dict{String,SpeciesID})
-    out = Dict{SpeciesID,Float64}()
-    eff_dict === nothing && default_α == 1.0 && return out
-    if eff_dict !== nothing
-        for (name, α) in eff_dict
-            haskey(name_to_id, String(name)) ||
-                error("wrf_rates: efficiency references unknown species \"$name\"")
-            out[name_to_id[String(name)]] = Float64(α)
-        end
-    end
-    default_α == 1.0 && return out
-    for (name, id) in name_to_id
-        haskey(out, id) || (out[id] = default_α)
-    end
-    return out
-end
-
-function _wrf_arrhenius_from_rc(rc, ctx, order::Real)
-    A  = ChemMechSim.convert_afactor(Float64(rc["A"]), ctx, order)
-    b  = Float64(rc["b"])
-    Ea = Float64(rc["Ea"]) * ctx.ea_J_per_mol
-    ChemMechSim.ElementaryArrhenius(A, b, Ea)
-end
-
-function _wrf_three_body_parser(rxn_dict, reactants, name_to_id, ctx)
-    order = sum(values(reactants)) + 1
-    base = _wrf_arrhenius_from_rc(rxn_dict["rate-constant"], ctx, order)
-    default_α = Float64(get(rxn_dict, "default-efficiency", 1.0))
-    eff = _wrf_parse_efficiencies(get(rxn_dict, "efficiencies", nothing), default_α, name_to_id)
-    ChemMechSim.ThirdBodyArrhenius(base, eff)
-end
-
-function _wrf_falloff_parser(rxn_dict, reactants, name_to_id, ctx)
-    base_order = sum(values(reactants))
-    high_rate = _wrf_arrhenius_from_rc(rxn_dict["high-P-rate-constant"], ctx, base_order)
-    low_rate  = _wrf_arrhenius_from_rc(rxn_dict["low-P-rate-constant"], ctx, base_order + 1)
-    default_α = Float64(get(rxn_dict, "default-efficiency", 1.0))
-    eff = _wrf_parse_efficiencies(get(rxn_dict, "efficiencies", nothing), default_α, name_to_id)
-    if haskey(rxn_dict, "Troe")
-        t = rxn_dict["Troe"]
-        T2 = Float64(get(t, "T2", 1e30))
-        tp = ChemMechSim.TroeParams(Float64(t["A"]), Float64(t["T1"]), T2, Float64(t["T3"]))
-        ChemMechSim.TroeFalloff(low_rate, high_rate, eff, tp)
-    else
-        ChemMechSim.LindemannFalloff(low_rate, high_rate, eff)
-    end
-end
-
 """
     wrf_chem_handlers() -> Dict{String,Function}
 
 Handlers for the converter's WRF reaction types, for
-`load_mechanism(path; rate_type_handlers=wrf_chem_handlers())`. Also overrides the
-built-in `three-body` / `falloff` parsers with default-efficiency-aware versions.
+`load_mechanism(path; rate_type_handlers=wrf_chem_handlers())`. Built-in reaction
+types (`three-body`, `falloff`, elementary) need no entries: ChemMechSim ≥ 1.3
+parses `default-efficiency` and underscore species names natively.
 YAML `units:` conversions are applied here — file units are CGS molec/cm³/s with Ea
 in K (KPP R=1 convention, kept in Kelvin).
 """
@@ -228,10 +167,6 @@ function wrf_chem_handlers()
         TunnelingArrhenius(convert_afactor(Float64(rxn["A"]), ctx, ord),
                            Float64(rxn["b"]), Float64(rxn["Ea"]), Float64(rxn["C"]))
     end
-
-    # Built-in parser overrides: default-efficiency support (catalytic three-body).
-    D["three-body"] = _wrf_three_body_parser
-    D["falloff"] = _wrf_falloff_parser
 
     return D
 end
