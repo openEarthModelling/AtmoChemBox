@@ -178,7 +178,15 @@ function wrf_chem_handlers()
 
     # wrf-photolysis rows ride the SHARED photolysis core (src/Photolysis.jl,
     # imported at the module root — the same handler serves the GEOS family).
-    D["wrf-photolysis"] = photolysis_handler
+    # The core stays family-agnostic, so the no-declaration guard lives HERE:
+    # unlike the other custom laws (which build their own rate expressions), the
+    # Photolysis law lowers through the library default symbolic_rate, which
+    # consumes rate_powers(rx) — a stray kinetic-order key would silently change
+    # the EVALUATED rate, not just unit metadata.
+    D["wrf-photolysis"] = function (rxn, reactants, name_to_id, ctx)
+        _wrf_ord(rxn, reactants, ctx, "wrf-photolysis")
+        photolysis_handler(rxn, reactants, name_to_id, ctx)
+    end
 
     D["sigmoid-branching"] = function (rxn, reactants, name_to_id, ctx)
         ord = _wrf_ord(rxn, reactants, ctx, "sigmoid-branching")

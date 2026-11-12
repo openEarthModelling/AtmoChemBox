@@ -348,6 +348,10 @@ c_si(name) = CGS[name] / X
         rcs = Dict{SpeciesID,Float64}(sid("H2O2") => 1.0)
         kin = HANDLERS["wrf-photolysis"](rxn, rcs, name_to_id, ctx_for(rcs))
         @test kin isa Photolysis
+        # Photolysis lowers through the library default symbolic_rate (it consumes
+        # rate_powers), so a declaration would change the EVALUATED rate — the WRF
+        # wrapper must reject it like every other mass-action law.
+        @test_throws ErrorException HANDLERS["wrf-photolysis"](rxn, rcs, name_to_id, mkctx(2))
         @test kin.A == 0.0 && kin.cap == 1.0e-4 && kin.channels == ["j1" => 2.0]
         jrate(k, J) = begin                          # mirrors the audit's evaluator
             jv = sum(s * J for (_, s) in k.channels)

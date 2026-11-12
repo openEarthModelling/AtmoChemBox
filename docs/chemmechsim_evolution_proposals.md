@@ -430,7 +430,7 @@ P3 落地追记：库侧 v1.5.0（kinetic-order 覆盖键，main = `f74bd0b`）�
 1. **形态裁定（库侧已定，runner 继承）**：v1.5.0 只落地映射形态；P3 提案的标量形态被否决——有效总阶 N 恒等于逐物种幂次之和（覆盖处用覆盖值、缺省用计量 ν），**永不直接声明 N**，N 与幂次在构造上不可能不一致。three-body/falloff 行拒绝该键（[M]_eff 非逐物种幂次）。
 2. **双通道约定（本次迁移的核心设计）**：
    - **wrf-peroxy 是唯一声明通道**：Σ_J a_KJ·e^(B_KJ/T)·[X_J] 因子恰好多乘一个浓度 → 真实总阶 = Σν+1。converter 在行上发 `kinetic-order: {X_K: 2.0}`（X_K = 行自带自由基；ν(X_K)=1 在任意元数下成立，覆盖值 2.0 = ν+1，故任意元数 N = Σν+1 恒真；退化行如 X_K+X_K 会被 Julia 守卫响亮拒绝，不会静默错）；
-   - **其余全部 WRF 自定义律禁止声明**：它们按计量幂次做质量作用（阶 = Σν；troe-fc/ep3/dransfield 的 +1 位点是 bath/[M]，已含在各自 ord+1 换算里）。带声明的行会把 A 因子按一个定律根本不消费的阶重新单位换算——`_wrf_ord` 守卫逐 handler 拒绝（缺声明时的缺省行为逐位不变）；
+   - **其余全部 WRF 自定义律禁止声明**：它们按计量幂次做质量作用（阶 = Σν；troe-fc/ep3/dransfield 的 +1 位点是 bath/[M]，已含在各自 ord+1 换算里）。带声明的行会把 A 因子按一个定律根本不消费的阶重新单位换算——`_wrf_ord` 守卫逐 handler 拒绝（缺声明时的缺省行为逐位不变）。**wrf-photolysis 同守卫**（独立评审发现）：Photolysis 律走库缺省 symbolic_rate（消费 `rate_powers`），stray 声明会改**被求值速率**而不只是单位元数据——WRF 侧用薄包装守卫，共享核（Photolysis.jl）保持族无关；
    - usr9/ho2ho2-h2o 固定 HO2 家族（阶 2/3/2 手写在构造器里）→ 裸守卫调用（同样禁声明）。
 3. **A 因子换算改道**：peroxy 的 a-diag/a13 从硬编码 order-2 换算改为 `convert_afactor(A, ctx)`（读 `ctx.effective_order`，即声明值）；symbolic 单位元数据同步 `ctx.order`。**v4 F3 的双分子拒载删除**——任意元数 peroxy 行一致加载（发射侧+消费侧+守卫三方对齐后）。
 4. **零漂移验证**（方法论照 v4 参考 #3，全程 julia 1.12.7 + srun）：
