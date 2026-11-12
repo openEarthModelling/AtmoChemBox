@@ -158,6 +158,12 @@ class TestCbmz:
         assert out["x1"] == "CH3O2" and out["x10"] == "XO2"
         assert out["a-diag"][0] == 2.5e-13 and out["b-diag"][5] == 1980.0
         assert out["a13"] == 1.3e-12 and out["b13"] == 640.0
+        # The declared order covers the peroxy factor's extra concentration:
+        # true order = Σν + 1, declared as {X_K: 2.0} on the row's own radical.
+        assert out["kinetic-order"] == {"CH3O2": 2.0}
+        raw7 = ["7"] + raw[1:]
+        out7 = lookup_function("peroxy", [7.0] + [None] * 12, raw_args=raw7)
+        assert out7["kinetic-order"] == {"ISOPP": 2.0}
 
     def test_arr3ms_three_body(self):
         out = lookup_function("ARR3MS", [3.8e-34, 2.3, None, None])

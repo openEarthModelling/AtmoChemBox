@@ -223,6 +223,13 @@ def _extract_peroxy(args, raw_args=None, coef=1.0):
     A_IJ = 2*sqrt(A_II*A_JJ), B_IJ = (B_II+B_JJ)/2, JPL override pair
     (1,3)/(3,1) = (1.3e-12, 640). Row factor = sum_J A_KJ*exp(-B_KJ/T)*[X_J].
     Species names come from the callsite's raw arguments.
+
+    The evaluated rate is mass-action(reactants) x that factor — one extra
+    concentration — so the true total order is sum(nu)+1. The row declares it
+    via ``kinetic-order: {X_K: 2.0}`` (ChemMechSim >= 1.5 maps it onto the
+    A-factor unit conversion). nu(X_K) = 1 in every real row, so the fixed
+    power 2.0 is right for any row arity; the Julia handler guards the
+    sum(nu)+1 invariant and rejects pathological shapes loudly.
     """
     raw = _raw(args, raw_args)
     row = int(args[0])
@@ -231,7 +238,8 @@ def _extract_peroxy(args, raw_args=None, coef=1.0):
             "row": row,
             **{f"x{j + 1}": species[j] for j in range(10)},
             "a-diag": list(_PEROX_A), "b-diag": list(_PEROX_B),
-            "a13": 1.3e-12, "b13": 640.0}
+            "a13": 1.3e-12, "b13": 640.0,
+            "kinetic-order": {species[row - 1]: 2.0}}
 
 
 def _extract_arr3ms(args, raw_args=None, coef=1.0):

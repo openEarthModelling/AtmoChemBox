@@ -457,7 +457,9 @@ class CanteraYamlWriter:
                             try:
                                 rxn[k] = ScientificFloat(float(v))
                             except (ValueError, TypeError):
-                                rxn[k] = v
+                                # Dict params (wrf-peroxy's kinetic-order mapping)
+                                # go flow style, matching the units/efficiencies idiom.
+                                rxn[k] = self._to_flow_style(v) if isinstance(v, dict) else v
 
             elif r_type == 'custom-geoschem':
                 # GEOS-Chem custom rate function — placeholder for extensible-rate implementation

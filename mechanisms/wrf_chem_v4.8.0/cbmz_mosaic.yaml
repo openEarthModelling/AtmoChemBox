@@ -1731,6 +1731,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {CH3O2: 2.0}
 # 128:108: ETHP = 0.8 ALD2 + 0.6 HO2 + 0.2 C2H6
 # Original Rate Expression: peroxy(2,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(2, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1774,6 +1775,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {ETHP: 2.0}
 # 129:109: RO2 = 0.24 XO2 + 0.21 ALD2 + 0.57 AONE + 0.06 ETHP + 0.54 HO2 + 1.25 XPAR
 # Original Rate Expression: peroxy(3,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(3, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1817,6 +1819,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {RO2: 2.0}
 # 130:110: C2O3 = CH3O2
 # Original Rate Expression: peroxy(4,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(4, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1860,6 +1863,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {C2O3: 2.0}
 # 131:111: ANO2 = 0.7 C2O3 + 0.7 HCHO + 0.15 MGLY + 0.15 AONE
 # Original Rate Expression: peroxy(5,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(5, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1903,6 +1907,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {ANO2: 2.0}
 # 132:112: NAP = 0.5 NO2 + 0.5 HCHO + 0.5 ALD2 + 0.5 ONIT + XPAR
 # Original Rate Expression: peroxy(6,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(6, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1946,6 +1951,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {NAP: 2.0}
 # 133:113: ISOPP = ISOPRD
 # Original Rate Expression: peroxy(7,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(7, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -1989,6 +1995,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {ISOPP: 2.0}
 # 134:114: ISOPN = ALD2 + ONIT + 2 PAR
 # Original Rate Expression: peroxy(8,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(8, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -2032,6 +2039,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {ISOPN: 2.0}
 # 135:115: ISOPO2 = 0.5 ALD2 + 0.5 AONE
 # Original Rate Expression: peroxy(9,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(9, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -2075,6 +2083,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {ISOPO2: 2.0}
 # 136:116: XO2 = PROD
 # Original Rate Expression: peroxy(10,CH3O2,ETHP,RO2,C2O3,ANO2,NAP,ISOPP,ISOPN,ISOPO2,XO2,TEMP,M)
 # Expanded Rate Expression: PEROXY(10, CH3O2, ETHP, RO2, C2O3, ANO2, NAP, ISOPP, ISOPN, ISOPO2, XO2, T, M)
@@ -2118,6 +2127,7 @@ reactions:
       - 1000.0
     a13: 1.3000e-12
     b13: 6.4000e+02
+    kinetic-order: {XO2: 2.0}
 # 137:117: API + OH = 0.0064 API1 + 0.055 API2
 # Original Rate Expression: ARR3(12.1e-12, -444,TEMP)
 # Expanded Rate Expression: ARR3(1.21e-11, -444, T)
