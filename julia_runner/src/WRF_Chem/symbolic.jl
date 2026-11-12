@@ -196,7 +196,10 @@ function ChemMechSim.symbolic_rate(kin::WRF_Chem_Peroxy, rx::ReactionData, ctx::
         overridden = !isnothing(kin.a13) && ((K == 1 && J == 3) || (K == 3 && J == 1))
         aij = overridden ? kin.a13 : (K == J ? aK : 2.0 * sqrt(aK * aJ))
         bij = overridden ? kin.b13 : (K == J ? bK : 0.5 * (bK + bJ))
-        a = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_px", J, "_A"), aij, ChemMechSim._k_unit(2, 0.0))
+        # ctx.order is the row's DECLARED effective order (Σν+1 — the parse-side guard
+        # enforces it), matching the order the A-factors were converted at; the unit
+        # metadata here must track the same source instead of the old hardcode 2.
+        a = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_px", J, "_A"), aij, ChemMechSim._k_unit(ctx.order, 0.0))
         # θ = −B: k = A·exp(−θ/T) = A·exp(+B/T), the Fortran negative-activation form.
         θ = ChemMechSim.rate_param(Symbol("k_", ctx.j, "_px", J, "_theta"), -bij, u"K")
         factor = factor + a * exp(-θ / ctx.T) * ctx.cvar[sid]
