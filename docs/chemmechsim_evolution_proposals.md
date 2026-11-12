@@ -421,4 +421,35 @@ runner/converter 侧（库发版后逐步迁移）：
 
 ---
 
+## 实施定案纪要（v5，2026-11-12）
+
+P3 落地追记：库侧 v1.5.0（kinetic-order 覆盖键，main = `f74bd0b`）已注册；本纪要记录 runner 侧消费（converter 发射 + Julia handler 消费）的定案与验证。
+
+### 定案
+
+1. **形态裁定（库侧已定，runner 继承）**：v1.5.0 只落地映射形态；P3 提案的标量形态被否决——有效总阶 N 恒等于逐物种幂次之和（覆盖处用覆盖值、缺省用计量 ν），**永不直接声明 N**，N 与幂次在构造上不可能不一致。three-body/falloff 行拒绝该键（[M]_eff 非逐物种幂次）。
+2. **双通道约定（本次迁移的核心设计）**：
+   - **wrf-peroxy 是唯一声明通道**：Σ_J a_KJ·e^(B_KJ/T)·[X_J] 因子恰好多乘一个浓度 → 真实总阶 = Σν+1。converter 在行上发 `kinetic-order: {X_K: 2.0}`（X_K = 行自带自由基；ν(X_K)=1 在任意元数下成立，覆盖值 2.0 = ν+1，故任意元数 N = Σν+1 恒真；退化行如 X_K+X_K 会被 Julia 守卫响亮拒绝，不会静默错）；
+   - **其余全部 WRF 自定义律禁止声明**：它们按计量幂次做质量作用（阶 = Σν；troe-fc/ep3/dransfield 的 +1 位点是 bath/[M]，已含在各自 ord+1 换算里）。带声明的行会把 A 因子按一个定律根本不消费的阶重新单位换算——`_wrf_ord` 守卫逐 handler 拒绝（缺声明时的缺省行为逐位不变）；
+   - usr9/ho2ho2-h2o 固定 HO2 家族（阶 2/3/2 手写在构造器里）→ 裸守卫调用（同样禁声明）。
+3. **A 因子换算改道**：peroxy 的 a-diag/a13 从硬编码 order-2 换算改为 `convert_afactor(A, ctx)`（读 `ctx.effective_order`，即声明值）；symbolic 单位元数据同步 `ctx.order`。**v4 F3 的双分子拒载删除**——任意元数 peroxy 行一致加载（发射侧+消费侧+守卫三方对齐后）。
+4. **零漂移验证**（方法论照 v4 参考 #3，全程 julia 1.12.7 + srun）：
+   - 字节门：`convert_wrf_chem.sh` 30/30 绿——cbmz_bb/cbmz_mosaic 各恰好 +10 行 `kinetic-order`，其余 28 机制字节不变；
+   - 数据层背靠背（parse-dump 全反应全字段 repr，双 worktree）：cbmz_bb/cbmz_mosaic 恰好 10 行 peroxy 差异、**动力学常数逐位一致**、仅 orders/efforder 变化（1.0 → 2.0）；对照机制 cbm4/mozart_mosaic_4bin 转储字节一致；
+   - 求解层：双 worktree 背靠背 4 天 diurnal（rodas5p，578 行）**三方逐位一致**（branch↔base、branch↔冻结参考、base↔冻结参考）——声明路径进 ODE 后零漂移；
+   - 求解层对照：cbm4 fidelity pytest（73 行前缀 vs 冻结参考，rel 1e-9）PASS；
+   - 单测：registry 57（Python）+ pins 52 + rate-types 25（Julia）；pins 围绕 effective-order 契约重建（逐行 ctx，含双分子声明钉子与双向守卫）。
+5. **未做（后续批次）**：runner env 切换注册版 1.5.0（CMS_PROJECT 从 dev-checkout 路径切 General 注册并重基线，趁库 main 未越过 1.5.0）；KPP `orders` dict 接通（`transformer.py:688` 已带 orders 资产、写侧丢弃——先勘察语料再设计发射，独立 PR）。
+
+### 勘察事实（v5 增补）
+
+| # | 事实 | 影响 |
+|---|------|------|
+| F11 | v1.5.0 `_parse_kinetic_order`：仅映射形态；键必须命名该行反应物；值有限且 ≥0（0 = 合法零阶，物种离开速率定律但留在物料账） | converter 只需发 peroxy 映射；物料账与速率阶分家（P3 边界声明兑现） |
+| F12 | `convert_afactor(A, ctx)` 2 参形态读 `ctx.effective_order`；`_UnitCtx` 3 参兼容构造器把 effective_order 填 0.0 | 老代码 3 参构造是 latent 破坏点——pins 全部重建为逐行 ctx（mkctx/ctx_for） |
+| F13 | 无键行 `rate_powers(rx)` 返回 `rx.reactants` 本身（恒等） | 缺省零漂移由构造保证，不靠测试兜底 |
+| F14 | WRF 全语料 20 行 peroxy 全部单分子（cbmz_mosaic 10 + cbmz_bb 10） | 声明 {X_K: 2.0} 在现存语料上与旧硬编码 order-2 换算逐位同值——常数的逐位一致有出处 |
+
+---
+
 *本文档基于 main = `c249c2e`（2026-11-06 photolysis 共享核合并后）的代码现状撰写；引用的行号以该提交为准，`cantera_yaml.jl` 行号指 ChemMechSim.jl 仓库 `src/io/cantera_yaml.jl`。v2 修订记录见文首。*
