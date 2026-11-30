@@ -6,7 +6,7 @@
 # Command (the one the committed YAML was frozen with):
 #   python3 kpp_cantera_converter.py \
 #       origin_mechanisms/geoschem_14.8.0/Hg/Hg.eqn \
-#       -o mechanisms/geoschem_14.8.0/geoschem_hg.yaml --keep-comments
+#       -o mechanisms/geoschem_14.8.0/geoschem_hg.yaml --keep-comments --dialect geoschem
 #
 # --keep-comments: the Hg mechanism ships WITH its comment layers — banner
 # groups ({OXIDATION BY Br} / {In liquid clouds} / photolysis {Br}...) land
@@ -36,7 +36,7 @@ tmp="$(mktemp /tmp/convert_hg.XXXXXX.yaml)"
 trap 'rm -f "$tmp"' EXIT
 
 echo "convert_hg: converting Hg.eqn ..."
-python3 kpp_cantera_converter.py "$ORIGIN" -o "$tmp" --keep-comments
+python3 kpp_cantera_converter.py "$ORIGIN" -o "$tmp" --keep-comments --dialect geoschem
 
 if [[ -f "$OUT" ]]; then
     if cmp -s "$tmp" "$OUT"; then

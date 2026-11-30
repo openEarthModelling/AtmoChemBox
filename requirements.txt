@@ -8,3 +8,7 @@ numpy
 panel>=1.8
 holoviews>=1.19
 bokeh>=3.4
+
+rich
+musica
+pvlib

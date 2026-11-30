@@ -25,6 +25,7 @@ DEFAULT_CONFIG = {
     #                    sides natively (rate over reactant-side coefficients, ODE via
     #                    net products-minus-reactants).
     "engine": "cantera",
+    "dialect": "auto",
 
     # Debugging & Outputs
     "debug": False,      # Corresponds to --debug
@@ -65,6 +66,7 @@ def load_yaml_config(config_path):
     conv = data.get('conversion', {})
     if 'convert_units' in conv: flat_config['convert_units'] = bool(conv['convert_units'])
     if 'emit_species_thermo' in conv: flat_config['emit_species_thermo'] = bool(conv['emit_species_thermo'])
+    if 'dialect' in conv: flat_config['dialect'] = conv['dialect']
     if 'engine' in conv: flat_config['engine'] = str(conv['engine'])
     
     # 3. Debugging & Outputs Group
@@ -92,6 +94,8 @@ def load_yaml_config(config_path):
             f"got {engine!r}"
         )
 
+    if flat_config.get("dialect", "auto") not in ("auto", "wrf", "geoschem", "mcm"):
+        raise ValueError("config: dialect must be auto, wrf, geoschem or mcm")
     return flat_config
 
 def get_final_config(cli_args):

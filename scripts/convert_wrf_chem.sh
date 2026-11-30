@@ -6,7 +6,7 @@
 # Command per mechanism (the one the committed YAMLs were frozen with):
 #   python3 kpp_cantera_converter.py \
 #       origin_mechanisms/wrf_chem_v4.8.0/<m>/<m>.def \
-#       -o mechanisms/wrf_chem_v4.8.0/<m>.yaml --no-species-thermo --engine chemmechsim
+#       -o mechanisms/wrf_chem_v4.8.0/<m>.yaml --no-species-thermo --engine chemmechsim --dialect wrf
 #
 # BYTE-GATE: every mechanism is converted to a tmp file first; the
 # committed mechanisms/wrf_chem_v4.8.0/<m>.yaml is replaced ONLY if the fresh output is
@@ -54,7 +54,7 @@ for m in "${mechs[@]}"; do
         "$WRF_ORIGIN/$m/$m.def" \
         -o "$tmp" \
         --no-species-thermo \
-        --engine chemmechsim
+        --engine chemmechsim --dialect wrf
     if [[ -f "$OUT_DIR/$m.yaml" ]]; then
         if cmp -s "$tmp" "$OUT_DIR/$m.yaml"; then
             # replace with the byte-identical fresh output

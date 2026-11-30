@@ -6,7 +6,7 @@
 # Command (the one the committed YAML was frozen with):
 #   python3 kpp_cantera_converter.py \
 #       origin_mechanisms/geoschem_14.8.0/carbon/carbon.eqn \
-#       -o mechanisms/geoschem_14.8.0/geoschem_carbon.yaml --keep-comments
+#       -o mechanisms/geoschem_14.8.0/geoschem_carbon.yaml --keep-comments --dialect geoschem
 #
 # --keep-comments: the carbon mechanism ships WITH its comment layers —
 # banner groups (TROP CHEM / STRAT CHEM) and // provenance land in
@@ -36,7 +36,7 @@ tmp="$(mktemp /tmp/convert_carbon.XXXXXX.yaml)"
 trap 'rm -f "$tmp"' EXIT
 
 echo "convert_carbon: converting carbon.eqn ..."
-python3 kpp_cantera_converter.py "$ORIGIN" -o "$tmp" --keep-comments
+python3 kpp_cantera_converter.py "$ORIGIN" -o "$tmp" --keep-comments --dialect geoschem
 
 if [[ -f "$OUT" ]]; then
     if cmp -s "$tmp" "$OUT"; then

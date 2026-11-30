@@ -3,6 +3,7 @@ Command-Line Interface for the KPP to Cantera Converter.
 """
 import sys
 import argparse
+import json
 import traceback
 import logging
 import os
@@ -20,12 +21,8 @@ from rich.text import Text
 sys.path.append('.')
 
 try:
-    # Import core components individually for fine-grained control in CLI
     from kpp_cantera_converter.config import get_final_config, DEFAULT_CONFIG
-    from kpp_cantera_converter.kpp_aggregator import aggregate_kpp_files
-    from kpp_cantera_converter.transformer import KPPtoCanteraDictTransformer
-    from kpp_cantera_converter.writer import CanteraYamlWriter
-    from lark import Lark
+    from kpp_cantera_converter.convert import convert
 except ImportError as e:
     print("Error: Could not import the converter package.")
     print("Please ensure you are running this script from the project root directory.")
@@ -152,6 +149,8 @@ def main():
                                  "both sides) to three-body M rows; recycle rows keep the full "
                                  "equation in every mode. chemmechsim: no conversion at all — "
                                  "ChemMechSim parses species on both sides natively."))
+    conv_group.add_argument("--dialect", choices=("auto", "wrf", "geoschem", "mcm"),
+                            help="Input mechanism dialect (default: auto).")
     conv_group.add_argument("--keep-comments", action="store_true", default=False,
                            dest="keep_comments",
                            help=("Preserve KPP comment layers beyond the classic trailing "
@@ -206,116 +205,46 @@ def main():
     fortran_path = config.get('fortran_file')
 
     try:
-        # --- Step 1: Aggregation ---
-        with console.status("[bold green]Aggregating KPP files...", spinner="dots"):
-            kpp_content, species_comments, reaction_comments = aggregate_kpp_files(input_path, encoding=encoding)
-        console.print(f"[green]✔[/green] Aggregated KPP files")
+        def save_intermediate(stage, value):
+            if not config.get(f"save_{stage}"):
+                return
+            if stage == "tree":
+                value = value.pretty()
+            elif stage == "ir":
+                value = json.dumps(value, indent=2)
+            suffix = {"agg": ".agg.kpp", "tree": ".tree.txt", "ir": ".ir.txt"}[stage]
+            path = Path(output_path).with_suffix(suffix)
+            path.write_text(value, encoding=encoding)
+            console.print(f"  [dim]Saved {stage} to {path}[/dim]")
 
-        # --keep-comments: additive layers (header block, leading //
-        # provenance, group banners) merged in only when the flag is set —
-        # flag-off hands the transformer exactly the classic dicts.
-        source_comment = None
-        if config.get('keep_comments'):
-            from kpp_cantera_converter.parsers.comment_extractor import (
-                extract_header_comment, extract_leading_comments, merge_reaction_comments,
-            )
-            # The aggregator strips the { filename ... } header block during
-            # aggregation, so the header is read from the raw root file.
-            source_comment = extract_header_comment(
-                Path(input_path).read_text(encoding=encoding))
-            leading_species, leading_reactions = extract_leading_comments(kpp_content)
-            species_comments = {**species_comments, **leading_species}
-            reaction_comments = merge_reaction_comments(reaction_comments, leading_reactions)
-
-        # --- Step 1b: WRF-Chem dialect preprocessing (no-op for GEOS-Chem/MCM) ---
-        from kpp_cantera_converter import wrf_preprocess as wp
-        kpp_content = wp.wrf_preprocess(kpp_content)
-
-        # Dialect context: built once here, handed to the transformer and
-        # writer explicitly (no mid-pipeline global discovery). The flag must
-        # be read through the module AFTER the call — `from ... import
-        # _wrf_active` would bind the pre-call False (the preprocess pass is
-        # what sets it).
-        from kpp_cantera_converter.context import ConversionContext
-        context = ConversionContext(
-            engine=config.get('engine', 'cantera'),
-            wrf_input=wp._wrf_active,
-        )
-
-        if config.get('save_agg'):
-            agg_path = Path(output_path).with_suffix('.agg.kpp')
-            with open(agg_path, 'w', encoding=encoding) as f:
-                f.write(kpp_content)
-            console.print(f"  [dim]Saved aggregation to {agg_path}[/dim]")
-
-        # --- Step 2: Parsing ---
-        with console.status("[bold green]Parsing syntax tree (this may take a moment)...", spinner="dots"):
-            grammar_path = Path(__file__).parent / 'kpp_cantera_converter' / 'KPP.lark'
-            with open(grammar_path, 'r', encoding='utf-8') as f:
-                kpp_parser = Lark(f.read(), parser='lalr', start='program')
-            parse_tree = kpp_parser.parse(kpp_content)
-        console.print(f"[green]✔[/green] Parsed syntax tree")
-
-        if config.get('save_tree'):
-            tree_path = Path(output_path).with_suffix('.tree.txt')
-            with open(tree_path, 'w', encoding=encoding) as f:
-                f.write(parse_tree.pretty())
-            console.print(f"  [dim]Saved parse tree to {tree_path}[/dim]")
-
-        # --- Step 3: Transformation (with Progress Bar) ---
-        console.print("[bold]Analyzing reactions...[/bold]")
-        transformer = KPPtoCanteraDictTransformer(
-            root_dir='.', fortran_path=fortran_path,
-            parse_compositions=config.get('parse_compositions', False),
-            context=context,
-        )
-        
-        # We need to hook into the transformer's process method
-        # The transformer logic is complex, so we passed a callback mechanism.
-        
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             BarColumn(),
             TaskProgressColumn(),
-            console=console
+            console=console,
         ) as progress:
-            task_id = progress.add_task("Processing equations...", total=100) # Total unknown initially until callback updates it
-            
+            task_id = progress.add_task("Processing equations...", total=100)
+
             def update_progress(current, total, description):
                 progress.update(task_id, total=total, completed=current, description=description)
-            
-            cantera_dict = transformer.process(parse_tree, progress_callback=update_progress, species_comments=species_comments, reaction_comments=reaction_comments)
-            
-        console.print(f"[green]✔[/green] Transformed to internal representation")
-        
-        if config.get('save_ir'):
-            ir_path = Path(output_path).with_suffix('.ir.txt')
-            with open(ir_path, 'w', encoding=encoding) as f:
-                import json
-                f.write(json.dumps(cantera_dict, indent=2))
-            console.print(f"  [dim]Saved IR to {ir_path}[/dim]")
 
-        # --- Step 4: Writing YAML ---
-        with console.status("[bold green]Generating Cantera YAML...", spinner="dots"):
-            yaml_writer = CanteraYamlWriter(
-                emit_species_thermo=config.get('emit_species_thermo', True),
-                convert_catalysts=context.convert_catalysts,
-                source_comment=source_comment,
-                comments_to_note=config.get('keep_comments', False),
+            yaml_string, cantera_dict, unrecognized = convert(
+                input_path, fortran_path=fortran_path, encoding=encoding,
+                engine=config["engine"], dialect=config["dialect"],
+                parse_compositions=config.get("parse_compositions", False),
+                emit_species_thermo=config.get("emit_species_thermo", True),
+                keep_comments=config.get("keep_comments", False),
+                progress_callback=update_progress, save_intermediate=save_intermediate,
             )
-            units_config = {'length': 'cm', 'time': 's', 'quantity': 'molec', 'activation-energy': 'K'}
-            yaml_string = yaml_writer.to_yaml(cantera_dict, units=units_config)
-            
-            with open(output_path, 'w', encoding=encoding) as f:
-                f.write(yaml_string)
-        
+
+        Path(output_path).write_text(yaml_string, encoding=encoding)
         console.print(f"[green]✔[/green] Output written to [bold blue]{output_path}[/bold blue]")
 
         # --- Summary ---
         num_species = len(cantera_dict['species'])
         num_reactions = len(cantera_dict['reactions'])
-        num_unrecognized = len(transformer.unrecognized_reactions)
+        num_unrecognized = len(unrecognized)
         num_het = sum(
             1 for r in cantera_dict['reactions']
             if isinstance(r.get('rate-constant'), dict)
@@ -337,7 +266,7 @@ def main():
         if num_unrecognized > 0:
             console.print("[yellow]Warning: Some reactions were not fully recognized. See logs or output comments.[/yellow]")
             if config.get('debug'):
-                for r in transformer.unrecognized_reactions:
+                for r in unrecognized:
                     console.print(f"  - {r['label']}: {r['equation']}")
 
     except Exception:
