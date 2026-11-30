@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 src=origin_mechanisms/mcm_v3.3.1
 reference=mechanisms/mcm_v3.3.1
-paper=cantera_runner/examples/mcm
+paper=cantera_runner/examples/fixcit
 audit=julia_runner/output/data/mcm_isoprene_tuvx/photolysis_mapping_audit.csv
 postprocess=kpp_cantera_converter.postprocess
 tmp="$(mktemp -d)"
@@ -19,7 +19,6 @@ python3 kpp_cantera_converter.py "$src/mcm_isoprene.kpp" \
 check "$tmp/converted.yaml" "$reference/mcm_isoprene_converted_v2.yaml"
 
 python3 -m "$postprocess.extend" "$tmp/converted.yaml" "$tmp/ch3ono.yaml"
-check "$tmp/ch3ono.yaml" "$paper/mcm_isoprene_ch3ono_v2.yaml"
 python3 -m "$postprocess.chamber" "$tmp/ch3ono.yaml" "$tmp/chamber.yaml"
 check "$tmp/chamber.yaml" "$paper/mcm_isoprene_ch3ono_chamber.yaml"
 

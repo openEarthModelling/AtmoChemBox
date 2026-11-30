@@ -8,7 +8,7 @@ from pathlib import Path
 
 RUNNER_DIR = Path(__file__).resolve().parents[1]       # cantera_runner/
 FIXCIT_SRC = RUNNER_DIR / "examples" / "fixcit" / "src"
-MECH_PATH = RUNNER_DIR / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
+MECH_PATH = RUNNER_DIR / "examples" / "fixcit" / "mcm_isoprene_ch3ono_chamber.yaml"
 
 sys.path.insert(0, str(FIXCIT_SRC))
 import reaction_flux_graph as rfg  # noqa: E402

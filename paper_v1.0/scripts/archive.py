@@ -113,9 +113,9 @@ def collect():
 
 
 def write_manifest():
-    rows = ["path\tbytes\tsha256\tnote"]
+    rows = ["path\tbytes\tsha256"]
     for path in sorted(p for p in DATA.rglob("*") if p.is_file() and p != MANIFEST):
-        rows.append(f"{path.relative_to(DATA).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}\t")
+        rows.append(f"{path.relative_to(DATA).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}")
     MANIFEST.write_text("\n".join(rows) + "\n")
     print(f"{MANIFEST.relative_to(REPO)}: {len(rows) - 1} files, "
           f"{sum(int(r.split(chr(9))[1]) for r in rows[1:]) / 1e6:.1f} MB")
@@ -126,7 +126,7 @@ def check():
     ok = True
     listed = {}
     for line in MANIFEST.read_text().splitlines()[1:]:
-        rel, size, digest, _note = line.split("\t")
+        rel, size, digest, *_ = line.split("\t")
         listed[rel] = digest
     for rel, digest in listed.items():
         path = DATA / rel

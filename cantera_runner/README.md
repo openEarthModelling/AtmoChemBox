@@ -23,11 +23,9 @@ KPP files (.kpp/.eqn/.spc [+ Fortran rates])          cantera_runner/ (this dire
 | `cantera_sim/environment.py` | `EnvironmentModel`, `ConstantSunEnvironment`, `MCMDiurnalEnvironment`, `ChamberEnvironment`, `build_environment` | Sect. 2.4–2.5, Appendix C2 |
 | `cantera_sim/simulator.py` | `CanteraSimulator`: reactor, integration, output, run manifest | Sect. 2.1, Appendix C2 |
 | `cantera_sim/plotter.py`, `utils.py` | quick-look PDFs, config helpers | — |
-| `custom_rates/generic.py` | the six extensible rate classes, `ENV_STATE`, CGS ↔ SI helpers | Sect. 2.3–2.4, Appendix C3 |
-| `custom_rates/geoschem_heterogeneous/` | schema stubs of GEOS-Chem heterogeneous families (Julia runtime elsewhere) | not in the paper |
+| `custom_rates/generic.py` | the five Chapman and MCM rate classes, `ENV_STATE`, CGS ↔ SI helpers | Sect. 2.3–2.4, Appendix C3 |
 | `examples/small_strato/` | Chapman + NOx verification | Sect. 3.2, Table 2, Fig. 3, Listing B1–B3 |
 | `examples/fixcit/` | FIXCIT chamber benchmark and flux analysis | Sect. 3.3, Fig. 4–5, Listing B4 |
-| `examples/mcm/` | converted MCM v3.3.1 isoprene mechanisms | Sect. 3.3.1 |
 | `tests/` | regression tests of the runtime and the cases (`pytest cantera_runner/tests` from the repository root) | — |
 
 ## Install
@@ -91,4 +89,3 @@ constant back to SI for Cantera, by reaction order.
   generic KPP collider `M` is mapped to Cantera's bath gas and the element
   compositions are filled in. The converter's raw output for the same input
   differs in these two points (see the README of the example).
-- `custom_rates/geoschem_heterogeneous/` supports the GEOS-Chem extension.

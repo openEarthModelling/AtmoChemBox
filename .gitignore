@@ -58,11 +58,6 @@ webapp/runs/
 # a dangling gitlink instead of files.
 kpp_reference_box/geos_chem_src/
 
-# Local MCM exports outside the isoprene benchmark
-/origin_mechanisms/mcm_v3.3.1/mcm_alkanes_alkenes.*
-/origin_mechanisms/mcm_v3.3.1/mcm_export_0530.*
-/origin_mechanisms/mcm_v3.3.1/mcm_full.*
-
 # Default TUV-x forcing inputs for the Julia runtimes and MCM conversion check
 !/julia_runner/data/photolysis_j.csv
 !/julia_runner/data/photolysis_j_diurnal.csv

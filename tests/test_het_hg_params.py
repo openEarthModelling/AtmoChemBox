@@ -12,7 +12,7 @@ Ground truth: ``origin_mechanisms/geoschem_14.8.0/Hg/Hg_RateLawFuncs.F90`` (both
 wrappers + CloudHet_Hg), ``Hg/Hg_HetStateFuncs.F90`` (Hg_SetStateHet: cloudBox =
 InTroposphere OR T>=258 OR CLDF>=1e-3; fracInorgAer = 1 - fracOrgAer),
 ``rateLawUtilFuncs.F90`` (SafeDiv :459, Ars_L1k :77 — via the Python
-contract ``het_utils.ars_l1k``), ``GeosCore/species_database.yml`` (every Hg
+test oracle ``ars_l1k_f``), ``GeosCore/species_database.yml`` (every Hg
 mechanism species MW_g = 200.59 — the ``Hg_CHEM_PROP`` anchor's "Use mol wt
 of atomic Hg"; ``mercury_mod.F90`` :3832 ``srMw = SQRT(MW_g)``).
 """
@@ -21,7 +21,7 @@ import math
 
 import pytest
 
-from custom_rates.geoschem_heterogeneous.het_utils import ars_l1k
+from test_het_k_mt_params import ars_l1k_f
 from kpp_cantera_converter.parsers.rate_registry import REGISTRY, lookup_function
 from kpp_cantera_converter.parsers.rate_registry.heterogeneous import (
     ALL_HET_FUNCTION_NAMES,
@@ -57,8 +57,7 @@ def ref_cloud_het_hg(st: dict, gamma: float, sr_mw: float) -> float:
     """Hg_RateLawFuncs.F90 CloudHet_Hg :67-119 (Holmes 2019 entrainment limit)."""
     if st["CldFr"] < 1.0e-4 or st["aLiq"] + st["aIce"] <= 0.0:
         return 0.0
-    kic = ars_l1k(Area=st["aLiq"], radius=st["rLiq"], gamma=gamma,
-                  srMw=sr_mw, NUMDEN=st["NUMDEN"], T=st["T"])
+    kic = ars_l1k_f(st["aLiq"], st["rLiq"], gamma, sr_mw, st)
     k_e_inv = safe_div(3600.0 * st["ClearFr"], st["CldFr"], 1.0e30)
     k_i_inv = safe_div(1.0, st["CldFr"] * kic, 1.0e30)
     return safe_div(1.0, k_e_inv + k_i_inv, 0.0)
@@ -219,7 +218,6 @@ class TestHgHetRecompute:
         # ClearFr=0 -> kEinv=0 -> k = CldFr*kic exactly (no entrainment).
         st = STATES["overcast"]
         params = _emitted(_lookup("Het_HgIIP_Org", "HgBrNO2"))
-        kic = ars_l1k(Area=st["aLiq"], radius=st["rLiq"], gamma=0.1,
-                      srMw=math.sqrt(HG_MW), NUMDEN=st["NUMDEN"], T=st["T"])
+        kic = ars_l1k_f(st["aLiq"], st["rLiq"], 0.1, math.sqrt(HG_MW), st)
         assert eval_hg_het(params, st) == pytest.approx(
             kic * st["fracOrgAer"], rel=1e-12, abs=0.0)

@@ -1,7 +1,7 @@
 {
   "created_utc": "2026-11-29T09:24:44+00:00",
   "mechanism": {
-    "file": "cantera_runner/examples/mcm/mcm_isoprene_ch3ono_chamber.yaml",
+    "file": "cantera_runner/examples/fixcit/mcm_isoprene_ch3ono_chamber.yaml",
     "sha256": "252187f6bd7d9c3725ed7df670751c3ba0764fe094a185758816c4f182398d5c",
     "n_species": 616,
     "n_reactions": 1982

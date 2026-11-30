@@ -4,7 +4,7 @@ They check the contracts the paper relies on: every custom rate class
 evaluates its formula, the Chapman mechanism reproduces Table 2, a short
 simulation writes its outputs and run manifest, chamber wall-loss settings
 behave as documented, the CLI resolves configuration paths, and the chamber
-post-processing step reproduces the paper's mechanism byte for byte.
+mechanism loads the rate families used in the paper.
 
 Run from the repository root:
 
@@ -32,7 +32,7 @@ from cantera_sim.simulator import CanteraSimulator
 RUNNER_DIR = Path(__file__).resolve().parents[1]        # cantera_runner/
 REPO_ROOT = RUNNER_DIR.parent
 SMALL_STRATO = RUNNER_DIR / "examples" / "small_strato"
-MCM = RUNNER_DIR / "examples" / "mcm"
+FIXCIT = RUNNER_DIR / "examples" / "fixcit"
 N_A_CM3 = ct.avogadro / 1e6                             # molecules/cm3 per kmol/m3
 
 
@@ -84,11 +84,6 @@ reactions:
     C: 10.0
     D: -1000.0
     is_complement: true
-  - equation: B + C => 2 A
-    type: simplified-troe
-    low-P-rate-constant: {{A: 1.0e-30, b: 0.0, Ea: 0.0}}
-    high-P-rate-constant: {{A: 1.0e-12, b: 0.0, Ea: 0.0}}
-    Troe: {{A: 0.6, T3: 1.0e-30, T1: 1.0e+30, T2: 1.0e+30}}
 """
 
 
@@ -101,7 +96,7 @@ def test_rate_classes_evaluate_their_formulas(tmp_path):
     cr.ENV_STATE.update(sun=0.5, zenith=0.0, J_TEST=7.0e-4)
 
     k_si = np.array(gas.forward_rate_constants)
-    k = k_si / N_A_CM3 ** np.array([0, 0, 0, 1, 1, 1])      # CGS rate constants
+    k = k_si / N_A_CM3 ** np.array([0, 0, 0, 1, 1])      # CGS rate constants
 
     assert k[0] == pytest.approx(1.0e-3 * 0.5 ** 2, rel=1e-12)          # C * SUN^n
     assert k[1] == pytest.approx(1.0e-4 * math.exp(-0.2), rel=1e-12)    # l cos^m exp(-n/cos)
@@ -110,11 +105,6 @@ def test_rate_classes_evaluate_their_formulas(tmp_path):
     k_arr = 1.0e-12 * math.exp(-500.0 / T)
     F = 1.0 + 10.0 * math.exp(-1000.0 / T)
     assert k[4] == pytest.approx(k_arr * (1.0 - 1.0 / F), rel=1e-12)
-    air = P / (ct.boltzmann * T)                                        # molecules/cm3
-    pr = 1.0e-30 * air / 1.0e-12
-    log_fc = math.log10(0.6)
-    broadening = 10.0 ** (log_fc / (1.0 + (math.log10(pr) / (0.75 - 1.27 * log_fc)) ** 2))
-    assert k[5] == pytest.approx(1.0e-12 * pr / (1.0 + pr) * broadening, rel=1e-10)
 
 
 def test_external_input_photolysis_follows_environment_state(tmp_path):
@@ -288,30 +278,13 @@ def test_paper_configs_state_their_mechanism():
 # --------------------------------------------------------------------------
 
 def test_paper_mechanism_sizes():
-    chamber = MCM / "mcm_isoprene_ch3ono_chamber.yaml"
+    chamber = FIXCIT / "mcm_isoprene_ch3ono_chamber.yaml"
     text = chamber.read_text()
     assert text.count("  - equation:") == 1982
     for family, n in (("arrhenius", 1233), ("three-body", 321), ("falloff", 111),
                       ("external-input-photolysis", 309), ("tunneling-arrhenius", 6),
                       ("sigmoid-branching", 2)):
         assert len([ln for ln in text.splitlines() if ln.strip() == f"type: {family}"]) == n, family
-
-
-@pytest.mark.parametrize("step", [pytest.param("chamber", id="postprocess")])
-def test_mechanism_chain_step_is_reproducible(tmp_path, step):
-    # the step runs the converter, whose package imports lark and sympy;
-    # they are not needed by the runtime itself (see paper_v1.0/requirements.txt)
-    reason = "the converter needs lark, sympy and ruamel.yaml (paper_v1.0/requirements.txt)"
-    pytest.importorskip("lark", reason=reason)
-    pytest.importorskip("sympy", reason=reason)
-    pytest.importorskip("ruamel.yaml", reason=reason)
-    from kpp_cantera_converter.chamber_postprocess import postprocess_for_chamber
-
-    source = MCM / "mcm_isoprene_ch3ono_v2.yaml"
-    frozen = MCM / "mcm_isoprene_ch3ono_chamber.yaml"
-    out = tmp_path / "mcm_isoprene_ch3ono_chamber.yaml"
-    postprocess_for_chamber(source, out)
-    assert out.read_bytes() == frozen.read_bytes()
 
 
 # --------------------------------------------------------------------------

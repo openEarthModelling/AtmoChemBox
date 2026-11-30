@@ -1,6 +1,5 @@
 import cantera as ct
-from math import exp, cos, log10
-import warnings
+from math import cos, exp
 
 # ==============================================================================
 # Global Environment State
@@ -15,18 +14,8 @@ ENV_STATE = {
 # ==============================================================================
 # Unit Conversion Helpers
 # ==============================================================================
-# Conversion Principles:
-# 1. Inputs: We convert Cantera's SI concentrations (kmol/m3) to KPP's CGS (molecules/cm3)
-#    to satisfy the empirical formulas derived in KPP/MCM papers.
-# 2. Outputs: The resulting rate constant (k) is converted from CGS back to SI (m, kmol, s)
-#    based on the reaction order, so Cantera's C++ kernel receives the expected units.
-
-# Factor: 1 kmol/m3 = 6.02214076e20 molecules/cm3
+# 1 kmol/m3 = 6.02214076e20 molecules/cm3
 MOL_CM3_PER_KMOL_M3 = 6.02214076e20
-
-def si_to_cgs_conc(kmol_m3):
-    """SI (kmol/m3) -> CGS (molecules/cm3)"""
-    return kmol_m3 * MOL_CM3_PER_KMOL_M3
 
 def cgs_to_si_rate_factor(order):
     """
@@ -185,45 +174,3 @@ class SigmoidBranchingRate(ct.ExtensibleRate):
         F = 1.0 + self.C * exp(self.D / T)
         k_val = k_arr * (1.0 - 1.0 / F) if self.is_complement else k_arr / F
         return k_val * self.conversion_factor
-
-# ==============================================================================
-# Pressure Dependent Rates
-# ==============================================================================
-
-class SimplifiedTroeData(ct.ExtensibleRateData):
-    __slots__ = ("T", "C_SI")
-    def __init__(self): self.T = self.C_SI = None
-    def update(self, gas):
-        if self.T != gas.T or self.C_SI != gas.density_mole:
-            self.T, self.C_SI = gas.T, gas.density_mole
-            return True
-        return False
-
-@ct.extension(name="simplified-troe", data=SimplifiedTroeData)
-class SimplifiedTroeRate(ct.ExtensibleRate):
-    """
-    Standard Troe falloff broadening logic as implemented in KPP.
-    """
-    __slots__ = ("low_A", "low_b", "low_Ea", "high_A", "high_b", "high_Ea",
-                 "troe_A", "troe_T3", "troe_T1", "troe_T2", "conversion_factor")
-    def set_parameters(self, params, units):
-        l, h, t = params["low-P-rate-constant"], params["high-P-rate-constant"], params["Troe"]
-        self.low_A, self.low_b, self.low_Ea = float(l["A"]), float(l["b"]), float(l["Ea"])
-        self.high_A, self.high_b, self.high_Ea = float(h["A"]), float(h["b"]), float(h["Ea"])
-        self.troe_A, self.troe_T3, self.troe_T1 = float(t["A"]), float(t["T3"]), float(t["T1"])
-        self.troe_T2 = float(t.get("T2", 0.0))
-        self.conversion_factor = cgs_to_si_rate_factor(int(params.get("order", 2)))
-
-    def eval(self, data):
-        T, M_kpp = data.T, si_to_cgs_conc(data.C_SI)
-        k0 = self.low_A * (T**self.low_b) * exp(-self.low_Ea / T)
-        kinf = self.high_A * (T**self.high_b) * exp(-self.high_Ea / T)
-        Pr = (k0 * M_kpp / kinf) if kinf != 0 else 1e30
-        
-        f1, f3, f2 = exp(-T/self.troe_T1), exp(-T/self.troe_T3), exp(-self.troe_T2/T) if T!=0 else 0.0
-        Fc = max(1e-30, (1 - self.troe_A) * f3 + self.troe_A * f1 + f2)
-        
-        log_Fc, log_Pr = log10(Fc), log10(max(Pr, 1e-30))
-        F = 10.0**(log_Fc / (1.0 + (log_Pr / (0.75 - 1.27 * log_Fc))**2))
-        
-        return kinf * (Pr / (1.0 + Pr)) * F * self.conversion_factor

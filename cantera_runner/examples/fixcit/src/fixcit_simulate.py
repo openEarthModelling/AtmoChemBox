@@ -20,7 +20,7 @@ Usage (from this directory, examples/fixcit/src):
     python fixcit_simulate.py --kdil 0                           # no-dilution sensitivity
     python fixcit_simulate.py --kdil 0 --dt 60                   # 60 s environment step (sensitivity)
     python fixcit_simulate.py --mode per_step|init_only|hybrid  # constraint mode
-    python fixcit_simulate.py --mech <alias or path/to.yaml>
+    python fixcit_simulate.py --mech <path/to.yaml>
 
 Outputs go to ../output/<run name>/ (override with --output-dir).
 """
@@ -42,27 +42,9 @@ from cantera_sim.config import GenericConfig
 from data_extractor import load_from_wide_csv, get_experiment_bounds_from_csv
 
 
-# Converted mechanisms (examples/mcm). The paper run uses the chamber YAML:
-# the MCM v3.3.1 inorganic + isoprene subset with one CH3ONO photolysis
-# reaction appended and photolysis rewritten to external-input-photolysis.
-MECH_DIR = Path(__file__).resolve().parents[2] / "mcm"
-DEFAULT_MECH = MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml"
-OUTPUT_ROOT = Path(__file__).resolve().parents[1] / "output"
-
-MECH_ALIASES = {
-    "ch3ono": MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml",
-    "ch3ono_0605": MECH_DIR / "mcm_export_0530_ch3ono_chamber_0605.yaml",
-    "sens50": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens50.yaml",
-    "sens20": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens20.yaml",
-    "sens0": MECH_DIR / "mcm_export_0530_ch3ono_chamber_sens0.yaml",
-    "kho2_3x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_kho2_3x.yaml",
-    "kho2_5x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_kho2_5x.yaml",
-    "ho2no2_3x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_3x.yaml",
-    "ho2no2_5x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_5x.yaml",
-    "combo": MECH_DIR / "mcm_export_0530_ch3ono_chamber_combo.yaml",
-    # zenith-angle (outdoor) form of the same mechanism, before chamber_postprocess
-    "ch3ono_zenith": MECH_DIR / "mcm_isoprene_ch3ono_v2.yaml",
-}
+FIXCIT_DIR = Path(__file__).resolve().parents[1]
+DEFAULT_MECH = FIXCIT_DIR / "mcm_isoprene_ch3ono_chamber.yaml"
+OUTPUT_ROOT = FIXCIT_DIR / "output"
 
 
 # --- Species mapping: observation name -> MCM name ---
@@ -345,7 +327,7 @@ def main():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument(
         "--mech", default="ch3ono",
-        help="Mechanism: an alias in MECH_ALIASES or a path to a YAML file")
+        help="Mechanism YAML path, or ch3ono for the bundled chamber mechanism")
     parser.add_argument(
         "--mode", choices=["per_step", "init_only", "hybrid"], default="hybrid",
         help=(
@@ -398,8 +380,8 @@ def main():
     args = parser.parse_args()
 
     # Resolve mechanism path
-    if args.mech in MECH_ALIASES:
-        mech_path = MECH_ALIASES[args.mech]
+    if args.mech == "ch3ono":
+        mech_path = DEFAULT_MECH
         mech_name = args.mech
     else:
         mech_path = Path(args.mech).resolve()

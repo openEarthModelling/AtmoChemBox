@@ -20,7 +20,10 @@ bash paper_v1.0/reproduce.sh figures      # Figures 3-5 from the archived data, 
 bash paper_v1.0/reproduce.sh all          # rerun both cases and compare every file (20 min)
 ```
 
-Run `bash paper_v1.0/reproduce.sh input` to prepare FIXCIT observations before redrawing Figure 4 or running the chamber simulation. The
+The observations of the chamber experiment are third-party data and not
+part of the repository: `figures`, `all` and `sensitivity` fetch them from
+their source the first time, so they need internet once
+(`bash paper_v1.0/reproduce.sh input` does that step on its own). The
 [README of paper_v1.0](paper_v1.0/README.md) maps every figure and number to
 data and script and lists the remaining commands (`sensitivity`, `check`,
 `tests`, `input`).
@@ -32,10 +35,11 @@ data and script and lists the remaining commands (`sensitivity`, `check`,
 | Path | Content | Paper |
 |---|---|---|
 | `kpp_cantera_converter/`, `kpp_cantera_converter.py` | the converter: Aggregate → Parse (Lark grammar) → Transform (SymPy rate-law detectors) → Write (YAML) | Sect. 2.2–2.3 |
+| `kpp_cantera_converter/postprocess/` | steps applied to a converted mechanism: add the chamber radical source, chamber photolysis, TUV-x-hosted photolysis; the scripts in `scripts/` chain them | Sect. 2.4 |
 | `cantera_runner/cantera_sim/`, `cantera_sim.py` | the runtime: configuration, environment models, `CanteraSimulator`, CLI | Sect. 2.5 |
 | `cantera_runner/custom_rates/` | extensible rate classes for laws Cantera lacks (photolysis, tunnelling, branching) | Sect. 2.3–2.4 |
 | `cantera_runner/examples/small_strato/` | Chapman + NOx verification: KPP files, mechanism, configs, ensemble script | Sect. 3.2, Figure 3 |
-| `cantera_runner/examples/fixcit/`, `examples/mcm/` | FIXCIT chamber benchmark (with its observation table) and the converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
+| `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark (with an observation fetcher) and the converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
 | `cantera_runner/tests/` | regression tests of the runtime | – |
 | `paper_v1.0/` | the results: simulation data, figures, source tables, figure code, `reproduce.sh` | the results |
 
@@ -83,7 +87,6 @@ The converter accepts `--dialect auto|mcm|geoschem|wrf` (or
 `conversion.dialect` in YAML). The default detects WRF-Chem markers.
 Run `bash scripts/convert_mcm.sh` to check both FIXCIT and Julia TUV-x
 mechanisms from fresh MCM KPP input.
-
 
 ## License
 

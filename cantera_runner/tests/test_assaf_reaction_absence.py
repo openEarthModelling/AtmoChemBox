@@ -21,7 +21,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Converted Cantera chamber mechanism (the one used by fixcit_simulate.py default).
-CHAMBER_YAML = REPO_ROOT / "cantera_runner" / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
+CHAMBER_YAML = REPO_ROOT / "cantera_runner" / "examples" / "fixcit" / "mcm_isoprene_ch3ono_chamber.yaml"
 
 MCM_EQN_SOURCE = REPO_ROOT / "origin_mechanisms/mcm_v3.3.1/mcm_isoprene.eqn"
 

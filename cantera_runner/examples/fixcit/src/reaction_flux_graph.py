@@ -24,8 +24,7 @@ R_GAS = 8.314462618                # J/(mol·K)
 REPLAY_T = 298.15                  # K  (chamber is temperature-controlled)
 REPLAY_P = 101325.0               # Pa
 
-MECH_PATH = (Path(__file__).resolve().parent.parents[1]
-             / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml")
+MECH_PATH = Path(__file__).resolve().parents[1] / "mcm_isoprene_ch3ono_chamber.yaml"
 
 # ---- Node sets (verified against the mechanism) ----------------------------
 

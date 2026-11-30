@@ -6,10 +6,12 @@ oxidized with CH3ONO photolysis as the radical source. It is the second
 benchmark of the paper (Sect. 3.3, Figs. 4 and 5): 616 species and 1982
 reactions with every rate-law family of the converter in use at once.
 
-The mechanism is `../mcm/mcm_isoprene_ch3ono_chamber.yaml` — the MCM v3.3.1
+The mechanism is `mcm_isoprene_ch3ono_chamber.yaml` — the MCM v3.3.1
 inorganic + isoprene subset converted to Cantera YAML, one CH3ONO photolysis
 reaction appended (CH3ONO is not an MCM species) and photolysis rewritten to
-`external-input-photolysis`, so that the observed chamber J-values drive it.
+`external-input-photolysis`, so that the observed chamber J-values drive it. Run
+`bash scripts/convert_mcm.sh` from the repository root to verify the full
+KPP → CH₃ONO extension → chamber YAML chain against this file.
 
 ## Layout
 
