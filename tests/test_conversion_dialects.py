@@ -1,5 +1,7 @@
 """Photolysis names resolve in the input mechanism's dialect."""
 from argparse import Namespace
+from pathlib import Path
+import re
 
 import pytest
 from ruamel.yaml import YAML
@@ -8,6 +10,7 @@ from kpp_cantera_converter.config import get_final_config
 from kpp_cantera_converter.convert import convert
 from kpp_cantera_converter.parsers.rate_registry import lookup_function
 from kpp_cantera_converter.parsers.rate_registry.base import REGISTRY_FAMILIES
+
 
 def test_mcm_kpp_photolysis(tmp_path):
     source = tmp_path / "photo.kpp"
@@ -55,3 +58,22 @@ def test_yaml_dialect_can_be_set_without_engine(tmp_path):
     config.write_text("conversion:\n  dialect: mcm\n")
     assert get_final_config(Namespace(config=config, dialect=None))["dialect"] == "mcm"
     assert get_final_config(Namespace(config=config, dialect="wrf"))["dialect"] == "wrf"
+
+@pytest.mark.parametrize(
+    "directory,family",
+    [("mcm_v3.3.1", "mcm"), ("wrf_chem_v4.8.0", "wrf"),
+     ("geoschem_14.5.0", "geoschem"), ("geoschem_14.8.0", "geoschem")],
+)
+def test_source_call_names_cannot_resolve_in_another_family(directory, family):
+    origin = Path(__file__).resolve().parents[1] / "origin_mechanisms" / directory
+    calls = set()
+    for path in origin.rglob("*.eqn"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        calls.update(name.casefold() for name in re.findall(r"\b([A-Za-z_]\w*)\s*\(", text))
+    assert calls
+    if family == "mcm":
+        assert "j" in calls
+    for registered, owner in REGISTRY_FAMILIES.items():
+        if owner != family and registered.casefold() in calls:
+            with pytest.raises(ValueError, match="Unknown rate function"):
+                lookup_function(registered, [], family=family)
