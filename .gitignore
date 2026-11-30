@@ -22,6 +22,7 @@ wheels/
 .pytest_cache/
 .vscode/
 .idea/
+.venv/
 *.csv
 *.pdf
 *.png
@@ -31,21 +32,17 @@ rate_parsing.log
 *.log
 .claude/
 
-# FIXCIT original data — third-party, copyright reserved by authors
-# Download from: https://www.datacommons.psu.edu/commonswizard/MetadataDisplay.aspx?Dataset=6416
-examples/fixcit/paper_data/*.zip
-examples/fixcit/paper_data/brune-et-al-focused-isoprene-experiment-at-the-california-institute-of-technology-fixcit-photochemical-box-modeling-2024/
-examples/small_strato/out_run1_constant_chapman/
-examples/small_strato/out_run2_constant_full/
-examples/small_strato/out_run3_diurnal/
-examples/small_strato/out_chapman_ensemble/
+# Notes for coding assistants and internal plans: kept locally, not published.
+CLAUDE.md
+RESTRUCTURE_PLAN.md
+
+# Simulation outputs of the examples are ignored in cantera_runner/.gitignore.
 
 # Julia box-model run artifacts (figures, CSV states, QA) — commit only on request
 julia_runner/output/
 
-# local agent state and fixcit run outputs
+# local agent state
 .superpowers/
-examples/fixcit/results/
 
 # graphify knowledge-graph outputs (local analysis artifacts)
 graphify-out/
@@ -55,3 +52,8 @@ graphify-out/
 
 # MechBox Explorer webapp run artifacts (configs, statuses, CSVs, worker logs)
 webapp/runs/
+
+# Nested GEOS-Chem 14.8.0 source clone (read-only dependency of the KPP reference box,
+# owned by another thread). Never commit: it is its own git repo, so a naive add records
+# a dangling gitlink instead of files.
+kpp_reference_box/geos_chem_src/
