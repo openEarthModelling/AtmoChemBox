@@ -1,0 +1,103 @@
+{
+  "created_utc": "2026-11-29T14:15:19+00:00",
+  "mechanism": {
+    "file": "cantera_runner/examples/mcm/mcm_isoprene_ch3ono_chamber.yaml",
+    "sha256": "252187f6bd7d9c3725ed7df670751c3ba0764fe094a185758816c4f182398d5c",
+    "n_species": 616,
+    "n_reactions": 1982
+  },
+  "settings": {
+    "t_start": 0.0,
+    "t_end": 30824.639424000146,
+    "dt_output": 60.0,
+    "dt_step": 60.0,
+    "T": 298.967403,
+    "pressure_mode": "given_pressure",
+    "given_pressure_value": 101325.0,
+    "linear_solver": "DENSE",
+    "rtol": 1e-08,
+    "atol": 1e-15,
+    "output_units": "cgs",
+    "output_index_mode": "cantera"
+  },
+  "environment": {
+    "type": "chamber",
+    "experiment_window_doy": [
+      28.74931667,
+      29.10608333
+    ],
+    "dt_step_s": 60.0,
+    "kdil_s-1": 0.0,
+    "iepox_wall_loss": {
+      "dry_s-1": 5.787037037037037e-06,
+      "wet_s-1": 0.0001388888888888889,
+      "h2o_threshold": 0.004
+    },
+    "per_step_constrained": {
+      "no": "NO",
+      "no2": "NO2",
+      "o3": "O3",
+      "h2o2": "H2O2",
+      "isoprene": "C5H8",
+      "ch3ono": "CH3ONO"
+    },
+    "init_only": {
+      "co": "CO",
+      "hno3": "HNO3",
+      "pna": "HO2NO2",
+      "oh": "OH",
+      "ho2": "HO2",
+      "hcho": "HCHO",
+      "mvk": "MVK",
+      "macr": "MACR",
+      "ch3ooh": "CH3OOH",
+      "acetic": "CH3CO2H",
+      "hcooh": "HCOOH",
+      "mglyox": "MGLYOX",
+      "hac": "ACETOL"
+    },
+    "event_reset": {
+      "oh": "OH",
+      "ho2": "HO2"
+    },
+    "event_boundaries_doy": [
+      28.774306,
+      28.795486,
+      28.920486
+    ],
+    "photolysis_groups": 32,
+    "photolysis_groups_with_data": 32
+  },
+  "X_init": {
+    "N2": 0.78,
+    "O2": 0.21,
+    "C5H8": 1.12445976e-07,
+    "HCHO": 6e-10,
+    "MACR": 0.0,
+    "MVK": 3.2420550000000003e-09,
+    "ACETOL": 2.7514000000000003e-11,
+    "OH": 6.2486e-14,
+    "HO2": 4.48873e-13,
+    "O3": 5.152402e-09,
+    "NO": 5.0000000000000005e-12,
+    "NO2": 2.3202169000000002e-08,
+    "H2O2": 9.29513e-13,
+    "CH3ONO": 1.0000000000000002e-14,
+    "IEPOXA": 5.718675e-11,
+    "IEPOXB": 5.718675e-11,
+    "IEPOXC": 5.718675e-11,
+    "HIEPOXB": 5.718675e-11,
+    "ISOP34OOH": 0.0,
+    "ISOPAOOH": 0.0,
+    "ISOPBOOH": 0.0,
+    "ISOPCOOH": 0.0,
+    "ISOPDOOH": 0.0,
+    "NISOPOOH": 0.0,
+    "H2O": 0.000882
+  },
+  "software": {
+    "python": "3.12.12",
+    "cantera": "3.2.0",
+    "numpy": "2.4.0"
+  }
+}

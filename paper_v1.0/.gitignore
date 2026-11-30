@@ -1,0 +1,14 @@
+# Everything under paper_v1.0/ is archived result data and figures of the paper:
+# track them although the repository-root .gitignore excludes *.csv, *.png, *.pdf.
+!*.csv
+!*.png
+!*.pdf
+!*.svg
+!*.dot
+
+# output of `bash reproduce.sh` (reruns and redrawn figures)
+regenerated/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/

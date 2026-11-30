@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Figures 3-5 of the paper and their source tables, from stored simulation output.
+#
+#   bash paper_v1.0/scripts/make_figures.sh [OUT] [STRATOSPHERIC_DATA] [FIXCIT_RUN] [PYTHON]
+#
+# Defaults: OUT = paper_v1.0/regenerated/figures and the data under paper_v1.0/data/.
+# After a rerun pass the fresh output directories instead (reproduce.sh all does this).
+# Figure 5 needs the `dot` (Graphviz) and `rsvg-convert` executables on PATH.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PAPER="$(cd "$HERE/.." && pwd)"
+REPO="$(cd "$PAPER/.." && pwd)"
+OUT="${1:-$PAPER/regenerated/figures}"
+STRATO="${2:-$PAPER/data/stratospheric}"
+FIXCIT="${3:-$PAPER/data/fixcit/output}"
+PYTHON="${4:-${PYTHON:-$(command -v python || command -v python3)}}"
+
+# the archived tables are xz-compressed, freshly simulated ones are plain CSV
+pick() { if [ -f "$1.xz" ]; then echo "$1.xz"; else echo "$1"; fi; }
+
+mkdir -p "$OUT"
+
+# Figure 5 is drawn by Graphviz; stop here, before the minute of work, if it is missing
+for tool in dot rsvg-convert; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "'$tool' is not on PATH. Figure 5 needs Graphviz and librsvg:
+    Debian/Ubuntu:  sudo apt-get install graphviz librsvg2-bin
+    macOS:          brew install graphviz librsvg" >&2
+        exit 1
+    fi
+done
+
+echo "=== Figure 3: Chapman + NOx verification ==="
+"$PYTHON" "$HERE/make_fig3.py" --data "$STRATO" --out "$OUT"
+
+echo "=== Figure 4: FIXCIT chamber experiment ==="
+"$PYTHON" "$REPO/cantera_runner/examples/fixcit/src/paper_figure4.py" "$FIXCIT" --out "$OUT"
+
+echo "=== Figure 5: reaction-flux network ==="
+"$PYTHON" "$PAPER/figures/fig_gen/fig_6_flux_graph.py" \
+    --rates-csv "$(pick "$FIXCIT/all_reaction_rates.csv")" \
+    --avg-rop-csv "$FIXCIT/rpa/avg_rop.csv" \
+    --concentrations-csv "$(pick "$FIXCIT/all_species_concentrations.csv")" \
+    --source-csv "$OUT/fig_6_flux_graph_data.csv" \
+    --out-dir "$OUT" --stem Fig5
+
+echo
+echo "Figures and source tables -> $OUT"
+echo "  Fig3.png, Fig4.png (+ Fig4.pdf), Fig5.png (+ .pdf/.svg)   source tables: fig_4_*_data.csv (Figure 3), Fig4_source.csv, fig_6_flux_graph_data.csv (Figure 5)"

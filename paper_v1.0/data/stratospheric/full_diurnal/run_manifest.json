@@ -1,0 +1,45 @@
+{
+  "created_utc": "2026-11-29T08:57:27+00:00",
+  "mechanism": {
+    "file": "cantera_runner/examples/small_strato/small_strato.yaml",
+    "sha256": "e8d743cb7da3faa17bb1cc3191c49fd953e4621fd3b88a5561dfe66e86aab3f8",
+    "n_species": 8,
+    "n_reactions": 10
+  },
+  "settings": {
+    "t_start": 0.0,
+    "t_end": 1728000.0,
+    "dt_output": 300.0,
+    "dt_step": 5.0,
+    "T": 270.0,
+    "pressure_mode": "air_density_cgs_derived",
+    "air_density_cgs": 8.112e+16,
+    "given_pressure_value": 101325.0,
+    "linear_solver": "DENSE",
+    "rtol": 0.0001,
+    "atol": 1e-15,
+    "output_units": "cgs",
+    "output_index_mode": "kpp_id",
+    "disabled_reactions": []
+  },
+  "environment": {
+    "type": "diurnal",
+    "sunrise_hour": 6.0,
+    "sunset_hour": 18.0,
+    "max_sza_deg": 89.5
+  },
+  "X_init": {
+    "O2": 0.209,
+    "O3": 6.5591e-06,
+    "NO": 1.0745e-08,
+    "NO2": 2.7586e-09,
+    "O": 8.1576e-09,
+    "O1D": 1.22e-15,
+    "N2": 0.79092
+  },
+  "software": {
+    "python": "3.12.12",
+    "cantera": "3.2.0",
+    "numpy": "2.4.0"
+  }
+}

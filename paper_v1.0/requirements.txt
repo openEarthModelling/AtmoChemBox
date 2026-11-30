@@ -1,0 +1,35 @@
+# Python packages for reproducing the paper: the exact versions of the environment in
+# which every command of reproduce.sh was run and verified (Python 3.11.2, Linux x86_64).
+#
+#   uv venv --python 3.11 .venv
+#   uv pip install -r paper_v1.0/requirements.txt
+#
+# The same packages with version ranges instead of pins, for using the runtime with
+# other versions, are in cantera_runner/requirements.txt.
+
+# used directly
+cantera==3.2.0  # ExtensibleRate plug-in API (custom_rates/); its wheels include CVODE
+numpy==2.4.6
+scipy==1.17.1  # interp1d (cantera_sim/environment.py), scipy.io.loadmat (fixcit)
+pandas==3.1.1
+matplotlib==3.11.2  # Figures 3 and 4
+ruamel-yaml==0.19.1  # configuration files of cantera_sim.py
+lark==1.3.1  # KPP grammar of the converter; one regression test runs it
+sympy==1.14.0  # rate-law detectors of the converter
+pytest==9.2.0
+
+# dependencies of the above
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+mpmath==1.3.0
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+pygments==2.21.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+typing-extensions==4.16.0
+tzdata==2026.6
