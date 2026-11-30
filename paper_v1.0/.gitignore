@@ -8,6 +8,7 @@
 
 # output of `bash reproduce.sh` (reruns and redrawn figures)
 regenerated/
+local_archive/
 
 __pycache__/
 *.py[cod]

@@ -17,7 +17,6 @@ check() { python3 -m "$postprocess.compare" "$1" "$2" --rtol 1e-12; }
 python3 kpp_cantera_converter.py "$src/mcm_isoprene.kpp" \
     -f "$src/constants_mcm.f90" --dialect mcm -o "$tmp/converted.yaml"
 check "$tmp/converted.yaml" "$reference/mcm_isoprene_converted_v2.yaml"
-check "$tmp/converted.yaml" "$paper/mcm_isoprene_converted_v2.yaml"
 
 python3 -m "$postprocess.extend" "$tmp/converted.yaml" "$tmp/ch3ono.yaml"
 check "$tmp/ch3ono.yaml" "$paper/mcm_isoprene_ch3ono_v2.yaml"

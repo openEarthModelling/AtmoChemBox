@@ -1,3 +1,2 @@
-# The observation table of the chamber experiment is part of the repository, although
-# the root .gitignore excludes *.csv (see README.md for its origin and citation).
-!d789025_wide.csv
+# Observation table derived by fetch_input.sh.
+/d789025_wide.csv

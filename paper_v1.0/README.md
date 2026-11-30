@@ -12,7 +12,7 @@ paper_v1.0/
 ├── data/                 archived simulation output of the figures
 │   └── MANIFEST.tsv      size and SHA-256 of every archived file
 ├── figures/              Fig1–5.png as in the manuscript
-│   ├── images/           vector versions and the single panels of Figure 3
+│   ├── images/           vector versions of Figures 3–5 and the PNG panels of Figure 3
 │   └── source_data/      the numbers behind the figures
 ├── figures/fig_gen/      the figure code (figures/export/: Figure 3 source-data export)
 └── scripts/              make_fig3.py, make_figures.sh, compare_figures.py,
@@ -46,7 +46,7 @@ bash paper_v1.0/reproduce.sh all
 | `reproduce.sh figures` | Figures 3–5 and their source tables from `data/`, into `regenerated/figures/`, then the comparison with `figures/` | matplotlib; `dot` and `rsvg-convert` for Figure 5 | 1–2 min |
 | `reproduce.sh all` | reruns both cases from their inputs, redraws the figures from the rerun, compares every file with `data/` and the figures with `figures/` | Cantera | 20 min |
 | `reproduce.sh sensitivity` | the two sensitivity runs quoted in Sects. 3.1 and 3.3.3, then the comparison with `data/` | Cantera | 18 min |
-| `reproduce.sh input` | optional: checks the SHA-256 of the observation table of the chamber experiment, `cantera_runner/examples/fixcit/data/d789025_wide.csv`, and rebuilds it from the archive of Brune et al. (2024) if it is missing or changed | internet, only for a rebuild | 5 s |
+| `reproduce.sh input` | checks the SHA-256 of the observation table of the chamber experiment, `cantera_runner/examples/fixcit/data/d789025_wide.csv`, and rebuilds it from the archive of Brune et al. (2024) if it is missing or changed | internet, only for a rebuild | 5 s |
 
 Everything needed is in the repository. `numbers`, `check` and `tests`
 need nothing else; the other commands read the observation table, which is
@@ -71,23 +71,12 @@ Reruns never write into `data/` or `figures/`: simulation output goes to the
 
 ## Verified environment
 
-`requirements.txt` pins the environment in which every command above was
-run on a fresh copy of the repository: Python 3.11.2, Cantera 3.2.0, numpy
-2.4.6, pandas 3.1.1, scipy 1.17.1, matplotlib 3.11.2 (Linux x86_64). There
-`all` reran both cases in 20 minutes and `sensitivity` its two runs in 18
-minutes: 109 of the 115 archived files came out byte for byte; the other
-six (the combined ensemble table, the three flux-diagnostic tables and the
-two sensitivity peak tables) hold the same numbers written with other
-digits. The figures drawn from the rerun have the same source tables, and
-every number quoted in the paper is unchanged.
+The reference runs used Python 3.12, Cantera 3.2.0, numpy 2.4.0, pandas
+2.3.3, scipy 1.16.3 and matplotlib 3.10.8. See the retained
+`run_manifest.json` files for settings and versions. The reproduction
+environment is pinned in `requirements.txt`.
 
-The archived data were produced in an earlier environment (Python 3.12,
-numpy 2.4.0, pandas 2.3.3, scipy 1.16.3, matplotlib 3.10.8; recorded in
-each `run_manifest.json`). Those six files are not byte-identical because
-pandas 3 writes a float in its shortest form where pandas 2 wrote 16
-digits.
-
-The comparisons therefore compare numbers as well as bytes. Two values in a
+The checks compare numbers as well as bytes. Two values in a
 table agree when they differ by at most 10⁻⁶ of the larger value and of the
 largest value of their column. Concentrations below 2.5 × 10⁵ molec cm⁻³
 (0.01 ppt) are not judged: the solver integrates with an absolute tolerance
@@ -105,7 +94,7 @@ are in `cantera_runner/requirements.txt`.
 | 1, 2 | `figures/Fig1.png`, `Fig2.png` | – | schematic diagrams (no script) |
 | 3 a–d | `figures/Fig3.png` | `figures/source_data/fig_4_{1,2,3,4}_*_data.csv` ← `data/stratospheric/` | `figures/export/make_figures.py`, then `figures/fig_gen/fig_4_*.py` and `compose_fig4.py` (`scripts/make_fig3.py` runs the three steps) |
 | 4 | `figures/Fig4.png` | `figures/source_data/Fig4_source.csv` ← `data/fixcit/output/selected_species_concentrations.csv` and the observations | `cantera_runner/examples/fixcit/src/paper_figure4.py` |
-| 5 | `figures/Fig5.png` | `figures/source_data/fig_6_flux_graph_data.csv` ← `data/fixcit/output/all_reaction_rates.csv.xz` | `figures/fig_gen/fig_6_flux_graph.py` (Graphviz) |
+| 5 | `figures/Fig5.png` | `figures/source_data/fig_6_flux_graph_data.csv` (from `all_reaction_rates.csv` in a fresh run) | `figures/fig_gen/fig_6_flux_graph.py` (Graphviz) |
 
 `figures/images/` holds the single panels of Figure 3 with vector copies and
 the vector versions of Figures 3–5.
@@ -141,44 +130,29 @@ content. All concentrations are in molec cm⁻³, times in seconds.
 Output of `bash cantera_runner/examples/small_strato/run_all.sh`. The inputs
 are the KPP files and the converted mechanism in `cantera_runner/examples/small_strato/`.
 
-| Directory | Run |
-|---|---|
-| `chapman_constant/` | reactions R1–R4 only, constant photolysis, 14 days |
-| `full_constant/` | R1–R10, constant photolysis, 14 days (steady-state Leighton check) |
-| `full_diurnal/` | R1–R10, day/night cycle, 20 days (Figure 3b–d) |
-| `chapman_ensemble/` | 20 runs with initial [O₃] from 10⁹ to 10¹⁴ molec cm⁻³, 30 days (Figure 3a): the combined `chapman_ensemble.csv` and the 20 `run_XX/` directories |
+The archive retains the combined Chapman ensemble table, the full
+diurnal species and environment tables used by Figure 3, and the
+constant-light and diurnal run manifests.
 
 ### `data/fixcit/` — FIXCIT chamber experiment (Sect. 3.3, Figures 4–5)
 
-`output/` is the paper run (`bash cantera_runner/examples/fixcit/run_all.sh`):
-dilution 1.2 × 10⁻⁵ s⁻¹, environment steps of 10 s, 8.56 h of experiment.
+`output/` retains the selected species time series for Figure 4, the peak
+table and the run manifest. The sensitivity directories retain peak
+tables and manifests for the 10 s and 60 s runs without dilution.
 
-| File | Content | Size |
-|---|---|---|
-| `selected_species_concentrations.csv` | 39 observed and diagnostic species, every 10 s | 2.1 MB |
-| `selected_reaction_rates.csv` | rates of progress and rate constants of 59 reactions, every 10 s | 7.0 MB |
-| `all_species_concentrations.csv.xz` | all 616 species, every 10 s (uncompressed 35 MB) | 16 MB |
-| `all_reaction_rates.csv.xz` | rates of progress and rate constants of all 1982 reactions, every 10 s (uncompressed 208 MB); input of Figure 5 | 49 MB |
-| `peak_ratios.csv` | simulated and observed peaks and their ratio for nine species | – |
-| `environment_variables.csv`, `run_manifest.json` | photolysis environment flags; mechanism SHA-256, solver and environment settings, software versions | – |
-| `rpa/` | replayed forward fluxes of the core network (a diagnostic; not what Figure 5 shows) | – |
-
-pandas reads the `.csv.xz` tables directly: `pd.read_csv("all_reaction_rates.csv.xz")`.
-
-`sensitivity/kdil0/` and `sensitivity/kdil0_dt60/` hold the peak table, the
-selected species and the run manifest of the two sensitivity runs (no
-dilution; no dilution and 60 s steps).
-
-`bash paper_v1.0/reproduce.sh all` reruns the simulations from their inputs
-and compares every archived file with the new output (`scripts/archive.py`:
-bytes first, then numbers for CSV tables, see *Verified environment*).
+`bash paper_v1.0/reproduce.sh figures` draws Figure 5 from its published
+edge table. `bash paper_v1.0/reproduce.sh all` runs both simulations,
+recomputes the edge table from the new rate output, and compares the
+retained data and figures with the archive. The full species and
+reaction-rate tables are generated under the FIXCIT example's
+`output/` directory.
 
 ### Inputs
 
-The mechanism of the chamber experiment,
-`cantera_runner/examples/mcm/mcm_isoprene_ch3ono_chamber.yaml`, and its
-observation table, `cantera_runner/examples/fixcit/data/d789025_wide.csv`,
-are part of the repository. The table is a direct export of the model-input
+The repository includes the chamber mechanism
+`cantera_runner/examples/mcm/mcm_isoprene_ch3ono_chamber.yaml`. Run
+`bash paper_v1.0/reproduce.sh input` to prepare the local observation table
+`cantera_runner/examples/fixcit/data/d789025_wide.csv` from the model-input
 archive of Brune et al. (2024) on Penn State Data Commons
 (https://doi.org/10.26208/1HV3-4S20); its origin and the way to rebuild it
 are described in `cantera_runner/examples/fixcit/data/README.md`.

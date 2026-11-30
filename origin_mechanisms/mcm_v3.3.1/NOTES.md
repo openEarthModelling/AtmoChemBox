@@ -32,12 +32,6 @@ Reference papers cited by the headers:
 |-------------------------|----------------------------------|
 | mcm_isoprene.eqn        | 3dcf10a96be9d2b9d5c6c56087b27e0b |
 | mcm_isoprene.kpp        | c8eb3f90c90073f9d6a7839920db513f |
-| mcm_full.eqn            | 45992d47b0e1b183b795d776707b617c |
-| mcm_full.kpp            | da62d3fb2a84ad6340a1cb039dcbbe01 |
-| mcm_alkanes_alkenes.eqn | 25051656d7e1c29f073d84a7cdb37d24 |
-| mcm_alkanes_alkenes.kpp | ae6f4bb208ea5f6687c5e601df24b7d3 |
-| mcm_export_0530.eqn    | 8eef829933840296b02168619cefe5c4 |
-| mcm_export_0530.kpp    | ebdea024fe8941cd3436a2a5bc77191d |
 | constants_mcm.f90       | 29e411fe1c2ed8b0f8c2845f030b609d |
 
 `constants_mcm.f90` is the MCM-generated rate-constants module: it maps
@@ -83,8 +77,6 @@ conversion they contribute to the same archived reaction row.
 
 ## Original file dates (from examples/mcm/, preserved via cp -p)
 
-mcm_isoprene.eqn 2026-04-25; mcm_full.eqn + constants_mcm.f90
-2026-05-18; mcm_alkanes_alkenes + mcm_full .kpp 2026-05-25;
-mcm_export_0530 2026-05-30/31.
+`mcm_isoprene.eqn` dates to 2026-04-25 and `constants_mcm.f90` to 2026-05-18.
 
 Cross-reference: this family's conversion index row (origin -> command -> output YAML) lives in `origin_mechanisms/README.md`.

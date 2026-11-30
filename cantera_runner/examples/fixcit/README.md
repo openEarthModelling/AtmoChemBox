@@ -28,15 +28,14 @@ fixcit/
 │   ├── reaction_flux_graph.py    replayed forward fluxes of the core network (diagnostic)
 │   ├── paper_figure4.py          manuscript figure 4
 │   └── plot_simulation.py        quick-look J-value and species plots
-├── sensitivity/              exploratory HO2-budget / isomerization study (not part of the paper)
-├── results/                  runs made before the 2026-11 tidy-up (not committed)
+├── sensitivity/              local exploratory HO2-budget / isomerization study
+├── results/                  local results from earlier runs
 └── output/                   simulation output (not committed)
 ```
 
 ## Run
 
-The input table `data/d789025_wide.csv` is part of the repository; its origin is
-described in `data/README.md`.
+Generate the local input table with `bash cantera_runner/examples/fixcit/data/fetch_input.sh`. See `data/README.md` for its provenance.
 
 ```bash
 bash cantera_runner/examples/fixcit/run_all.sh          # from the repository root

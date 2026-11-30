@@ -57,3 +57,8 @@ webapp/runs/
 # owned by another thread). Never commit: it is its own git repo, so a naive add records
 # a dangling gitlink instead of files.
 kpp_reference_box/geos_chem_src/
+
+# Local MCM exports outside the isoprene benchmark
+/origin_mechanisms/mcm_v3.3.1/mcm_alkanes_alkenes.*
+/origin_mechanisms/mcm_v3.3.1/mcm_export_0530.*
+/origin_mechanisms/mcm_v3.3.1/mcm_full.*

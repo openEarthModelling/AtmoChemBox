@@ -9,13 +9,17 @@ __pycache__/
 # Simulation outputs — regenerate with examples/*/run_all.sh
 examples/small_strato/output/
 examples/fixcit/output/
-examples/fixcit/results/          # runs made before the 2026-11 tidy-up
-examples/fixcit/sensitivity/results/
+examples/fixcit/results/
+examples/fixcit/sensitivity/
 examples/mcm/output/
 
 # Third-party archive of Brune et al. (2024): F0AM input data and MATLAB code, Penn State
 # Data Commons, doi:10.26208/1HV3-4S20. Download target of examples/fixcit/data/fetch_input.sh,
-# never committed. The table derived from it, examples/fixcit/data/d789025_wide.csv, is part
-# of the repository.
+# kept locally. The derived CSV is covered by the root CSV ignore rule.
 examples/fixcit/data/brune2024/*
 !examples/fixcit/data/brune2024/README.md
+
+# Local exploratory MCM mechanisms and the former duplicate of the canonical isoprene YAML
+examples/mcm/mcm_export_0530*.yaml
+examples/mcm/mcm_alkanes_alkenes*.yaml
+examples/mcm/mcm_isoprene_converted_v2.yaml

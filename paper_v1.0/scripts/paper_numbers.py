@@ -17,11 +17,7 @@ PAPER = Path(__file__).resolve().parents[1]
 
 # Table 2 (T = 270 K): NO + O3, NO2 + O, NO2 photolysis at SUN = 1
 K8, K9, K10 = 6.062e-15, 1.069e-11, 1.289e-2
-M_AIR = 2.461e19                                   # molec cm-3 used for ppbv in the paper
 SUN_MIN_DAY = 0.1
-GROUPS = {"MACR": ["MACR"], "MVK": ["MVK"], "HAC": ["ACETOL"],
-          "IEPOX": ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"],
-          "ISOPOOH": ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"]}
 
 
 def _row(label, paper, recomputed, fmt="{:.2f}"):
@@ -59,11 +55,6 @@ def stratospheric(data: Path):
     _row("O3 daily mean, day 20 vs day 1 (%)", 32.0, 100 * (last / first - 1.0))
 
 
-def _peaks(csv: Path) -> dict:
-    sim = pd.read_csv(csv)
-    return {name: float(sim[species].sum(axis=1).max() / M_AIR * 1e9) for name, species in GROUPS.items()}
-
-
 def fixcit(data: Path):
     print("Sect. 3.3  FIXCIT chamber experiment (kdil = 1.2e-5 s-1, 10 s steps)")
     table = pd.read_csv(data / "fixcit/output/peak_ratios.csv").set_index("species")
@@ -76,16 +67,15 @@ def fixcit(data: Path):
         _row(f"simulated peak of {name} (ppbv)", ppbv, table.loc[name, "sim_peak_ppbv"], "{:.1f}")
         _row(f"time of the {name} peak (h)", hour, table.loc[name, "t_sim_peak_h"])
 
-    base = _peaks(data / "fixcit/sensitivity/kdil0/selected_species_concentrations.csv")
-    nodil = pd.read_csv(data / "fixcit/sensitivity/kdil0/peak_ratios.csv").set_index("species")["sim_obs"]
+    nodil = pd.read_csv(data / "fixcit/sensitivity/kdil0/peak_ratios.csv").set_index("species")
     print("  sensitivity: no dilution")
     for name in ("HAC", "IEPOX", "MACR", "MVK"):
         _row(f"sim/obs peak ratio, {name}", {"HAC": 2.32, "IEPOX": 0.63, "MACR": 1.44, "MVK": 1.44}[name],
-             nodil[name], "{:.3f}")
-    dt60 = _peaks(data / "fixcit/sensitivity/kdil0_dt60/selected_species_concentrations.csv")
+             nodil.loc[name, "sim_obs"], "{:.3f}")
+    dt60 = pd.read_csv(data / "fixcit/sensitivity/kdil0_dt60/peak_ratios.csv").set_index("species")
     print("  sensitivity: no dilution, 60 s steps instead of 10 s (peak change in %)")
     for name, paper_value in (("MACR", 45), ("MVK", 45), ("HAC", 45), ("IEPOX", -45), ("ISOPOOH", -45)):
-        _row(name, paper_value, 100 * (dt60[name] / base[name] - 1.0), "{:+.1f}")
+        _row(name, paper_value, 100 * (dt60.loc[name, "sim_peak_ppbv"] / nodil.loc[name, "sim_peak_ppbv"] - 1.0), "{:+.1f}")
 
 
 def flux(figures: Path):

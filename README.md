@@ -20,7 +20,7 @@ bash paper_v1.0/reproduce.sh figures      # Figures 3-5 from the archived data, 
 bash paper_v1.0/reproduce.sh all          # rerun both cases and compare every file (20 min)
 ```
 
-Everything needed, the input data included, is in the repository. The
+Run `bash paper_v1.0/reproduce.sh input` to prepare FIXCIT observations before redrawing Figure 4 or running the chamber simulation. The
 [README of paper_v1.0](paper_v1.0/README.md) maps every figure and number to
 data and script and lists the remaining commands (`sensitivity`, `check`,
 `tests`, `input`).

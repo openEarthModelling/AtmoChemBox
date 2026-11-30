@@ -212,9 +212,11 @@ def _load_recorded_edges_or_source_data(
     ``avg_rop_csv``, ``concentrations_csv``, ``all_reaction_rates_csv``);
     ``source_csv`` overrides where the resulting source-data table is written;
     ``time_window_h`` overrides the averaging window. With no arguments the
-    behaviour is the original one: read the archived rate table of the
-    no-dilution run, or fall back to the archived source data.
+    function returns the archived source data.
     """
+    if inputs is None:
+        return data_io.load_fig6().copy()
+
     try:
         import fig_6_budget
     except ImportError:
@@ -464,7 +466,7 @@ def main():
     parser.add_argument(
         "--rates-csv",
         default=None,
-        help="all_reaction_rates.csv of a simulation run (default: the archived no-dilution table)",
+        help="all_reaction_rates.csv of a simulation run (default: redraw from the archived edge table)",
     )
     parser.add_argument("--avg-rop-csv", default=None, help="rpa/avg_rop.csv of the same run.")
     parser.add_argument("--concentrations-csv", default=None, help="all_species_concentrations.csv of the same run.")

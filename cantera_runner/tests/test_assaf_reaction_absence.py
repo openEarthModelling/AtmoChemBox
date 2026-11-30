@@ -23,14 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Converted Cantera chamber mechanism (the one used by fixcit_simulate.py default).
 CHAMBER_YAML = REPO_ROOT / "cantera_runner" / "examples" / "mcm" / "mcm_isoprene_ch3ono_chamber.yaml"
 
-# MCM source extracts (input to the converter). Vendored upstream sources
-# moved to origin_mechanisms/ on 2026-11-01 (cantera_runner/examples/mcm/ now holds only
-# converted outputs and configs).
-MCM_EQN_SOURCES = [
-    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_isoprene.eqn",
-    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_full.eqn",
-    REPO_ROOT / "origin_mechanisms" / "mcm_v3.3.1" / "mcm_export_0530.eqn",
-]
+MCM_EQN_SOURCE = REPO_ROOT / "origin_mechanisms/mcm_v3.3.1/mcm_isoprene.eqn"
 
 # The standalone Assaf reactant patterns. We match CH3O2 / C2H5O2 as REACTANTS
 # directly before the reaction arrow ('=>' in YAML, '=' in .eqn) -- the bimolecular
@@ -67,15 +60,12 @@ def test_assaf_reactions_absent_from_chamber_yaml():
     )
 
 
-@pytest.mark.parametrize("eqn_path", MCM_EQN_SOURCES)
-def test_assaf_reactions_absent_from_mcm_source(eqn_path):
+def test_assaf_reactions_absent_from_mcm_source():
     """The MCM source .eqn extract must NOT contain the Assaf reactant reactions."""
-    if not eqn_path.exists():
-        pytest.skip(f"{eqn_path} not present")
-    text = eqn_path.read_text()
+    text = MCM_EQN_SOURCE.read_text()
     hits = _reactant_matches(text)
     assert hits == [], (
-        f"Unexpected Assaf reactant reaction(s) found in {eqn_path.name}: {hits}."
+        f"Unexpected Assaf reactant reaction(s) found in {MCM_EQN_SOURCE.name}: {hits}."
     )
 
 

@@ -24,6 +24,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON="${1:-${PYTHON:-$(command -v python || command -v python3)}}"
 RUN="$HERE/output/sim_ch3ono_hybrid_dil"
 
+if [ ! -f "$HERE/data/d789025_wide.csv" ]; then
+    bash "$HERE/data/fetch_input.sh" "$PYTHON"
+fi
+
 cd "$HERE/src"
 
 echo "=== chamber simulation (hybrid, kdil = 1.2e-5) ==="

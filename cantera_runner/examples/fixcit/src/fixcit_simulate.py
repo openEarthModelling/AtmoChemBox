@@ -406,7 +406,7 @@ def main():
         mech_name = mech_path.stem
 
     if not mech_path.exists():
-        raise FileNotFoundError(f"Mechanism file not found: {mech_path}")
+        raise FileNotFoundError(f"Mechanism file not found: {mech_path}. For local variants, pass --mech <path>.")
 
     print(f"Mechanism: {mech_name}")
     print(f"  Path: {mech_path}")

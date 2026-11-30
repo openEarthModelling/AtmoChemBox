@@ -12,11 +12,11 @@
 #                                              on one core), redraw the figures, compare with the archive
 #   bash paper_v1.0/reproduce.sh sensitivity   the two sensitivity runs quoted in Sects. 3.1 and
 #                                              3.3.3 (about 18 min), then compare with the archive
-#   bash paper_v1.0/reproduce.sh input         optional: rebuild the observation table of the chamber
+#   bash paper_v1.0/reproduce.sh input         prepare or verify the observation table of the chamber
 #                                              experiment from the archive of Brune et al. (2024)
 #                                              (download 5.9 MB, verify, unpack, derive; needs internet)
 #
-# Everything needed is in the repository. A rerun writes to the output directories of
+# A rerun writes to the output directories of
 # the examples and to paper_v1.0/regenerated/; the archive under paper_v1.0/data/ is
 # never written.
 #
@@ -58,16 +58,9 @@ EXAMPLES="$REPO/cantera_runner/examples"
 FIXCIT="$EXAMPLES/fixcit"
 FIXCIT_INPUT="$FIXCIT/data/d789025_wide.csv"
 
-# the observation table is part of the repository; `input` rebuilds it from the archive
 need_input() {
     if [ ! -f "$FIXCIT_INPUT" ]; then
-        echo "Missing $FIXCIT_INPUT, the observation table of the chamber experiment. It is part of the
-repository; to rebuild it from the archive of Brune et al. (2024) run
-
-    bash paper_v1.0/reproduce.sh input
-
-or see cantera_runner/examples/fixcit/data/README.md." >&2
-        exit 1
+        bash "$FIXCIT/data/fetch_input.sh" "$PYTHON"
     fi
 }
 

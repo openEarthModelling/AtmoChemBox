@@ -16,9 +16,6 @@ STRATO="${2:-$PAPER/data/stratospheric}"
 FIXCIT="${3:-$PAPER/data/fixcit/output}"
 PYTHON="${4:-${PYTHON:-$(command -v python || command -v python3)}}"
 
-# the archived tables are xz-compressed, freshly simulated ones are plain CSV
-pick() { if [ -f "$1.xz" ]; then echo "$1.xz"; else echo "$1"; fi; }
-
 mkdir -p "$OUT"
 
 # Figure 5 is drawn by Graphviz; stop here, before the minute of work, if it is missing
@@ -38,12 +35,18 @@ echo "=== Figure 4: FIXCIT chamber experiment ==="
 "$PYTHON" "$REPO/cantera_runner/examples/fixcit/src/paper_figure4.py" "$FIXCIT" --out "$OUT"
 
 echo "=== Figure 5: reaction-flux network ==="
-"$PYTHON" "$PAPER/figures/fig_gen/fig_6_flux_graph.py" \
-    --rates-csv "$(pick "$FIXCIT/all_reaction_rates.csv")" \
-    --avg-rop-csv "$FIXCIT/rpa/avg_rop.csv" \
-    --concentrations-csv "$(pick "$FIXCIT/all_species_concentrations.csv")" \
-    --source-csv "$OUT/fig_6_flux_graph_data.csv" \
-    --out-dir "$OUT" --stem Fig5
+FLUX="$PAPER/figures/fig_gen/fig_6_flux_graph.py"
+if [ "$FIXCIT" = "$PAPER/data/fixcit/output" ]; then
+    "$PYTHON" "$FLUX" --out-dir "$OUT" --stem Fig5
+    cp "$PAPER/figures/source_data/fig_6_flux_graph_data.csv" "$OUT/fig_6_flux_graph_data.csv"
+else
+    "$PYTHON" "$FLUX" \
+        --rates-csv "$FIXCIT/all_reaction_rates.csv" \
+        --avg-rop-csv "$FIXCIT/rpa/avg_rop.csv" \
+        --concentrations-csv "$FIXCIT/all_species_concentrations.csv" \
+        --source-csv "$OUT/fig_6_flux_graph_data.csv" \
+        --out-dir "$OUT" --stem Fig5
+fi
 
 echo
 echo "Figures and source tables -> $OUT"

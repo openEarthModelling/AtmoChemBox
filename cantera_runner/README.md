@@ -28,7 +28,6 @@ KPP files (.kpp/.eqn/.spc [+ Fortran rates])          cantera_runner/ (this dire
 | `examples/small_strato/` | Chapman + NOx verification | Sect. 3.2, Table 2, Fig. 3, Listing B1–B3 |
 | `examples/fixcit/` | FIXCIT chamber benchmark and flux analysis | Sect. 3.3, Fig. 4–5, Listing B4 |
 | `examples/mcm/` | converted MCM v3.3.1 isoprene mechanisms | Sect. 3.3.1 |
-| `examples/fixcit/sensitivity/` | exploratory HO2-budget study | not in the paper |
 | `tests/` | regression tests of the runtime and the cases (`pytest cantera_runner/tests` from the repository root) | — |
 
 ## Install
@@ -92,6 +91,4 @@ constant back to SI for Cantera, by reaction order.
   generic KPP collider `M` is mapped to Cantera's bath gas and the element
   compositions are filled in. The converter's raw output for the same input
   differs in these two points (see the README of the example).
-- `custom_rates/geoschem_heterogeneous/` and `examples/fixcit/sensitivity/`
-  are development material for later work and are not needed for anything in
-  the paper.
+- `custom_rates/geoschem_heterogeneous/` supports the GEOS-Chem extension.

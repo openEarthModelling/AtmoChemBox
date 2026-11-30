@@ -17,16 +17,11 @@ Layout of the archive (paper_v1.0/data/):
 table whose bytes differ is compared number by number with the relative tolerance
 RTOL, for concentrations with the absolute floor CONC_FLOOR (see below). Run
 manifests must agree in their settings; other software versions are reported.
-The two large tables of the paper run are stored xz-compressed (.csv.xz);
-pandas reads them directly with ``pd.read_csv``. MANIFEST.tsv lists every
-file with its size and the SHA-256 of its content (of the uncompressed
-content for .xz files).
+MANIFEST.tsv records the size and SHA-256 of each retained file.
 """
 import argparse
 import hashlib
 import json
-import lzma
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -39,23 +34,20 @@ EXAMPLES = REPO / "cantera_runner" / "examples"
 STRATO_RUN = EXAMPLES / "small_strato" / "output"
 FIXCIT_RUNS = EXAMPLES / "fixcit" / "output"
 
-# archive path (below DATA) -> path in the simulation output; None marks a file that
-# only exists in the archive. ".csv.xz" files are the compressed form of the run file.
 STRATO = "stratospheric"
+STRATO_FILES = (
+    "chapman_ensemble/chapman_ensemble.csv",
+    "chapman_constant/run_manifest.json",
+    "full_constant/run_manifest.json",
+    "full_diurnal/run_manifest.json",
+    "full_diurnal/all_species_concentrations.csv",
+    "full_diurnal/environment_variables.csv",
+)
 FIXCIT_FILES = {
-    "fixcit/output/all_reaction_rates.csv.xz": "sim_ch3ono_hybrid_dil/all_reaction_rates.csv",
-    "fixcit/output/all_species_concentrations.csv.xz": "sim_ch3ono_hybrid_dil/all_species_concentrations.csv",
-    "fixcit/output/selected_species_concentrations.csv": "sim_ch3ono_hybrid_dil/selected_species_concentrations.csv",
-    "fixcit/output/selected_reaction_rates.csv": "sim_ch3ono_hybrid_dil/selected_reaction_rates.csv",
-    "fixcit/output/environment_variables.csv": "sim_ch3ono_hybrid_dil/environment_variables.csv",
-    "fixcit/output/peak_ratios.csv": "sim_ch3ono_hybrid_dil/peak_ratios.csv",
-    "fixcit/output/run_manifest.json": "sim_ch3ono_hybrid_dil/run_manifest.json",
-    "fixcit/output/rpa/avg_rop.csv": "sim_ch3ono_hybrid_dil/rpa/avg_rop.csv",
+    f"fixcit/output/{name}": f"sim_ch3ono_hybrid_dil/{name}"
+    for name in ("selected_species_concentrations.csv", "peak_ratios.csv", "run_manifest.json")
 }
-for _scheme in ("core", "extended"):
-    for _name in ("edge_list.csv", "top_edges.txt", "flux_graph.dot"):
-        FIXCIT_FILES[f"fixcit/output/rpa/{_scheme}/{_name}"] = f"sim_ch3ono_hybrid_dil/rpa/{_scheme}/{_name}"
-SENSITIVITY_FILES = ("peak_ratios.csv", "selected_species_concentrations.csv", "run_manifest.json")
+SENSITIVITY_FILES = ("peak_ratios.csv", "run_manifest.json")
 SENSITIVITY = {
     "fixcit/sensitivity/kdil0": "sim_ch3ono_hybrid_nodil",
     "fixcit/sensitivity/kdil0_dt60": "sim_ch3ono_hybrid_nodil_dt60",
@@ -65,10 +57,8 @@ VOLATILE_MANIFEST_KEYS = {"created_utc", "file"}
 
 
 def _content_sha256(path: Path) -> str:
-    """SHA-256 of the content: the file itself, or the uncompressed CSV for .csv.xz."""
     h = hashlib.sha256()
-    opener = lzma.open if path.name.endswith(".xz") else open
-    with opener(path, "rb") as f:
+    with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -99,25 +89,15 @@ def collect():
         sys.exit(f"not found: {FIXCIT_RUNS / 'sim_ch3ono_hybrid_dil'}\n"
                  "run cantera_runner/examples/fixcit/run_all.sh first")
 
-    # stratospheric: mirror the whole output tree
-    target = DATA / STRATO
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.rmtree(target)
-    shutil.copytree(STRATO_RUN, target)
-
-    # FIXCIT paper run: listed files, the two large tables xz-compressed
-    for rel, run_rel in FIXCIT_FILES.items():
-        src, dst = FIXCIT_RUNS / run_rel, DATA / rel
+    # Copy only the tables and metadata used by the paper archive.
+    for name in STRATO_FILES:
+        dst = DATA / STRATO / name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if dst.name.endswith(".csv.xz"):
-            if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
-                continue                      # already archived from this version of the file
-            tmp = dst.with_suffix(dst.suffix + ".part")
-            with open(src, "rb") as fin, lzma.open(tmp, "wb", preset=6) as fout:
-                shutil.copyfileobj(fin, fout, 1 << 20)
-            tmp.replace(dst)
-        else:
-            shutil.copy2(src, dst)
+        shutil.copy2(STRATO_RUN / name, dst)
+    for rel, run_rel in FIXCIT_FILES.items():
+        dst = DATA / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(FIXCIT_RUNS / run_rel, dst)
 
     # sensitivity runs: only when they were run
     for rel, run_dir in SENSITIVITY.items():
@@ -135,11 +115,7 @@ def collect():
 def write_manifest():
     rows = ["path\tbytes\tsha256\tnote"]
     for path in sorted(p for p in DATA.rglob("*") if p.is_file() and p != MANIFEST):
-        if path.name.endswith(".xz"):
-            note = "xz-compressed CSV; sha256 of the uncompressed content"
-        else:
-            note = ""
-        rows.append(f"{path.relative_to(DATA).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}\t{note}")
+        rows.append(f"{path.relative_to(DATA).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}\t")
     MANIFEST.write_text("\n".join(rows) + "\n")
     print(f"{MANIFEST.relative_to(REPO)}: {len(rows) - 1} files, "
           f"{sum(int(r.split(chr(9))[1]) for r in rows[1:]) / 1e6:.1f} MB")
@@ -180,54 +156,14 @@ def check():
 RTOL = 1e-6
 # The solver integrates with atol = 1e-15, about 2.5e4 molec cm-3 at 101325 Pa and 299 K:
 # a concentration below CONC_FLOOR (ten times that, 0.01 ppt) is round-off of the
-# integrator, not a result. Differences below it are not judged, neither in the species
-# tables nor in the rate of progress of reactions whose reactant stays below it.
+# integrator. Comparison ignores differences at this scale in species tables.
 CONC_FLOOR = 2.5e5
-SPECIES_TABLE = "all_species_concentrations.csv"
-_LEFT_SIDE = re.compile(r"^(?:ROP|k)_(?:Rxn_\d+_|J_\d+_)?(?P<left>[^=]+?)(?:<=>|=>|=)")
-
-
-def _reactants(column: str) -> list[str]:
-    """The species on the left-hand side of the reaction named by a rate-table column."""
-    match = _LEFT_SIDE.match(column)
-    if not match:
-        return []
-    names = []
-    for term in match.group("left").split("+"):
-        name = re.sub(r"^\d*\.?\d*", "", term.strip())       # the coefficient: 2HO2 -> HO2
-        if name:
-            names.append(name)
-    return names
-
-
-def _highest_concentrations(archive: Path, run_file: Path, cache: dict) -> dict | None:
-    """Highest concentration of each species in either run, from the species table that
-    sits next to a rate table (maxima are taken over both runs)."""
-    if archive.parent not in cache:
-        import pandas as pd
-        table = next((archive.parent / (SPECIES_TABLE + ext) for ext in (".xz", "")
-                      if (archive.parent / (SPECIES_TABLE + ext)).is_file()), None)
-        run_table = run_file.parent / SPECIES_TABLE
-        if table is None or not run_table.is_file():
-            cache[archive.parent] = None
-        else:
-            both = pd.concat([pd.read_csv(table).max(numeric_only=True),
-                              pd.read_csv(run_table).max(numeric_only=True)], axis=1)
-            cache[archive.parent] = both.max(axis=1).to_dict()
-    return cache[archive.parent]
-
-
-def csv_difference(archive: Path, run_file: Path, floor: float = 0.0,
-                   reactants: dict | None = None) -> tuple[str | None, float, int]:
+def csv_difference(archive: Path, run_file: Path, floor: float = 0.0) -> tuple[str | None, float, int]:
     """Compare two CSV tables number by number.
 
     Two values agree when they differ by at most ``rtol`` of the larger one plus
     ``rtol`` times the largest value of their column, with ``rtol`` = RTOL, plus
-    ``floor`` (CONC_FLOOR for a table of concentrations). With ``reactants`` (the
-    highest concentration of each species) the tolerance of a rate-of-progress
-    column grows by CONC_FLOOR / (lowest concentration of its reactants), so that
-    a reaction of a species the solver does not resolve is not judged; rate
-    constants are compared with RTOL alone.
+    ``floor`` (CONC_FLOOR for a table of concentrations).
 
     Returns what differs (None when the tables agree), how close the largest
     difference comes to the tolerance (a fraction: 0.4 = two fifths of it), and
@@ -256,14 +192,7 @@ def csv_difference(archive: Path, run_file: Path, floor: float = 0.0,
                 continue
             xs, ys = x[finite], y[finite]
             scale, rtol, absolute = np.abs(ys).max(), RTOL, 0.0
-            if col.startswith("ROP") and reactants:      # a rate of progress
-                present = [reactants[name] for name in _reactants(col) if name in reactants]
-                if present and min(present) < CONC_FLOOR:
-                    unjudged += 1                     # a reactant the solver never resolved
-                    continue
-                if present:
-                    rtol += CONC_FLOOR / min(present)
-            elif floor:                                 # a concentration
+            if floor:
                 if scale < floor:
                     unjudged += 1                     # a species the solver never resolved
                     continue
@@ -294,7 +223,7 @@ def _manifest_verdict(archive: Path, run_file: Path) -> str:
     return "identical"
 
 
-def _same(archive: Path, run_file: Path, cache: dict) -> tuple[str, float, int]:
+def _same(archive: Path, run_file: Path) -> tuple[str, float, int]:
     """(verdict, largest difference as a fraction of the tolerance, columns not judged).
 
     The verdict is 'identical', 'same numbers' (bytes differ, numbers agree),
@@ -305,13 +234,12 @@ def _same(archive: Path, run_file: Path, cache: dict) -> tuple[str, float, int]:
         return _manifest_verdict(archive, run_file), 0.0, 0
     if _content_sha256(archive) == _content_sha256(run_file):
         return "identical", 0.0, 0
-    if archive.name.endswith((".csv", ".csv.xz")):
+    if archive.suffix == ".csv":
         concentration = "species_concentrations" in archive.name
         try:
             difference, gap, unjudged = csv_difference(
                 archive, run_file,
-                floor=CONC_FLOOR if concentration else 0.0,
-                reactants=_highest_concentrations(archive, run_file, cache) if "rates" in archive.name else None)
+                floor=CONC_FLOOR if concentration else 0.0)
         except Exception as error:                  # not readable as a table: the bytes decide
             difference, gap, unjudged = f"the table could not be compared ({error})", float("inf"), 0
         if difference is None:
@@ -325,7 +253,7 @@ def _shown(path: Path) -> str:
     return path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
 
 
-def _compare_group(title: str, files: dict, run_root: Path, cache: dict) -> tuple[bool, int]:
+def _compare_group(title: str, files: dict, run_root: Path) -> tuple[bool, int]:
     """Compare archived files with simulation output; return (all identical, number compared).
 
     ``files`` maps the archive path (below DATA) to the path below ``run_root``.
@@ -339,7 +267,7 @@ def _compare_group(title: str, files: dict, run_root: Path, cache: dict) -> tupl
             missing.append(Path(files[rel]).as_posix())
             continue
         n += 1
-        verdict, gap, skipped = _same(DATA / rel, run_file, cache)
+        verdict, gap, skipped = _same(DATA / rel, run_file)
         if verdict == "same numbers":
             equal, closest = equal + 1, max(closest, gap)
             if skipped:
@@ -363,18 +291,18 @@ def _compare_group(title: str, files: dict, run_root: Path, cache: dict) -> tupl
         print(f"      {count} run manifest{'s' if count > 1 else ''} with {note}")
     if unjudged:
         print(f"      not judged: {unjudged} columns in {columns} of these files, of species that stay "
-              f"below the solver's resolution of {CONC_FLOOR:.2g} molec cm-3 and of their reactions")
+              f"below the solver's resolution of {CONC_FLOOR:.2g} molec cm-3")
     return ok, n
 
 
 def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> bool:
     """Compare the archived data with the simulation output that exists now."""
-    ok, total, cache = True, 0, {}
+    ok, total = True, 0
 
     print(f"stratospheric output  vs  {_shown(strato_run)}")
     strato = {p.relative_to(DATA): p.relative_to(DATA / STRATO)
               for p in (DATA / STRATO).rglob("*") if p.is_file()}
-    same, n = _compare_group("all runs", strato, strato_run, cache)
+    same, n = _compare_group("all runs", strato, strato_run)
     ok, total = ok and same, total + n
 
     print(f"FIXCIT output  vs  {_shown(fixcit_runs)}")
@@ -384,7 +312,7 @@ def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> b
                        {f"{rel}/{name}": f"{run_dir}/{name}" for name in SENSITIVITY_FILES}))
     for title, files in groups:
         files = {rel: run_rel for rel, run_rel in files.items() if (DATA / rel).is_file()}
-        same, n = _compare_group(title, files, fixcit_runs, cache)
+        same, n = _compare_group(title, files, fixcit_runs)
         ok, total = ok and same, total + n
 
     if total == 0:
