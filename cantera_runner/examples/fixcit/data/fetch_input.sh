@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Rebuild the observation table of the FIXCIT chamber simulation from its source.
+# Verify the observation table of the FIXCIT chamber simulation, or rebuild it from its source.
 #
 #   bash cantera_runner/examples/fixcit/data/fetch_input.sh [python]
 #
-# d789025_wide.csv is generated next to this script. When its
+# d789025_wide.csv next to this script is part of the repository. When its
 # SHA-256 is the expected one, this script only confirms that. Otherwise it
 # rebuilds the table:
 # 1. downloads the model-input archive of Brune et al. (2024) from Penn State

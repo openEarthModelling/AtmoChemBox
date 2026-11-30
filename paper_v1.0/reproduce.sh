@@ -12,9 +12,9 @@
 #                                              on one core), redraw the figures, compare with the archive
 #   bash paper_v1.0/reproduce.sh sensitivity   the two sensitivity runs quoted in Sects. 3.1 and
 #                                              3.3.3 (about 18 min), then compare with the archive
-#   bash paper_v1.0/reproduce.sh input         prepare or verify the observation table of the chamber
-#                                              experiment from the archive of Brune et al. (2024)
-#                                              (download 5.9 MB, verify, unpack, derive; needs internet)
+#   bash paper_v1.0/reproduce.sh input         verify the observation table of the chamber experiment,
+#                                              which is part of the repository, and rebuild it from the
+#                                              archive of Brune et al. (2024) if it is missing (internet)
 #
 # A rerun writes to the output directories of
 # the examples and to paper_v1.0/regenerated/; the archive under paper_v1.0/data/ is

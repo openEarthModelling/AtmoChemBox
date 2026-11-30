@@ -35,8 +35,7 @@ uv pip install -r paper_v1.0/requirements.txt
 bash paper_v1.0/reproduce.sh numbers
 
 # 3. Figures 3-5 and their source tables from the archived data (1–2 min),
-#    then a comparison with the archived files (fetches the chamber
-#    observations on first use)
+#    then a comparison with the archived files
 bash paper_v1.0/reproduce.sh figures
 
 # 4. everything from the inputs: both simulations, the figures, and a
@@ -52,13 +51,12 @@ bash paper_v1.0/reproduce.sh all
 | `reproduce.sh figures` | Figures 3–5 and their source tables from `data/`, into `regenerated/figures/`, then the comparison with `figures/` | matplotlib; `dot` and `rsvg-convert` for Figure 5 | 1–2 min |
 | `reproduce.sh all` | reruns both cases from their inputs, redraws the figures from the rerun, compares every file with `data/` and the figures with `figures/` | Cantera | 20 min |
 | `reproduce.sh sensitivity` | the two sensitivity runs quoted in Sects. 3.1 and 3.3.3, then the comparison with `data/` | Cantera | 18 min |
-| `reproduce.sh input` | checks the SHA-256 of the observation table of the chamber experiment, `cantera_runner/examples/fixcit/data/d789025_wide.csv`, and rebuilds it from the archive of Brune et al. (2024) if it is missing or changed | internet, the first time and for a rebuild | 5 s |
+| `reproduce.sh input` | checks the SHA-256 of the observation table of the chamber experiment, `cantera_runner/examples/fixcit/data/d789025_wide.csv`, and rebuilds it from the archive of Brune et al. (2024) if it is missing or changed | internet, only for a rebuild | 5 s |
 
-`numbers`, `check` and `tests` need nothing but the repository. The other
-commands read the observation table of the chamber experiment, which is
-third-party data and not part of the repository: they fetch it from its
-source the first time, so they need internet once. `reproduce.sh input`
-does that step on its own.
+Everything needed is in the repository, the observation table of the
+chamber experiment included. `reproduce.sh input` only confirms the
+SHA-256 of that table and rebuilds it from the archive of Brune et al.
+(2024) if it is missing or changed.
 
 `reproduce.sh` prints the interpreter it uses: the second argument or
 `$PYTHON` if given, else the first of `python`, `.venv/bin/python` in the
@@ -158,9 +156,9 @@ reaction-rate tables are generated under the FIXCIT example's
 ### Inputs
 
 The repository includes the chamber mechanism
-`cantera_runner/examples/fixcit/mcm_isoprene_ch3ono_chamber.yaml`. Run
-`bash paper_v1.0/reproduce.sh input` to prepare the local observation table
-`cantera_runner/examples/fixcit/data/d789025_wide.csv` from the model-input
-archive of Brune et al. (2024) on Penn State Data Commons
-(https://doi.org/10.26208/1HV3-4S20); its origin and the way to rebuild it
-are described in `cantera_runner/examples/fixcit/data/README.md`.
+`cantera_runner/examples/fixcit/mcm_isoprene_ch3ono_chamber.yaml` and the
+observation table `cantera_runner/examples/fixcit/data/d789025_wide.csv`, a
+direct export of the model-input archive of Brune et al. (2024) on Penn
+State Data Commons (https://doi.org/10.26208/1HV3-4S20). Its origin and the
+way to rebuild it are described in
+`cantera_runner/examples/fixcit/data/README.md`.

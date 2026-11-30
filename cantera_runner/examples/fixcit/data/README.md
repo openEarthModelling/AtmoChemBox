@@ -2,7 +2,7 @@
 
 | Path | Content |
 |---|---|
-| `d789025_wide.csv` | Observations and chamber conditions of the 2014 FIXCIT campaign: the table read by `src/fixcit_simulate.py` and by the Figure 4 script (11 652 rows at 30 s, 58 columns) |
+| `d789025_wide.csv` | Observations and chamber conditions of the 2014 FIXCIT campaign: the table read by `src/fixcit_simulate.py` and by the Figure 4 script (11 652 rows at 30 s, 58 columns); part of the repository |
 | `reference/experiment_metadata.csv` | Start/end day of year of the 15 experiments (index 14 = 28 January) |
 | `reference/j_values_reference.csv` | Photolysis frequencies: MATLAB field → MCM label → reaction |
 | `reference/species_reference.csv` | Observed species: MATLAB field → unit → MCM species |
@@ -21,9 +21,10 @@ frequencies above 1 s⁻¹ (instrument artefacts in unused channels) are
 zeroed by `src/mat_loader.py`. Nothing else is smoothed or interpolated:
 the chamber environment of AtmoCantera interpolates the table at run time.
 
-The dataset carries no licence text. Use the script below to generate the table locally; cite the DOI and the paper (Brune et
-al., 2024, ACS Earth Space Chem., 8, 2256–2269) when you use it. Its
-SHA-256 is
+The dataset carries no licence text. The table is included so that the
+benchmark of the paper can be run; cite the DOI and the paper (Brune et al.,
+2024, ACS Earth Space Chem., 8, 2256–2269) when you use the data. Its SHA-256
+is
 `7e56b6d9ee52194f65777be860b12a8aaf130e4cc0f2d8fce80845dcb2d69f45`.
 
 ## Rebuilding the table
