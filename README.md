@@ -79,6 +79,12 @@ bash cantera_runner/examples/fixcit/run_all.sh                  # 20 min: Fig. 4
 pytest cantera_runner/tests                                     # 20 s, run from the repository root
 ```
 
+The converter accepts `--dialect auto|mcm|geoschem|wrf` (or
+`conversion.dialect` in YAML). The default detects WRF-Chem markers.
+Run `bash scripts/convert_mcm.sh` to check both FIXCIT and Julia TUV-x
+mechanisms from fresh MCM KPP input.
+
+
 ## License
 
 MIT (LICENSE). The repository also contains material from other sources,

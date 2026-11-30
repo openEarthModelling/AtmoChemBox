@@ -87,7 +87,7 @@ def load_yaml_config(config_path):
     # otherwise silently fall back to the cantera behavior (the wiring tests
     # `!= 'chemmechsim'`), so validate BOTH config paths here (the CLI's
     # argparse choices already rejects bad --engine values).
-    engine = flat_config.get('engine')
+    engine = flat_config.get('engine', DEFAULT_CONFIG['engine'])
     if not isinstance(engine, str) or engine not in VALID_ENGINES:
         raise ValueError(
             f"config: engine must be one of {sorted(VALID_ENGINES)}, "
