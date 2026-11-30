@@ -56,7 +56,7 @@ import sys
 from dataclasses import dataclass
 
 from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from .tuvx import EMITTED_TYPE, rewrite_mcm_row as _rewrite_row
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, os.pardir, os.pardir))
@@ -75,7 +75,6 @@ AUDIT_CSV = os.path.join(
 )
 
 PHOTO_TYPE = "zenith-angle-photolysis"
-EMITTED_TYPE = "wrf-photolysis"
 MN_TOL = 1e-6
 NIGHT_ZENITH_DEG = 90.0
 
@@ -354,48 +353,6 @@ def _mapping_from(source_doc, forcing) -> list[Mapping]:
 def build_mapping() -> list[Mapping]:
     """Public tier assignment for all 308 photolysis rows (repo paths)."""
     return _mapping_from(_load_rt(SOURCE_YAML), _read_forcing())
-
-
-def _rewrite_row(row, channel: str, scale: float, tier: str,
-                 l: float, m: float, n: float):
-    """Rewrite one zenith-angle-photolysis row in place as wrf-photolysis:
-    same equation/order/duplicate flags, the tier assignment in a note, no
-    cap (MCM rows are uncapped).
-
-    In ruamel's round-trip tree the comment block that follows a photo row
-    is attached to its last key (`n:`) as a post-value comment, so deleting
-    `n` would silently drop that block (307 blocks / 921 lines in this
-    file). The entry is popped before the key deletion and returned as a
-    token list for the caller to re-attach at the sequence level, before
-    the next row — keeping every comment byte-identical.
-    """
-    salvage = None
-    for key in ("l", "m", "n"):
-        entry = row.ca.items.pop(key, None)
-        if entry is not None and any(v for v in entry):
-            salvage = entry  # keep the last commented key's entry
-        del row[key]
-    row["type"] = EMITTED_TYPE
-    note = f"mcm-zenith l={l!r},m={m!r},n={n!r};tier={tier};scale={scale!r}"
-    row.insert(1 + ("duplicate" in row), "note", note)
-    channels = CommentedSeq()
-    entry_map = CommentedMap()
-    entry_map["name"] = channel
-    entry_map["scale"] = scale
-    channels.append(entry_map)
-    row["channels"] = channels
-    if salvage is None:
-        return []
-    tokens = []
-    for slot in salvage:
-        if slot is None:
-            continue
-        tokens.extend(slot if isinstance(slot, list) else [slot])
-    # the post-value slot's leading newline would render as a spurious blank
-    # line at the sequence level
-    for token in tokens:
-        token.value = token.value.lstrip("\n")
-    return tokens
 
 
 def _audit_rows(class_infos, forcing):
