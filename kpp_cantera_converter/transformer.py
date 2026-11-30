@@ -300,7 +300,7 @@ class KPPtoCanteraDictTransformer:
         self.context = context
 
         # Instantiate Components
-        self.solver = RateEquationSolver()
+        self.solver = RateEquationSolver(context.rate_family if context else None)
         self.fortran_reader = None
         self.kpp_extractor = KPPInlineExtractor()
 

@@ -44,6 +44,11 @@ class ConversionContext:
 
     engine: str = CANTERA
     wrf_input: bool = False
+    dialect: str = "auto"
+
+    @property
+    def rate_family(self) -> str:
+        return ("wrf" if self.wrf_input else "geoschem") if self.dialect == "auto" else self.dialect
 
     @property
     def convert_catalysts(self) -> bool:

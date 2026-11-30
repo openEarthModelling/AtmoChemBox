@@ -139,6 +139,7 @@ def _apply_coef(result: dict | list, coef: float) -> dict | list:
 # ---------------------------------------------------------------------------
 
 REGISTRY: dict[str, GCRateFunction] = {}
+REGISTRY_FAMILIES: dict[str, str] = {}
 
 REGISTRY["GCARR_ac"] = GCRateFunction("GCARR_ac", ["a", "c"], "arrhenius", extract_params=_extract_gcarr_ac)
 REGISTRY["GCARR_ab"] = GCRateFunction("GCARR_ab", ["a", "b"], "arrhenius", extract_params=_extract_gcarr_ab)
@@ -149,7 +150,7 @@ REGISTRY["GCARR_abc"] = GCRateFunction("GCARR_abc", ["a", "b", "c"], "arrhenius"
 # Public API
 # ---------------------------------------------------------------------------
 
-def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1.0) -> dict | list[dict]:
+def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1.0, *, family: str | None = None) -> dict | list[dict]:
     """Look up a rate function and convert to Cantera parameters.
 
     Parameters
@@ -183,18 +184,16 @@ def lookup_function(name: str, args: list[float], raw_args=None, coef: float = 1
         If the function name is not in the registry or the argument count
         does not match.
     """
-    func = REGISTRY.get(name)
+    def allowed(key):
+        return family is None or REGISTRY_FAMILIES.get(key) in (None, family)
+
+    func = REGISTRY.get(name) if allowed(name) else None
     if func is None:
         upper = name.upper()
-        for key in REGISTRY:
-            if key.upper() == upper:
-                func = REGISTRY[key]
-                break
+        func = next((entry for key, entry in REGISTRY.items()
+                     if key.upper() == upper and allowed(key)), None)
     if func is None:
-        raise ValueError(
-            f"Unknown rate function: {name}. "
-            f"Known functions: {sorted(REGISTRY.keys())}"
-        )
+        raise ValueError(f"Unknown rate function: {name}")
 
     # Validate argument count.
     # Functions with empty arg_names accept any number of arguments

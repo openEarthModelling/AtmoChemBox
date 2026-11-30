@@ -709,12 +709,16 @@ def _emit(res: str, term: str = ";") -> str:
     return "" if res is _DROPPED_STMT else res + term
 
 
-def wrf_preprocess(text: str) -> str:
+def is_wrf_input(text: str) -> bool:
+    return bool(_WRF_MARK.search(text))
+
+
+def wrf_preprocess(text: str, *, force: bool = False) -> str:
     """Rewrite WRF-Chem KPP dialect text into converter-parsable form.
 
     No-op (returns *text* unchanged) when no WRF markers are present.
     """
-    if not _WRF_MARK.search(text):
+    if not force and not is_wrf_input(text):
         return text
 
     global _wrf_active

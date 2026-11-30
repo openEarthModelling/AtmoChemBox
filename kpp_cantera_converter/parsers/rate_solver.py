@@ -56,7 +56,8 @@ class RateEquationSolver:
     3. Recursively expands variables into base terms (Temperature T, Third Body M, etc.).
     4. Dispatches expanded expressions to specific detectors to identify reaction types (Arrhenius, Troe, etc.).
     """
-    def __init__(self):
+    def __init__(self, family=None):
+        self.family = family
         # Core storage: Maps variable name (Symbol) -> SymPy Expression
         self.definitions = {}
         # Keeps track of the order in which variables were added/defined
@@ -289,7 +290,7 @@ class RateEquationSolver:
             bare = rate_str.strip().rstrip(";").strip()
             if _RE_BARE_NAME.fullmatch(bare):
                 try:
-                    registered = lookup_function(bare, [])
+                    registered = lookup_function(bare, [], family=self.family)
                 except ValueError:
                     registered = None
                 if registered is not None:
@@ -348,7 +349,7 @@ class RateEquationSolver:
             try:
                 result = lookup_function(
                     call.name, numeric_args,
-                    raw_args=getattr(call, "raw_args", None))
+                    raw_args=getattr(call, "raw_args", None), family=self.family)
             except ValueError:
                 logger.warning("Unknown heterogeneous rate function: %s", call.name)
                 return None
@@ -357,7 +358,7 @@ class RateEquationSolver:
                 result = lookup_function(
                     call.name, call.args,
                     raw_args=getattr(call, "raw_args", None),
-                    coef=getattr(call, "coef", 1.0))
+                    coef=getattr(call, "coef", 1.0), family=self.family)
             except ValueError:
                 logger.warning(
                     "Unknown GEOS-Chem rate function: %s — "
