@@ -1,0 +1,64 @@
+species_key,mat_field,unit,category,description,mcm_species_names,mapping_notes
+doy,doy,day_of_year,time,Fractional day of year time axis,,shared by all fields
+temperature,T,degC,environment,Air temperature (near or far chamber wall),,"F0AM: met.T = interp1(d,T,doy)+273.14"
+rh,rh,percent,environment,Relative humidity,,
+pressure,p,hPa,environment,Chamber pressure,,constant ~1000 hPa
+h2o,wv,mixing_ratio,environment,Water vapor mixing ratio,,"max(wv_near, wv_far) used in F0AM"
+CellTempAvg,CellTempAvg,K,environment,Average cell temperature (Kelvin),,different from T (degC)
+CellPressAvgCorr,CellPressAvgCorr,hPa,environment,Corrected cell pressure,,
+M_near,M_near,molec_cm-3,environment,Air number density near wall,,not directly used in F0AM
+M_far,M_far,molec_cm-3,environment,Air number density far wall,,not directly used in F0AM
+es,es,percent,environment,Saturation vapor pressure,,
+es_near,es_near,percent,environment,Saturation VP near wall,,
+es_far,es_far,percent,environment,Saturation VP far wall,,
+neart,neart,degC,environment,Temperature near wall,,"F0AM uses: max(neart, fart)"
+nearrh,nearrh,percent,environment,RH near wall,,
+fart,fart,degC,environment,Temperature far wall,,"F0AM uses: max(neart, fart)"
+farrh,farrh,percent,environment,RH far wall,,
+wv_near,wv_near,mixing_ratio,environment,Water vapor near wall,,"F0AM uses: max(wv_near, wv_far)"
+wv_far,wv_far,mixing_ratio,environment,Water vapor far wall,,
+O3H2Oint_near,O3H2Oint_near,ppbv,instrument,O3+H2O interference near,,
+O3H2Oint_far,O3H2Oint_far,ppbv,instrument,O3+H2O interference far,,
+isoprene,isop,ppbv,species,Isoprene,C5H8,F0AM MCM: org.C5H8
+hcho,hcho,ppbv,species,Formaldehyde,HCHO,F0AM MCM: org.HCHO
+macr,mac,ppbv,species,Methacrolein,MACR,F0AM MCM: org.MACR
+mvk,mvk,ppbv,species,Methyl vinyl ketone,MVK,F0AM MCM: org.MVK
+hac,hac,ppbv,species,Hydroxyacetone,ACETOL (MCM),F0AM MCM: org.ACETOL
+iepox,iepox,ppbv,species,Isoprene epoxides,IEPOXA; IEPOXB; IEPOXC,F0AM MCM: split equally 1/3 each
+isopooh,isopooh,ppbv,species,Isoprene hydroperoxides,ISOPAOOH; ISOPBOOH; ISOPCOOH; ISOPDOOH,F0AM MCM: split 35%/25%/30%/10%
+oh,OH_chem,pptv,species,Hydroxyl radical,OH,"F0AM: /1000 to ppbv, used as constraint"
+ho2,HO2,pptv,species,Hydroperoxyl radical,HO2,"F0AM: /1000 to ppbv, used as constraint"
+o3,o3,ppbv,species,Ozone,O3,F0AM inorganic constraint
+no,no,ppbv,species,Nitric oxide,NO,F0AM inorganic constraint
+no2,no2,ppbv,species,Nitrogen dioxide,NO2,F0AM inorganic constraint
+h2o2,h2o2,pptv,species,Hydrogen peroxide,H2O2,F0AM: /1000 to ppbv
+acetic,acetic,ppbv,species,Acetic acid,CH3CO2H,F0AM MCM: org.CH3CO2H and org.METACETHO
+apinene,apinene,ppbv,species,Alpha-pinene,APINENE,all zero in .mat data
+ch3ono,ch3ono,ppbv,species,Methyl nitrite,CH3ONO,chamber OH source; tracked as species
+ch3ooh,ch3ooh,ppbv,species,Methyl hydroperoxide,CH3OOH,F0AM MCM: org.CH3OOH
+co,co,ppbv,species,Carbon monoxide,CO,F0AM inorganic constraint
+glyc,glyc,ppbv,species,Glycolaldehyde,GLYC,has negative values in raw data
+hcooh,hcooh,ppbv,species,Formic acid,HCOOH,F0AM MCM: org.HCOOH
+hno3,hno3,ppbv,species,Nitric acid,HNO3,F0AM inorganic constraint
+hoch2cho,hoch2cho,ppbv,species,Hydroxyacetaldehyde,HOCH2CHO,
+isop_cd,isop_cd,ppbv,species,Isoprene (custom detection),,extreme negative values in raw data
+isopn,isopn,ppbv,species,Isoprene nitrate,ISOPNO2,
+m22c4,m22c4,ppbv,species,M22C4 compound,M22C4,F0AM MCM: org.M22C4; constant ~1e-5
+mboo2,mboo2,ppbv,species,MBO peroxy radicals,MBOAO2; MBOBO2,F0AM MCM: split 50%/50%
+mglyox,mglyox,ppbv,species,Methylglyoxal,MGLYOX,F0AM MCM: org.MGLYOX
+mhp,mhp,ppbv,species,Methyl hydroperoxide alt,MEHP,has negative values in raw data
+pinal,pinal,ppbv,species,Pinonaldehyde,PINAL,all zero in .mat data
+pna,pna,ppbv,species,Pernitric acid (HO2NO2),HO2NO2,F0AM inorganic: HO2NO2
+UVflag,UVflag,flag,instrument,UV lamp status (0=off 1=on),,determines when J>0
+lamps,lamps,flag,instrument,Lamp configuration,,
+filter_exp,filter_exp,flag,instrument,Experiment filter flag,,always 1 in filtered data
+flag_o3_ohsi,flag_o3_ohsi,flag,instrument,O3/OH instrument flag,,
+flag_propane,flag_propane,flag,instrument,Propane addition flag,,
+chx,chx,count,instrument,CHEX counter/instrument,,
+OHUVAvg,OHUVAvg,V,instrument,OH UV average voltage,,
+OH_int,OH_int,pptv,instrument,OH interference measurement,,
+OH_wave,OH_wave,pptv,instrument,OH wavelength measurement,,
+HO2i,HO2i,pptv,instrument,HO2 interference measurement,,
+C3F6FlowMeter_On,C3F6FlowMeter_On,flag,instrument,C3F6 flow meter status,,
+FIXBagFlag,FIXBagFlag,flag,instrument,Bag sampling flag,,
+NOFlowMeter_On,NOFlowMeter_On,flag,instrument,NO flow meter status,,

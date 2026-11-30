@@ -1,27 +1,36 @@
+# Pure Chapman steady-state test (Sect. 3.2.1, Listing B2) -- single run.
+#
+# Only R1-R4 are active (R5-R10 disabled at run time) under constant
+# photolysis SUN = 1. The 20-member ensemble over the initial [O3] that
+# produces Fig. 3a is run by ../run_chapman_ensemble.py with the same settings
+# and t_end = 30 days.
+#
+# From the repository root:
+#   python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/chapman_constant.yaml
+#
+# Relative paths are resolved against this file's directory.
 mode: "sim"
 
 sim:
-  output_dir: "examples/small_strato/out_run1_constant_chapman"
-  yaml_file: "examples/small_strato/small_strato_test.yaml"
+  output_dir: "../output/chapman_constant"
+  yaml_file: "../small_strato.yaml"
   custom_rates_module: "custom_rates"
 
-  # Constant photolysis for analytical steady-state comparison
   environment: {type: "constant", sun_value: 1.0}
   disabled_reactions: [5, 6, 7, 8, 9, 10]   # pure Chapman R1-R4 only
 
-  # Thermodynamics (stratospheric)
   T: 270.0
   pressure_mode: "air_density_cgs_derived"
-  air_density_cgs: 8.120e16
+  air_density_cgs: 8.120e16        # molec cm-3 (~302 Pa, ~40 km)
 
-  # Time integration — long enough to reach steady state
   t_start: 0.0
-  t_end: 1209600.0        # 14 days
-  dt_output: 3600.0       # hourly
+  t_end: 1209600.0                 # 14 days
+  dt_output: 3600.0                # hourly output
   dt_step: 5.0
   linear_solver: "DENSE"
   rtol: 1.0e-8
   atol: 1.0e-18
+
 
   output_units: "cgs"
   output_index_mode: "kpp_id"
@@ -33,6 +42,7 @@ sim:
     photolysis_rates: "all_photolysis_rates.csv"
     selected_rates: "selected_reaction_rates.csv"
 
+  # Initial mole fractions (stratospheric profile, T = 270 K, ~3 hPa)
   X_init:
     O2:  0.2090
     O3:  6.5591e-06
@@ -52,4 +62,3 @@ sim:
   save_selected_rates: false
 
 plot: {}
-

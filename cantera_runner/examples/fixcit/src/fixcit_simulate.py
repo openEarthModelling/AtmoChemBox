@@ -1,26 +1,38 @@
 #!/usr/bin/env python3
-"""FIXCIT d789025 chamber simulation entry point.
+"""FIXCIT chamber simulation entry point (paper Sect. 3.3; Brune et al. 2024, Fig. 2).
 
-Single continuous simulation for FIXCIT chamber experiments:
-- Initialize once from observations at experiment start
-- Run freely for the entire experiment duration
-- T, H2O, J-values, dilution, IEPOX wall loss applied each step
+Single continuous simulation of one FIXCIT chamber experiment with the
+MCM v3.3.1 isoprene subset converted to Cantera YAML:
 
-Usage:
-    python fixcit_simulate.py                    # default: mcm_isoprene_ch3ono.yaml
-    python fixcit_simulate.py --mech fzj         # use mcm_isoprene_fzj.yaml
-    python fixcit_simulate.py --mech fzj_cit     # use mcm_isoprene_fzj_cit.yaml
-    python fixcit_simulate.py --mech noisom      # use mcm_isoprene_noisom.yaml
-    python fixcit_simulate.py --mech path/to/custom.yaml
+- initialize once from the observations at experiment start
+- T, H2O, photolysis J-values and the constrained species reset from the
+  observations at every environment step
+- dilution (first-order loss of all trace species) and IEPOX wall loss applied
+  by operator splitting at every environment step
+- OH/HO2 re-initialized to the observed interpolation at each detected event
+  boundary (lights on/off, CH3ONO injection), mirroring F0AM's event-segmented
+  integration of Brune et al. (2024)
+
+Usage (from this directory, examples/fixcit/src):
+
+    python fixcit_simulate.py --kdil 1.2e-5 --save-all-species   # the paper run (../run_all.sh)
+    python fixcit_simulate.py                                    # default kdil = 1/(24 h), as in the archived F0AM driver
+    python fixcit_simulate.py --kdil 0                           # no-dilution sensitivity
+    python fixcit_simulate.py --kdil 0 --dt 60                   # 60 s environment step (sensitivity)
+    python fixcit_simulate.py --mode per_step|init_only|hybrid  # constraint mode
+    python fixcit_simulate.py --mech <alias or path/to.yaml>
+
+Outputs go to ../output/<run name>/ (override with --output-dir).
 """
 
 import sys
 import argparse
 from pathlib import Path
 
-# Add repo root to path for imports
-RUNNER_DIR = Path(__file__).resolve().parents[3]  # = cantera_runner (cantera_sim/custom_rates)
-sys.path.insert(0, str(RUNNER_DIR))
+# Make cantera_runner/ (cantera_sim + custom_rates) importable
+RUNNER_DIR = Path(__file__).resolve().parents[3]
+if str(RUNNER_DIR) not in sys.path:
+    sys.path.insert(0, str(RUNNER_DIR))
 
 import cantera as ct
 from cantera_sim.simulator import CanteraSimulator
@@ -30,9 +42,12 @@ from cantera_sim.config import GenericConfig
 from data_extractor import load_from_wide_csv, get_experiment_bounds_from_csv
 
 
-# Default path to the MCM mechanism file (relative to this script)
+# Converted mechanisms (examples/mcm). The paper run uses the chamber YAML:
+# the MCM v3.3.1 inorganic + isoprene subset with one CH3ONO photolysis
+# reaction appended and photolysis rewritten to external-input-photolysis.
 MECH_DIR = Path(__file__).resolve().parents[2] / "mcm"
 DEFAULT_MECH = MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml"
+OUTPUT_ROOT = Path(__file__).resolve().parents[1] / "output"
 
 MECH_ALIASES = {
     "ch3ono": MECH_DIR / "mcm_isoprene_ch3ono_chamber.yaml",
@@ -45,10 +60,8 @@ MECH_ALIASES = {
     "ho2no2_3x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_3x.yaml",
     "ho2no2_5x": MECH_DIR / "mcm_export_0530_ch3ono_chamber_ho2no2_5x.yaml",
     "combo": MECH_DIR / "mcm_export_0530_ch3ono_chamber_combo.yaml",
-    "ch3ono_zenith": MECH_DIR / "mcm_isoprene_ch3ono.yaml",
-    "fzj": MECH_DIR / "mcm_isoprene_fzj.yaml",
-    "fzj_cit": MECH_DIR / "mcm_isoprene_fzj_cit.yaml",
-    "noisom": MECH_DIR / "mcm_isoprene_noisom.yaml",
+    # zenith-angle (outdoor) form of the same mechanism, before chamber_postprocess
+    "ch3ono_zenith": MECH_DIR / "mcm_isoprene_ch3ono_v2.yaml",
 }
 
 
@@ -299,42 +312,89 @@ def resolve_constraint_config(mode):
     return init_species, constrained_species
 
 
+def _iepox_wall_loss_kwargs(args) -> dict:
+    """Translate --iepox-wall-loss into ChamberEnvironment keyword arguments.
+
+    brune2024 (default)
+        The H2O-dependent pair used by the archived F0AM scripts of Brune et
+        al. (2024): 1/(48 h) before water is added and 1/(2 h) once the H2O
+        mixing ratio reaches 0.4 %.
+    constant
+        A single first-order rate given by --iepox-wall-loss-rate, e.g. the
+        2.2e-4 s^-1 quoted in the text of Brune et al. (2024).
+    off
+        No IEPOX wall loss.
+    """
+    if args.iepox_wall_loss == "off":
+        return {"wall_loss_iepox": False}
+    if args.iepox_wall_loss == "constant":
+        if args.iepox_wall_loss_rate is None:
+            raise SystemExit(
+                "--iepox-wall-loss constant needs --iepox-wall-loss-rate <s^-1>")
+        return {"wall_loss_iepox": True,
+                "iepox_wall_loss_constant": args.iepox_wall_loss_rate}
+    if args.iepox_wall_loss_rate is not None:
+        raise SystemExit(
+            "--iepox-wall-loss-rate only applies to --iepox-wall-loss constant")
+    return {"wall_loss_iepox": True}
+
+
 def main():
-    parser = argparse.ArgumentParser(description="FIXCIT chamber simulation")
+    parser = argparse.ArgumentParser(
+        description="FIXCIT chamber simulation (AtmoCantera / Cantera)",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument(
         "--mech", default="ch3ono",
-        help="Mechanism to use: ch3ono, fzj, fzj_cit, noisom, or a path to a YAML file"
-    )
+        help="Mechanism: an alias in MECH_ALIASES or a path to a YAML file")
     parser.add_argument(
         "--mode", choices=["per_step", "init_only", "hybrid"], default="hybrid",
         help=(
-            "Constraint mode: "
-            "per_step resets ALL observed species to observations every timestep; "
-            "init_only initializes all species at start then lets them evolve freely; "
-            "hybrid (default) constrains NO/NO2/O3/CH3ONO every timestep, "
-            "everything else is init_only (free evolution of products and radicals)"
-        )
-    )
+            "Constraint mode: per_step resets ALL observed species to the "
+            "observations every step; init_only initializes all species at the "
+            "start and lets them evolve freely; hybrid (the paper setting) "
+            "constrains NO/NO2/O3/H2O2/isoprene/CH3ONO every step and lets "
+            "products and radicals evolve freely"))
+    parser.add_argument(
+        "--experiment", type=int, default=14,
+        help=(
+            "Experiment number in data/reference/experiment_metadata.csv "
+            "(14 = 28 January, moderate-NOx; Brune et al. 2024, Fig. 2)"))
     parser.add_argument(
         "--output-dir", default=None,
-        help="Output directory (default: results/sim_OUTPUTNAME)"
-    )
+        help="Output directory (default: examples/fixcit/output/<run name>)")
     parser.add_argument(
         "--kdil", type=float, default=1.0 / (24.0 * 3600.0),
         help=(
-            "Dilution rate (s^-1), first-order loss applied to all non-background "
-            "species each step. Default 1/(24*3600) ~ 1-day e-folding. Pass 0 to "
-            "disable dilution (e.g. for a sealed chamber with no flush/leak)."
-        ),
-    )
+            "Dilution rate (s^-1): first-order loss applied to all non-background "
+            "species at each step. The default is the value in the archived F0AM "
+            "driver of Brune et al. (2024); the paper run passes --kdil 1.2e-5"))
+    parser.add_argument(
+        "--dt", type=float, default=10.0,
+        help=(
+            "Environment step and output interval in seconds. Constraints, dilution and "
+            "wall loss are applied every dt seconds (operator splitting). The paper uses "
+            "10; 60 is the step-sensitivity run quoted in Sect. 3.1"))
+    parser.add_argument(
+        "--iepox-wall-loss", choices=["brune2024", "constant", "off"],
+        default="brune2024",
+        help="IEPOX wall-loss scheme (see _iepox_wall_loss_kwargs)")
+    parser.add_argument(
+        "--iepox-wall-loss-rate", type=float, default=None,
+        help="Constant IEPOX wall-loss rate in s^-1 (--iepox-wall-loss constant)")
+    parser.add_argument(
+        "--no-event-reset", action="store_true", default=False,
+        help="Do not re-initialize OH/HO2 at the detected event boundaries")
+    parser.add_argument(
+        "--no-rate-table", action="store_true", default=False,
+        help=(
+            "Do not write all_reaction_rates.csv (about 200 MB per run). It is the "
+            "input of manuscript figure 5, so leave it on for the paper run"))
     parser.add_argument(
         "--save-all-species", action="store_true", default=False,
         help=(
             "Save mole fractions for ALL species at every output step "
             "(writes all_species_concentrations.csv). Needed by "
-            "reaction_flux_graph.py. Off by default to keep output small."
-        ),
-    )
+            "reaction_flux_graph.py. Off by default to keep output small."))
     args = parser.parse_args()
 
     # Resolve mechanism path
@@ -355,19 +415,32 @@ def main():
     if args.output_dir:
         output_dir = Path(args.output_dir)
     else:
-        output_dir = Path(__file__).resolve().parent.parent / "results" / f"sim_{mech_name}"
+        run_name = f"sim_{mech_name}_{args.mode}" + (
+            "_nodil" if args.kdil == 0 else f"_kdil{args.kdil:g}")
+        if args.iepox_wall_loss != "brune2024":
+            run_name += f"_iepox_{args.iepox_wall_loss}"
+        output_dir = OUTPUT_ROOT / run_name
 
     # Load observational data
-    print("\nLoading observational data from wide CSV...")
+    print("\nLoading observational data from the wide CSV...")
     obs_data = load_from_wide_csv()
 
-    # Get experiment bounds (Exp 14 = Figure 2, Twenty-eight January moderate-NOx)
+    # Experiment window (14 = 28 January, moderate-NOx; Brune et al. 2024, Fig. 2)
     bounds = get_experiment_bounds_from_csv()
-    experiment_idx = 14
-    t_start_doy, t_end_doy = bounds[experiment_idx - 1]
+    if not 1 <= args.experiment <= len(bounds):
+        raise SystemExit(
+            f"--experiment must be in 1..{len(bounds)} (got {args.experiment})")
+    t_start_doy, t_end_doy = bounds[args.experiment - 1]
     exp_duration = (t_end_doy - t_start_doy) * 86400.0
 
-    print(f"Experiment {experiment_idx}: DOY {t_start_doy:.4f} -> {t_end_doy:.4f} ({exp_duration/3600:.2f} h)")
+    print(f"Experiment {args.experiment}: DOY {t_start_doy:.4f} -> {t_end_doy:.4f} "
+          f"({exp_duration/3600:.2f} h)")
+    print(f"Settings: mode={args.mode}, kdil={args.kdil:g} s^-1, "
+          f"IEPOX wall loss={args.iepox_wall_loss}"
+          + (f" ({args.iepox_wall_loss_rate:g} s^-1)"
+             if args.iepox_wall_loss_rate is not None else "")
+          + f", OH/HO2 event reset={'off' if args.no_event_reset else 'on'}, "
+          f"dt_step=dt_output={args.dt:g} s")
 
     # Pre-load mechanism
     print("\nLoading mechanism...")
@@ -384,25 +457,20 @@ def main():
     T_init = float(df_t.loc[idx_t, "value"]) + 273.15
     print(f"Initial temperature: {T_init:.2f} K")
 
-    # Monitor all species of interest (constrained + free-evolving)
-    # Must include all species from SPECIES_MAP + summed species components
-    # so plot_simulation.py can compare every observed species
+    # Monitor all species of interest (constrained + free-evolving), so the
+    # output holds every observed species: the SPECIES_MAP species, the
+    # components of the summed observables (IEPOX, ISOPOOH), other observed
+    # species, and the RO2 radicals used in rate-of-progress budgets.
     monitor_names = sorted(set(
-        # All species mapped from observations
-        list(SPECIES_MAP.values()) +
-        # IEPOX sum components
-        ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"] +
-        # ISOPOOH sum components
-        ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"] +
-        # Additional observed species not in SPECIES_MAP
-        ["CO", "HNO3", "HO2NO2", "CH3OOH", "CH3CO2H", "HCOOH", "MGLYOX"] +
-        # RO2 radicals for ROP budget analysis
-        ["ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2", "NISOPO2",
-         "CISOPAO2", "CISOPCO2", "ISOP34O2",
-         "CH3O2"] if True else []
+        list(SPECIES_MAP.values())
+        + ["IEPOXA", "IEPOXB", "IEPOXC", "HIEPOXB"]
+        + ["ISOP34OOH", "ISOPAOOH", "ISOPBOOH", "ISOPCOOH", "ISOPDOOH", "NISOPOOH"]
+        + ["CO", "HNO3", "HO2NO2", "CH3OOH", "CH3CO2H", "HCOOH", "MGLYOX"]
+        + ["ISOPAO2", "ISOPBO2", "ISOPCO2", "ISOPDO2", "NISOPO2",
+           "CISOPAO2", "CISOPCO2", "ISOP34O2", "CH3O2"]
     ))
 
-    # Build config — single continuous run
+    # Build config — single continuous run. Rates are recorded every 10 s.
     cfg = GenericConfig({
         'yaml_file': str(mech_path),
         'output_dir': str(output_dir),
@@ -412,8 +480,8 @@ def main():
         'given_pressure_value': 101325.0,
         't_start': 0.0,
         't_end': exp_duration,
-        'dt_output': 10.0,
-        'dt_step': 10.0,
+        'dt_output': args.dt,
+        'dt_step': args.dt,
         'linear_solver': 'DENSE',
         'rtol': 1e-8,
         'atol': 1e-15,
@@ -434,6 +502,8 @@ def main():
             'selected_rates': 'selected_reaction_rates.csv',
         },
     })
+    if args.no_rate_table:
+        cfg._data['save_all_rates'] = False
 
     # Configure constraint mode
     init_species, constrained_species = resolve_constraint_config(args.mode)
@@ -447,10 +517,9 @@ def main():
     # interpolation at lights-on/off and injection boundaries, matching F0AM's
     # event-segmented integration (avoids the over-constraint of full per-step
     # OH/HO2 pinning while preventing cumulative radical-budget drift).
-    event_reset_species = {
-        "oh":  OBSERVED_SPECIES["oh"],
-        "ho2": OBSERVED_SPECIES["ho2"],
-    }
+    event_reset_species = (
+        {} if args.no_event_reset else
+        {"oh": OBSERVED_SPECIES["oh"], "ho2": OBSERVED_SPECIES["ho2"]})
 
     # Build environment (T, H2O, J-values, per-step constraints, event reset,
     # dilution, wall loss)
@@ -459,15 +528,16 @@ def main():
         t_start_doy=t_start_doy,
         t_end_doy=t_end_doy,
         kdil=args.kdil,
-        dt_step=10.0,
-        wall_loss_iepox=True,
+        dt_step=args.dt,
         init_species=init_species,
         constrained_species=constrained_species,
         event_reset_species=event_reset_species,
+        **_iepox_wall_loss_kwargs(args),
     )
 
     # Run simulation
-    print(f"\nRunning single continuous simulation: 0 -> {exp_duration:.0f} s ({exp_duration/3600:.2f} h)")
+    print(f"\nRunning single continuous simulation: 0 -> {exp_duration:.0f} s "
+          f"({exp_duration/3600:.2f} h)")
     sim = CanteraSimulator(cfg, cfg.output_dir, env_model=env)
     env.set_gas(sim.gas)
     sim.run()

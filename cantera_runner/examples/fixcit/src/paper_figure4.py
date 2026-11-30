@@ -1,0 +1,88 @@
+"""Render manuscript figure 4 from one FIXCIT experiment-14 run.
+
+    python paper_figure4.py <run directory>
+
+Writes Fig4.png (model versus observed mixing ratios of the constrained and
+the free-evolving species) and Fig4_source.csv (the plotted values).
+
+Manuscript figure 5, the species-level reaction-flux network, is not drawn
+here: it is produced by the paper's own Graphviz script from the same run's
+``all_reaction_rates.csv`` (see "Notes on the method" in the example README).
+"""
+import argparse
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+import pandas as pd
+
+from data_extractor import get_experiment_bounds_from_csv, load_from_wide_csv
+from peak_ratios import SPECIES, M_AIR
+
+# Lights-on window of experiment 14 in the model input (J(NO2) > 0), hours
+# after the start of the experiment window.
+LIGHTS_ON = (1.11, 4.11)
+OBS_STRIDE_H = 0.15     # one plotted observation per 0.15 h (about 9 min)
+PANELS = [["isoprene"], ["O3", "NO", "NO2"], ["MACR", "MVK", "HAC"], ["IEPOX", "ISOPOOH"]]
+COLORS = ["#166a9b", "#c34e19", "#008364"]
+LABEL = {"isoprene": r"C$_5$H$_8$", "O3": r"O$_3$", "NO2": r"NO$_2$"}
+
+
+def chamber_figure(run, out=None):
+    """Figure 4: time series of the paper species, model lines and observations.
+
+    ``out`` is the directory for Fig4_source.csv (default: the run directory).
+    """
+    run = Path(run)
+    out = Path(out) if out else run
+    sim = pd.read_csv(run / "selected_species_concentrations.csv")
+    obs = load_from_wide_csv()
+    start, end = get_experiment_bounds_from_csv()[13]
+    hours = sim.time / 3600.0
+
+    fig, axes = plt.subplots(2, 2, figsize=(8, 5.7), sharex=True, layout="constrained")
+    source = []
+    for ax, keys, letter in zip(axes.flat, PANELS, "abcd"):
+        # lights-off periods behind the data
+        for lo, hi in ((hours.iloc[0], LIGHTS_ON[0]), (LIGHTS_ON[1], hours.iloc[-1])):
+            ax.axvspan(lo, hi, color="0.93", lw=0, zorder=0)
+        for color, name in zip(COLORS, keys):
+            components, obs_key = SPECIES[name]
+            values = sim[components].sum(axis=1) * 1e9 / M_AIR
+            ax.plot(hours, values, label=LABEL.get(name, name), color=color, lw=1.2)
+            measured = obs[obs_key].loc[lambda d: d.doy.between(start, end)].copy()
+            measured["time_h"] = (measured.doy - start) * 24.0
+            shown = measured.groupby((measured.time_h / OBS_STRIDE_H).round()).first()
+            ax.scatter(shown.time_h, shown.value, s=12, facecolor="none", edgecolor=color, lw=.65)
+            for dataset, t, y in (("model", hours, values),
+                                  ("observation", measured.time_h, measured.value)):
+                source.append(pd.DataFrame(dict(dataset=dataset, species=name, time_h=t, ppbv=y)))
+        ax.set_title(f"({letter})", loc="left", fontweight="bold")
+        ax.legend(loc="upper right", fontsize=8, frameon=False)
+        ax.set_ylabel("Mixing ratio (ppbv)")
+        ax.spines[["right", "top"]].set_visible(False)
+    for ax in axes[1]:
+        ax.set_xlabel("Time since experiment start (h)")
+    axes.flat[0].add_artist(axes.flat[0].get_legend())
+    axes.flat[0].legend([Line2D([], [], color="0.25"), Line2D([], [], color="0.25", marker="o",
+                                                               mfc="none", ls="none")],
+                        ["Model", "Observed"], loc="center right", frameon=False)
+    pd.concat(source, ignore_index=True).to_csv(out / "Fig4_source.csv", index=False)
+    return fig
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path, help="Run directory holding selected_species_concentrations.csv")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="Output directory (default: the run directory)")
+    args = parser.parse_args()
+    out = args.out or args.run
+    out.mkdir(parents=True, exist_ok=True)
+    fig = chamber_figure(args.run, out)
+    fig.savefig(out / "Fig4.png", dpi=400, bbox_inches="tight")
+    fig.savefig(out / "Fig4.pdf", bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {out / 'Fig4.png'}")

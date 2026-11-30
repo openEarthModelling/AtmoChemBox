@@ -80,10 +80,14 @@ class SimulationPlotter:
                 col_map[suffix]['rop'] = c
         
         def sort_key(suffix):
+            # Reaction-index labels sort numerically; anything else (e.g. the
+            # "Auto_<equation>" labels of reactions without a KPP id) sorts
+            # after them, alphabetically. A plain int-or-str key would raise
+            # TypeError as soon as both kinds occur in one file.
             parts = suffix.split('_')
             if len(parts) > 1 and parts[0] == 'Rxn' and parts[1].isdigit():
-                return int(parts[1])
-            return suffix
+                return (0, int(parts[1]), suffix)
+            return (1, 0, suffix)
             
         sorted_suffixes = sorted(col_map.keys(), key=sort_key)
         

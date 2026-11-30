@@ -9,6 +9,16 @@ import pandas as pd
 import re
 from pathlib import Path
 
+def _sha256(path, chunk_size=1 << 20):
+    """Hex digest of a file (mechanism provenance for the run manifest)."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(chunk_size), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def disable_reactions_by_kpp_id(gas, note_indices, disabled_ids):
     """
     Zero out reactions whose KPP id is in `disabled_ids`, using
@@ -64,8 +74,9 @@ class CanteraSimulator:
         # Set Initial Mole Fractions
         X_init_dict = self.cfg.X_init._data if hasattr(self.cfg.X_init, "_data") else self.cfg.X_init
         available_species = set(self.gas.species_names)
-        filtered_X_init = {k: v for k, v in X_init_dict.items() if k in available_species}
+        filtered_X_init = {k: float(v) for k, v in X_init_dict.items() if k in available_species}
         self.gas.X = filtered_X_init
+        self._x_init = filtered_X_init            # recorded in the run manifest
 
         if self.cfg.pressure_mode == "air_density_cgs_derived":
             # Convert molec/cm3 -> kmol/m3 (molar density)
@@ -73,8 +84,15 @@ class CanteraSimulator:
             # gas.TD expects MASS density (kg/m3); convert molar -> mass via mean MW (kg/kmol)
             rho_kgm3 = n_kmol_m3 * self.gas.mean_molecular_weight
             self.gas.TD = self.cfg.T, rho_kgm3
-        else:
+        elif self.cfg.pressure_mode == "given_pressure":
             self.gas.TP = self.cfg.T, self.cfg.given_pressure_value
+        else:
+            raise ValueError(
+                f"Unknown pressure_mode {self.cfg.pressure_mode!r}: "
+                f"expected 'air_density_cgs_derived' or 'given_pressure'")
+        if self.cfg.output_units not in ("SI", "cgs"):
+            raise ValueError(
+                f"Unknown output_units {self.cfg.output_units!r}: expected 'SI' or 'cgs'")
 
         print(
             f"Initial State: T={self.gas.T} K, P={self.gas.P:.2f} Pa, "
@@ -105,6 +123,7 @@ class CanteraSimulator:
         
         # Buffers
         self._hist_t = []
+        self._hist_density = []    # molar density [kmol/m3] at each saved step
         self._hist_X = []
         self._hist_rates = []
         self._hist_photolysis = []
@@ -116,13 +135,13 @@ class CanteraSimulator:
         self._idx_species = []
         self._names_species = []
         if self.cfg.save_selected_species:
+            available = set(self.gas.species_names)
             for name in self.cfg.monitor_species_names:
-                try:
-                    idx = self.gas.species_index(name)
-                    self._idx_species.append(idx)
-                    self._names_species.append(name)
-                except ValueError:
-                    pass
+                if name not in available:
+                    print(f"  Warning: monitor species '{name}' is not in the mechanism; skipped")
+                    continue
+                self._idx_species.append(self.gas.species_index(name))
+                self._names_species.append(name)
         
         # 2. Photolysis
         self._idx_photolysis = []
@@ -237,6 +256,7 @@ class CanteraSimulator:
 
     def _capture_state(self, t):
         self._hist_t.append(t)
+        self._hist_density.append(self.gas.density_mole)
         if self.cfg.save_all_species or self.cfg.save_selected_species:
             self._hist_X.append(np.array(self.gas.X, copy=True))
         
@@ -274,8 +294,17 @@ class CanteraSimulator:
         use_cgs_units = (self.cfg.output_units == 'cgs')
         N_A = ct.avogadro 
         C_vol = 1e-6      
-        f_conc = N_A * C_vol 
-        curr_density_kmol_m3 = self.gas.density_mole
+        f_conc = N_A * C_vol
+        # Mole fractions are converted with the molar density of the instant
+        # they were saved at (kmol/m3), so that runs in which the environment
+        # changes T or P (chamber simulations) get the right concentration.
+        # In a constant-T, constant-P run the molar density only scatters in
+        # the last bits; one common factor is used there, which keeps these
+        # outputs bit-for-bit identical to earlier runs of the same case.
+        density = np.array(self._hist_density)
+        if np.allclose(density, density[-1], rtol=1e-12, atol=0.0):
+            density = np.full_like(density, density[-1])
+        conc_factor = density * f_conc
         
         print(f"  Output Units: {'CGS (molec/cm^3)' if use_cgs_units else 'SI (kmol/m^3)'}")
 
@@ -289,7 +318,7 @@ class CanteraSimulator:
         if self.cfg.save_all_species and self._hist_X:
             data = np.array(self._hist_X) 
             if use_cgs_units:
-                data = data * (curr_density_kmol_m3 * f_conc)
+                data = data * conc_factor[:, None]
             _save(data, self.gas.species_names, out_files['all_species'])
             
         def convert_rates(rop_data, k_data, reactions):
@@ -389,7 +418,7 @@ class CanteraSimulator:
         if self.cfg.save_selected_species and self._idx_species and self._hist_X:
             data = np.array(self._hist_X)[:, self._idx_species]
             if use_cgs_units:
-                data = data * (curr_density_kmol_m3 * f_conc)
+                data = data * conc_factor[:, None]
             _save(data, self._names_species, out_files['selected_species'])
             
         if self._hist_photolysis:
@@ -415,3 +444,40 @@ class CanteraSimulator:
 
         if self._hist_env:
             _save(np.array(self._hist_env), ['zenith', 'sun'], 'environment_variables.csv')
+
+        self._write_manifest()
+
+    def _write_manifest(self):
+        """Write run_manifest.json: mechanism, settings and environment of this run."""
+        import json
+        import platform
+        from datetime import datetime, timezone
+
+        mech = Path(self.cfg.yaml_file)
+        settings = {
+            key: self.cfg.get(key)
+            for key in ('t_start', 't_end', 'dt_output', 'dt_step', 'T',
+                        'pressure_mode', 'air_density_cgs', 'given_pressure_value',
+                        'linear_solver', 'rtol', 'atol', 'output_units',
+                        'output_index_mode', 'disabled_reactions')
+            if self.cfg.get(key) is not None
+        }
+        manifest = {
+            'created_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'mechanism': {
+                'file': str(mech),
+                'sha256': _sha256(mech) if mech.exists() else None,
+                'n_species': self.gas.n_species,
+                'n_reactions': self.gas.n_reactions,
+            },
+            'settings': settings,
+            'environment': self.env.describe() if self.env is not None else None,
+            'X_init': dict(self._x_init),
+            'software': {'python': platform.python_version(),
+                         'cantera': ct.__version__,
+                         'numpy': np.__version__},
+        }
+        path = self.output_dir / 'run_manifest.json'
+        with open(path, 'w') as f:
+            json.dump(manifest, f, indent=2, default=str)
+        print("  -> run_manifest.json")

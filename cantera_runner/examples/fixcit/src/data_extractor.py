@@ -139,7 +139,7 @@ def export_wide_csv(
     wide_df = pd.DataFrame(wide, index=pd.Index(doy, name="doy")).reset_index()
 
     if output_path is None:
-        output_path = Path(__file__).parent.parent / "output" / "d789025_wide.csv"
+        output_path = Path(__file__).parent.parent / "data" / "d789025_wide.csv"
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -148,8 +148,9 @@ def export_wide_csv(
     return output_path
 
 
-WIDE_CSV = Path(__file__).parent.parent / "output" / "d789025_wide.csv"
-METADATA_CSV = Path(__file__).parent.parent / "results" / "reference" / "experiment_metadata.csv"
+# Derived inputs of the chamber simulation (see ../data/README.md)
+WIDE_CSV = Path(__file__).parent.parent / "data" / "d789025_wide.csv"
+METADATA_CSV = Path(__file__).parent.parent / "data" / "reference" / "experiment_metadata.csv"
 
 
 def load_from_wide_csv(csv_path: Path | str | None = None) -> dict[str, pd.DataFrame]:

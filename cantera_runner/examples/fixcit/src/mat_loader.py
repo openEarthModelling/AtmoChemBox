@@ -14,7 +14,8 @@ from scipy.io import loadmat
 
 DEFAULT_MAT_PATH = (
     Path(__file__).parent.parent
-    / "paper_data"
+    / "data"
+    / "brune2024"
     / "brune-et-al-focused-isoprene-experiment-at-the-california-institute-of-technology-fixcit-photochemical-box-modeling-2024"
     / "input-file-matlab"
     / "FIX_merge_clean_20200629_20240525_rev.mat"

@@ -265,15 +265,10 @@ def load_mechanism(mech_path):
     """Load the chamber YAML as a ct.Solution with custom rates registered."""
     import sys
     import cantera as ct
-    src_dir = Path(__file__).resolve().parent
-    repos_dir = src_dir.parents[3]                       # .../REPOS
-    converter_dir = repos_dir / "kpp-cantera-converter_geoschem"
-    cantera_sim_dir = repos_dir / "cantera-simulator"
-    sys.path.insert(0, str(converter_dir))
-    import custom_rates.generic as _cr_converter  # noqa: F401
-    sys.path.pop(0)
-    sys.path.insert(0, str(cantera_sim_dir))
-    import custom_rates.generic  # noqa: F401
+    runner_dir = Path(__file__).resolve().parents[3]     # .../cantera_runner
+    if str(runner_dir) not in sys.path:
+        sys.path.insert(0, str(runner_dir))
+    import custom_rates.generic  # noqa: F401  (registers the extensible rate types)
     return ct.Solution(str(mech_path))
 
 

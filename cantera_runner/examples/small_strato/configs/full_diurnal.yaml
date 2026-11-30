@@ -1,0 +1,72 @@
+# Chapman + NOx mechanism (R1-R10) under an idealized day/night cycle
+# (Sect. 3.2.2-3.2.3, Listing B3; Fig. 3b-d).
+#
+# SUN follows a half sine between 06:00 and 18:00 local time and is 0 at night.
+#
+# From the repository root:
+#   python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/full_diurnal.yaml
+#   python cantera_runner/cantera_sim.py --config ... --mode plot     # quick-look PDFs only
+#
+# Relative paths are resolved against this file's directory.
+mode: "sim"
+
+sim:
+  output_dir: "../output/full_diurnal"
+  yaml_file: "../small_strato.yaml"
+  custom_rates_module: "custom_rates"
+
+  environment: {type: "diurnal"}
+  disabled_reactions: []
+
+  T: 270.0
+  pressure_mode: "air_density_cgs_derived"
+  air_density_cgs: 8.112e16        # molec cm-3
+
+  t_start: 0.0
+  t_end: 1728000.0                 # 20 days
+  dt_output: 300.0                 # 5-minute output
+  dt_step: 5.0
+  linear_solver: "DENSE"
+  rtol: 1.0e-4
+  atol: 1.0e-15
+
+
+  output_units: "cgs"
+  output_index_mode: "kpp_id"
+
+  output_files:
+    all_species: "all_species_concentrations.csv"
+    all_rates: "all_reaction_rates.csv"
+    selected_species: "selected_species_concentrations.csv"
+    photolysis_rates: "all_photolysis_rates.csv"
+    selected_rates: "selected_reaction_rates.csv"
+
+  # Initial mole fractions (stratospheric profile, T = 270 K, ~3 hPa)
+  X_init:
+    O2:  0.2090
+    O3:  6.5591e-06
+    NO:  1.0745e-08
+    NO2: 2.7586e-09
+    O:   8.1576e-09
+    O1D: 1.2200e-15
+    N2:  0.79092
+
+  monitor_species_names: ["O3", "O", "O1D", "NO", "NO2"]
+  monitor_reaction_eqs: []
+
+  save_all_species: true
+  save_all_rates: true
+  save_selected_species: true
+  save_photolysis_rates: true
+  save_selected_rates: true
+
+plot:
+  input_dir: "../output/full_diurnal"
+  output_dir: "../output/full_diurnal/plots"
+  mappings:
+    "selected_species_concentrations.csv":
+      out: "quick_look_species.pdf"
+      title: "Chapman + NOx, diurnal forcing"
+      ylabel: "Mole Fraction"
+      type: "species"
+      logy: false

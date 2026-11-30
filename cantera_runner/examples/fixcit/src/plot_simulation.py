@@ -229,7 +229,7 @@ def main():
     parser = argparse.ArgumentParser(description="Plot FIXCIT simulation results")
     parser.add_argument(
         "sim_dir",
-        help="Path to simulation output directory (e.g. results/sim_hybrid_h2o2)",
+        help="Path to a simulation output directory (e.g. ../output/sim_ch3ono_hybrid_nodil)",
     )
     parser.add_argument(
         "--exp", type=int, default=14,

@@ -1,11 +1,15 @@
-# 注：本文件注释写作时使用重组前路径/模块名（2026-11-05 家族化重组之前的布局）
-"""Cantera extensible-rate implementations.
+"""Cantera extensible-rate classes for KPP/MCM rate laws Cantera lacks natively.
 
-Gas-phase GEOS-Chem ``gc-*`` classes are implemented only in Julia
-(``julia_runner/src/GeosRates.jl``, loaded by ChemMechSim.jl); the former legacy
-Python copies were removed 2026-10-29 (docs/ARCHITECTURE_REVIEW.md §4A).
-This package keeps the generic families and the heterogeneous ``gc-het-*``
-families.
+``generic`` holds the mechanism-independent families used by the paper:
+``sun-power-photolysis``, ``zenith-angle-photolysis``,
+``external-input-photolysis``, ``tunneling-arrhenius``, ``sigmoid-branching``
+and ``simplified-troe``, plus the shared ``ENV_STATE`` dict and the CGS -> SI
+unit helpers. Importing this package registers them with Cantera, which must
+happen before a converted YAML that uses them is loaded.
+
+``geoschem_heterogeneous`` (imported separately) holds schema stubs for the
+GEOS-Chem heterogeneous families; their runtime is Julia-only and they are not
+part of the paper.
 """
 
 from .generic import *  # noqa: F401,F403

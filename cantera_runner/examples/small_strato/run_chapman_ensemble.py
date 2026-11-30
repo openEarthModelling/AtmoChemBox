@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Run 20 pure-Chapman sims (constant SUN=1) with log-spaced initial [O3],
-aggregate the O3 time series into one CSV for Fig. 4.1, and assert that every
-trajectory converges to the analytical Chapman steady state.
+"""Pure-Chapman steady-state ensemble (Sect. 3.2.1, Fig. 3a).
 
-Run from the converter repo root:
-    python examples/small_strato/run_chapman_ensemble.py
+Runs 20 pure-Chapman simulations (R1-R4 only, constant SUN = 1) with
+log-spaced initial [O3] from 1e9 to 1e14 molec/cm3 for 30 days, aggregates the
+O3 time series into chapman_ensemble.csv and asserts that every trajectory ends
+at the analytical Chapman steady state.
+
+Usage (from the repository root):
+    python cantera_runner/examples/small_strato/run_chapman_ensemble.py
+
+Output: cantera_runner/examples/small_strato/output/chapman_ensemble/
 """
 import sys
 from pathlib import Path
@@ -15,21 +20,20 @@ import pandas as pd
 # Co-located modules (script dir is sys.path[0])
 from analytical import chapman_o3_ss
 
-# Make the converter repo root importable so `cantera_sim` and the
-# `custom_rates` package (which registers the `sun-power-photolysis` rate type)
-# resolve exactly as they do for `python cantera_sim.py` run from repo root.
+# Make cantera_runner/ importable so `cantera_sim` and the `custom_rates`
+# package (which registers the `sun-power-photolysis` rate type) resolve.
 HERE = Path(__file__).resolve().parent            # examples/small_strato
-REPO_ROOT = HERE.parents[1]                        # cantera_runner (cantera_sim + custom_rates)
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+RUNNER_DIR = HERE.parents[1]                      # cantera_runner
+if str(RUNNER_DIR) not in sys.path:
+    sys.path.insert(0, str(RUNNER_DIR))
 
 from cantera_sim.config import GenericConfig       # noqa: E402
 from cantera_sim.environment import build_environment  # noqa: E402
 from cantera_sim.simulator import CanteraSimulator     # noqa: E402
 
 M = 8.120e16                              # air number density [molec/cm^3]
-YAML_FILE = str(HERE / "small_strato_test.yaml")
-ENSEMBLE_DIR = HERE / "out_chapman_ensemble"
+YAML_FILE = str(HERE / "small_strato.yaml")
+ENSEMBLE_DIR = HERE / "output" / "chapman_ensemble"
 ENSEMBLE_DIR.mkdir(parents=True, exist_ok=True)
 
 N_RUNS = 20
@@ -104,9 +108,10 @@ def main():
     times = None
     series = {}
     print(f"Running {N_RUNS} pure-Chapman sims (30 d each); "
-          f"initial [O3] log-spaced {O3_INIT[0]:.2e} .. {O3_INIT[-1]:.2e} molec/cm^3")
+          f"initial [O3] log-spaced {O3_INIT[0]:.2e} .. {O3_INIT[-1]:.2e} molec/cm^3",
+          flush=True)
     for i, o3i in enumerate(O3_INIT):
-        print(f"  run {i:02d}: [O3]_0 = {o3i:.3e}")
+        print(f"  run {i:02d}: [O3]_0 = {o3i:.3e}", flush=True)
         t, o3 = run_one(i, o3i)
         if times is None:
             times = t

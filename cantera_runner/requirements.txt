@@ -1,0 +1,18 @@
+# Python dependencies of the Cantera runtime (cantera_runner/).
+#
+# The converter itself (kpp_cantera_converter/) additionally needs lark and
+# sympy; see the repository-root requirements.txt for the full stack.
+#
+# Lower bounds are the oldest API level the code is written against. The
+# comment on each line is the version the paper cases were last re-run and
+# verified with (Python 3.12.12, Linux x86_64).
+
+cantera>=3.0.0        # 3.2.0  - ExtensibleRate plugin API (custom_rates/)
+numpy>=1.26           # 2.4.0
+scipy>=1.11           # 1.16.3  - interp1d (cantera_sim/environment.py), scipy.io.loadmat (fixcit)
+pandas>=2.0           # 2.3.3
+matplotlib>=3.8       # 3.10.8
+ruamel.yaml>=0.18     # 0.19.1  - config-file loading in cantera_sim.py
+
+# Tests (pytest cantera_runner/tests)
+pytest>=8             # 9.0.3

@@ -1,25 +1,34 @@
+# Chapman + NOx mechanism (R1-R10) under constant photolysis SUN = 1.
+#
+# Steady-state check of the Leighton relationship (Sect. 3.2): at steady state
+# [NO2]/[NO] must equal k8[O3] / (k9[O] + k10 SUN). See ../verify_analytical.py.
+#
+# From the repository root:
+#   python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/full_constant.yaml
+#
+# Relative paths are resolved against this file's directory.
 mode: "sim"
 
 sim:
-  output_dir: "examples/small_strato/out_run2_constant_full"
-  yaml_file: "examples/small_strato/small_strato_test.yaml"
+  output_dir: "../output/full_constant"
+  yaml_file: "../small_strato.yaml"
   custom_rates_module: "custom_rates"
 
-  # Constant photolysis for analytical Leighton-ratio comparison
   environment: {type: "constant", sun_value: 1.0}
-  disabled_reactions: []   # full R1-R10
+  disabled_reactions: []           # full mechanism R1-R10
 
   T: 270.0
   pressure_mode: "air_density_cgs_derived"
-  air_density_cgs: 8.120e16
+  air_density_cgs: 8.120e16        # molec cm-3 (~302 Pa, ~40 km)
 
   t_start: 0.0
-  t_end: 1209600.0        # 14 days
-  dt_output: 3600.0
+  t_end: 1209600.0                 # 14 days
+  dt_output: 3600.0                # hourly output
   dt_step: 5.0
   linear_solver: "DENSE"
   rtol: 1.0e-8
   atol: 1.0e-18
+
 
   output_units: "cgs"
   output_index_mode: "kpp_id"
@@ -31,6 +40,7 @@ sim:
     photolysis_rates: "all_photolysis_rates.csv"
     selected_rates: "selected_reaction_rates.csv"
 
+  # Initial mole fractions (stratospheric profile, T = 270 K, ~3 hPa)
   X_init:
     O2:  0.2090
     O3:  6.5591e-06
@@ -50,4 +60,3 @@ sim:
   save_selected_rates: false
 
 plot: {}
-

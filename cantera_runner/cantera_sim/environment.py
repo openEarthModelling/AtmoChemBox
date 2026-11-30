@@ -1,5 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+"""Environment models: the physical background of a box simulation.
+
+The mechanism file describes only species and reactions. Everything else --
+temperature, pressure, water vapour, photolysis frequencies, observation
+constraints, dilution, wall loss -- is supplied by an :class:`EnvironmentModel`
+and pushed into the integration at every step, so one converted mechanism can
+run under very different conditions:
+
+- :class:`ConstantSunEnvironment` -- constant illumination (analytical checks)
+- :class:`MCMDiurnalEnvironment` -- idealized day/night cycle
+- :class:`ChamberEnvironment` -- a chamber experiment driven by observations
+
+Photolysis state reaches the custom rate classes through the module-level
+``ENV_STATE`` dict of ``custom_rates.generic`` (keys ``sun`` and ``zenith`` for
+the two parametric types, one key per J-name for ``external-input-photolysis``).
+"""
 
 import sys
 import math
@@ -12,11 +28,38 @@ import pandas as pd
 import re
 
 class EnvironmentModel(ABC):
+    """Interface between a simulation and its physical background.
+
+    An environment object owns everything the mechanism file does not know:
+    temperature, pressure, water vapour, photolysis frequencies, observation
+    constraints, dilution and wall loss. ``CanteraSimulator`` calls
+    :meth:`update` before every integration step; the model signals that it
+    changed the gas state (T, P or mole fractions) by setting
+    ``self._state_modified = True``, and the simulator then re-synchronizes the
+    reactor and re-initializes the ODE solver.
+    """
+
     @abstractmethod
     def update(self, t: float, gas: ct.Solution):
         pass
 
+    def describe(self) -> dict:
+        """Settings of this environment, recorded in the run manifest."""
+        return {}
+
 class MCMDiurnalEnvironment(EnvironmentModel):
+    """Idealized day/night cycle.
+
+    ``SUN`` follows a half sine between ``SUNRISE_HOUR`` and ``SUNSET_HOUR``
+    local time and is 0 at night; the solar zenith angle is a simple function
+    of the time of day (clipped at ``max_sza_deg``). Both are written into the
+    shared ``ENV_STATE`` dict at every step, where the ``sun-power-photolysis``
+    and ``zenith-angle-photolysis`` rate classes read them.
+    """
+
+    SUNRISE_HOUR = 6.0
+    SUNSET_HOUR = 18.0
+
     def __init__(self, max_sza_deg=89.5, custom_rates_module=None):
         self.max_sza_rad = math.radians(max_sza_deg)
         self.custom_rates = None
@@ -33,6 +76,12 @@ class MCMDiurnalEnvironment(EnvironmentModel):
             else:
                 self.custom_rates = custom_rates_module
 
+    def describe(self) -> dict:
+        return {"type": "diurnal",
+                "sunrise_hour": self.SUNRISE_HOUR,
+                "sunset_hour": self.SUNSET_HOUR,
+                "max_sza_deg": math.degrees(self.max_sza_rad)}
+
     def update(self, t: float, gas: ct.Solution):
         # 1. Calculate zenith for potential ZenithAnglePhotolysisRate usage
         time_of_day = t % 86400.0
@@ -40,8 +89,7 @@ class MCMDiurnalEnvironment(EnvironmentModel):
 
         # 2. Calculate SUN factor using sine wave logic (6:00 to 18:00)
         hour_of_day = (t / 3600.0) % 24.0
-        sunrise = 6.0
-        sunset = 18.0
+        sunrise, sunset = self.SUNRISE_HOUR, self.SUNSET_HOUR
 
         if sunrise <= hour_of_day <= sunset:
             day_length = sunset - sunrise
@@ -98,6 +146,9 @@ class ConstantSunEnvironment(EnvironmentModel):
             else:
                 self.custom_rates = custom_rates_module
 
+    def describe(self) -> dict:
+        return {"type": "constant", "sun": self.sun_value}
+
     def update(self, t: float, gas: ct.Solution):
         sun = self.sun_value
         zenith = 0.0  # unused by sun-power-photolysis; set for completeness
@@ -144,13 +195,29 @@ def build_environment(env_cfg, custom_rates_module=None):
 
 class ChamberEnvironment(EnvironmentModel):
     """
-    Chamber experiment environment driver.
+    Chamber experiment environment driver (FIXCIT; Brune et al. 2024).
 
-    Replicates F0AM step-by-step integration for FIXCIT chamber experiments:
-    - Constrained species reset to interpolated observations at each step
-    - Time-series J-values from observations
-    - Dilution (kdil) as first-order loss
-    - IEPOX wall loss (fast/slow depending on H2O)
+    Applied by operator splitting at every call of :meth:`update`, i.e. every
+    ``dt_step`` seconds of the simulation:
+
+    - temperature and water vapour interpolated from the observations;
+    - photolysis: the observed J-value of each ``external-input-photolysis``
+      group is written into the shared ``ENV_STATE`` dict read by the rate
+      class at evaluation time (groups without a data mapping get J = 0);
+    - constrained species (``constrained_species``) reset to the interpolated
+      observations;
+    - OH/HO2 (``event_reset_species``) reset once per detected event boundary;
+    - dilution: first-order loss ``exp(-kdil*dt_step)`` of every species except
+      N2/O2/AR;
+    - IEPOX wall loss: first-order decay of IEPOXA/B/C and HIEPOXB.
+
+    The IEPOX wall-loss rate follows the archived F0AM scripts of Brune et al.
+    (2024), which switch between a slow and a fast value when water is added:
+    ``iepox_wall_loss_dry`` (default 1/(48 h)) while the H2O mole fraction is
+    below ``iepox_h2o_threshold`` (0.4 %) and ``iepox_wall_loss_wet``
+    (1/(2 h)) afterwards. Pass ``iepox_wall_loss_constant`` to use one rate for
+    the whole experiment instead (e.g. the 2.2e-4 s^-1 quoted in the text of
+    Brune et al. 2024).
     """
 
     # Mapping: YAML j_name -> obs_data key for J-value time series.
@@ -203,6 +270,12 @@ class ChamberEnvironment(EnvironmentModel):
         constrained_species: dict[str, tuple[str, str, float]] | None = None,
         fixed_no_ppbv: float | None = None,
         event_reset_species: dict[str, tuple[str, str, float]] | None = None,
+        iepox_wall_loss_constant: float | None = None,
+        iepox_wall_loss_wet: float = 1.0 / (2.0 * 3600.0),
+        iepox_wall_loss_dry: float = 1.0 / (48.0 * 3600.0),
+        iepox_h2o_threshold: float = 0.004,
+        light_threshold_frac: float = 0.3,
+        ch3ono_jump_threshold: float = 100.0,
     ):
         """
         Args:
@@ -230,6 +303,15 @@ class ChamberEnvironment(EnvironmentModel):
         self._kdil = kdil
         self._dt_step = dt_step
         self._wall_loss_iepox = wall_loss_iepox
+        # IEPOX wall loss (s^-1); see the class docstring.
+        self._iepox_wall_loss_constant = iepox_wall_loss_constant
+        self._iepox_wall_loss_wet = float(iepox_wall_loss_wet)
+        self._iepox_wall_loss_dry = float(iepox_wall_loss_dry)
+        self._iepox_h2o_threshold = float(iepox_h2o_threshold)
+        self._iepox_names = ('IEPOXA', 'IEPOXB', 'IEPOXC', 'HIEPOXB')
+        # Event-boundary detection thresholds (see _detect_events).
+        self._light_threshold_frac = float(light_threshold_frac)
+        self._ch3ono_jump_threshold = float(ch3ono_jump_threshold)
         self._init_species = init_species or {}
         self._constrained_species = constrained_species or {}
         self._fixed_no_ppbv = fixed_no_ppbv
@@ -251,6 +333,38 @@ class ChamberEnvironment(EnvironmentModel):
         self._applied_events: set[int] = set()
         self._event_reset_indices: dict[str, int] = {}
         self._event_interpolators: dict[str, tuple] = {}
+
+    def _iepox_wall_loss(self, h2o_mole_fraction: float) -> float:
+        """First-order IEPOX wall-loss rate (s^-1) at the current H2O."""
+        if self._iepox_wall_loss_constant is not None:
+            return self._iepox_wall_loss_constant
+        if h2o_mole_fraction >= self._iepox_h2o_threshold:
+            return self._iepox_wall_loss_wet
+        return self._iepox_wall_loss_dry
+
+    def describe(self) -> dict:
+        """Settings recorded in the run manifest."""
+        if not self._wall_loss_iepox:
+            iepox = "off"
+        elif self._iepox_wall_loss_constant is not None:
+            iepox = {"constant_s-1": self._iepox_wall_loss_constant}
+        else:
+            iepox = {"dry_s-1": self._iepox_wall_loss_dry,
+                     "wet_s-1": self._iepox_wall_loss_wet,
+                     "h2o_threshold": self._iepox_h2o_threshold}
+        return {
+            "type": "chamber",
+            "experiment_window_doy": [self.t_start_doy, self.t_end_doy],
+            "dt_step_s": self._dt_step,
+            "kdil_s-1": self._kdil,
+            "iepox_wall_loss": iepox,
+            "per_step_constrained": {k: v[0] for k, v in self._constrained_species.items()},
+            "init_only": {k: v[0] for k, v in self._init_species.items()},
+            "event_reset": {k: v[0] for k, v in self._event_reset_species.items()},
+            "event_boundaries_doy": list(self._event_doys),
+            "photolysis_groups": len(self._photo_groups),
+            "photolysis_groups_with_data": len(self._j_interpolators),
+        }
 
     def _load_data(self):
         """Load observational data and build interpolators from obs_data dict."""
@@ -322,7 +436,7 @@ class ChamberEnvironment(EnvironmentModel):
             if len(doys) > 1:
                 vmax = float(values.max())
                 if vmax > 0:
-                    threshold = 0.3 * vmax
+                    threshold = self._light_threshold_frac * vmax
                     for i in range(1, len(values)):
                         prev, curr = float(values[i - 1]), float(values[i])
                         # Rising or falling edge crossing the threshold.
@@ -340,7 +454,7 @@ class ChamberEnvironment(EnvironmentModel):
                     dt = float(doys[i]) - float(doys[i - 1])
                     if dt > 0:
                         rate = (float(values[i]) - float(values[i - 1])) / dt  # ppbv/day
-                        if rate > 100.0:  # >100 ppbv/day == deliberate injection
+                        if rate > self._ch3ono_jump_threshold:  # deliberate injection
                             events.add(float(doys[i]))
 
         return sorted(events)
@@ -479,7 +593,8 @@ class ChamberEnvironment(EnvironmentModel):
                 f"{', '.join(sorted(self._event_reset_indices.keys()))}"
             )
             for ev in self._event_doys:
-                print(f"[ChamberEnvironment]   event @ doy {ev:.6f}")
+                print(f"[ChamberEnvironment]   event @ doy {ev:.6f} "
+                      f"(t = {(ev - self.t_start_doy) * 24.0:.2f} h after start)")
 
     def _apply_constraints(self, current_doy: float, gas: ct.Solution):
         """Apply per-step constraints for species in self._constrained_species."""
@@ -614,9 +729,9 @@ class ChamberEnvironment(EnvironmentModel):
         # --- IEPOX Wall Loss ---
         if self._wall_loss_iepox:
             H2O_mf = max(0.0, float(self._interp_H2O(current_doy)))
-            k_wall = 1.0 / (2.0 * 3600.0) if H2O_mf >= 0.004 else 1.0 / (48.0 * 3600.0)
+            k_wall = self._iepox_wall_loss(H2O_mf)
             decay_iepox = math.exp(-k_wall * self._dt_step)
-            iepox_names = ['IEPOXA', 'IEPOXB', 'IEPOXC', 'HIEPOXB']
+            iepox_names = self._iepox_names
             X = gas.X
             modified = False
             for name in iepox_names:
