@@ -1,9 +1,32 @@
-"""Compare mechanism bytes or YAML structure with a relative float tolerance."""
+"""Compare mechanism bytes or YAML structure with a relative float tolerance.
+
+Strings are compared as text, with one allowance: the floating-point numbers
+inside a string may differ within the tolerance. Notes carry computed values
+in full precision (for example the fitted ``scale`` of a TUV-x channel), and
+their last digit varies with the numerical libraries.
+"""
 import argparse
 import math
+import re
 from pathlib import Path
 
 from ruamel.yaml import YAML
+
+_NUMBER = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+
+
+def same_text(left, right, tolerance):
+    """The same words, and the floating-point numbers in them within the tolerance."""
+    if _NUMBER.split(left) != _NUMBER.split(right):
+        return False                                  # the words differ
+    for mine, theirs in zip(_NUMBER.findall(left), _NUMBER.findall(right)):
+        if mine == theirs:
+            continue
+        if "." not in mine and "e" not in mine and "E" not in mine:
+            return False                              # an integer: exact or different
+        if not math.isclose(float(mine), float(theirs), rel_tol=tolerance, abs_tol=0.0):
+            return False
+    return True
 
 
 def same_yaml(left, right, tolerance):
@@ -19,6 +42,8 @@ def same_yaml(left, right, tolerance):
         )
     if isinstance(left, float):
         return math.isclose(left, right, rel_tol=tolerance, abs_tol=0)
+    if isinstance(left, str):
+        return same_text(left, right, tolerance)
     return left == right
 
 

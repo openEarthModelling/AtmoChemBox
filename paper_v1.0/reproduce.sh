@@ -73,6 +73,7 @@ case "$COMMAND" in
   tests)   "$PYTHON" -m pytest -q -rs -p no:cacheprovider \
                 "$REPO/cantera_runner/tests" \
                 "$REPO/tests/test_ch3ono_extension.py" \
+                "$REPO/tests/test_postprocess_compare.py" \
                 "$EXAMPLES/small_strato/test_analytical.py" \
                 "$HERE/figures/fig_gen/test_fig_6_flux_graph.py" ;;
   input)   bash "$FIXCIT/data/fetch_input.sh" "$PYTHON" ;;
