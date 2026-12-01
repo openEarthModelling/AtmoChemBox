@@ -50,4 +50,5 @@ fi
 
 echo
 echo "Figures and source tables -> $OUT"
-echo "  Fig3.png, Fig4.png (+ Fig4.pdf), Fig5.png (+ .pdf/.svg)   source tables: fig_4_*_data.csv (Figure 3), Fig4_source.csv, fig_6_flux_graph_data.csv (Figure 5)"
+echo "  images/Fig3a...Fig3d (the panels of Figure 3), Fig4.png (+ Fig4.pdf), Fig5.png (+ .pdf/.svg)"
+echo "  source tables: source_data/fig_4_*_data.csv (Figure 3), Fig4_source.csv, fig_6_flux_graph_data.csv (Figure 5)"

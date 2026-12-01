@@ -5,17 +5,18 @@
     python scripts/make_fig3.py --skip-export   # from figures/source_data/ only
     python scripts/make_fig3.py --out DIR       # write to another directory (for comparisons)
 
-Three steps, all of them the paper's original figure code:
+Two steps, both of them the paper's original figure code:
 
   1. figures/export/make_figures.py    raw CSV tables -> per-panel source tables
                                        (figures/source_data/fig_4_*_data.csv)
   2. figures/fig_gen/fig_4_1 ... _4    source tables -> panels (a)-(d)
-  3. figures/fig_gen/compose_fig4.py   panels -> 2x2 composite
 
 The file and function names inside those modules keep the numbering of the
 first draft (4.1-4.4); in the manuscript they are the panels of Figure 3.
+The composite of the manuscript is not redrawn: no version of the script that
+gives its layout is preserved.
 
-Result: figures/Fig3.png, vector copies and the single panels in figures/images/.
+Result: the four panels and their vector copies in figures/images/.
 """
 import argparse
 import importlib
@@ -74,17 +75,11 @@ def main(argv=None):
     for draft_name, _letter, _stem in PANELS:
         importlib.import_module(draft_name).make(out_dir=str(out))
 
-    # 3. panels -> composite
-    importlib.import_module("compose_fig4").make(out_dir=str(out))
-
-    # tidy names: composite as Figure 3, panels and vector files under images/
-    shutil.move(str(out / "fig_4_combined.png"), str(out / "Fig3.png"))
-    for ext in ("pdf", "svg"):
-        shutil.move(str(out / f"fig_4_combined.{ext}"), str(images / f"Fig3.{ext}"))
+    # tidy names: the panels and their vector files under images/
     for draft_name, _letter, stem in PANELS:
         for ext in ("png", "pdf", "svg"):
             shutil.move(str(out / f"{draft_name}.{ext}"), str(images / f"{stem}.{ext}"))
-    print(f"Figure 3 -> {out / 'Fig3.png'}")
+    print(f"Figure 3 -> {images}")
     return out
 
 

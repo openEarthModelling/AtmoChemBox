@@ -48,13 +48,6 @@ FAMILY_COLORS = {
     "radical": "#B64342",
     "product": "#D8D8D8",
 }
-FAMILY_LABELS = {
-    "isoprene": "isoprene",
-    "product": "adduct / isomer",
-    "ro2": "RO2",
-    "isopooh": "ISOPOOH",
-    "iepox": "IEPOX",
-}
 RADICALS = frozenset({"OH", "HO2", "NO", "NO2", "CH3O2"})
 FONT_DARK = "#272727"
 FONT_LIGHT = "#FFFFFF"

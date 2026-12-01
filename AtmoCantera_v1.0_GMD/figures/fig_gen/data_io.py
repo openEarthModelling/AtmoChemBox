@@ -15,7 +15,6 @@ _FILES = {
     "leighton": "fig_4_2_leighton_data.csv",
     "o3":       "fig_4_3_o3_diurnal_data.csv",
     "nox":      "fig_4_4_nox_diurnal_data.csv",
-    "fig5":     "fig_5_mcm_vs_fixcit_data.csv",
     "fig6":     "fig_6_flux_graph_data.csv",
 }
 
@@ -35,5 +34,4 @@ def load_chapman()  -> pd.DataFrame: return load("chapman")
 def load_leighton() -> pd.DataFrame: return load("leighton")
 def load_o3()       -> pd.DataFrame: return load("o3")
 def load_nox()      -> pd.DataFrame: return load("nox")
-def load_fig5()     -> pd.DataFrame: return load("fig5")
 def load_fig6()     -> pd.DataFrame: return load("fig6")

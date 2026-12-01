@@ -32,7 +32,7 @@ PANELS = ("Fig3a_chapman_steady_state", "Fig3b_leighton_ratio", "Fig3c_o3_diurna
 DATA = [
     ("Fig4_source.csv", "source_data/Fig4_source.csv", ""),
     ("fig_6_flux_graph_data.csv", "source_data/fig_6_flux_graph_data.csv", ""),
-    ("Fig5.dot", "images/Fig5.dot", "the Graphviz source of Figure 5"),
+    ("Fig5.dot", "Fig5.dot", "the Graphviz source of Figure 5"),
 ]
 DATA += [(f"source_data/fig_4_{i}_data.csv",) * 2 + ("",)
          for i in ("1_chapman_ss", "2_leighton", "3_o3_diurnal", "4_nox_diurnal")]
@@ -40,13 +40,7 @@ IMAGES = [
     ("Fig4.png", "Fig4.png", ""),
     ("Fig5.png", "Fig5.png", ""),
 ]
-IMAGES += [(f"images/{p}.png",) * 2 + ("",) for p in PANELS]
-IMAGES.append((
-    "Fig3.png", "Fig3.png",
-    "the composite of the four panels above, which are compared separately and are "
-    "identical; the manuscript's PNG is about 5 % smaller in canvas than the composite "
-    "compose_fig4.py writes",
-))
+IMAGES += [(f"images/{p}.png", f"{p}.png", "") for p in PANELS]
 
 
 def _missing(redrawn: Path, archived: Path) -> str | None:
