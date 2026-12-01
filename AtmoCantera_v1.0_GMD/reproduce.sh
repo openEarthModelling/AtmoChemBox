@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 # Reproduce the results of the AtmoCantera v1.0 paper (GMD).
 #
-#   bash paper_v1.0/reproduce.sh numbers       the numbers quoted in the paper, recomputed from the
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh numbers       the numbers quoted in the paper, recomputed from the
 #                                              archived data (5 s)
-#   bash paper_v1.0/reproduce.sh check         verify the archived data against data/MANIFEST.tsv
-#   bash paper_v1.0/reproduce.sh tests         regression tests of the runtime and of the figure code
-#   bash paper_v1.0/reproduce.sh figures       Figures 3-5 and their source tables from the
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh check         verify the archived data against data/MANIFEST.tsv
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh tests         regression tests of the runtime and of the figure code
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh figures       Figures 3-5 and their source tables from the
 #                                              archived simulation output (about 1 min, no simulation),
 #                                              then a comparison with the archived figures
-#   bash paper_v1.0/reproduce.sh all           rerun both cases from their inputs (about 20 min
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh all           rerun both cases from their inputs (about 20 min
 #                                              on one core), redraw the figures, compare with the archive
-#   bash paper_v1.0/reproduce.sh sensitivity   the two sensitivity runs quoted in Sects. 3.1 and
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh sensitivity   the two sensitivity runs quoted in Sects. 3.1 and
 #                                              3.3.3 (about 18 min), then compare with the archive
-#   bash paper_v1.0/reproduce.sh input         verify the observation table of the chamber experiment,
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh input         verify the observation table of the chamber experiment,
 #                                              which is part of the repository, and rebuild it from the
 #                                              archive of Brune et al. (2024) if it is missing (internet)
 #
 # A rerun writes to the output directories of
-# the examples and to paper_v1.0/regenerated/; the archive under paper_v1.0/data/ is
+# the examples and to AtmoCantera_v1.0_GMD/regenerated/; the archive under AtmoCantera_v1.0_GMD/data/ is
 # never written.
 #
 # Python: the interpreter passed as the second argument or in $PYTHON; else the
 # first of `python`, .venv/bin/python in the repository root and `python3`
 # that has pandas and numpy.
-#   bash paper_v1.0/reproduce.sh all .venv/bin/python
+#   bash AtmoCantera_v1.0_GMD/reproduce.sh all .venv/bin/python
 # Figure 5 needs the `dot` (Graphviz) and `rsvg-convert` executables on PATH.
-# On a Slurm cluster wrap the call:  srun -n 1 -c 1 --mem=8G bash paper_v1.0/reproduce.sh all
+# On a Slurm cluster wrap the call:  srun -n 1 -c 1 --mem=8G bash AtmoCantera_v1.0_GMD/reproduce.sh all
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,8 +49,8 @@ if [ -z "$PYTHON" ]; then
 fi
 if [ -z "$PYTHON" ]; then
     echo "No Python interpreter with pandas and numpy was found. Create an environment and name its interpreter:" >&2
-    echo "    uv venv --python 3.11 .venv  &&  uv pip install -r paper_v1.0/requirements.txt" >&2
-    echo "    bash paper_v1.0/reproduce.sh $COMMAND .venv/bin/python" >&2
+    echo "    uv venv --python 3.11 .venv  &&  uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt" >&2
+    echo "    bash AtmoCantera_v1.0_GMD/reproduce.sh $COMMAND .venv/bin/python" >&2
     exit 1
 fi
 
@@ -97,7 +97,7 @@ case "$COMMAND" in
     bash "$HERE/scripts/make_figures.sh" "$HERE/regenerated/figures" \
          "$EXAMPLES/small_strato/output" "$FIXCIT/output/sim_ch3ono_hybrid_dil" "$PYTHON"
     echo
-    echo "##### 4/4  Comparison with the archived data (paper_v1.0/data) #####"
+    echo "##### 4/4  Comparison with the archived data (AtmoCantera_v1.0_GMD/data) #####"
     status=0
     "$PYTHON" "$HERE/scripts/archive.py" compare --strato-run "$EXAMPLES/small_strato/output" \
         --fixcit-runs "$FIXCIT/output" || status=1

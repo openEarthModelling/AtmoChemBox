@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PAPER = HERE.parent                                   # paper_v1.0/
+PAPER = HERE.parent                                   # AtmoCantera_v1.0_GMD/
 FIG_GEN = PAPER / "figures" / "fig_gen"
 EXPORT = PAPER / "figures" / "export"
 for folder in (str(FIG_GEN), str(EXPORT)):

@@ -6,7 +6,7 @@ Kinetics Simulator Based on Cantera*. The code that produces the data is in
 `kpp_cantera_converter/` and `cantera_runner/`.
 
 ```
-paper_v1.0/
+AtmoCantera_v1.0_GMD/
 ├── reproduce.sh          the single entry point (commands below)
 ├── requirements.txt      the Python environment the results were verified in, exact versions
 ├── data/                 archived simulation output of the figures
@@ -29,18 +29,18 @@ with the paper archive.
 ```bash
 # 1. environment (Cantera wheels include CVODE; nothing to compile)
 uv venv --python 3.11 .venv
-uv pip install -r paper_v1.0/requirements.txt
+uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
 
 # 2. the numbers quoted in the paper, recomputed from the archived data (5 s)
-bash paper_v1.0/reproduce.sh numbers
+bash AtmoCantera_v1.0_GMD/reproduce.sh numbers
 
 # 3. Figures 3-5 and their source tables from the archived data (1–2 min),
 #    then a comparison with the archived files
-bash paper_v1.0/reproduce.sh figures
+bash AtmoCantera_v1.0_GMD/reproduce.sh figures
 
 # 4. everything from the inputs: both simulations, the figures, and a
 #    comparison of every file with data/ (about 20 min on one core)
-bash paper_v1.0/reproduce.sh all
+bash AtmoCantera_v1.0_GMD/reproduce.sh all
 ```
 
 | Command | What it does | Needs | Time |
@@ -64,8 +64,8 @@ repository root and `python3` that has pandas and numpy — so an environment
 created as above is found without activating it. Examples:
 
 ```bash
-bash paper_v1.0/reproduce.sh all /path/to/python
-srun -n 1 -c 1 --mem=8G bash paper_v1.0/reproduce.sh all     # on a Slurm cluster
+bash AtmoCantera_v1.0_GMD/reproduce.sh all /path/to/python
+srun -n 1 -c 1 --mem=8G bash AtmoCantera_v1.0_GMD/reproduce.sh all     # on a Slurm cluster
 ```
 
 Figure 5 is drawn by Graphviz and needs two system executables, `dot` and
@@ -146,8 +146,8 @@ constant-light and diurnal run manifests.
 table and the run manifest. The sensitivity directories retain peak
 tables and manifests for the 10 s and 60 s runs without dilution.
 
-`bash paper_v1.0/reproduce.sh figures` draws Figure 5 from its published
-edge table. `bash paper_v1.0/reproduce.sh all` runs both simulations,
+`bash AtmoCantera_v1.0_GMD/reproduce.sh figures` draws Figure 5 from its published
+edge table. `bash AtmoCantera_v1.0_GMD/reproduce.sh all` runs both simulations,
 recomputes the edge table from the new rate output, and compares the
 retained data and figures with the archive. The full species and
 reaction-rate tables are generated under the FIXCIT example's

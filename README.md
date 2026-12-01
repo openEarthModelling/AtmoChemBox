@@ -14,14 +14,14 @@ added.
 
 ```bash
 uv venv --python 3.11 .venv
-uv pip install -r paper_v1.0/requirements.txt
-bash paper_v1.0/reproduce.sh numbers      # the numbers quoted in the paper, recomputed (5 s)
-bash paper_v1.0/reproduce.sh figures      # Figures 3-5 from the archived data, compared with the archived files (1–2 min)
-bash paper_v1.0/reproduce.sh all          # rerun both cases and compare every file (20 min)
+uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
+bash AtmoCantera_v1.0_GMD/reproduce.sh numbers      # the numbers quoted in the paper, recomputed (5 s)
+bash AtmoCantera_v1.0_GMD/reproduce.sh figures      # Figures 3-5 from the archived data, compared with the archived files (1–2 min)
+bash AtmoCantera_v1.0_GMD/reproduce.sh all          # rerun both cases and compare every file (20 min)
 ```
 
 Everything needed, the input data included, is in the repository. The
-[README of paper_v1.0](paper_v1.0/README.md) maps every figure and number to
+[README of AtmoCantera_v1.0_GMD](AtmoCantera_v1.0_GMD/README.md) maps every figure and number to
 data and script and lists the remaining commands (`sensitivity`, `check`,
 `tests`, `input`).
 
@@ -38,7 +38,7 @@ data and script and lists the remaining commands (`sensitivity`, `check`,
 | `cantera_runner/examples/small_strato/` | Chapman + NOx verification: KPP files, mechanism, configs, ensemble script | Sect. 3.2, Figure 3 |
 | `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark, with its observation table, and the converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
 | `cantera_runner/tests/` | regression tests of the runtime | – |
-| `paper_v1.0/` | the results: simulation data, figures, source tables, figure code, `reproduce.sh` | the results |
+| `AtmoCantera_v1.0_GMD/` | the results: simulation data, figures, source tables, figure code, `reproduce.sh` | the results |
 
 ### Mechanism sources
 

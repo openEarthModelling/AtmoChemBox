@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The numbers quoted in the paper, recomputed from the archived data (no simulation).
 
-    python paper_v1.0/scripts/paper_numbers.py
+    python AtmoCantera_v1.0_GMD/scripts/paper_numbers.py
 
 Prints, for every number quoted in the text, the value in the manuscript next
-to the value recomputed from paper_v1.0/data/ (after a rerun: pass
---data paper_v1.0/regenerated to use the rerun output instead).
+to the value recomputed from AtmoCantera_v1.0_GMD/data/ (after a rerun: pass
+--data AtmoCantera_v1.0_GMD/regenerated to use the rerun output instead).
 """
 import argparse
 from pathlib import Path

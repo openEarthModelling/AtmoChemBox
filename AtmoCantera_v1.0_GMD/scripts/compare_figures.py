@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Compare redrawn figures and source tables with the archived ones.
 
-    python paper_v1.0/scripts/compare_figures.py [REGENERATED] [ARCHIVE]
+    python AtmoCantera_v1.0_GMD/scripts/compare_figures.py [REGENERATED] [ARCHIVE]
 
-REGENERATED defaults to paper_v1.0/regenerated/figures and ARCHIVE to
-paper_v1.0/figures; reproduce.sh runs this after `figures` and `all`.
+REGENERATED defaults to AtmoCantera_v1.0_GMD/regenerated/figures and ARCHIVE to
+AtmoCantera_v1.0_GMD/figures; reproduce.sh runs this after `figures` and `all`.
 
 The exit status is 1 if a source table or the Graphviz source of Figure 5
 holds something else than the archived file or was not produced. A source

@@ -2,7 +2,7 @@
 # which every command of reproduce.sh was run and verified (Python 3.11.2, Linux x86_64).
 #
 #   uv venv --python 3.11 .venv
-#   uv pip install -r paper_v1.0/requirements.txt
+#   uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
 #
 # The same packages with version ranges instead of pins, for using the runtime with
 # other versions, are in cantera_runner/requirements.txt.

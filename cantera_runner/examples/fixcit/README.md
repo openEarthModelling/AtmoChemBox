@@ -123,13 +123,13 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
   of J(NO2) crossing 30 % of its maximum within the experiment window and
   CH3ONO jumps above 100 ppbv per day (`ChamberEnvironment._detect_events`).
 - *Manuscript figure 5* (the Graphviz reaction-flux network) is not drawn in
-  this directory. It is produced by `paper_v1.0/figures/fig_gen/fig_6_flux_graph.py`,
+  this directory. It is produced by `AtmoCantera_v1.0_GMD/figures/fig_gen/fig_6_flux_graph.py`,
   which reads `all_reaction_rates.csv`, `rpa/avg_rop.csv` and
   `all_species_concentrations.csv` of the run directory and needs the `dot`
   and `rsvg-convert` executables:
 
   ```bash
-  python paper_v1.0/figures/fig_gen/fig_6_flux_graph.py \
+  python AtmoCantera_v1.0_GMD/figures/fig_gen/fig_6_flux_graph.py \
       --rates-csv           <run>/all_reaction_rates.csv \
       --avg-rop-csv         <run>/rpa/avg_rop.csv \
       --concentrations-csv  <run>/all_species_concentrations.csv \
@@ -137,8 +137,8 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
       --out-dir <out> --stem Fig5
   ```
 
-  `bash paper_v1.0/reproduce.sh figures` does this together with Figures 3
-  and 4, from the archived data under `paper_v1.0/data/` (the archived
+  `bash AtmoCantera_v1.0_GMD/reproduce.sh figures` does this together with Figures 3
+  and 4, from the archived data under `AtmoCantera_v1.0_GMD/data/` (the archived
   tables are `.csv.xz`; pandas reads them directly).
 
   Edge weights there are time means of the recorded net rates of progress

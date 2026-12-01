@@ -31,7 +31,7 @@ is
 
 ```bash
 bash cantera_runner/examples/fixcit/data/fetch_input.sh     # from the repository root
-bash paper_v1.0/reproduce.sh input                          # the same, with the interpreter reproduce.sh uses
+bash AtmoCantera_v1.0_GMD/reproduce.sh input                          # the same, with the interpreter reproduce.sh uses
 ```
 
 With the table intact the script only confirms its SHA-256. Otherwise it

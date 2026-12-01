@@ -1,4 +1,4 @@
-# Everything under paper_v1.0/ is archived result data and figures of the paper:
+# Everything under AtmoCantera_v1.0_GMD/ is archived result data and figures of the paper:
 # track them although the repository-root .gitignore excludes *.csv, *.png, *.pdf.
 !*.csv
 !*.png

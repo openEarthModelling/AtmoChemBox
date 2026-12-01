@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Archived results of the AtmoCantera v1.0 paper: collect, verify, compare.
 
-    python paper_v1.0/scripts/archive.py collect   # copy the current simulation output into data/
+    python AtmoCantera_v1.0_GMD/scripts/archive.py collect   # copy the current simulation output into data/
                                                   # and rewrite data/MANIFEST.tsv
-    python paper_v1.0/scripts/archive.py check     # verify data/ against MANIFEST.tsv
-    python paper_v1.0/scripts/archive.py compare   # compare the current simulation output with data/
+    python AtmoCantera_v1.0_GMD/scripts/archive.py check     # verify data/ against MANIFEST.tsv
+    python AtmoCantera_v1.0_GMD/scripts/archive.py compare   # compare the current simulation output with data/
 
-Layout of the archive (paper_v1.0/data/):
+Layout of the archive (AtmoCantera_v1.0_GMD/data/):
 
     stratospheric/**                    output of cantera_runner/examples/small_strato/run_all.sh
     fixcit/output/**                    the paper run, kdil = 1.2e-5 and 10 s steps
@@ -26,7 +26,7 @@ import shutil
 import sys
 from pathlib import Path
 
-PAPER = Path(__file__).resolve().parents[1]                 # paper_v1.0/
+PAPER = Path(__file__).resolve().parents[1]                 # AtmoCantera_v1.0_GMD/
 REPO = PAPER.parent
 DATA = PAPER / "data"
 MANIFEST = DATA / "MANIFEST.tsv"
@@ -316,7 +316,7 @@ def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> b
         ok, total = ok and same, total + n
 
     if total == 0:
-        print("nothing to compare: no simulation output found - run  bash paper_v1.0/reproduce.sh all")
+        print("nothing to compare: no simulation output found - run  bash AtmoCantera_v1.0_GMD/reproduce.sh all")
         return False
     print(f"{'identical' if ok else 'DIFFERENCES FOUND'}: {total} files "
           f"(run_manifest.json without created_utc and mechanism.file)")

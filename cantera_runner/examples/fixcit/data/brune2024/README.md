@@ -20,7 +20,7 @@ of the repository (see `../README.md`).
 
 ```bash
 bash ../fetch_input.sh                                  # here
-bash paper_v1.0/reproduce.sh input                      # or from the repository root
+bash AtmoCantera_v1.0_GMD/reproduce.sh input                      # or from the repository root
 ```
 
 This downloads the ZIP, checks its SHA-256, unpacks it here and derives

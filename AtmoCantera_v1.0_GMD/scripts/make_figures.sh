@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Figures 3-5 of the paper and their source tables, from stored simulation output.
 #
-#   bash paper_v1.0/scripts/make_figures.sh [OUT] [STRATOSPHERIC_DATA] [FIXCIT_RUN] [PYTHON]
+#   bash AtmoCantera_v1.0_GMD/scripts/make_figures.sh [OUT] [STRATOSPHERIC_DATA] [FIXCIT_RUN] [PYTHON]
 #
-# Defaults: OUT = paper_v1.0/regenerated/figures and the data under paper_v1.0/data/.
+# Defaults: OUT = AtmoCantera_v1.0_GMD/regenerated/figures and the data under AtmoCantera_v1.0_GMD/data/.
 # After a rerun pass the fresh output directories instead (reproduce.sh all does this).
 # Figure 5 needs the `dot` (Graphviz) and `rsvg-convert` executables on PATH.
 set -euo pipefail

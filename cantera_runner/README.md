@@ -39,9 +39,9 @@ Graphviz is optional (manuscript figure 5 and the SVG/PNG output of the flux dia
 
 ## Run the cases of the paper
 
-The single entry point is `bash paper_v1.0/reproduce.sh all`: it runs both
+The single entry point is `bash AtmoCantera_v1.0_GMD/reproduce.sh all`: it runs both
 cases, redraws the figures and compares the result with the archived data
-(see `paper_v1.0/README.md`). The individual pieces, from the repository
+(see `AtmoCantera_v1.0_GMD/README.md`). The individual pieces, from the repository
 root (each script takes the Python executable as first argument if `python`
 is not the right one):
 

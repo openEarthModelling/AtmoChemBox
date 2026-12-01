@@ -41,7 +41,7 @@ fi
 echo "Rebuilding $CSV from the archive of Brune et al. (2024)"
 if ! "$PYTHON" -c "import numpy, pandas, scipy" 2>/dev/null; then
     echo "Python '$PYTHON' lacks numpy/pandas/scipy, which are needed to derive the table;
-create an environment first: see paper_v1.0/README.md" >&2
+create an environment first: see AtmoCantera_v1.0_GMD/README.md" >&2
     exit 1
 fi
 
