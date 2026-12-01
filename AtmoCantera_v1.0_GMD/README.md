@@ -1,164 +1,173 @@
-# AtmoCantera v1.0 — results of the GMD paper
+# AtmoCantera v1.0: results of the GMD paper
 
-This directory holds the simulation data, the figures and the reproduction
-entry point of the paper *AtmoCantera v1.0: A Flexible Atmospheric Chemical
-Kinetics Simulator Based on Cantera*. The code that produces the data is in
-`kpp_cantera_converter/` and `cantera_runner/`.
+This directory holds the data, the figures, and the reproduction commands of
+the paper *AtmoCantera v1.0: A Flexible Atmospheric Chemical Kinetics
+Simulator Based on Cantera* (Geoscientific Model Development). The code that
+produces the data is in `kpp_cantera_converter/` and `cantera_runner/`.
 
-```
-AtmoCantera_v1.0_GMD/
-├── reproduce.sh          the single entry point (commands below)
-├── requirements.txt      the Python environment the results were verified in, exact versions
-├── data/                 archived simulation output of the figures
-│   └── MANIFEST.tsv      size and SHA-256 of every archived file
-├── figures/              Fig1–5.png as in the manuscript
-│   ├── images/           vector versions of Figures 3–5 and the PNG panels of Figure 3
-│   └── source_data/      the numbers behind the figures
-├── figures/fig_gen/      the figure code (figures/export/: Figure 3 source-data export)
-└── scripts/              make_fig3.py, make_figures.sh, compare_figures.py,
-                         paper_numbers.py, archive.py
-```
+## Reproduce the results in three commands
 
-The [Chapman + NOx](../cantera_runner/examples/small_strato/) and
-[FIXCIT](../cantera_runner/examples/fixcit/) examples own their inputs and
-run scripts. `reproduce.sh` runs those examples and compares the results
-with the paper archive.
+Run the commands from the root of the repository.
 
-## Quick start
+1. Create the Python environment. The Cantera wheel brings the solver, so
+   nothing is compiled.
 
-```bash
-# 1. environment (Cantera wheels include CVODE; nothing to compile)
-uv venv --python 3.11 .venv
-uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
+   ```bash
+   uv venv --python 3.11 .venv
+   uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
+   ```
 
-# 2. the numbers quoted in the paper, recomputed from the archived data (5 s)
-bash AtmoCantera_v1.0_GMD/reproduce.sh numbers
+2. Print every number quoted in the paper next to the value recomputed from
+   the archived data.
 
-# 3. Figures 3-5 and their source tables from the archived data (1–2 min),
-#    then a comparison with the archived files
-bash AtmoCantera_v1.0_GMD/reproduce.sh figures
+   ```bash
+   bash AtmoCantera_v1.0_GMD/reproduce.sh numbers
+   ```
 
-# 4. everything from the inputs: both simulations, the figures, and a
-#    comparison of every file with data/ (about 20 min on one core)
-bash AtmoCantera_v1.0_GMD/reproduce.sh all
-```
+3. Redraw Figures 3 to 5 from the archived data and compare them with the
+   archive. Figure 5 needs Graphviz and librsvg, see
+   [Install the tools for Figure 5](#install-the-tools-for-figure-5).
+
+   ```bash
+   bash AtmoCantera_v1.0_GMD/reproduce.sh figures
+   ```
+
+The second command takes about a second and the third about 1 min on one
+core. Neither runs a simulation.
+
+To reproduce everything from the inputs, run
+`bash AtmoCantera_v1.0_GMD/reproduce.sh all`. It reruns the two cases of the
+paper (about 20 min on one core), redraws the figures from the new output,
+and compares every file with the archive.
+
+`reproduce.sh` prints the interpreter it uses. It takes the interpreter from
+the second argument (`bash AtmoCantera_v1.0_GMD/reproduce.sh all
+.venv/bin/python`), from `$PYTHON`, or it looks for `python`,
+`.venv/bin/python`, and `python3` in that order.
+
+## Run one reproduction command
+
+Run each command as `bash AtmoCantera_v1.0_GMD/reproduce.sh <command>`. The
+times are what the commands took on one core of a shared cluster node.
 
 | Command | What it does | Needs | Time |
 |---|---|---|---|
-| `reproduce.sh numbers` | prints every number quoted in the paper next to the value recomputed from `data/` | pandas, numpy | 5 s |
-| `reproduce.sh check` | verifies `data/` against `data/MANIFEST.tsv` (size and SHA-256) | – | 5 s |
-| `reproduce.sh tests` | regression tests of the runtime (`cantera_runner/tests`) and of the figure code | pytest; lark and sympy for the one test that runs the converter | 10 s |
-| `reproduce.sh figures` | Figures 3–5 and their source tables from `data/`, into `regenerated/figures/`, then the comparison with `figures/` | matplotlib; `dot` and `rsvg-convert` for Figure 5 | 1–2 min |
-| `reproduce.sh all` | reruns both cases from their inputs, redraws the figures from the rerun, compares every file with `data/` and the figures with `figures/` | Cantera | 20 min |
-| `reproduce.sh sensitivity` | the two sensitivity runs quoted in Sects. 3.1 and 3.3.3, then the comparison with `data/` | Cantera | 18 min |
-| `reproduce.sh input` | checks the SHA-256 of the observation table of the chamber experiment, `cantera_runner/examples/fixcit/data/d789025_wide.csv`, and rebuilds it from the archive of Brune et al. (2024) if it is missing or changed | internet, only for a rebuild | 5 s |
+| `numbers` | Prints every number quoted in the paper next to the value recomputed from `data/` and `source_data/`. | pandas, numpy | 1 s |
+| `check` | Verifies the SHA-256 of the 27 archived files against `MANIFEST.tsv`, which also lists their size. | none | 1 s |
+| `tests` | Runs the regression tests of the runtime and of the code in `scripts/`. | pytest; the packages of the converter for the two tests in `tests/` | 10 s |
+| `figures` | Redraws Figures 3 to 5 and their tables from `data/` into `regenerated/`, then compares them with `source_data/` and `figures/`. | matplotlib; Graphviz and librsvg for Figure 5 | about 1 min |
+| `all` | Reruns both cases from their inputs, redraws the figures from the new output, and compares the runs with `data/` and the redraw with the archive. | Cantera, and the tools of `figures` | about 20 min |
+| `sensitivity` | Runs the two sensitivity cases quoted in Sects. 3.1 and 3.3.3 (no dilution; no dilution and 60 s steps) and compares their peak tables with `data/`. | Cantera | about 18 min |
+| `input` | Verifies the SHA-256 of the observation table of the chamber experiment and rebuilds it from the archive of Brune et al. (2024) when the table is missing or changed. | internet, only for a rebuild | 1 s |
 
-Everything needed is in the repository, the observation table of the
-chamber experiment included. `reproduce.sh input` only confirms the
-SHA-256 of that table and rebuilds it from the archive of Brune et al.
-(2024) if it is missing or changed.
+A rerun writes to `regenerated/` and to the `output/` directories of the two
+examples. It never writes to `data/`, `source_data/`, or `figures/`.
 
-`reproduce.sh` prints the interpreter it uses: the second argument or
-`$PYTHON` if given, else the first of `python`, `.venv/bin/python` in the
-repository root and `python3` that has pandas and numpy — so an environment
-created as above is found without activating it. Examples:
+## Find the data and the code behind a figure
 
-```bash
-bash AtmoCantera_v1.0_GMD/reproduce.sh all /path/to/python
-srun -n 1 -c 1 --mem=8G bash AtmoCantera_v1.0_GMD/reproduce.sh all     # on a Slurm cluster
+| Path | Content |
+|---|---|
+| `data/` | The simulation output of the two cases, as the runs wrote it. 13 files. |
+| `source_data/` | The table each figure plots. 6 files. |
+| `figures/` | Figures 3 to 5 as in the manuscript, the four panels of Figure 3, and the Graphviz source of Figure 5. 8 files. |
+| `scripts/` | The code. `fig3.py` draws Figure 3, `fig5_edges.py` and `fig5.py` draw Figure 5, `paper_numbers.py` prints the numbers of the text, and `archive.py` holds the manifest and the comparisons. |
+| `reproduce.sh` | The entry point. |
+| `MANIFEST.tsv` | The size and the SHA-256 of every archived file. |
+| `requirements.txt` | The Python environment in which every command was run, with exact versions. |
+
+The code of Figure 4 is in the FIXCIT example, because it reads the
+observation table through the modules of that example:
+`cantera_runner/examples/fixcit/src/paper_figure4.py`.
+
+| Figure | Shows | Table in `source_data/` | Comes from | Drawn by |
+|---|---|---|---|---|
+| 3a | 20 Chapman runs that converge to the analytical steady state of O3 | `fig3a_chapman_steady_state.csv` | `data/stratospheric/chapman_ensemble/` | `scripts/fig3.py` |
+| 3b | NO/NO2 against the Leighton relation over 20 days | `fig3b_leighton_ratio.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
+| 3c | Diurnal O3 over 20 days | `fig3c_o3_diurnal.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
+| 3d | Diurnal NO and NO2 over 20 days | `fig3d_nox_diurnal.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
+| 4 | The FIXCIT chamber experiment, model and observations | `fig4_mcm_vs_fixcit.csv` | `data/fixcit/output/` and the observation table | `paper_figure4.py` of the example |
+| 5 | The isoprene reaction-flux network from 0 to 6 h | `fig5_flux_edges.csv` | the rate table of a run, `all_reaction_rates.csv` (200 MB, not archived) | `scripts/fig5_edges.py`, `scripts/fig5.py` |
+| none | Sensitivity of the peak ratios to dilution and to the time step | none | `data/fixcit/sensitivity/` | `peak_ratios.py` of the example |
+
+`figures/Fig3.png` is the composite of the four panels as printed in the
+manuscript. No script redraws that composite. `reproduce.sh` redraws the four
+panels (`figures/Fig3a_chapman_steady_state.png` to
+`figures/Fig3d_nox_diurnal.png`) and compares them.
+
+## Read the output of a comparison
+
+Three commands compare files with the archive.
+
+- `check` compares bytes. It lists each archived file whose SHA-256 differs
+  from `MANIFEST.tsv` and ends with `27 files checked: all OK`.
+- `all` compares the new simulation output with `data/`, file by file, and
+  then the redraw with the archive.
+- `figures` compares the redraw with `source_data/` and `figures/`.
+
+For a table, the comparison reads the bytes first. Two tables with different
+bytes agree when every number differs by at most 10⁻⁶ of the largest value of
+its column. The verdict is then `same numbers`. For concentrations, the
+comparison adds an absolute tolerance of 2.5 × 10⁵ molec cm⁻³ (0.01 ppt) and
+does not judge a column whose largest value stays below it, because the
+solver integrates with an absolute tolerance of 10⁻¹⁵ and such values are
+round-off. Two run manifests must agree in their settings. The command
+reports other software versions. For a PNG whose bytes differ, the
+command compares the pixels and reports the result. An image never changes the
+exit status, because a PNG stores the version of the program that wrote it.
+
+In the environment of `requirements.txt`, `reproduce.sh figures` ends with
+this line:
+
+```
+tables and figures: 11 of 14 byte-identical, 0 more with the same numbers, 0 more with the same picture, 1 different, 2 not redrawn
 ```
 
-Figure 5 is drawn by Graphviz and needs two system executables, `dot` and
-`rsvg-convert`: `apt-get install graphviz librsvg2-bin` on Debian or Ubuntu,
-`brew install graphviz librsvg` on macOS.
+Three archived files are not byte-identical, for known reasons.
 
-Reruns never write into `data/` or `figures/`: simulation output goes to the
-`output/` directories of the examples and to `regenerated/`.
+- `figures/Fig4.png` is the file of the manuscript, which was rendered with
+  matplotlib 3.10.8. 7.3 % of its pixels differ from the redrawn figure in
+  `regenerated/figures/Fig4.png`.
+- `figures/Fig3.png` is the composite of the manuscript.
+- `source_data/fig5_flux_edges.csv` needs the rate table of a run.
+  `reproduce.sh all` redraws it from the new run and compares it.
 
-## Verified environment
+The exit status is 1 when a table or the Graphviz source of Figure 5 differs
+from the archived file or is missing, and after `all` also when an archived
+table was not redrawn.
 
-The reference runs used Python 3.12, Cantera 3.2.0, numpy 2.4.0, pandas
-2.3.3, scipy 1.16.3 and matplotlib 3.10.8. See the retained
-`run_manifest.json` files for settings and versions. The reproduction
-environment is pinned in `requirements.txt`.
+## Know what a command needs from the rest of the repository
 
-The checks compare numbers as well as bytes. Two values in a
-table agree when they differ by at most 10⁻⁶ of the larger value and of the
-largest value of their column. Concentrations below 2.5 × 10⁵ molec cm⁻³
-(0.01 ppt) are not judged: the solver integrates with an absolute tolerance
-of 10⁻¹⁵, about 2.5 × 10⁴ molec cm⁻³, so such a value is round-off of the
-integrator. The same holds for the rate of progress of a reaction whose
-reactant stays below that level. Run manifests must agree in their
-settings; other software versions are reported. The same packages with
-version ranges instead of pins, for using the runtime with other versions,
-are in `cantera_runner/requirements.txt`.
+| Command | Reads or runs outside this directory |
+|---|---|
+| `numbers`, `check` | Nothing. |
+| `tests` | `cantera_runner/tests/`, `cantera_runner/cantera_sim/`, `cantera_runner/custom_rates/`, `tests/test_ch3ono_extension.py`, `tests/test_postprocess_compare.py`, `cantera_runner/examples/small_strato/test_analytical.py`, and `pytest.ini` in the root of the repository. |
+| `figures` | `cantera_runner/examples/fixcit/src/`, for Figure 4, and `cantera_runner/examples/fixcit/data/`, for the observation table and `reference/experiment_metadata.csv`. |
+| `all`, `sensitivity` | The two examples in full: `cantera_runner/examples/small_strato/` and `cantera_runner/examples/fixcit/`, with their run scripts, the mechanism `mcm_isoprene_ch3ono_chamber.yaml`, and the observation table. Both use the runtime `cantera_runner/cantera_sim/` and `cantera_runner/custom_rates/`. |
+| `input` | `cantera_runner/examples/fixcit/data/fetch_input.sh`. |
 
-## Figures
+Nothing else in the repository is needed. `julia_runner/`, `kpp_reference_box/`,
+`webapp/`, `tools/`, and `docs/` belong to follow-up work. No code outside
+this directory imports the code in it.
 
-| Figure | File | Source data | Produced by |
-|---|---|---|---|
-| 1, 2 | `figures/Fig1.png`, `Fig2.png` | – | schematic diagrams (no script) |
-| 3 a–d | `figures/Fig3.png` | `figures/source_data/fig_4_{1,2,3,4}_*_data.csv` ← `data/stratospheric/` | `figures/export/make_figures.py`, then `figures/fig_gen/fig_4_*.py` and `compose_fig4.py` (`scripts/make_fig3.py` runs the three steps) |
-| 4 | `figures/Fig4.png` | `figures/source_data/Fig4_source.csv` ← `data/fixcit/output/selected_species_concentrations.csv` and the observations | `cantera_runner/examples/fixcit/src/paper_figure4.py` |
-| 5 | `figures/Fig5.png` | `figures/source_data/fig_6_flux_graph_data.csv` (from `all_reaction_rates.csv` in a fresh run) | `figures/fig_gen/fig_6_flux_graph.py` (Graphviz) |
+## Install the tools for Figure 5
 
-`figures/images/` holds the single panels of Figure 3 with vector copies and
-the vector versions of Figures 3–5.
+`scripts/fig5.py` draws the network with Graphviz and needs two executables on
+`PATH`, `dot` and `rsvg-convert`.
 
-The figure code keeps the numbering of the first draft in its file names:
-`fig_4_1` … `fig_4_4` are the panels (a)–(d) of Figure 3 and `fig_6` is
-Figure 5.
+- On Debian or Ubuntu, run `sudo apt-get install graphviz librsvg2-bin`.
+- On macOS, run `brew install graphviz librsvg`.
 
-`reproduce.sh figures` ends with a comparison of the redrawn files with the
-archived ones (`scripts/compare_figures.py`); its exit status follows the
-source tables and the Graphviz source of Figure 5. Images are reported in
-three classes: byte-identical; the same picture with other file metadata
-(a PNG stores the version of the program that wrote it); a different
-picture. In the environment above the source tables hold the same numbers,
-Figure 5 is byte-identical, and Figures 3 and 4, which matplotlib draws,
-come out as the same picture with sub-pixel rendering differences (the
-manuscript PNGs were rendered with matplotlib 3.10.8): about 7 % of the
-pixels of Figure 4 differ.
+`reproduce.sh figures` and `reproduce.sh all` stop before any work when one of
+the two is missing.
 
-One file is not reproduced as it is in the manuscript: the composite
-`Fig3.png`. The manuscript's PNG is about 5 % smaller in canvas than the
-composite that `compose_fig4.py` writes, and no version of the script that
-gives the manuscript's spacing is preserved. The script composes the same
-four panels.
+## Know where the archive comes from
 
-## Data
-
-`data/MANIFEST.tsv` lists every file with its size and the SHA-256 of its
-content. All concentrations are in molec cm⁻³, times in seconds.
-
-### `data/stratospheric/` — Chapman + NOx verification (Sect. 3.2, Figure 3)
-
-Output of `bash cantera_runner/examples/small_strato/run_all.sh`. The inputs
-are the KPP files and the converted mechanism in `cantera_runner/examples/small_strato/`.
-
-The archive retains the combined Chapman ensemble table, the full
-diurnal species and environment tables used by Figure 3, and the
-constant-light and diurnal run manifests.
-
-### `data/fixcit/` — FIXCIT chamber experiment (Sect. 3.3, Figures 4–5)
-
-`output/` retains the selected species time series for Figure 4, the peak
-table and the run manifest. The sensitivity directories retain peak
-tables and manifests for the 10 s and 60 s runs without dilution.
-
-`bash AtmoCantera_v1.0_GMD/reproduce.sh figures` draws Figure 5 from its published
-edge table. `bash AtmoCantera_v1.0_GMD/reproduce.sh all` runs both simulations,
-recomputes the edge table from the new rate output, and compares the
-retained data and figures with the archive. The full species and
-reaction-rate tables are generated under the FIXCIT example's
-`output/` directory.
-
-### Inputs
-
-The repository includes the chamber mechanism
-`cantera_runner/examples/fixcit/mcm_isoprene_ch3ono_chamber.yaml` and the
-observation table `cantera_runner/examples/fixcit/data/d789025_wide.csv`, a
-direct export of the model-input archive of Brune et al. (2024) on Penn
-State Data Commons (https://doi.org/10.26208/1HV3-4S20). Its origin and the
-way to rebuild it are described in
-`cantera_runner/examples/fixcit/data/README.md`.
+- `data/` is the output of `bash cantera_runner/examples/small_strato/run_all.sh`
+  and of the FIXCIT run with `--kdil 1.2e-5 --save-all-species`. To archive a
+  new run, run `python scripts/archive.py collect` after both run scripts. It
+  copies the files into `data/` and rewrites `MANIFEST.tsv`.
+- The observation table `cantera_runner/examples/fixcit/data/d789025_wide.csv`
+  is a direct export of the model-input archive of Brune et al. (2024) on Penn
+  State Data Commons (https://doi.org/10.26208/1HV3-4S20).
+  `cantera_runner/examples/fixcit/data/README.md` describes its origin and how
+  `reproduce.sh input` rebuilds it.

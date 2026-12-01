@@ -16,14 +16,15 @@ added.
 uv venv --python 3.11 .venv
 uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
 bash AtmoCantera_v1.0_GMD/reproduce.sh numbers      # the numbers quoted in the paper, recomputed (5 s)
-bash AtmoCantera_v1.0_GMD/reproduce.sh figures      # Figures 3-5 from the archived data, compared with the archived files (1–2 min)
+bash AtmoCantera_v1.0_GMD/reproduce.sh figures      # Figures 3-5 from the archived data, compared with the archived files (about 1 min)
 bash AtmoCantera_v1.0_GMD/reproduce.sh all          # rerun both cases and compare every file (20 min)
 ```
 
 Everything needed, the input data included, is in the repository. The
-[README of AtmoCantera_v1.0_GMD](AtmoCantera_v1.0_GMD/README.md) maps every figure and number to
-data and script and lists the remaining commands (`sensitivity`, `check`,
-`tests`, `input`).
+[README of AtmoCantera_v1.0_GMD](AtmoCantera_v1.0_GMD/README.md) maps every
+figure and number to data and script, lists the remaining commands
+(`sensitivity`, `check`, `tests`, `input`), and names the files outside the
+package that each command reads.
 
 ## Repository map
 
