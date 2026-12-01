@@ -404,7 +404,7 @@ def compare_figures(regenerated: Path, complete: bool = False) -> bool:
         if not redrawn.is_file():
             count["not redrawn"] += 1
             print(f"  {rel}: not redrawn" + (f" ({note})" if note else ""))
-            ok &= not complete or archived.suffix == ".csv"
+            ok &= not (complete and archived.suffix == ".csv")
             continue
         if archived.suffix == ".png":
             cls, text = image_verdict(redrawn, archived)

@@ -102,14 +102,14 @@ case "$COMMAND" in
   input)   bash "$FIXCIT/data/fetch_input.sh" "$PYTHON" ;;
 
   figures)
-    need_input
     need_graphviz
+    need_input
     draw "$HERE/data/stratospheric" "$HERE/data/fixcit/output"
     "$PYTHON" "$HERE/scripts/archive.py" figures "$HERE/regenerated" ;;
 
   all)
-    need_input
     need_graphviz
+    need_input
     echo
     echo "##### 1/4  Chapman + NOx verification (Sect. 3.2, Figure 3) #####"
     bash "$EXAMPLES/small_strato/run_all.sh" "$PYTHON"

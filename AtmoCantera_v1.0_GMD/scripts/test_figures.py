@@ -172,3 +172,24 @@ def test_a_changed_number_fails_the_comparison(tmp_path):
     new.write_text("t,x\n0.0,1.0\n1.0,2.1\n")
 
     assert archive.compare_files(old, new)[0].startswith("DIFFERENT")
+
+
+def test_after_a_full_rerun_only_tables_had_to_be_redrawn(tmp_path, monkeypatch):
+    archived = {"source_data/table.csv": b"x\n1\n", "figures/Fig3.png": b"png", "figures/Fig4.png": b"png"}
+    for rel, content in archived.items():
+        path = tmp_path / "archive" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    redrawn = tmp_path / "redrawn"
+    (redrawn / "figures").mkdir(parents=True)
+    (redrawn / "figures/Fig4.png").write_bytes(b"png")
+    monkeypatch.setattr(archive, "PAPER", tmp_path / "archive")
+    monkeypatch.setattr(archive, "archived_files", lambda: [tmp_path / "archive" / rel for rel in archived])
+
+    assert archive.compare_figures(redrawn) is True
+    assert archive.compare_figures(redrawn, complete=True) is False
+
+    (redrawn / "source_data").mkdir()
+    (redrawn / "source_data/table.csv").write_bytes(b"x\n1\n")
+
+    assert archive.compare_figures(redrawn, complete=True) is True
