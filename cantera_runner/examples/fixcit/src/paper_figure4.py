@@ -2,8 +2,9 @@
 
     python paper_figure4.py <run directory>
 
-Writes Fig4.png (model versus observed mixing ratios of the constrained and
-the free-evolving species) and Fig4_source.csv (the plotted values).
+Writes Fig4.png and Fig4.pdf (model versus observed mixing ratios of the
+constrained and the free-evolving species) and fig4_mcm_vs_fixcit.csv (the
+plotted values).
 
 Manuscript figure 5, the species-level reaction-flux network, is not drawn
 here: it is produced by the paper's own Graphviz script from the same run's
@@ -30,20 +31,22 @@ COLORS = ["#166a9b", "#c34e19", "#008364"]
 LABEL = {"isoprene": r"C$_5$H$_8$", "O3": r"O$_3$", "NO2": r"NO$_2$"}
 
 
-def chamber_figure(run, out=None):
+def chamber_figure(run, out=None, source=None):
     """Figure 4: time series of the paper species, model lines and observations.
 
-    ``out`` is the directory for Fig4_source.csv (default: the run directory).
+    ``out`` is the directory of the figure and ``source`` that of the table.
+    ``source`` defaults to ``out``, and ``out`` to the run directory.
     """
     run = Path(run)
     out = Path(out) if out else run
+    source = Path(source) if source else out
     sim = pd.read_csv(run / "selected_species_concentrations.csv")
     obs = load_from_wide_csv()
     start, end = get_experiment_bounds_from_csv()[13]
     hours = sim.time / 3600.0
 
     fig, axes = plt.subplots(2, 2, figsize=(8, 5.7), sharex=True, layout="constrained")
-    source = []
+    plotted = []
     for ax, keys, letter in zip(axes.flat, PANELS, "abcd"):
         # lights-off periods behind the data
         for lo, hi in ((hours.iloc[0], LIGHTS_ON[0]), (LIGHTS_ON[1], hours.iloc[-1])):
@@ -58,7 +61,7 @@ def chamber_figure(run, out=None):
             ax.scatter(shown.time_h, shown.value, s=12, facecolor="none", edgecolor=color, lw=.65)
             for dataset, t, y in (("model", hours, values),
                                   ("observation", measured.time_h, measured.value)):
-                source.append(pd.DataFrame(dict(dataset=dataset, species=name, time_h=t, ppbv=y)))
+                plotted.append(pd.DataFrame(dict(dataset=dataset, species=name, time_h=t, ppbv=y)))
         ax.set_title(f"({letter})", loc="left", fontweight="bold")
         ax.legend(loc="upper right", fontsize=8, frameon=False)
         ax.set_ylabel("Mixing ratio (ppbv)")
@@ -69,7 +72,7 @@ def chamber_figure(run, out=None):
     axes.flat[0].legend([Line2D([], [], color="0.25"), Line2D([], [], color="0.25", marker="o",
                                                                mfc="none", ls="none")],
                         ["Model", "Observed"], loc="center right", frameon=False)
-    pd.concat(source, ignore_index=True).to_csv(out / "Fig4_source.csv", index=False)
+    pd.concat(plotted, ignore_index=True).to_csv(source / "fig4_mcm_vs_fixcit.csv", index=False)
     return fig
 
 
@@ -77,11 +80,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path, help="Run directory holding selected_species_concentrations.csv")
     parser.add_argument("--out", type=Path, default=None,
-                        help="Output directory (default: the run directory)")
+                        help="Directory for Fig4.png and Fig4.pdf (default: the run directory)")
+    parser.add_argument("--source", type=Path, default=None,
+                        help="Directory for fig4_mcm_vs_fixcit.csv (default: the directory of the figure)")
     args = parser.parse_args()
     out = args.out or args.run
     out.mkdir(parents=True, exist_ok=True)
-    fig = chamber_figure(args.run, out)
+    fig = chamber_figure(args.run, out, args.source)
     fig.savefig(out / "Fig4.png", dpi=400, bbox_inches="tight")
     fig.savefig(out / "Fig4.pdf", bbox_inches="tight")
     plt.close(fig)

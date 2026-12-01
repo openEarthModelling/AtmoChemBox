@@ -1,12 +1,7 @@
-# Everything in this directory is archived result data of the paper: track the CSV,
-# PNG and DOT files although the repository-root .gitignore excludes them.
+# The CSV and PNG files in this directory are archived result data of the paper:
+# track them although the repository-root .gitignore excludes *.csv and *.png.
 !*.csv
 !*.png
-!*.dot
 
 # output of `bash reproduce.sh` (reruns and redrawn figures)
 regenerated/
-
-__pycache__/
-*.py[cod]
-.pytest_cache/

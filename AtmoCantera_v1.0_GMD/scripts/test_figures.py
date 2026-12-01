@@ -9,7 +9,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-import fig_6_flux_graph
+import archive
+import fig5
+import fig5_edges
 
 
 def test_recorded_rate_edges_keep_original_flux_graph_edge_set():
@@ -22,7 +24,7 @@ def test_recorded_rate_edges_keep_original_flux_graph_edge_set():
         }
     )
 
-    out = fig_6_flux_graph._keep_original_edge_set(edges, [("A", "B"), ("B", "A")])
+    out = fig5._keep_original_edge_set(edges, [("A", "B"), ("B", "A")])
 
     assert list(zip(out["from"], out["to"])) == [("A", "B"), ("B", "A")]
 
@@ -37,7 +39,7 @@ def test_display_edges_do_not_show_negative_node_net():
         }
     )
 
-    out = fig_6_flux_graph._clip_display_edges_to_nonnegative_node_net(edges, exempt_nodes={"A"})
+    out = fig5._clip_display_edges_to_nonnegative_node_net(edges, exempt_nodes={"A"})
     rows = out.set_index(["from", "to"])
 
     assert rows.loc[("B", "C"), "raw_ppbv_h"] == 5.0
@@ -61,7 +63,7 @@ def test_public_edge_table_can_drop_raw_columns():
         }
     )
 
-    out = fig_6_flux_graph._public_edge_table(edges)
+    out = fig5._public_edge_table(edges)
 
     assert not any(col.startswith("raw_") for col in out.columns)
     assert out.loc[0, "ppbv_h"] == 2.0
@@ -77,7 +79,7 @@ def test_build_dot_source_uses_original_ellipse_nodes_not_budget_tables():
         }
     )
 
-    dot = fig_6_flux_graph.build_dot_source(edges)
+    dot = fig5.build_dot_source(edges)
 
     assert "shape=ellipse" in dot
     assert "<TABLE" not in dot
@@ -95,7 +97,7 @@ def test_edge_labels_show_values_without_repeated_units():
         }
     )
 
-    dot = fig_6_flux_graph.build_dot_source(edges)
+    dot = fig5.build_dot_source(edges)
 
     assert 'label="1.2"' in dot
     assert "ppbv/h" not in dot
@@ -104,7 +106,7 @@ def test_edge_labels_show_values_without_repeated_units():
 def test_inset_has_separate_unit_with_superscript():
     svg = '<svg width="500pt" height="400pt" viewBox="0.00 0.00 500.00 400.00"></svg>'
 
-    out = fig_6_flux_graph._inset_svg(svg)
+    out = fig5._inset_svg(svg)
 
     assert "Observable map" in out
     assert "ISOPOOH: ISOP34OOH, ISOPAOOH, ISOPBOOH" in out
@@ -115,3 +117,58 @@ def test_inset_has_separate_unit_with_superscript():
     assert "baseline-shift=\"super\"" in out
     assert "Edge labels:" not in out
     assert "h^-1" not in out
+
+
+ONE_BILLION_PPBV_PER_HOUR = fig5_edges.M_AIR / 3600.0        # in molec cm-3 s-1
+NODES = ("A", "C")
+
+
+def test_an_edge_is_the_time_mean_of_the_recorded_net_rate():
+    table = pd.DataFrame({"time": [0.0, 1800.0, 3600.0], "ROP_Rxn_1_A = C": [ONE_BILLION_PPBV_PER_HOUR] * 3})
+    edges = fig5_edges.compute_visible_edges_from_rate_table(table, node_set=NODES, time_window_h=(0.0, 1.0))
+
+    assert list(zip(edges["from"], edges["to"])) == [("A", "C")]
+    assert edges["ppbv_h"].tolist() == pytest.approx([1e9])
+
+
+def test_a_negative_net_rate_gives_the_edge_the_other_way_round():
+    table = pd.DataFrame({"time": [0.0, 1800.0, 3600.0], "ROP_Rxn_1_A = C": [-ONE_BILLION_PPBV_PER_HOUR] * 3})
+    edges = fig5_edges.compute_visible_edges_from_rate_table(table, node_set=NODES, time_window_h=(0.0, 1.0))
+
+    assert list(zip(edges["from"], edges["to"])) == [("C", "A")]
+    assert edges["ppbv_h"].tolist() == pytest.approx([1e9])
+
+
+def test_species_outside_the_node_set_do_not_make_edges():
+    table = pd.DataFrame({"time": [0.0, 1800.0, 3600.0],
+                          "ROP_Rxn_1_A + X = C + Y": [ONE_BILLION_PPBV_PER_HOUR] * 3})
+    edges = fig5_edges.compute_visible_edges_from_rate_table(table, node_set=NODES, time_window_h=(0.0, 1.0))
+
+    assert list(zip(edges["from"], edges["to"])) == [("A", "C")]
+
+
+def test_edges_average_only_the_rows_inside_the_time_window():
+    fast, slow = 50 * ONE_BILLION_PPBV_PER_HOUR, ONE_BILLION_PPBV_PER_HOUR
+    table = pd.DataFrame({"time": [0.0, 1800.0, 3600.0, 5400.0, 7200.0],
+                          "ROP_Rxn_1_A = C": [fast, fast, slow, slow, slow]})
+    edges = fig5_edges.compute_visible_edges_from_rate_table(table, node_set=NODES, time_window_h=(1.0, 2.0))
+
+    assert edges["ppbv_h"].tolist() == pytest.approx([1e9])
+
+
+def test_tables_that_differ_only_in_the_written_digits_agree(tmp_path):
+    old = tmp_path / "archived.csv"
+    new = tmp_path / "redrawn.csv"
+    old.write_text("t,x\n0.0,0.2567333643555142\n1.0,1.5\n")
+    new.write_text("t,x\n0.0,0.25673336435551414\n1.0,1.5\n")
+
+    assert archive.compare_files(old, new)[0] == "same numbers"
+
+
+def test_a_changed_number_fails_the_comparison(tmp_path):
+    old = tmp_path / "archived.csv"
+    new = tmp_path / "redrawn.csv"
+    old.write_text("t,x\n0.0,1.0\n1.0,2.0\n")
+    new.write_text("t,x\n0.0,1.0\n1.0,2.1\n")
+
+    assert archive.compare_files(old, new)[0].startswith("DIFFERENT")

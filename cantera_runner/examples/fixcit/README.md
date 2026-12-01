@@ -105,7 +105,7 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
 | `environment_variables.csv` | `zenith`, `sun` (both unused by the chamber environment; written for a common format) |
 | `run_manifest.json` | provenance of the run |
 | `Fig4.png` | manuscript figure 4 (time series) |
-| `Fig4_source.csv` | model and observed mixing ratios plotted in figure 4 |
+| `fig4_mcm_vs_fixcit.csv` | model and observed mixing ratios plotted in figure 4 |
 | `rpa/avg_rop.csv`, `rpa/{core,extended}/` | reaction-flux analysis: time-averaged forward rates, `edge_list.csv`, `top_edges.txt`, `flux_graph.dot` (+ `.svg`/`.png` if Graphviz is installed) |
 
 ## Notes on the method
@@ -123,26 +123,20 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
   of J(NO2) crossing 30 % of its maximum within the experiment window and
   CH3ONO jumps above 100 ppbv per day (`ChamberEnvironment._detect_events`).
 - *Manuscript figure 5* (the Graphviz reaction-flux network) is not drawn in
-  this directory. It is produced by `AtmoCantera_v1.0_GMD/figures/fig_gen/fig_6_flux_graph.py`,
-  which reads `all_reaction_rates.csv`, `rpa/avg_rop.csv` and
-  `all_species_concentrations.csv` of the run directory and needs the `dot`
-  and `rsvg-convert` executables:
+  this directory. `AtmoCantera_v1.0_GMD/scripts/fig5.py` draws it from the
+  `all_reaction_rates.csv` of the run directory and needs the `dot` and
+  `rsvg-convert` executables:
 
   ```bash
-  python AtmoCantera_v1.0_GMD/figures/fig_gen/fig_6_flux_graph.py \
-      --rates-csv           <run>/all_reaction_rates.csv \
-      --avg-rop-csv         <run>/rpa/avg_rop.csv \
-      --concentrations-csv  <run>/all_species_concentrations.csv \
-      --source-csv <out>/fig_6_flux_graph_data.csv \
-      --out-dir <out> --stem Fig5
+  python AtmoCantera_v1.0_GMD/scripts/fig5.py --out <out> --rates <run>/all_reaction_rates.csv
   ```
 
-  `bash AtmoCantera_v1.0_GMD/reproduce.sh figures` does this together with Figures 3
-  and 4, from the archived data under `AtmoCantera_v1.0_GMD/data/` (the archived
-  tables are `.csv.xz`; pandas reads them directly).
+  `bash AtmoCantera_v1.0_GMD/reproduce.sh figures` draws it from the archived
+  edge table, together with Figures 3 and 4; `reproduce.sh all` redraws it from
+  the rate table of the new run.
 
-  Edge weights there are time means of the recorded net rates of progress
-  over 0–6 h, aggregated per pair of core species.
+  The edge weights are time means of the recorded net rates of progress over
+  0–6 h, aggregated per pair of core species.
 - *Replayed flux diagnostic.* `reaction_flux_graph.py` is a different,
   Graphviz-free diagnostic: it re-evaluates the mechanism at every saved
   composition (fixed 298.15 K, 101325 Pa, no photolysis) and averages the

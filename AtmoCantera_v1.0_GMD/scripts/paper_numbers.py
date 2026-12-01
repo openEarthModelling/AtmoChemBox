@@ -1,28 +1,26 @@
 #!/usr/bin/env python3
 """The numbers quoted in the paper, recomputed from the archived data (no simulation).
 
-    python AtmoCantera_v1.0_GMD/scripts/paper_numbers.py
+    python scripts/paper_numbers.py
 
 Prints, for every number quoted in the text, the value in the manuscript next
-to the value recomputed from AtmoCantera_v1.0_GMD/data/ (after a rerun: pass
---data AtmoCantera_v1.0_GMD/regenerated to use the rerun output instead).
+to the value recomputed from data/ and source_data/.
 """
-import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-PAPER = Path(__file__).resolve().parents[1]
+from analytical import K8, K9, K10
 
-# Table 2 (T = 270 K): NO + O3, NO2 + O, NO2 photolysis at SUN = 1
-K8, K9, K10 = 6.062e-15, 1.069e-11, 1.289e-2
+PAPER = Path(__file__).resolve().parents[1]
+DATA, SOURCE_DATA = PAPER / "data", PAPER / "source_data"
 SUN_MIN_DAY = 0.1
 
 
 def _row(label, paper, recomputed, fmt="{:.2f}"):
     """One line: what is quoted in the paper next to what the data give."""
-    quoted = "-" if paper is None else "%.2g" % paper
+    quoted = "-" if paper is None else f"{paper:g}"
     print(f"  {label:52s} {quoted:>10s} {fmt.format(recomputed):>12s}")
 
 
@@ -80,7 +78,7 @@ def fixcit(data: Path):
 
 def flux(figures: Path):
     print("Sect. 3.3.4  Reaction-flux network (0-6 h mean, ppbv h-1)")
-    edges = pd.read_csv(figures / "fig_6_flux_graph_data.csv").set_index(["from", "to"])["ppbv_h"]
+    edges = pd.read_csv(figures / "fig5_flux_edges.csv").set_index(["from", "to"])["ppbv_h"]
     for src, dst, paper_value in (("TISOPA", "ISOPBO2", 86), ("ISOPBO2", "TISOPA", 79),
                                   ("CISOPA", "ISOPBO2", 19), ("C5H8", "TISOPA", 8.2), ("C5H8", "CISOPC", 6.8),
                                   ("ISOPBOOH", "IEPOXB", 2.5), ("ISOPDOOH", "IEPOXB", 1.3)):
@@ -88,24 +86,19 @@ def flux(figures: Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", type=Path, default=PAPER / "data")
-    parser.add_argument("--figures", type=Path, default=PAPER / "figures/source_data",
-                        help="Directory holding fig_6_flux_graph_data.csv")
-    args = parser.parse_args()
     print(f"{'':54s} {'paper':>10s} {'recomputed':>12s}")
-    if (args.data / "stratospheric").is_dir():
-        stratospheric(args.data)
+    if (DATA / "stratospheric").is_dir():
+        stratospheric(DATA)
     else:
         print("Sect. 3.2  stratospheric output not found")
     print()
-    if (args.data / "fixcit/output/peak_ratios.csv").is_file():
-        fixcit(args.data)
+    if (DATA / "fixcit/output/peak_ratios.csv").is_file():
+        fixcit(DATA)
     else:
         print("Sect. 3.3  FIXCIT peak table not found")
     print()
-    if (args.figures / "fig_6_flux_graph_data.csv").is_file():
-        flux(args.figures)
+    if (SOURCE_DATA / "fig5_flux_edges.csv").is_file():
+        flux(SOURCE_DATA)
 
 
 if __name__ == "__main__":

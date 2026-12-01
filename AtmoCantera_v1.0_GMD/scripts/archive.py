@@ -1,23 +1,36 @@
 #!/usr/bin/env python3
-"""Archived results of the AtmoCantera v1.0 paper: collect, verify, compare.
+"""The archive of the paper package, and how a rerun or a redraw is compared with it.
 
-    python AtmoCantera_v1.0_GMD/scripts/archive.py collect   # copy the current simulation output into data/
-                                                  # and rewrite data/MANIFEST.tsv
-    python AtmoCantera_v1.0_GMD/scripts/archive.py check     # verify data/ against MANIFEST.tsv
-    python AtmoCantera_v1.0_GMD/scripts/archive.py compare   # compare the current simulation output with data/
+    python scripts/archive.py check
+        every archived file against MANIFEST.tsv
+    python scripts/archive.py runs [--strato-run DIR] [--fixcit-runs DIR]
+        the simulation output that exists now against data/
+    python scripts/archive.py figures DIR [--complete]
+        the tables and figures redrawn into DIR against the archive
+    python scripts/archive.py collect
+        copy the simulation output into data/ and rewrite MANIFEST.tsv
+    python scripts/archive.py manifest
+        rewrite MANIFEST.tsv
 
-Layout of the archive (AtmoCantera_v1.0_GMD/data/):
+The archive is the published content of this directory: data/ (simulation
+output), source_data/ (the tables the figures plot) and figures/. MANIFEST.tsv
+holds the size and the SHA-256 of every archived file, with paths relative to
+this directory.
+
+data/ holds
 
     stratospheric/**                    output of cantera_runner/examples/small_strato/run_all.sh
     fixcit/output/**                    the paper run, kdil = 1.2e-5 and 10 s steps
     fixcit/sensitivity/kdil0/**         same run without dilution (peak table only)
     fixcit/sensitivity/kdil0_dt60/**    same run without dilution and with 60 s steps
 
-``compare`` matches every archived file with a rerun, byte for byte first. A CSV
-table whose bytes differ is compared number by number with the relative tolerance
-RTOL, for concentrations with the absolute floor CONC_FLOOR (see below). Run
-manifests must agree in their settings; other software versions are reported.
-MANIFEST.tsv records the size and SHA-256 of each retained file.
+A redraw has the layout of the archive, DIR/source_data and DIR/figures.
+``runs`` and ``figures`` compare bytes first. A CSV table whose bytes differ is
+compared number by number with the relative tolerance RTOL, for concentrations
+with the absolute floor CONC_FLOOR (see below). A PNG whose bytes differ is
+compared pixel by pixel. Run manifests must agree in their settings; other
+software versions are reported. An archived file that a redraw did not produce
+is reported as not redrawn; with --complete that is a failure.
 """
 import argparse
 import hashlib
@@ -26,10 +39,11 @@ import shutil
 import sys
 from pathlib import Path
 
-PAPER = Path(__file__).resolve().parents[1]                 # AtmoCantera_v1.0_GMD/
+PAPER = Path(__file__).resolve().parents[1]
 REPO = PAPER.parent
-DATA = PAPER / "data"
-MANIFEST = DATA / "MANIFEST.tsv"
+DATA, SOURCE_DATA, FIGURES = (PAPER / name for name in ("data", "source_data", "figures"))
+ARCHIVED = (DATA, SOURCE_DATA, FIGURES)
+MANIFEST = PAPER / "MANIFEST.tsv"
 EXAMPLES = REPO / "cantera_runner" / "examples"
 STRATO_RUN = EXAMPLES / "small_strato" / "output"
 FIXCIT_RUNS = EXAMPLES / "fixcit" / "output"
@@ -52,8 +66,13 @@ SENSITIVITY = {
     "fixcit/sensitivity/kdil0": "sim_ch3ono_hybrid_nodil",
     "fixcit/sensitivity/kdil0_dt60": "sim_ch3ono_hybrid_nodil_dt60",
 }
-# run_manifest.json entries that differ between two identical runs
-VOLATILE_MANIFEST_KEYS = {"created_utc", "file"}
+
+MANUSCRIPT_FILES = {
+    "figures/Fig3.png": "the composite of the manuscript, which no script redraws; its four panels are "
+                        "redrawn and compared separately",
+    "figures/Fig4.png": "the file of the manuscript, rendered with matplotlib 3.10.8; the redrawn figure "
+                        "is in the directory of the redraw",
+}
 
 
 def _content_sha256(path: Path) -> str:
@@ -89,7 +108,6 @@ def collect():
         sys.exit(f"not found: {FIXCIT_RUNS / 'sim_ch3ono_hybrid_dil'}\n"
                  "run cantera_runner/examples/fixcit/run_all.sh first")
 
-    # Copy only the tables and metadata used by the paper archive.
     for name in STRATO_FILES:
         dst = DATA / STRATO / name
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -99,7 +117,6 @@ def collect():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(FIXCIT_RUNS / run_rel, dst)
 
-    # sensitivity runs: only when they were run
     for rel, run_dir in SENSITIVITY.items():
         for name in SENSITIVITY_FILES:
             src = FIXCIT_RUNS / run_dir / name
@@ -112,10 +129,17 @@ def collect():
     write_manifest()
 
 
+def archived_files() -> list[Path]:
+    """The files of the archive; Python caches are not part of it."""
+    return sorted(p for folder in ARCHIVED for p in folder.rglob("*")
+                  if p.is_file() and "__pycache__" not in p.parts)
+
+
 def write_manifest():
+    """Rewrite MANIFEST.tsv from the files that are in the archive now."""
     rows = ["path\tbytes\tsha256"]
-    for path in sorted(p for p in DATA.rglob("*") if p.is_file() and p != MANIFEST):
-        rows.append(f"{path.relative_to(DATA).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}")
+    for path in archived_files():
+        rows.append(f"{path.relative_to(PAPER).as_posix()}\t{path.stat().st_size}\t{_content_sha256(path)}")
     MANIFEST.write_text("\n".join(rows) + "\n")
     print(f"{MANIFEST.relative_to(REPO)}: {len(rows) - 1} files, "
           f"{sum(int(r.split(chr(9))[1]) for r in rows[1:]) / 1e6:.1f} MB")
@@ -127,17 +151,15 @@ def check():
     listed = {}
     for line in MANIFEST.read_text().splitlines()[1:]:
         rel, size, digest, *_ = line.split("\t")
-        listed[rel] = digest
-    for rel, digest in listed.items():
-        path = DATA / rel
+        path = PAPER / rel
         if not path.is_file():
             print(f"MISSING  {rel}")
             ok = False
         elif _content_sha256(path) != digest:
             print(f"CHANGED  {rel}")
             ok = False
-    extra = [p.relative_to(DATA).as_posix() for p in DATA.rglob("*")
-             if p.is_file() and p != MANIFEST and p.relative_to(DATA).as_posix() not in listed]
+        listed[rel] = digest
+    extra = [p.relative_to(PAPER).as_posix() for p in archived_files() if p.relative_to(PAPER).as_posix() not in listed]
     for rel in extra:
         print(f"NOT IN MANIFEST  {rel}")
     print(f"{len(listed)} files checked: {'all OK' if ok and not extra else 'see above'}")
@@ -147,17 +169,21 @@ def check():
 # How two tables that are not byte-identical are compared.
 #
 # A value agrees when it differs by at most RTOL of the largest value of its column.
-# The solver integrates with rtol = 1e-8 (run_manifest.json), so two runs of the same
-# setup differ at that level as soon as a floating-point detail changes: another pandas
+# The solver integrates with rtol 1e-8 (1e-4 for the diurnal run, run_manifest.json), so
+# two runs of the same setup differ at that level as soon as a floating-point detail
+# changes: another pandas
 # or numpy version writes a float with other digits (about 1e-16), another scipy or numpy
 # version evaluates the interpolated forcing of the chamber experiment slightly
 # differently (up to 2.4e-8 seen with scipy 1.18 and numpy 2.5). Anything visible in the
 # paper changes a number by more than 1e-4.
 RTOL = 1e-6
-# The solver integrates with atol = 1e-15, about 2.5e4 molec cm-3 at 101325 Pa and 299 K:
-# a concentration below CONC_FLOOR (ten times that, 0.01 ppt) is round-off of the
+# The solver applies atol = 1e-15 to mass fractions. For a species with the molecular
+# weight of air that is about 2.5e4 molec cm-3 at 101325 Pa and 299 K, so a
+# concentration below CONC_FLOOR (ten times that, 0.01 ppt) is round-off of the
 # integrator. Comparison ignores differences at this scale in species tables.
 CONC_FLOOR = 2.5e5
+
+
 def csv_difference(archive: Path, run_file: Path, floor: float = 0.0) -> tuple[str | None, float, int]:
     """Compare two CSV tables number by number.
 
@@ -223,7 +249,7 @@ def _manifest_verdict(archive: Path, run_file: Path) -> str:
     return "identical"
 
 
-def _same(archive: Path, run_file: Path) -> tuple[str, float, int]:
+def compare_files(archive: Path, run_file: Path) -> tuple[str, float, int]:
     """(verdict, largest difference as a fraction of the tolerance, columns not judged).
 
     The verdict is 'identical', 'same numbers' (bytes differ, numbers agree),
@@ -267,7 +293,7 @@ def _compare_group(title: str, files: dict, run_root: Path) -> tuple[bool, int]:
             missing.append(Path(files[rel]).as_posix())
             continue
         n += 1
-        verdict, gap, skipped = _same(DATA / rel, run_file)
+        verdict, gap, skipped = compare_files(DATA / rel, run_file)
         if verdict == "same numbers":
             equal, closest = equal + 1, max(closest, gap)
             if skipped:
@@ -278,7 +304,7 @@ def _compare_group(title: str, files: dict, run_root: Path) -> tuple[bool, int]:
             ok = False
             print(f"  {rel}: {verdict}")
     if n == 0:
-        state = "not run"                       # nothing to list: the whole run is missing
+        state = "not run"
     else:
         state = f"{n} files identical" if ok else "DIFFERENT (listed above)"
         if equal:
@@ -323,10 +349,86 @@ def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> b
     return ok
 
 
+def _missing(redrawn: Path, archived: Path) -> str | None:
+    """The text of the class 'missing', or None when both files exist."""
+    if not redrawn.is_file():
+        return "MISSING"
+    if not archived.is_file():
+        return "NO ARCHIVED COPY"
+    return None
+
+
+def image_verdict(redrawn: Path, archived: Path) -> tuple[str, str]:
+    """(class, text) for a PNG: 'identical', 'metadata' (the same picture, other file
+    metadata), or 'picture' (a different picture)."""
+    if (text := _missing(redrawn, archived)) is not None:
+        return "missing", text
+    if redrawn.read_bytes() == archived.read_bytes():
+        return "identical", "identical"
+    how = pixels_differ(redrawn, archived)
+    if how == "metadata":
+        return "metadata", "DIFFERENT (the picture is the same; only the embedded file metadata differ)"
+    return "picture", f"DIFFERENT (the picture differs: {how})"
+
+
+def pixels_differ(redrawn: Path, archived: Path) -> str:
+    """How the pictures of two PNG files differ: 'metadata', or the size, or how many pixels."""
+    import numpy as np
+    from matplotlib import image as mpimg
+    new, old = mpimg.imread(redrawn), mpimg.imread(archived)
+    if new.shape != old.shape:
+        return f"size {new.shape[1]}x{new.shape[0]} against {old.shape[1]}x{old.shape[0]}"
+    delta = np.abs(new - old).max(axis=2)                 # RGBA in [0, 1]
+    changed = delta > 0.5 / 255
+    if not changed.any():
+        return "metadata"
+    return f"{100 * changed.mean():.1f} % of the pixels, by at most {255 * delta.max():.0f}/255"
+
+
+def compare_figures(regenerated: Path, complete: bool = False) -> bool:
+    """Compare the tables and figures redrawn into ``regenerated`` with the archive.
+
+    A table or the Graphviz source of Figure 5 that holds something else than
+    the archived file fails the comparison, and so does, with ``complete``, an
+    archived table that was not redrawn. Images are reported and never fail it:
+    a PNG holds the version of the program that wrote it. ``complete`` requires
+    tables only; Fig3.png has no script.
+    """
+    ok = True
+    count = {"identical": 0, "same numbers": 0, "same picture": 0, "different": 0, "not redrawn": 0}
+    for archived in archived_files():
+        rel = archived.relative_to(PAPER).as_posix()
+        if not rel.startswith(("source_data/", "figures/")):
+            continue
+        redrawn, note = Path(regenerated) / rel, MANUSCRIPT_FILES.get(rel, "")
+        if not redrawn.is_file():
+            count["not redrawn"] += 1
+            print(f"  {rel}: not redrawn" + (f" ({note})" if note else ""))
+            ok &= not complete or archived.suffix == ".csv"
+            continue
+        if archived.suffix == ".png":
+            cls, text = image_verdict(redrawn, archived)
+            cls = {"identical": "identical", "metadata": "same picture"}.get(cls, "different")
+        else:
+            text, _gap, _unjudged = compare_files(archived, redrawn)
+            cls = {"identical": "identical", "same numbers": "same numbers"}.get(text, "different")
+        count[cls] += 1
+        if cls != "identical":
+            ok &= cls != "different" or archived.suffix == ".png"
+            print(f"  {rel}: {text}" + (f" ({note})" if note else ""))
+    n = sum(count.values())
+    print(f"tables and figures: {count['identical']} of {n} byte-identical, {count['same numbers']} more with the "
+          f"same numbers, {count['same picture']} more with the same picture, {count['different']} different, "
+          f"{count['not redrawn']} not redrawn ({_shown(SOURCE_DATA.parent)})")
+    return ok
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["collect", "manifest", "check", "compare"])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["collect", "manifest", "check", "runs", "figures"])
+    parser.add_argument("redrawn", nargs="?", help="figures: the directory a redraw wrote to")
+    parser.add_argument("--complete", action="store_true",
+                        help="figures: every archived table must have been redrawn (after a full rerun)")
     parser.add_argument("--strato-run", default=str(STRATO_RUN))
     parser.add_argument("--fixcit-runs", default=str(FIXCIT_RUNS))
     args = parser.parse_args(argv)
@@ -336,8 +438,12 @@ def main(argv=None):
         write_manifest()
     elif args.command == "check":
         sys.exit(0 if check() else 1)
-    else:
+    elif args.command == "runs":
         sys.exit(0 if compare(Path(args.strato_run), Path(args.fixcit_runs)) else 1)
+    elif not args.redrawn:
+        sys.exit("archive.py figures needs the directory of the redraw")
+    else:
+        sys.exit(0 if compare_figures(Path(args.redrawn), args.complete) else 1)
 
 
 if __name__ == "__main__":

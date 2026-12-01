@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Analytical formulas for §4.1 verification (CGS, T = 270 K).
+"""Analytical relations of the Chapman + NOx mechanism at 270 K (CGS).
 
-Rate constants match Table 4.1 of the paper and the converter mechanism.
+The rate constants are those of Table 2 of the paper and of the converted
+mechanism. cantera_runner/examples/small_strato/analytical.py holds the same
+values for the simulation scripts of that example.
 """
 import numpy as np
 
