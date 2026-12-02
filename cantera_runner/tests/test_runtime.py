@@ -11,7 +11,6 @@ Run from the repository root:
     pytest cantera_runner/tests
 """
 import copy
-import importlib.util
 import json
 import math
 from pathlib import Path
@@ -23,7 +22,8 @@ import pytest
 
 import custom_rates  # noqa: F401  (registers the extensible rate types)
 import custom_rates.generic as cr
-from cantera_sim.config import DEFAULT_CONFIG, GenericConfig
+from cantera_sim import cli, simulator
+from cantera_sim.config import DEFAULT_CONFIG, ConfigError, GenericConfig, load_config
 from cantera_sim.environment import (ChamberEnvironment, ConstantSunEnvironment,
                                      build_environment)
 from cantera_sim.simulator import CanteraSimulator
@@ -226,14 +226,60 @@ def test_event_boundaries_are_detected_from_the_observations():
 
 
 # --------------------------------------------------------------------------
-# Command-line interface
+# Configuration file, simulation and command line
 # --------------------------------------------------------------------------
 
-def _cli():
-    spec = importlib.util.spec_from_file_location("cantera_sim_cli", str(RUNNER_DIR / "cantera_sim.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def test_load_config_fills_the_defaults_and_keeps_what_the_file_states(tmp_path):
+    cfg_dir = tmp_path / "configs"
+    cfg_dir.mkdir()
+    (cfg_dir / "case.yaml").write_text(
+        'sim:\n  yaml_file: "../mech.yaml"\n  output_dir: "../output/case"\n  t_end: 10.0\n'
+        '  dt_output: 5.0\n  X_init:\n    O3: 1.0e-8\n  output_files:\n    all_species: s.csv\n')
+    config = load_config(cfg_dir / "case.yaml")
+
+    assert config["sim"]["linear_solver"] == DEFAULT_CONFIG["sim"]["linear_solver"]   # default filled in
+    assert config["sim"]["X_init"] == {"O3": 1.0e-8}                                  # not merged with the defaults
+    assert config["sim"]["output_files"] == {"all_species": "s.csv"}                  # not merged either
+    assert Path(config["sim"]["yaml_file"]) == tmp_path / "mech.yaml"                 # relative to the file
+    assert Path(config["sim"]["output_dir"]) == tmp_path / "output" / "case"
+
+
+def test_load_config_applies_overrides_and_names_what_an_incomplete_file_lacks(tmp_path):
+    (tmp_path / "case.yaml").write_text(
+        'sim:\n  yaml_file: "mech.yaml"\n  t_end: 10.0\n  dt_output: 5.0\n')
+    assert load_config(tmp_path / "case.yaml", {"t_end": 20.0})["sim"]["t_end"] == 20.0
+
+    (tmp_path / "bad.yaml").write_text("sim:\n  t_end: 10.0\n")
+    with pytest.raises(ConfigError) as stopped:
+        load_config(tmp_path / "bad.yaml")
+    assert any("yaml_file" in error for error in stopped.value.errors)
+
+
+def test_simulate_builds_the_environment_unless_one_is_given(monkeypatch, tmp_path):
+    received = []
+
+    class Simulator:
+        def __init__(self, cfg, output, env_model=None):
+            received.append((output, env_model))
+
+        def run(self):
+            pass
+
+        def save(self):
+            pass
+
+    monkeypatch.setattr(simulator, "CanteraSimulator", Simulator)
+    cfg = GenericConfig({**copy.deepcopy(DEFAULT_CONFIG["sim"]), "output_dir": str(tmp_path),
+                         "environment": {"type": "constant", "sun_value": 0.5}})
+
+    simulator.simulate(cfg)
+    given = ConstantSunEnvironment(sun_value=0.25)
+    simulator.simulate(cfg, given)
+
+    assert [type(env) for _, env in received] == [ConstantSunEnvironment, ConstantSunEnvironment]
+    assert received[0][1].describe()["sun"] == 0.5                 # from the configuration
+    assert received[1][1] is given                                  # the one passed
+    assert all(Path(output) == tmp_path for output, _ in received)
 
 
 def test_cli_resolves_relative_paths_against_the_config_file(tmp_path):
@@ -242,7 +288,7 @@ def test_cli_resolves_relative_paths_against_the_config_file(tmp_path):
     (cfg_dir / "case.yaml").write_text(
         'sim:\n  yaml_file: "../mech.yaml"\n  output_dir: "../output/case"\n  t_end: 10.0\n'
         '  dt_output: 5.0\n  X_init:\n    O3: 1.0e-8\nplot:\n  input_dir: "../output/case"\n')
-    config = _cli().parse_arguments_and_update_config(["--config", str(cfg_dir / "case.yaml")])
+    config = cli.parse_arguments_and_update_config(["--config", str(cfg_dir / "case.yaml")])
     assert Path(config.sim.yaml_file) == (tmp_path / "mech.yaml")
     assert Path(config.sim.output_dir) == (tmp_path / "output" / "case")
     assert Path(config.plot.input_dir) == (tmp_path / "output" / "case")
@@ -252,17 +298,20 @@ def test_cli_merges_defaults_but_not_X_init(tmp_path):
     (tmp_path / "case.yaml").write_text(
         'sim:\n  yaml_file: "/elsewhere/mech.yaml"\n  t_end: 10.0\n  dt_output: 5.0\n'
         '  X_init:\n    O3: 1.0e-8\n')
-    config = _cli().parse_arguments_and_update_config(
+    config = cli.parse_arguments_and_update_config(
         ["--config", str(tmp_path / "case.yaml"), "--rtol", "1.0e-6"])
     assert config.sim.linear_solver == DEFAULT_CONFIG["sim"]["linear_solver"]  # default filled in
     assert config.sim.rtol == 1.0e-6                                           # CLI beats YAML
     assert config.sim._data["X_init"] == {"O3": pytest.approx(1.0e-8)}         # not merged with defaults
 
 
-def test_cli_requires_mechanism_and_time_settings(tmp_path, capsys):
+def test_cli_exits_on_an_invalid_config_file(tmp_path, capsys):
     (tmp_path / "bad.yaml").write_text("sim:\n  t_end: 10.0\n")
-    with pytest.raises(SystemExit):
-        _cli().parse_arguments_and_update_config(["--config", str(tmp_path / "bad.yaml")])
+    with pytest.raises(SystemExit) as stopped:
+        cli.parse_arguments_and_update_config(["--config", str(tmp_path / "bad.yaml")])
+
+    assert stopped.value.code == 1
+    assert "yaml_file" in capsys.readouterr().out
 
 
 def test_paper_configs_state_their_mechanism():

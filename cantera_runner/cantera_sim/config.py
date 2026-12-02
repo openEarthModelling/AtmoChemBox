@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import copy
+import os
+from pathlib import Path
+
 import cantera as ct
+from ruamel.yaml import YAML
+
+from .utils import recursive_update, validate_config
 
 # ==============================================================================
 # Configuration Data
@@ -138,3 +145,55 @@ class GenericConfig:
 
     def __getitem__(self, item):
         return self._data[item]
+
+
+class ConfigError(ValueError):
+    """A configuration file that does not state what the runtime needs. *errors* lists why."""
+
+    def __init__(self, errors):
+        super().__init__("\n".join(errors))
+        self.errors = list(errors)
+
+
+def resolve_config_paths(config, base):
+    """Resolve the relative paths of a configuration against *base*, the directory of its file."""
+    for section, keys in ((config, ('output_dir',)),
+                          (config.get('sim') or {}, ('yaml_file', 'output_dir')),
+                          (config.get('plot') or {}, ('input_dir', 'output_dir'))):
+        for key in keys:
+            value = section.get(key)
+            if isinstance(value, str) and value and not Path(value).is_absolute():
+                section[key] = os.path.normpath(str(Path(base) / value))
+    return config
+
+
+def load_config(path, overrides=None):
+    """The configuration of a YAML file, merged over the defaults.
+
+    The file has to state the mechanism, the end time and the output step itself.
+    An X_init or output_files given in the file replaces the default wholesale:
+    merging them would silently inject default species into a mechanism. Relative
+    paths inside the file are resolved against the file's directory, so a
+    configuration behaves the same from any working directory.
+
+    *overrides* holds keys of the ``sim`` section that replace the file's values.
+    Raises ConfigError when the file is invalid.
+    """
+    path = Path(path)
+    with open(path, 'r') as f:
+        user_config = YAML(typ='safe', pure=True).load(f) or {}
+    # The keys a config has to state itself ...
+    errors = validate_config(user_config, {'sim': CONFIG_SCHEMA['sim']})
+    if errors:
+        raise ConfigError(errors)
+    config = recursive_update(copy.deepcopy(DEFAULT_CONFIG), user_config)
+    for key in ('X_init', 'output_files'):
+        if key in (user_config.get('sim') or {}):
+            config['sim'][key] = user_config['sim'][key]
+    if overrides:
+        config['sim'].update(overrides)
+    # ... and, once merged over the defaults, the complete configuration.
+    errors = validate_config(config, CONFIG_SCHEMA)
+    if errors:
+        raise ConfigError(errors)
+    return resolve_config_paths(config, path.resolve().parent)

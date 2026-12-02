@@ -483,3 +483,19 @@ class CanteraSimulator:
         with open(path, 'w') as f:
             json.dump(manifest, f, indent=2, default=str)
         print(f"  -> {RUN_MANIFEST}")
+
+
+def simulate(sim_config, env_model=None):
+    """Run one simulation and write its output.
+
+    The environment is built from the configuration unless one is given. Returns
+    the simulator, which holds the gas phase and the output directory.
+    """
+    if env_model is None:
+        from .environment import build_environment
+        env_model = build_environment(sim_config.get('environment'),
+                                      custom_rates_module=sim_config.get('custom_rates_module'))
+    simulator = CanteraSimulator(sim_config, sim_config.output_dir, env_model=env_model)
+    simulator.run()
+    simulator.save()
+    return simulator
