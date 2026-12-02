@@ -34,10 +34,10 @@ package that each command reads.
 |---|---|---|
 | `kpp_cantera_converter/`, `kpp_cantera_converter.py` | the converter: Aggregate → Parse (Lark grammar) → Transform (SymPy rate-law detectors) → Write (YAML) | Sect. 2.2–2.3 |
 | `kpp_cantera_converter/postprocess/` | steps applied to a converted mechanism: add the chamber radical source, chamber photolysis, TUV-x-hosted photolysis; the scripts in `scripts/` chain them | Sect. 2.4 |
-| `cantera_runner/cantera_sim/`, `cantera_sim.py` | the runtime: configuration, environment models, `CanteraSimulator`, CLI | Sect. 2.5 |
+| `cantera_runner/cantera_sim/`, `cantera_sim.py` | the runtime: configuration, environment models, `CanteraSimulator`, command line | Sect. 2.5 |
 | `cantera_runner/custom_rates/` | extensible rate classes for laws Cantera lacks (photolysis, tunnelling, branching) | Sect. 2.3–2.4 |
-| `cantera_runner/examples/small_strato/` | Chapman + NOx verification: KPP files, mechanism, configs, ensemble script | Sect. 3.2, Figure 3 |
-| `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark, with its observation table, and the converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
+| `cantera_runner/examples/small_strato/` | Chapman + NOx verification: KPP files, mechanism, three configurations, ensemble and analytical checks | Sect. 3.2, Figure 3 |
+| `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark: observation table, `configs/paper.yaml`, converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
 | `cantera_runner/tests/` | regression tests of the runtime | – |
 | `AtmoCantera_v1.0_GMD/` | the results: simulation data, figures, source tables, figure code, `reproduce.sh` | the results |
 

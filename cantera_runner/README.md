@@ -18,15 +18,19 @@ KPP files (.kpp/.eqn/.spc [+ Fortran rates])          cantera_runner/ (this dire
 
 | Path | Content | Paper |
 |---|---|---|
-| `cantera_sim.py` | command-line interface: `--config <case.yaml>` | Listings B2–B3 |
-| `cantera_sim/config.py` | `DEFAULT_CONFIG`, `CONFIG_SCHEMA`, `GenericConfig` | Sect. 2.5, Appendix C2 |
+| `cantera_sim.py`, `cantera_sim/cli.py` | command-line interface: `--config <case.yaml>`; the script starts `cli.py` | Listings B2–B3 |
+| `cantera_sim/config.py` | `DEFAULT_CONFIG`, `CONFIG_SCHEMA`, `GenericConfig`, `load_config` (reads a configuration file); `OUTPUT_FILES`, `ENVIRONMENT_FILE`, `RUN_MANIFEST` name the files a run writes | Sect. 2.5, Appendix C2 |
 | `cantera_sim/environment.py` | `EnvironmentModel`, `ConstantSunEnvironment`, `MCMDiurnalEnvironment`, `ChamberEnvironment`, `build_environment` | Sect. 2.4–2.5, Appendix C2 |
-| `cantera_sim/simulator.py` | `CanteraSimulator`: reactor, integration, output, run manifest | Sect. 2.1, Appendix C2 |
+| `cantera_sim/simulator.py` | `CanteraSimulator`: reactor, integration, output, run manifest; `simulate` runs one configuration | Sect. 2.1, Appendix C2 |
 | `cantera_sim/plotter.py`, `utils.py` | quick-look PDFs, config helpers | — |
 | `custom_rates/generic.py` | the five Chapman and MCM rate classes, `ENV_STATE`, CGS ↔ SI helpers | Sect. 2.3–2.4, Appendix C3 |
 | `examples/small_strato/` | Chapman + NOx verification | Sect. 3.2, Table 2, Fig. 3, Listing B1–B3 |
 | `examples/fixcit/` | FIXCIT chamber benchmark | Sect. 3.3, Fig. 4–5, Listing B4 |
 | `tests/` | regression tests of the runtime and the cases (`pytest cantera_runner/tests` from the repository root) | — |
+
+Each example has the same three modules: `run.py` is the entry point, `case.py`
+declares the runs it publishes and where they write, `analysis.py` holds its
+derived quantities. The mechanism is in `mechanism/` of the example.
 
 ## Install
 
@@ -76,6 +80,11 @@ directory, so the commands above work from any working directory.
    every output time (`dt_output`) and written as CSV, in CGS or SI units.
 5. `run_manifest.json` records mechanism (path, SHA-256, size), settings,
    environment and software versions of the run.
+
+`cantera_sim.simulate(config, environment)` does this for one configuration
+(the `sim` section of a file, as `load_config` returns it) and builds the
+environment from the configuration when none is given. The command line and
+both examples call it.
 
 Rate parameters in the YAML are in CGS units (cm, molecule, s, K); the custom
 rate classes convert concentrations to CGS for the formula and the rate

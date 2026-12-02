@@ -16,22 +16,24 @@ benchmark of the paper (Table 2, Fig. 3, Listing B1–B3).
 | `configs/chapman_constant.yaml` | R1–R4 only (R5–R10 disabled), constant SUN = 1, 14 days | Listing B2 |
 | `configs/full_constant.yaml` | R1–R10, constant SUN = 1, 14 days | — |
 | `configs/full_diurnal.yaml` | R1–R10, idealized day/night cycle, 20 days | Listing B3 |
-| `run_chapman_ensemble.py` | 20 runs based on `configs/chapman_constant.yaml`, with initial [O3] log-spaced from 1e9 to 1e14 molec/cm3 and a 30-day duration | Fig. 3a |
-| `analytical.py` | the two analytical relations | Eq. of Sect. 3.2.1–3.2.2 |
-| `verify_analytical.py` | compares `output/` with the relations; exits non-zero on failure | Sect. 3.2 |
-| `run.py` | runs the three configurations, the ensemble and the checks | — |
+| `case.py` | declares the runs: the three configurations, the ensemble (20 members, initial [O3] log-spaced from 1e9 to 1e14 molec/cm3, 30 days), the output directory | — |
+| `analysis.py` | the two analytical relations and the error statistics that the checks, Fig. 3 and the numbers of the paper share | Eq. of Sect. 3.2.1–3.2.2 |
+| `run.py` | runs the three configurations, the ensemble and the analytical checks; exits non-zero when a check fails | Sect. 3.2 |
 | `run_all.sh` | shell entry point for `run.py` | — |
 | `output/` | simulation output (not committed) | Fig. 3 |
+
+Each configuration is a configuration file of the runtime
+(`cantera_runner/cantera_sim/config.py`); `python cantera_runner/cantera_sim.py
+--config <file>` runs one of them alone. The ensemble takes
+`configs/chapman_constant.yaml` and changes the initial [O3] and the duration.
 
 ## Run
 
 ```bash
 bash cantera_runner/examples/small_strato/run_all.sh        # about two minutes, one core
-python -m cantera_runner.examples.small_strato.run
-pytest cantera_runner/tests/test_small_strato_analytical.py
+python -m cantera_runner.examples.small_strato.run          # the same, from the repository root
+pytest cantera_runner/tests/test_small_strato_analysis.py
 ```
-
-The first two commands run the same benchmark.
 
 Conditions: T = 270 K, air number density 8.12×10¹⁶ molec/cm3 (≈302 Pa,
 ≈3 hPa, ≈40 km), X(O2) = 0.209. Under diurnal forcing SUN follows a half sine
@@ -70,5 +72,6 @@ kpp_cantera_converter.py cantera_runner/examples/small_strato/mechanism/kpp/smal
   includes KPP's standard `atoms.kpp`, which is not part of this directory;
   the paper file carries the compositions.
 
-Fig. 3 of the paper is drawn from `output/` by the figure scripts of the paper
-archive.
+Fig. 3 of the paper is drawn from `output/` by
+`AtmoCantera_v1.0_GMD/scripts/archive.py redraw`, the redraw command of the
+paper package.

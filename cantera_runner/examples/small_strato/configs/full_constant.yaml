@@ -1,7 +1,7 @@
 # Chapman + NOx mechanism (R1-R10) under constant photolysis SUN = 1.
 #
 # Steady-state check of the Leighton relationship (Sect. 3.2): at steady state
-# [NO2]/[NO] must equal k8[O3] / (k9[O] + k10 SUN). See ../verify_analytical.py.
+# [NO2]/[NO] must equal k8[O3] / (k9[O] + k10 SUN). See ../run.py.
 #
 # From the repository root:
 #   python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/full_constant.yaml

@@ -6,7 +6,7 @@ oxidized with CH3ONO photolysis as the radical source. It is the second
 benchmark of the paper (Sect. 3.3, Figs. 4 and 5): 616 species and 1982
 reactions with every rate-law family of the converter in use at once.
 
-The mechanism is `mcm_isoprene_ch3ono_chamber.yaml` — the MCM v3.3.1
+The mechanism is `mechanism/mcm_isoprene_ch3ono_chamber.yaml` — the MCM v3.3.1
 inorganic + isoprene subset converted to Cantera YAML, one CH3ONO photolysis
 reaction appended (CH3ONO is not an MCM species) and photolysis rewritten to
 `external-input-photolysis`, so that the observed chamber J-values drive it. Run
@@ -28,31 +28,43 @@ the net reaction rates used for Figure 5. The second runs and compares the
 two no-dilution cases (10 s and 60 s). The third draws the paper figures
 from the archived data. Use `reproduce.sh all` to draw them from fresh simulations.
 
+- [`configs/paper.yaml`](configs/paper.yaml) states the paper run: the ten
+  settings of the experiment at the top, the solver and output settings of
+  the runtime in its `sim` section.
+- [`case.py`](case.py) declares the published runs (the paper run and the two
+  sensitivity runs, which differ from it in a few settings) and computes what
+  follows from the observations: temperature, end time, initial conditions and
+  the species to write.
 - [`run.py`](run.py) selects the case, calls the simulator and writes the peak table.
-- [`case.py`](case.py) defines the published cases and assembles the initial
-  conditions, constraints and solver settings.
+- [`analysis.py`](analysis.py) computes the numerical model–observation comparison.
 - [`observations.py`](observations.py) loads the two CSV inputs in [`data/`](data/).
-- [`peak_ratios.py`](peak_ratios.py) computes the numerical model–observation comparison.
 - [`prepare_input.py`](prepare_input.py) verifies or rebuilds the observation table.
   The bundled table lets the benchmarks run offline. See [data provenance](data/README.md).
 
 ## Settings of the paper run
 
-The published run is the case `paper` in `case.py`, started by `run_all.sh`.
-The last column names the option that sets the same item in a custom run.
+The published run is [`configs/paper.yaml`](configs/paper.yaml), started as
+the case `paper` by `run_all.sh`. The last column names the setting and the
+option of a custom run that set the same item. What the observations fix
+(temperature, H2O, J-values, initial concentrations) is not in the file.
 
-| Item | Value | Option of a custom run |
+| Item | Value | Setting, option |
 |---|---|---|
-| Mechanism | `mcm_isoprene_ch3ono_chamber.yaml`, 616 species, 1982 reactions | `--mech ch3ono` (default) |
-| Experiment | index 14, day of year 28.7493–29.1061 (8.56 h) | `--experiment 14` |
-| Constraint mode | hybrid: NO, NO2, O3, H2O2, isoprene and CH3ONO reset to the observations every step; products and radicals evolve freely | `--mode hybrid` |
-| OH, HO2 | re-initialized to the observed interpolation at the detected event boundaries (0.60 h CH3ONO on, 1.11 h lights on, 4.11 h lights off) | default |
+| Mechanism | `mechanism/mcm_isoprene_ch3ono_chamber.yaml`, 616 species, 1982 reactions | `sim.yaml_file`, `--mech` |
+| Experiment | index 14, day of year 28.7493–29.1061 (8.56 h) | `experiment`, `--experiment` |
+| Constraint mode | hybrid: NO, NO2, O3, H2O2, isoprene and CH3ONO reset to the observations every step; products and radicals evolve freely | `constraints`, `--constraints` |
+| OH, HO2 | re-initialized to the observed interpolation at the detected event boundaries (0.60 h CH3ONO on, 1.11 h lights on, 4.11 h lights off) | `event_reset`, `--event-reset` |
 | Temperature, H2O, J-values | interpolated from the observations every step; 309 photolysis reactions in 32 J-groups | `ChamberEnvironment` |
-| Dilution | 1.2 × 10⁻⁵ s⁻¹ | `--kdil 1.2e-5` |
-| IEPOX wall loss | 1/(48 h) before, 1/(2 h) after the water addition — the pair used by the archived F0AM scripts of Brune et al. (2024) | `--iepox-wall-loss brune2024` |
-| Pressure | 101325 Pa | set in `case.py` |
-| Environment step | 10 s (constraints, dilution and wall loss are applied by operator splitting) | set in `case.py` |
-| Solver | CVODE (Cantera `ReactorNet`), DENSE linear solver, rtol 1e-8, atol 1e-15 | set in `case.py` |
+| Dilution | 1.2 × 10⁻⁵ s⁻¹ | `kdil`, `--kdil` |
+| IEPOX wall loss | 1/(48 h) before, 1/(2 h) after the water addition — the pair used by the archived F0AM scripts of Brune et al. (2024) | `iepox_wall_loss`, `--iepox-wall-loss` |
+| Pressure | 101325 Pa | `sim.given_pressure_value` |
+| Environment step | 10 s (constraints, dilution and wall loss are applied by operator splitting) | `dt`, `--dt` |
+| Solver | CVODE (Cantera `ReactorNet`), DENSE linear solver, rtol 1e-8, atol 1e-15 | `sim.linear_solver`, `sim.rtol`, `sim.atol` |
+
+The configuration file is used as written. It is not merged with the
+defaults of the runtime (`cantera_runner/cantera_sim/config.py`), because
+the run manifest records these settings and the archived manifests of the
+paper package have to stay comparable.
 
 Simulated/observed peak mixing-ratio ratios of the free products are the
 benchmark criterion. With the settings above this code gives
@@ -63,20 +75,28 @@ benchmark criterion. With the settings above this code gives
 
 The run writes these ratios and the peak times to `peak_ratios.csv`. The
 first four species are constrained, so their agreement checks the forcing
-rather than the chemistry. Without dilution (`--kdil 0`) the ratios of HAC,
-IEPOX, MVK and MACR are 2.32, 0.63, 1.44 and 1.44; the constrained species
-are unaffected.
+rather than the chemistry. Without dilution the ratios of HAC, IEPOX, MVK
+and MACR are 2.32, 0.63, 1.44 and 1.44; the constrained species are
+unaffected.
 
 ### Variants
 
 Run `python -m cantera_runner.examples.fixcit.run --case paper` for the
 published configuration. The other named cases are `no-dilution` (10 s),
-`no-dilution-60s`, and `sensitivity` to run both. Omit `--case` to supply
-custom settings. Use `--help` for the available options.
+`no-dilution-60s`, and `sensitivity` to run both. The two sensitivity
+cases are the paper configuration with `kdil: 0` and, for the second, also
+`dt: 60`; both leave the rate table out.
+
+Omit `--case` for a custom run. It starts from `configs/paper.yaml` (or
+from the file named by `--config`), and every option overrides one setting
+of the file; each boolean takes `--flag` and `--no-flag`. A custom run
+writes to `output/custom/`, so it cannot overwrite a published run. Use
+`--help` for the available options.
 
 ```bash
-python -m cantera_runner.examples.fixcit.run --kdil 0 --no-rate-table --peak-ratios
+python -m cantera_runner.examples.fixcit.run --kdil 0 --no-rate-table
 python -m cantera_runner.examples.fixcit.run --iepox-wall-loss constant --iepox-wall-loss-rate 2.2e-4
+python -m cantera_runner.examples.fixcit.run --config my-run.yaml
 ```
 
 ## Outputs
@@ -91,7 +111,7 @@ The paper run writes to `output/sim_ch3ono_hybrid_dil/` within this example.
 | `environment_variables.csv` | Environmental output in the runtime's common format |
 | `run_manifest.json` | Mechanism hash, solver and environment settings, and software versions |
 
-Use `--save-all-species` to opt into a full species table for custom runs.
+`--all-species` opts a custom run into a full species table.
 
 ## Notes on the method
 

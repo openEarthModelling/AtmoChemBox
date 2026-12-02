@@ -2,7 +2,7 @@
 #
 # Only R1-R4 are active (R5-R10 disabled at run time) under constant
 # photolysis SUN = 1. The 20-member ensemble over the initial [O3] that
-# produces Fig. 3a is run by ../run_chapman_ensemble.py from this configuration
+# produces Fig. 3a is run by ../run.py from this configuration
 # with t_end = 30 days and a different initial O3 for each run.
 #
 # From the repository root:
