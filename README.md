@@ -1,30 +1,50 @@
-# AtmoCantera — KPP to Cantera
+# AtmoChemBox
 
-AtmoCantera converts KPP-style atmospheric chemistry mechanisms to
-[Cantera](https://cantera.org) YAML and runs them as 0-D box simulations:
-the mechanism file describes species and reactions only; temperature, water
-vapour, photolysis frequencies, observation constraints, dilution and wall
-loss are supplied at run time by an environment object.
+AtmoChemBox is a research codebase for converting atmospheric chemical
+mechanisms and running zero-dimensional box simulations. It includes the
+AtmoCantera converter and Cantera runner, the ChemMechSim Julia runner, and
+a KPP/Fortran reference box.
+
+AtmoCantera converts KPP-style mechanisms to [Cantera](https://cantera.org)
+YAML. Its runtime supplies temperature, water vapour, photolysis frequencies,
+observation constraints, dilution and wall loss through an environment object.
 
 ## Reproduce the paper
 
-*AtmoCantera v1.0: A Flexible Atmospheric Chemical Kinetics Simulator Based on
-Cantera* — Geoscientific Model Development. Citation and archive DOI: to be
-added.
+The reproduction package accompanies the Geoscientific Model Development
+manuscript *AtmoCantera v1.0: A Flexible Atmospheric Chemical Kinetics
+Simulator Based on Cantera*.
 
 ```bash
 uv venv --python 3.11 .venv
-uv pip install -r AtmoCantera_v1.0_GMD/requirements.txt
-bash AtmoCantera_v1.0_GMD/reproduce.sh numbers      # the numbers quoted in the paper, recomputed (5 s)
-bash AtmoCantera_v1.0_GMD/reproduce.sh figures      # Figures 3-5 from the archived data, compared with the archived files (about 1 min)
-bash AtmoCantera_v1.0_GMD/reproduce.sh all          # rerun both cases and compare every file (20 min)
+uv pip install --python .venv/bin/python -r AtmoCantera_v1.0_GMD/requirements.txt
+bash AtmoCantera_v1.0_GMD/reproduce.sh numbers .venv/bin/python
+bash AtmoCantera_v1.0_GMD/reproduce.sh figures .venv/bin/python
+bash AtmoCantera_v1.0_GMD/reproduce.sh all .venv/bin/python
 ```
 
-Everything needed, the input data included, is in the repository. The
-[README of AtmoCantera_v1.0_GMD](AtmoCantera_v1.0_GMD/README.md) maps every
-figure and number to data and script, lists the remaining commands
-(`sensitivity`, `check`, `tests`, `input`), and names the files outside the
-package that each command reads.
+`numbers` recomputes the reported values from the archived results.
+`figures` redraws Figures 3–5 and compares them with the archive.
+`all` reruns both cases and compares the results.
+
+The [reproduction guide](AtmoCantera_v1.0_GMD/README.md) maps the figures
+and reported values to their data and scripts, lists additional commands,
+and identifies the inputs each command reads. See the [FIXCIT input
+guide](cantera_runner/examples/fixcit/data/README.md) for the upstream data
+and the command that rebuilds the observation table.
+
+## Citation and archive
+
+Use [CITATION.cff](CITATION.cff) to cite the AtmoChemBox development
+repository. For work using the AtmoCantera v1.0 results, cite the paper
+and the version-specific DOI of the reproduction archive once available.
+
+The planned Zenodo record is *AtmoCantera v1.0 reproduction package* by
+Fan Zhang and Weijun Li. The archive will be deposited as a fixed snapshot
+of the paper's code and eligible supporting data. It will record the source
+revision, include the reproduction guide and file manifest, and cite
+upstream inputs by DOI or version. See [Third-party material](THIRD_PARTY.md)
+for upstream attribution and license information.
 
 ## Repository map
 
@@ -88,5 +108,6 @@ mechanisms from fresh MCM KPP input.
 
 ## License
 
-MIT (LICENSE). The repository also contains material from other sources,
-which keeps its own terms; it is listed in `THIRD_PARTY.md`.
+The [MIT License](LICENSE) covers the authors' original code. See
+[Third-party material](THIRD_PARTY.md) for upstream license notices and
+the redistribution status of individual files.

@@ -17,10 +17,10 @@ zeroed during export, including anomalies in the NO₃ photolysis channels
 (MATLAB fields `J5` and `J6`). The chamber environment interpolates the
 exported observations at run time.
 
-The dataset carries no licence text. The table is included so that the
-benchmark of the paper can be run; cite the DOI and the paper (Brune et al.,
-2024, ACS Earth Space Chem., 8, 2256–2269) when you use the data. Its SHA-256
-is
+The upstream record and download reviewed did not specify redistribution
+terms. See [Third-party material](../../../../THIRD_PARTY.md#fixcit-chamber-observations)
+for attribution. Cite the dataset DOI and Brune et al. (2024, ACS
+Earth Space Chem., 8, 2256–2269) when using the data. The table's SHA-256 is
 `7e56b6d9ee52194f65777be860b12a8aaf130e4cc0f2d8fce80845dcb2d69f45`.
 
 The [field map](../observations.py) records the MATLAB field, column name and

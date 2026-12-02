@@ -1,10 +1,9 @@
-# Citation metadata of the repository. GitHub shows it under "Cite this repository"
-# and Zenodo reads it when you archive a release. The two TODOs are filled in when
-# the repository is published.
 cff-version: 1.2.0
-message: "If you use AtmoCantera, please cite the paper below and the archived version of this software."
-title: "AtmoCantera: a KPP to Cantera mechanism converter and 0-D atmospheric chemistry simulator"
+message: "Cite this record for the AtmoChemBox development repository. For the AtmoCantera v1.0 study, also cite the paper and its versioned reproduction archive when available."
+title: AtmoChemBox
 type: software
+repository-code: https://github.com/openEarthModelling/AtmoChemBox
+abstract: "Atmospheric chemical mechanism conversion and zero-dimensional box simulation with Cantera, Julia, and a KPP/Fortran reference box."
 authors:
   - family-names: Zhang
     given-names: Fan
@@ -12,7 +11,3 @@ authors:
   - family-names: Li
     given-names: Weijun
     affiliation: Department of Atmospheric Sciences, School of Earth Sciences, Zhejiang University
-version: "1.0.0"
-date-released: "2026-11-30"        # TODO: release date
-repository-code: "https://github.com/TODO/TODO"   # TODO: repository URL
-license: MIT
