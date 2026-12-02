@@ -37,14 +37,14 @@ and the command that rebuilds the observation table.
 
 Use [CITATION.cff](CITATION.cff) to cite the AtmoChemBox development
 repository. For work using the AtmoCantera v1.0 results, cite the paper
-and the version-specific DOI of the reproduction archive once available.
+and the [versioned Zenodo archive](https://doi.org/10.5281/zenodo.24743761).
 
-The planned Zenodo record is *AtmoCantera v1.0 reproduction package* by
-Fan Zhang and Weijun Li. The archive will be deposited as a fixed snapshot
-of the paper's code and eligible supporting data. It will record the source
-revision, include the reproduction guide and file manifest, and cite
-upstream inputs by DOI or version. See [Third-party material](THIRD_PARTY.md)
-for upstream attribution and license information.
+The *AtmoCantera v1.0 reproduction package* by Fan Zhang and Weijun Li
+contains the paper's code, benchmark inputs, source data, figures, and a
+reproduction guide with checksums. Its source revision is tagged
+[`atmocantera-v1.0`](https://github.com/openEarthModelling/AtmoChemBox/tree/atmocantera-v1.0).
+See [Third-party material](THIRD_PARTY.md) for upstream attribution and
+license information.
 
 ## Repository map
 
