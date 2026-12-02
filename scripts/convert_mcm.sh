@@ -20,7 +20,7 @@ check "$tmp/converted.yaml" "$reference/mcm_isoprene_converted_v2.yaml"
 
 python3 -m "$postprocess.extend" "$tmp/converted.yaml" "$tmp/ch3ono.yaml"
 python3 -m "$postprocess.chamber" "$tmp/ch3ono.yaml" "$tmp/chamber.yaml"
-check "$tmp/chamber.yaml" "$paper/mcm_isoprene_ch3ono_chamber.yaml"
+check "$tmp/chamber.yaml" "$paper/mechanism/mcm_isoprene_ch3ono_chamber.yaml"
 
 python3 -m "$postprocess.mcm_tuvx" --input "$tmp/converted.yaml" \
     --output "$tmp/tuvx.yaml" --audit "$tmp/audit.csv"

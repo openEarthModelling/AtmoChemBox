@@ -18,10 +18,11 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import pandas as pd
 
+from cantera_runner.cantera_sim.config import OUTPUT_FILES
+from cantera_runner.examples.fixcit.analysis import M_AIR, SPECIES
 from cantera_runner.examples.fixcit.observations import (
     PAPER_EXPERIMENT, experiment_bounds, load_observations,
 )
-from cantera_runner.examples.fixcit.peak_ratios import M_AIR, SPECIES
 
 # Lights-on window of experiment 14 in the model input (J(NO2) > 0), hours
 # after the start of the experiment window.
@@ -42,7 +43,7 @@ def chamber_figure(run, out=None, source=None):
     out = Path(out) if out else run
     source = Path(source) if source else out
     source.mkdir(parents=True, exist_ok=True)
-    sim = pd.read_csv(run / "selected_species_concentrations.csv")
+    sim = pd.read_csv(run / OUTPUT_FILES["selected_species"])
     obs = load_observations()
     start, end = experiment_bounds(PAPER_EXPERIMENT)
     hours = sim.time / 3600.0

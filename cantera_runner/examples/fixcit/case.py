@@ -5,7 +5,7 @@ from pathlib import Path
 
 import cantera as ct
 
-from cantera_runner.cantera_sim.config import GenericConfig
+from cantera_runner.cantera_sim.config import OUTPUT_FILES, GenericConfig
 from cantera_runner.cantera_sim.environment import ChamberEnvironment
 import custom_rates.generic  # noqa: F401 (register rates before reading the mechanism)
 
@@ -13,8 +13,9 @@ from .observations import FIELD_MAP, PAPER_EXPERIMENT, SPECIES_SUM
 
 
 FIXCIT_DIR = Path(__file__).resolve().parent
-DEFAULT_MECH = FIXCIT_DIR / "mcm_isoprene_ch3ono_chamber.yaml"
+DEFAULT_MECH = FIXCIT_DIR / "mechanism" / "mcm_isoprene_ch3ono_chamber.yaml"
 OUTPUT_ROOT = FIXCIT_DIR / "output"
+PEAK_RATIOS_TABLE = "peak_ratios.csv"     # written next to the tables of a published run
 
 
 @dataclass(frozen=True)
@@ -238,11 +239,7 @@ def build_simulation(options, mechanism, output, observations, bounds):
         'save_all_rates': not options.no_rate_table,
         'save_selected_rates': False,
         'save_photolysis_rates': False,
-        'output_files': {
-            'all_species': 'all_species_concentrations.csv',
-            'all_rates': 'all_reaction_rates.csv',
-            'selected_species': 'selected_species_concentrations.csv',
-        },
+        'output_files': {key: OUTPUT_FILES[key] for key in ("all_species", "all_rates", "selected_species")},
     })
 
     init_species, constrained_species = resolve_constraint_config(options.mode)

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_frozen_chamber_mechanism_is_reproducible(tmp_path):
     converted = ROOT / "mechanisms/mcm_v3.3.1/mcm_isoprene_converted_v2.yaml"
-    expected = ROOT / "cantera_runner/examples/fixcit/mcm_isoprene_ch3ono_chamber.yaml"
+    expected = ROOT / "cantera_runner/examples/fixcit/mechanism/mcm_isoprene_ch3ono_chamber.yaml"
     extended = tmp_path / "ch3ono.yaml"
     extended.write_text(add_ch3ono(converted.read_text(encoding="utf-8")), encoding="utf-8")
     chamber = tmp_path / "chamber.yaml"

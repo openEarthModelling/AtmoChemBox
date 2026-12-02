@@ -326,7 +326,7 @@ def test_paper_configs_state_their_mechanism():
 # --------------------------------------------------------------------------
 
 def test_paper_mechanism_sizes():
-    chamber = FIXCIT / "mcm_isoprene_ch3ono_chamber.yaml"
+    chamber = FIXCIT / "mechanism" / "mcm_isoprene_ch3ono_chamber.yaml"
     text = chamber.read_text()
     assert text.count("  - equation:") == 1982
     for family, n in (("arrhenius", 1233), ("three-body", 321), ("falloff", 111),

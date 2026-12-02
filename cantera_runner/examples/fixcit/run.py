@@ -4,11 +4,11 @@ import argparse
 from pathlib import Path
 import sys
 
-from cantera_runner.cantera_sim.simulator import CanteraSimulator
+from cantera_runner.cantera_sim.simulator import simulate
 
-from .case import CASES, DEFAULT_MECH, OUTPUT_ROOT, RunOptions, build_simulation
+from .analysis import peak_ratios
+from .case import CASES, DEFAULT_MECH, OUTPUT_ROOT, PEAK_RATIOS_TABLE, RunOptions, build_simulation
 from .observations import WIDE_CSV, experiment_bounds, load_observations
-from .peak_ratios import peak_ratios
 
 
 def parse_args(argv=None) -> tuple[RunOptions, ...]:
@@ -64,13 +64,11 @@ def run(options: RunOptions) -> None:
     cfg, environment = build_simulation(options, mechanism, output, observations, bounds)
     print(f"FIXCIT experiment {options.experiment}: {options.mode}, "
           f"kdil={options.kdil:g} s^-1, dt={options.dt:g} s")
-    simulator = CanteraSimulator(cfg, cfg.output_dir, env_model=environment)
-    simulator.run()
-    simulator.save()
+    simulate(cfg, environment)
 
     if options.peak_ratios:
         table = peak_ratios(output, observations, bounds)
-        table.to_csv(output / "peak_ratios.csv", index=False)
+        table.to_csv(output / PEAK_RATIOS_TABLE, index=False)
         print(table.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
     print(f"Simulation complete. Output directory: {output}")
 

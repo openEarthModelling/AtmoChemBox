@@ -1,8 +1,14 @@
-"""Simulated and observed peak mixing ratios for the FIXCIT benchmark."""
+"""Derived quantities of the FIXCIT chamber benchmark: the peak mixing ratios.
+
+Pure functions of a run directory and the observation table; nothing here
+prints or writes.
+"""
 
 from pathlib import Path
 
 import pandas as pd
+
+from cantera_runner.cantera_sim.config import OUTPUT_FILES
 
 from .observations import SPECIES_SUM
 
@@ -24,7 +30,7 @@ SPECIES = {
 
 def peak_ratios(sim_dir, obs, bounds, m_air=M_AIR) -> pd.DataFrame:
     """Peak table of one run: sim peak, obs peak (ppbv), their times (h) and ratio."""
-    sim = pd.read_csv(Path(sim_dir) / "selected_species_concentrations.csv")
+    sim = pd.read_csv(Path(sim_dir) / OUTPUT_FILES["selected_species"])
     t0, t1 = bounds
 
     rows = []

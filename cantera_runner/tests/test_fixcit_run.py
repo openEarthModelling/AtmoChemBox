@@ -7,29 +7,21 @@ import pytest
 from cantera_runner.examples.fixcit import run
 
 
-def run_with_fake_simulator(monkeypatch, tmp_path, *arguments):
-    """The settings that one run hands to the simulator."""
+def run_with_fake_simulation(monkeypatch, tmp_path, *arguments):
+    """The configuration and the environment that one run hands to the runtime."""
     received = {}
 
-    class Simulator:
-        def __init__(self, cfg, output, env_model):
-            received["cfg"] = cfg
-            received["env"] = env_model
+    def fake_simulate(cfg, environment):
+        received["cfg"], received["env"] = cfg, environment
 
-        def run(self):
-            pass
-
-        def save(self):
-            pass
-
-    monkeypatch.setattr(run, "CanteraSimulator", Simulator)
+    monkeypatch.setattr(run, "simulate", fake_simulate)
     options, = run.parse_args(["--output-dir", str(tmp_path), *arguments])
     run.run(options)
     return received
 
 
 def test_default_run_records_the_ten_second_rate_table(monkeypatch, tmp_path):
-    received = run_with_fake_simulator(monkeypatch, tmp_path)
+    received = run_with_fake_simulation(monkeypatch, tmp_path)
     cfg = received["cfg"]
     assert cfg.dt_output == cfg.dt_step == received["env"].describe()["dt_step_s"] == 10.0
     assert cfg.output_index_mode == "cantera"
@@ -40,7 +32,7 @@ def test_default_run_records_the_ten_second_rate_table(monkeypatch, tmp_path):
 
 
 def test_output_options_for_the_rate_table_and_all_species(monkeypatch, tmp_path):
-    cfg = run_with_fake_simulator(monkeypatch, tmp_path, "--no-rate-table", "--save-all-species")["cfg"]
+    cfg = run_with_fake_simulation(monkeypatch, tmp_path, "--no-rate-table", "--save-all-species")["cfg"]
 
     assert not cfg.save_all_rates
     assert cfg.save_all_species
