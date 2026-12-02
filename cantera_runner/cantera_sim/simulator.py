@@ -9,6 +9,8 @@ import pandas as pd
 import re
 from pathlib import Path
 
+from .config import ENVIRONMENT_FILE, RUN_MANIFEST
+
 def _sha256(path, chunk_size=1 << 20):
     """Hex digest of a file (mechanism provenance for the run manifest)."""
     import hashlib
@@ -443,7 +445,7 @@ class CanteraSimulator:
             _save(np.column_stack([rop_m, k_m]), cols, out_files['selected_rates'])
 
         if self._hist_env:
-            _save(np.array(self._hist_env), ['zenith', 'sun'], 'environment_variables.csv')
+            _save(np.array(self._hist_env), ['zenith', 'sun'], ENVIRONMENT_FILE)
 
         self._write_manifest()
 
@@ -477,7 +479,7 @@ class CanteraSimulator:
                          'cantera': ct.__version__,
                          'numpy': np.__version__},
         }
-        path = self.output_dir / 'run_manifest.json'
+        path = self.output_dir / RUN_MANIFEST
         with open(path, 'w') as f:
             json.dump(manifest, f, indent=2, default=str)
-        print("  -> run_manifest.json")
+        print(f"  -> {RUN_MANIFEST}")

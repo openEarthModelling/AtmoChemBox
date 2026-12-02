@@ -18,11 +18,23 @@ CONFIG_SCHEMA = {
     }
 }
 
+# --- Files a run writes ---
+# The tables are named by what they hold; the key is what the settings and the readers use.
+OUTPUT_FILES = {
+    'all_species': 'all_species_concentrations.csv',
+    'all_rates': 'all_reaction_rates.csv',
+    'selected_species': 'selected_species_concentrations.csv',
+    'photolysis_rates': 'all_photolysis_rates.csv',
+    'selected_rates': 'selected_reaction_rates.csv'
+}
+ENVIRONMENT_FILE = 'environment_variables.csv'
+RUN_MANIFEST = 'run_manifest.json'
+
 # --- Configuration ---
 DEFAULT_CONFIG = {
     # --- 1. Top-Level Control ---
-    'mode': 'full', 
-    
+    'mode': 'full',
+
     # --- 2. Simulation Configuration ---
     'sim': {
         'output_dir': './sim_output', # Master default moved here
@@ -36,13 +48,7 @@ DEFAULT_CONFIG = {
         'disabled_reactions': [],
 
         # Output Filenames
-        'output_files': {
-            'all_species': 'all_species_concentrations.csv',
-            'all_rates': 'all_reaction_rates.csv',
-            'selected_species': 'selected_species_concentrations.csv',
-            'photolysis_rates': 'all_photolysis_rates.csv',
-            'selected_rates': 'selected_reaction_rates.csv'
-        },
+        'output_files': OUTPUT_FILES,
 
         # Thermodynamics
         'T': 298.0,  # [K]
@@ -92,19 +98,19 @@ DEFAULT_CONFIG = {
         
         # Mapping: CSV Filename -> Plot Settings
         'mappings': {
-            'selected_species_concentrations.csv': {
+            OUTPUT_FILES['selected_species']: {
                 'out': 'simulation_plot_mixrat.pdf',
                 'title': 'Selected Species Mixing Ratios',
                 'ylabel': 'Mole Fraction',
                 'type': 'species'
             },
-            'all_photolysis_rates.csv': {
+            OUTPUT_FILES['photolysis_rates']: {
                 'out': 'simulation_plot_photolysis.pdf',
                 'title': 'Photolysis Rates (ROP & k)',
                 'ylabel': 'Value',
                 'type': 'rates'
             },
-            'selected_reaction_rates.csv': {
+            OUTPUT_FILES['selected_rates']: {
                 'out': 'simulation_plot_selected_rxns.pdf',
                 'title': 'User Monitored Reaction Rates',
                 'ylabel': 'Value',
