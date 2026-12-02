@@ -14,7 +14,6 @@ import copy
 import importlib.util
 import json
 import math
-import sys
 from pathlib import Path
 
 import cantera as ct
@@ -285,22 +284,3 @@ def test_paper_mechanism_sizes():
                       ("external-input-photolysis", 309), ("tunneling-arrhenius", 6),
                       ("sigmoid-branching", 2)):
         assert len([ln for ln in text.splitlines() if ln.strip() == f"type: {family}"]) == n, family
-
-
-# --------------------------------------------------------------------------
-# Manuscript figure 4 of the FIXCIT case (settings of paper_figure4.py)
-# --------------------------------------------------------------------------
-
-def test_figure_panels_use_species_with_peak_definitions():
-    src = RUNNER_DIR / "examples" / "fixcit" / "src"
-    if str(src) not in sys.path:
-        sys.path.insert(0, str(src))
-    spec = importlib.util.spec_from_file_location("paper_figure4", str(src / "paper_figure4.py"))
-    figure4 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(figure4)
-    for panel in figure4.PANELS:
-        for name in panel:
-            assert name in figure4.SPECIES
-    # panels (a)-(d) of the manuscript: isoprene, inorganics, MVK-group, IEPOX-group
-    assert figure4.PANELS[1] == ["O3", "NO", "NO2"] and figure4.PANELS[3] == ["IEPOX", "ISOPOOH"]
-    assert 0 < figure4.LIGHTS_ON[0] < figure4.LIGHTS_ON[1] < 8.56

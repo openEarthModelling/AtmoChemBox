@@ -13,53 +13,35 @@ reaction appended (CH3ONO is not an MCM species) and photolysis rewritten to
 `bash scripts/convert_mcm.sh` from the repository root to verify the full
 KPP → CH₃ONO extension → chamber YAML chain against this file.
 
-## Layout
+## Run the benchmark
 
-```
-fixcit/
-├── data/                     inputs (see data/README.md)
-│   ├── fetch_input.sh             verifies the table below; rebuilds it from the archive of Brune et al. (2024)
-│   ├── d789025_wide.csv          observations + chamber conditions (input table; origin in data/README.md)
-│   ├── reference/                experiment bounds, J-value and species mappings
-│   └── brune2024/                download target for the archive of Brune et al. (2024)
-├── src/                      the pipeline used in the paper
-│   ├── mat_loader.py             .mat file -> DataFrames
-│   ├── data_extractor.py         .mat -> data/d789025_wide.csv; loaders
-│   ├── fixcit_simulate.py        chamber simulation
-│   ├── peak_ratios.py            sim/obs peak table (Sect. 3.3.3)
-│   ├── reaction_flux_graph.py    replayed forward fluxes of the core network (diagnostic)
-│   ├── paper_figure4.py          manuscript figure 4
-│   └── plot_simulation.py        quick-look J-value and species plots
-├── sensitivity/              local exploratory HO2-budget / isomerization study
-├── results/                  local results from earlier runs
-└── output/                   simulation output (not committed)
-```
-
-## Run
-
-Generate the local input table with `bash cantera_runner/examples/fixcit/data/fetch_input.sh`. See `data/README.md` for its provenance.
+From the repository root:
 
 ```bash
-bash cantera_runner/examples/fixcit/run_all.sh          # from the repository root
+bash cantera_runner/examples/fixcit/run_all.sh
+bash AtmoCantera_v1.0_GMD/reproduce.sh sensitivity
+bash AtmoCantera_v1.0_GMD/reproduce.sh figures
 ```
 
-or step by step, from `cantera_runner/examples/fixcit/src`:
+The first command runs the chamber simulation and writes the peak table and
+the net reaction rates used for Figure 5. The second runs and compares the
+two no-dilution cases (10 s and 60 s). The third draws the paper figures
+from the archived data. Use `reproduce.sh all` to draw them from fresh simulations.
 
-```bash
-python fixcit_simulate.py --kdil 1.2e-5 --save-all-species --output-dir ../output/sim_ch3ono_hybrid_dil      # ~20 min on one core
-python peak_ratios.py ../output/sim_ch3ono_hybrid_dil    # sim/obs peak table
-python reaction_flux_graph.py --results-dir ../output/sim_ch3ono_hybrid_dil --replay
-python plot_simulation.py ../output/sim_ch3ono_hybrid_dil
-python paper_figure4.py ../output/sim_ch3ono_hybrid_dil  # manuscript figure 4
-```
-
-Each run directory holds `run_manifest.json` with the mechanism (path, SHA-256,
-size), the solver settings, the environment settings and the software
-versions it was produced with.
+- [`run.py`](run.py) selects the case, calls the simulator and writes the peak table.
+- [`case.py`](case.py) defines the published cases and assembles the initial
+  conditions, constraints and solver settings.
+- [`observations.py`](observations.py) loads the two CSV inputs in [`data/`](data/).
+- [`peak_ratios.py`](peak_ratios.py) computes the numerical model–observation comparison.
+- [`prepare_input.py`](prepare_input.py) verifies or rebuilds the observation table.
+  The bundled table lets the benchmarks run offline. See [data provenance](data/README.md).
 
 ## Settings of the paper run
 
-| Item | Value | Where |
+The published run is the case `paper` in `case.py`, started by `run_all.sh`.
+The last column names the option that sets the same item in a custom run.
+
+| Item | Value | Option of a custom run |
 |---|---|---|
 | Mechanism | `mcm_isoprene_ch3ono_chamber.yaml`, 616 species, 1982 reactions | `--mech ch3ono` (default) |
 | Experiment | index 14, day of year 28.7493–29.1061 (8.56 h) | `--experiment 14` |
@@ -68,9 +50,9 @@ versions it was produced with.
 | Temperature, H2O, J-values | interpolated from the observations every step; 309 photolysis reactions in 32 J-groups | `ChamberEnvironment` |
 | Dilution | 1.2 × 10⁻⁵ s⁻¹ | `--kdil 1.2e-5` |
 | IEPOX wall loss | 1/(48 h) before, 1/(2 h) after the water addition — the pair used by the archived F0AM scripts of Brune et al. (2024) | `--iepox-wall-loss brune2024` |
-| Pressure | 101325 Pa | fixed in `fixcit_simulate.py` |
-| Environment step | 10 s (constraints, dilution and wall loss are applied by operator splitting) | fixed in `fixcit_simulate.py` |
-| Solver | CVODE (Cantera `ReactorNet`), DENSE linear solver, rtol 1e-8, atol 1e-15 | fixed in `fixcit_simulate.py` |
+| Pressure | 101325 Pa | set in `case.py` |
+| Environment step | 10 s (constraints, dilution and wall loss are applied by operator splitting) | set in `case.py` |
+| Solver | CVODE (Cantera `ReactorNet`), DENSE linear solver, rtol 1e-8, atol 1e-15 | set in `case.py` |
 
 Simulated/observed peak mixing-ratio ratios of the free products are the
 benchmark criterion. With the settings above this code gives
@@ -79,7 +61,7 @@ benchmark criterion. With the settings above this code gives
 |---|---|---|---|---|---|---|---|---|---|
 | sim/obs peak | 1.00 | 1.00 | 0.99 | 1.00 | 1.38 | 1.38 | 1.88 | 0.56 | 0.50 |
 
-(`peak_ratios.py` prints them for a run directory, with the peak times). The
+The run writes these ratios and the peak times to `peak_ratios.csv`. The
 first four species are constrained, so their agreement checks the forcing
 rather than the chemistry. Without dilution (`--kdil 0`) the ratios of HAC,
 IEPOX, MVK and MACR are 2.32, 0.63, 1.44 and 1.44; the constrained species
@@ -87,26 +69,29 @@ are unaffected.
 
 ### Variants
 
+Run `python -m cantera_runner.examples.fixcit.run --case paper` for the
+published configuration. The other named cases are `no-dilution` (10 s),
+`no-dilution-60s`, and `sensitivity` to run both. Omit `--case` to supply
+custom settings. Use `--help` for the available options.
+
 ```bash
-python fixcit_simulate.py --kdil 0                            # no-dilution sensitivity
-python fixcit_simulate.py --iepox-wall-loss constant --iepox-wall-loss-rate 2.2e-4
-python fixcit_simulate.py --mode per_step                     # every observed species constrained
-python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-initialization
+python -m cantera_runner.examples.fixcit.run --kdil 0 --no-rate-table --peak-ratios
+python -m cantera_runner.examples.fixcit.run --iepox-wall-loss constant --iepox-wall-loss-rate 2.2e-4
 ```
 
-## Outputs (`output/<run name>/`)
+## Outputs
+
+The paper run writes to `output/sim_ch3ono_hybrid_dil/` within this example.
 
 | File | Content |
 |---|---|
-| `selected_species_concentrations.csv` | 39 observed and diagnostic species, molec cm⁻³, every 10 s |
-| `selected_reaction_rates.csv` | rates of progress and rate constants of 59 monitored reactions |
-| `all_reaction_rates.csv` | rates of progress and rate constants of all 1982 reactions, every 10 s (about 200 MB) |
-| `all_species_concentrations.csv` | all 616 species (`--save-all-species`; input of the flux analysis) |
-| `environment_variables.csv` | `zenith`, `sun` (both unused by the chamber environment; written for a common format) |
-| `run_manifest.json` | provenance of the run |
-| `Fig4.png` | manuscript figure 4 (time series) |
-| `fig4_mcm_vs_fixcit.csv` | model and observed mixing ratios plotted in figure 4 |
-| `rpa/avg_rop.csv`, `rpa/{core,extended}/` | reaction-flux analysis: time-averaged forward rates, `edge_list.csv`, `top_edges.txt`, `flux_graph.dot` (+ `.svg`/`.png` if Graphviz is installed) |
+| `selected_species_concentrations.csv` | Selected species in molec cm⁻³, every 10 s |
+| `peak_ratios.csv` | Model and observation peaks, their times, and their ratios |
+| `all_reaction_rates.csv` | Net rates of progress and rate constants of all 1982 reactions, every 10 s (about 200 MB). Used for Figure 5 and omitted by the sensitivity presets. |
+| `environment_variables.csv` | Environmental output in the runtime's common format |
+| `run_manifest.json` | Mechanism hash, solver and environment settings, and software versions |
+
+Use `--save-all-species` to opt into a full species table for custom runs.
 
 ## Notes on the method
 
@@ -115,10 +100,9 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
   the published configuration: in the no-dilution sensitivity run, with a 60 s step the simulated peaks of MACR,
   MVK and HAC rise by about 45 % and those of IEPOX and ISOPOOH fall by
   40–50 %.
-- *Output interval.* Peaks of short-lived features depend on the sampling:
-  the simulated NO peak of the paper run is 280.5 ppbv at a 10 s output
-  interval; sampled at 60 s, the same trajectory gives 257.4 ppbv (checked on
-  the no-dilution run).
+- *Time-step sensitivity.* Both the environment step and the output
+  interval change between the no-dilution runs. The simulated NO peak is
+  280.6 ppbv at 10 s and 257.4 ppbv at 60 s.
 - *Event boundaries* are detected from the observations, not hard-coded: edges
   of J(NO2) crossing 30 % of its maximum within the experiment window and
   CH3ONO jumps above 100 ppbv per day (`ChamberEnvironment._detect_events`).
@@ -137,9 +121,3 @@ python fixcit_simulate.py --no-event-reset                    # no OH/HO2 re-ini
 
   The edge weights are time means of the recorded net rates of progress over
   0–6 h, aggregated per pair of core species.
-- *Replayed flux diagnostic.* `reaction_flux_graph.py` is a different,
-  Graphviz-free diagnostic: it re-evaluates the mechanism at every saved
-  composition (fixed 298.15 K, 101325 Pa, no photolysis) and averages the
-  forward rates of progress over the experiment; it covers the thermal
-  reactions between the species of the core node set. Its `edge_list.csv` is
-  not what figure 5 shows.

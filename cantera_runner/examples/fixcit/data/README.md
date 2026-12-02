@@ -2,13 +2,8 @@
 
 | Path | Content |
 |---|---|
-| `d789025_wide.csv` | Observations and chamber conditions of the 2014 FIXCIT campaign: the table read by `src/fixcit_simulate.py` and by the Figure 4 script (11 652 rows at 30 s, 58 columns); part of the repository |
-| `reference/experiment_metadata.csv` | Start/end day of year of the 15 experiments (index 14 = 28 January) |
-| `reference/j_values_reference.csv` | Photolysis frequencies: MATLAB field → MCM label → reaction |
-| `reference/species_reference.csv` | Observed species: MATLAB field → unit → MCM species |
-| `reference/FIXCIT_Cantera_Simulator_Reference.md` | Notes on the data files and the F0AM processing of Brune et al. |
-| `fetch_input.sh` | Confirms the SHA-256 of `d789025_wide.csv`; rebuilds the table from the archive of Brune et al. (2024) when it is missing or changed |
-| `brune2024/` | Download target of that archive; not part of the repository (see `brune2024/README.md`) |
+| `d789025_wide.csv` | Observations and chamber conditions for the FIXCIT campaign (11 652 rows, 58 columns) |
+| `experiment_metadata.csv` | Start and end day of year for all 15 experiments. Experiment 14 is the 28 January case used in the paper. |
 
 ## Origin of `d789025_wide.csv`
 
@@ -18,8 +13,9 @@ Brune et al. (2024) (Penn State Data Commons,
 https://doi.org/10.26208/1HV3-4S20): one column per field, named
 `<field>_<unit>`. Negative values are clamped to zero and photolysis
 frequencies above 1 s⁻¹ (instrument artefacts in unused channels) are
-zeroed by `src/mat_loader.py`. Nothing else is smoothed or interpolated:
-the chamber environment of AtmoCantera interpolates the table at run time.
+zeroed during export, including anomalies in the NO₃ photolysis channels
+(MATLAB fields `J5` and `J6`). The chamber environment interpolates the
+exported observations at run time.
 
 The dataset carries no licence text. The table is included so that the
 benchmark of the paper can be run; cite the DOI and the paper (Brune et al.,
@@ -27,19 +23,35 @@ benchmark of the paper can be run; cite the DOI and the paper (Brune et al.,
 is
 `7e56b6d9ee52194f65777be860b12a8aaf130e4cc0f2d8fce80845dcb2d69f45`.
 
+The [field map](../observations.py) records the MATLAB field, column name and
+unit used for each exported series. The [FIXCIT setup](../case.py) gives the
+corresponding MCM species and the constraints used by AtmoCantera.
+
+The archive's `f0am/FIX_F0AM_20240529_ivard24hl0wvar_Jtest2.m` gives the
+F0AM dilution setting of `1/(24 h)`. In `mcm-based-chemical-mechanisms/`, the scripts
+`MCM_wall_loss_slow_IEPOX.m` and `MCM_wall_loss_IEPOX.m` give the dry and
+wet wall-loss rates, respectively. The paper's FIXCIT run uses the dilution
+setting documented in the [benchmark README](../README.md).
+
 ## Rebuilding the table
 
+From the repository root:
+
 ```bash
-bash cantera_runner/examples/fixcit/data/fetch_input.sh     # from the repository root
-bash AtmoCantera_v1.0_GMD/reproduce.sh input                          # the same, with the interpreter reproduce.sh uses
+bash AtmoCantera_v1.0_GMD/reproduce.sh input
 ```
 
-With the table intact the script only confirms its SHA-256. Otherwise it
-downloads the archive (5.9 MB), checks its SHA-256, unpacks it into
-`brune2024/` and runs `src/data_extractor.py`, which needs numpy, pandas
-and scipy. Without internet access, download the archive in a browser from
-the page named in `brune2024/README.md`, put the ZIP into `brune2024/` and
-run the script again.
+With the bundled CSV intact, this command verifies its SHA-256 offline.
+If the table needs rebuilding, it downloads and verifies the ZIP in
+`${XDG_CACHE_HOME:-~/.cache}/atmocantera/fixcit/`, extracts only the MAT
+member to a temporary directory, and replaces the table after verifying
+the new CSV's checksum.
+
+To use an existing ZIP from the [Penn State Data Commons download page](https://www.datacommons.psu.edu/commonswizard/MetadataDisplay.aspx?Dataset=6416):
+
+```bash
+python -m cantera_runner.examples.fixcit.prepare_input --archive /path/to/archive.zip
+```
 
 ## Things to know about the 28 January experiment (index 14)
 

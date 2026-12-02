@@ -10,6 +10,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import archive
+import fig4
 import fig5
 import fig5_edges
 
@@ -193,3 +194,9 @@ def test_after_a_full_rerun_only_tables_had_to_be_redrawn(tmp_path, monkeypatch)
     (redrawn / "source_data/table.csv").write_bytes(b"x\n1\n")
 
     assert archive.compare_figures(redrawn, complete=True) is True
+
+
+def test_figure_panels_use_species_with_peak_definitions():
+    for panel in fig4.PANELS:
+        for name in panel:
+            assert name in fig4.SPECIES

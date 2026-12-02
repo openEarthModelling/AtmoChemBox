@@ -1,14 +1,13 @@
 """Render manuscript figure 4 from one FIXCIT experiment-14 run.
 
-    python paper_figure4.py <run directory>
+    PYTHONPATH=. python AtmoCantera_v1.0_GMD/scripts/fig4.py <run directory>
 
 Writes Fig4.png and Fig4.pdf (model versus observed mixing ratios of the
 constrained and the free-evolving species) and fig4_mcm_vs_fixcit.csv (the
 plotted values).
 
-Manuscript figure 5, the species-level reaction-flux network, is not drawn
-here: it is produced by the paper's own Graphviz script from the same run's
-``all_reaction_rates.csv`` (see "Notes on the method" in the example README).
+Figure 5, the species-level reaction-flux network, is drawn by ``fig5.py``
+next to this script from the same run's ``all_reaction_rates.csv``.
 """
 import argparse
 from pathlib import Path
@@ -19,8 +18,10 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import pandas as pd
 
-from data_extractor import get_experiment_bounds_from_csv, load_from_wide_csv
-from peak_ratios import SPECIES, M_AIR
+from cantera_runner.examples.fixcit.observations import (
+    PAPER_EXPERIMENT, experiment_bounds, load_observations,
+)
+from cantera_runner.examples.fixcit.peak_ratios import M_AIR, SPECIES
 
 # Lights-on window of experiment 14 in the model input (J(NO2) > 0), hours
 # after the start of the experiment window.
@@ -40,9 +41,10 @@ def chamber_figure(run, out=None, source=None):
     run = Path(run)
     out = Path(out) if out else run
     source = Path(source) if source else out
+    source.mkdir(parents=True, exist_ok=True)
     sim = pd.read_csv(run / "selected_species_concentrations.csv")
-    obs = load_from_wide_csv()
-    start, end = get_experiment_bounds_from_csv()[13]
+    obs = load_observations()
+    start, end = experiment_bounds(PAPER_EXPERIMENT)
     hours = sim.time / 3600.0
 
     fig, axes = plt.subplots(2, 2, figsize=(8, 5.7), sharex=True, layout="constrained")

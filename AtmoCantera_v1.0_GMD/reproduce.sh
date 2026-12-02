@@ -65,7 +65,7 @@ FIXCIT_INPUT="$FIXCIT/data/d789025_wide.csv"
 
 need_input() {
     if [ ! -f "$FIXCIT_INPUT" ]; then
-        bash "$FIXCIT/data/fetch_input.sh" "$PYTHON"
+        "$PYTHON" -m cantera_runner.examples.fixcit.prepare_input
     fi
 }
 
@@ -87,7 +87,7 @@ draw() {
     local out="$HERE/regenerated" rates="${3:-}"
     rm -rf "$out"
     "$PYTHON" "$HERE/scripts/fig3.py" --data "$1" --out "$out"
-    "$PYTHON" "$REPO/cantera_runner/examples/fixcit/src/paper_figure4.py" "$2" \
+    "$PYTHON" "$HERE/scripts/fig4.py" "$2" \
         --out "$out/figures" --source "$out/source_data"
     "$PYTHON" "$HERE/scripts/fig5.py" --out "$out" ${rates:+--rates "$rates"}
 }
@@ -103,7 +103,7 @@ case "$COMMAND" in
                 "$REPO/tests/test_ch3ono_extension.py" \
                 "$REPO/tests/test_postprocess_compare.py" \
                 "$HERE/scripts/test_figures.py" ;;
-  input)   bash "$FIXCIT/data/fetch_input.sh" "$PYTHON" ;;
+  input)   "$PYTHON" -m cantera_runner.examples.fixcit.prepare_input ;;
 
   figures)
     need_graphviz
@@ -113,7 +113,6 @@ case "$COMMAND" in
 
   all)
     need_graphviz
-    need_input
     echo
     echo "##### 1/4  Chapman + NOx verification (Sect. 3.2, Figure 3) #####"
     bash "$EXAMPLES/small_strato/run_all.sh" "$PYTHON"
@@ -136,16 +135,6 @@ case "$COMMAND" in
     exit "$status" ;;
 
   sensitivity)
-    need_input
-    echo "##### Sensitivity runs: no dilution, and no dilution with 60 s steps #####"
-    ( cd "$FIXCIT/src"
-      "$PYTHON" fixcit_simulate.py --kdil 0 --no-rate-table \
-          --output-dir "$FIXCIT/output/sim_ch3ono_hybrid_nodil"
-      "$PYTHON" peak_ratios.py "$FIXCIT/output/sim_ch3ono_hybrid_nodil" \
-          --out "$FIXCIT/output/sim_ch3ono_hybrid_nodil/peak_ratios.csv"
-      "$PYTHON" fixcit_simulate.py --kdil 0 --dt 60 --no-rate-table \
-          --output-dir "$FIXCIT/output/sim_ch3ono_hybrid_nodil_dt60"
-      "$PYTHON" peak_ratios.py "$FIXCIT/output/sim_ch3ono_hybrid_nodil_dt60" \
-          --out "$FIXCIT/output/sim_ch3ono_hybrid_nodil_dt60/peak_ratios.csv" )
+    bash "$FIXCIT/run_all.sh" "$PYTHON" sensitivity
     "$PYTHON" "$HERE/scripts/archive.py" runs ;;
 esac

@@ -1,3 +1,3 @@
-# The observation table of the chamber experiment is part of the repository,
-# although the root .gitignore excludes *.csv (its origin: README.md next to it).
+# Offline inputs of the chamber experiment (see README.md).
 !d789025_wide.csv
+!experiment_metadata.csv
