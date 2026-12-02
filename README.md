@@ -69,14 +69,14 @@ pip install -r cantera_runner/requirements.txt      # Cantera >= 3.0 (wheels inc
 pip install -r requirements.txt                     # the full stack, including the converter and the web app
 
 # convert a KPP mechanism
-python kpp_cantera_converter.py cantera_runner/examples/small_strato/small_strato.kpp -o small_strato.yaml
+python kpp_cantera_converter.py cantera_runner/examples/small_strato/mechanism/kpp/small_strato.kpp -o small_strato.yaml
 
 # run a 0-D simulation from a configuration file
 python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/full_diurnal.yaml
 
 # the two cases of the paper
 bash cantera_runner/examples/small_strato/run_all.sh            # 2 min, ends with the analytical checks
-bash cantera_runner/examples/fixcit/run_all.sh                  # 20 min: Fig. 4, the peak table, the rate table of Fig. 5
+bash cantera_runner/examples/fixcit/run_all.sh                  # 20 min, writes the peak table and the rates behind Fig. 5
 
 pytest cantera_runner/tests                                     # 20 s, run from the repository root
 ```

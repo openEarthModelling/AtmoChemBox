@@ -70,14 +70,10 @@ examples. It never writes to `data/`, `source_data/`, or `figures/`.
 | `data/` | The simulation output of the two cases, as the runs wrote it. 13 files. |
 | `source_data/` | The table each figure plots. 6 files. |
 | `figures/` | Figures 3 to 5 as in the manuscript, the four panels of Figure 3, and the Graphviz source of Figure 5. 8 files. |
-| `scripts/` | The code. `fig3.py` draws Figure 3, `fig5_edges.py` and `fig5.py` draw Figure 5, `paper_numbers.py` prints the numbers of the text, and `archive.py` holds the manifest and the comparisons. |
+| `scripts/` | The code. `fig3.py` and `fig4.py` draw Figures 3 and 4. `fig5_edges.py` and `fig5.py` draw Figure 5, `paper_numbers.py` prints the numbers of the text, and `archive.py` holds the manifest and the comparisons. |
 | `reproduce.sh` | The entry point. |
 | `MANIFEST.tsv` | The size and the SHA-256 of every archived file. |
 | `requirements.txt` | The Python environment in which every command was run, with exact versions. |
-
-The code of Figure 4 is in the FIXCIT example, because it reads the
-observation table through the modules of that example:
-`cantera_runner/examples/fixcit/src/paper_figure4.py`.
 
 | Figure | Shows | Table in `source_data/` | Comes from | Drawn by |
 |---|---|---|---|---|
@@ -85,7 +81,7 @@ observation table through the modules of that example:
 | 3b | NO/NO2 against the Leighton relation over 20 days | `fig3b_leighton_ratio.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
 | 3c | Diurnal O3 over 20 days | `fig3c_o3_diurnal.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
 | 3d | Diurnal NO and NO2 over 20 days | `fig3d_nox_diurnal.csv` | `data/stratospheric/full_diurnal/` | `scripts/fig3.py` |
-| 4 | The FIXCIT chamber experiment, model and observations | `fig4_mcm_vs_fixcit.csv` | `data/fixcit/output/` and the observation table | `paper_figure4.py` of the example |
+| 4 | The FIXCIT chamber experiment, model and observations | `fig4_mcm_vs_fixcit.csv` | `data/fixcit/output/` and the observation table | `scripts/fig4.py` |
 | 5 | The isoprene reaction-flux network from 0 to 6 h | `fig5_flux_edges.csv` | the rate table of a run, `all_reaction_rates.csv` (200 MB, not archived) | `scripts/fig5_edges.py`, `scripts/fig5.py` |
 | none | Sensitivity of the peak ratios to dilution and to the time step | none | `data/fixcit/sensitivity/` | `peak_ratios.py` of the example |
 
@@ -139,11 +135,13 @@ table was not redrawn.
 
 | Command | Reads or runs outside this directory |
 |---|---|
-| `numbers`, `check` | Nothing. |
-| `tests` | `cantera_runner/tests/`, `cantera_runner/cantera_sim/`, `cantera_runner/custom_rates/`, `tests/test_ch3ono_extension.py`, `tests/test_postprocess_compare.py`, `cantera_runner/examples/small_strato/test_analytical.py`, and `pytest.ini` in the root of the repository. |
-| `figures` | `cantera_runner/examples/fixcit/src/`, for Figure 4, and `cantera_runner/examples/fixcit/data/`, for the observation table and `reference/experiment_metadata.csv`. |
-| `all`, `sensitivity` | The two examples in full: `cantera_runner/examples/small_strato/` and `cantera_runner/examples/fixcit/`, with their run scripts, the mechanism `mcm_isoprene_ch3ono_chamber.yaml`, and the observation table. Both use the runtime `cantera_runner/cantera_sim/` and `cantera_runner/custom_rates/`. |
-| `input` | `cantera_runner/examples/fixcit/data/fetch_input.sh`. |
+| `numbers` | The shared Chapman and Leighton formulas in `cantera_runner/examples/small_strato/analytical.py`. |
+| `check` | Nothing. |
+| `tests` | `cantera_runner/tests/`, `cantera_runner/cantera_sim/`, `cantera_runner/custom_rates/`, `tests/test_ch3ono_extension.py`, `tests/test_postprocess_compare.py`, and `pytest.ini` in the root of the repository. |
+| `figures` | The same file, and for Figure 4 `cantera_runner/examples/fixcit/observations.py`, `peak_ratios.py`, `data/d789025_wide.csv`, and `data/experiment_metadata.csv`. |
+| `all` | `cantera_runner/examples/small_strato/` in full: `run_all.sh`, `run.py`, the configurations in `configs/`, and `mechanism/small_strato.yaml`. `cantera_runner/examples/fixcit/` in full: `run_all.sh`, `run.py`, `case.py`, `observations.py`, `peak_ratios.py`, `mcm_isoprene_ch3ono_chamber.yaml`, and the two tables in `data/`. Both use the runtime `cantera_runner/cantera_sim/` and `cantera_runner/custom_rates/`. |
+| `sensitivity` | The FIXCIT files named under `all`, started with the case `sensitivity` of `run.py`, and the same runtime. |
+| `input` | `cantera_runner/examples/fixcit/prepare_input.py` and the bundled observation table. |
 
 Nothing else in the repository is needed. `julia_runner/`, `kpp_reference_box/`,
 `webapp/`, `tools/`, and `docs/` belong to follow-up work. No code outside
@@ -162,9 +160,9 @@ the two is missing.
 
 ## Know where the archive comes from
 
-- `data/` is the output of `bash cantera_runner/examples/small_strato/run_all.sh`
-  and of the FIXCIT run with `--kdil 1.2e-5 --save-all-species`. To archive a
-  new run, run `python scripts/archive.py collect` after both run scripts. It
+- `data/` is the output of the two examples' `run_all.sh` scripts and the
+  FIXCIT sensitivity runs. To archive a new run, run
+  `python scripts/archive.py collect` after the simulations. It
   copies the files into `data/` and rewrites `MANIFEST.tsv`.
 - The observation table `cantera_runner/examples/fixcit/data/d789025_wide.csv`
   is a direct export of the model-input archive of Brune et al. (2024) on Penn

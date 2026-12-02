@@ -25,7 +25,7 @@ KPP files (.kpp/.eqn/.spc [+ Fortran rates])          cantera_runner/ (this dire
 | `cantera_sim/plotter.py`, `utils.py` | quick-look PDFs, config helpers | — |
 | `custom_rates/generic.py` | the five Chapman and MCM rate classes, `ENV_STATE`, CGS ↔ SI helpers | Sect. 2.3–2.4, Appendix C3 |
 | `examples/small_strato/` | Chapman + NOx verification | Sect. 3.2, Table 2, Fig. 3, Listing B1–B3 |
-| `examples/fixcit/` | FIXCIT chamber benchmark and flux analysis | Sect. 3.3, Fig. 4–5, Listing B4 |
+| `examples/fixcit/` | FIXCIT chamber benchmark | Sect. 3.3, Fig. 4–5, Listing B4 |
 | `tests/` | regression tests of the runtime and the cases (`pytest cantera_runner/tests` from the repository root) | — |
 
 ## Install
@@ -35,7 +35,7 @@ python -m pip install -r cantera_runner/requirements.txt     # Cantera >= 3.0, n
 ```
 
 Cantera's Python wheels include SUNDIALS/CVODE; nothing else has to be compiled.
-Graphviz is optional (manuscript figure 5 and the SVG/PNG output of the flux diagnostic).
+Graphviz is optional (manuscript Figure 5, drawn by `AtmoCantera_v1.0_GMD/scripts/fig5.py`).
 
 ## Run the cases of the paper
 
@@ -46,9 +46,8 @@ root (each script takes the Python executable as first argument if `python`
 is not the right one):
 
 ```bash
-bash cantera_runner/examples/small_strato/run_all.sh   # ~2 min:  Fig. 3, ends with the analytical checks
-bash cantera_runner/examples/fixcit/run_all.sh          # ~20 min: Fig. 4, the peak table and the rate
-                                                       #          table behind Fig. 5
+bash cantera_runner/examples/small_strato/run_all.sh   # ~2 min, ends with the analytical checks
+bash cantera_runner/examples/fixcit/run_all.sh          # ~20 min, writes the peak table and the rates behind Fig. 5
 pytest cantera_runner/tests                            # ~20 s
 ```
 
@@ -84,8 +83,8 @@ constant back to SI for Cantera, by reaction order.
 
 ## Notes
 
-- `examples/small_strato/small_strato.yaml` is the mechanism used in the paper
-  (Listing B1). It is a curated conversion of `small_strato.eqn/.spc`: the
+- `examples/small_strato/mechanism/small_strato.yaml` is the mechanism used in the paper
+  (Listing B1). It is a curated conversion of the KPP sources in `mechanism/kpp/`: the
   generic KPP collider `M` is mapped to Cantera's bath gas and the element
   compositions are filled in. The converter's raw output for the same input
   differs in these two points (see the README of the example).
