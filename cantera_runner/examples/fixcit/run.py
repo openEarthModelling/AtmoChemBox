@@ -1,74 +1,85 @@
-"""Command-line entry point for the observation-driven FIXCIT chamber case."""
+"""Command-line entry point for the observation-driven FIXCIT chamber case.
+
+    python -m cantera_runner.examples.fixcit.run [--case CASE] [--config FILE] [options]
+
+A case runs published settings and takes no other option: paper, no-dilution,
+no-dilution-60s, or sensitivity (the last two). Without --case a run starts from
+a configuration file, configs/paper.yaml unless --config names another one, and
+every option overrides one setting of the file. Such a run writes under
+output/custom/.
+"""
 
 import argparse
+from dataclasses import fields
 from pathlib import Path
 import sys
 
 from cantera_runner.cantera_sim.simulator import simulate
 
+from . import case
 from .analysis import peak_ratios
-from .case import CASES, DEFAULT_MECH, OUTPUT_ROOT, PEAK_RATIOS_TABLE, RunOptions, build_simulation
 from .observations import WIDE_CSV, experiment_bounds, load_observations
 
 
-def parse_args(argv=None) -> tuple[RunOptions, ...]:
+def add_options(parser):
+    """One option per field of RunOptions; a boolean takes --flag and --no-flag."""
+    for setting in fields(case.RunOptions):
+        flag = "--" + setting.name.replace("_", "-")
+        info = dict(setting.metadata)
+        if setting.type is bool:
+            parser.add_argument(flag, action=argparse.BooleanOptionalAction, help=info.pop("help", None))
+        elif setting.type in (Path, Path | None):
+            parser.add_argument(flag, type=Path, **info)
+        elif setting.type is int:
+            parser.add_argument(flag, type=int, **info)
+        elif setting.type in (float, float | None):
+            parser.add_argument(flag, type=float, **info)
+        else:
+            parser.add_argument(flag, **info)
+
+
+def parse_args(argv=None) -> tuple[case.RunOptions, ...]:
     parser = argparse.ArgumentParser(description=__doc__, argument_default=argparse.SUPPRESS)
-    parser.add_argument(
-        "--case", choices=CASES,
-        help="Run a fixed reproduction case or both cases with 'sensitivity'")
-    parser.add_argument("--mech", help="Mechanism YAML path (default: bundled 'ch3ono')")
-    parser.add_argument("--mode", choices=("per_step", "init_only", "hybrid"),
-                        help="Treatment of measured species (default: hybrid)")
-    parser.add_argument("--experiment", type=int, help="FIXCIT experiment number (default: 14)")
-    parser.add_argument("--output-dir", type=Path, help="Directory for simulation output")
-    parser.add_argument("--kdil", type=float, help="Dilution rate in s^-1 (default: 1/(24 h))")
-    parser.add_argument("--dt", type=float, help="Environment and output step in seconds (default: 10)")
-    parser.add_argument("--iepox-wall-loss", choices=("brune2024", "constant", "off"),
-                        help="IEPOX wall-loss treatment (default: brune2024)")
-    parser.add_argument("--iepox-wall-loss-rate", type=float, help="Constant IEPOX wall-loss rate in s^-1")
-    parser.add_argument("--no-event-reset", action="store_true",
-                        help="Skip OH/HO2 re-initialization at detected events")
-    parser.add_argument("--no-rate-table", action="store_true", help="Skip the full reaction-rate table")
-    parser.add_argument("--save-all-species", action="store_true", help="Write the full species table")
-    parser.add_argument("--peak-ratios", action="store_true", help="Write peak_ratios.csv")
+    parser.add_argument("--case", choices=case.CASES,
+                        help="Run published settings and take no other option")
+    add_options(parser)
 
-    overrides = vars(parser.parse_args(argv))
-    case_name = overrides.pop("case", None)
-    if case_name is None:
-        return (RunOptions(**overrides),)
-    if overrides:
-        parser.error("--case runs the published settings. Omit --case to specify custom settings.")
-    return CASES[case_name]
+    given = vars(parser.parse_args(argv))
+    case_name = given.pop("case", None)
+    if case_name is not None:
+        if given:
+            parser.error("--case runs the published settings. Omit --case to specify custom settings.")
+        return case.published(case_name)
+    config = given.pop("config", None)
+    return (case.load_options(config or case.PAPER_CONFIG, given),)
 
 
-def run(options: RunOptions) -> None:
-    mechanism = DEFAULT_MECH if options.mech == "ch3ono" else Path(options.mech).resolve()
-    if not mechanism.is_file():
-        raise FileNotFoundError(f"Mechanism file not found: {mechanism}")
+def output_directory(options: case.RunOptions) -> Path:
+    """The directory of a custom run under output/custom/, named after its settings."""
+    dilution = "nodil" if options.kdil == 0 else f"kdil{options.kdil:g}"
+    mechanism = options.mech.stem if options.mech else "ch3ono"
+    name = f"sim_{mechanism}_{options.constraints}_{dilution}"
+    if options.iepox_wall_loss != "brune2024":
+        name += f"_iepox_{options.iepox_wall_loss}"
+    return case.OUTPUT_ROOT / "custom" / name
 
-    output = options.output_dir
-    if output is None:
-        dilution = "nodil" if options.kdil == 0 else f"kdil{options.kdil:g}"
-        mechanism_name = "ch3ono" if options.mech == "ch3ono" else mechanism.stem
-        name = f"sim_{mechanism_name}_{options.mode}_{dilution}"
-        if options.iepox_wall_loss != "brune2024":
-            name += f"_iepox_{options.iepox_wall_loss}"
-        output = OUTPUT_ROOT / name
 
+def run(options: case.RunOptions) -> None:
+    output = options.output_dir or output_directory(options)
     bounds = experiment_bounds(options.experiment)
     if not WIDE_CSV.is_file():
         from .prepare_input import prepare_input_or_exit
 
         prepare_input_or_exit()
     observations = load_observations()
-    cfg, environment = build_simulation(options, mechanism, output, observations, bounds)
-    print(f"FIXCIT experiment {options.experiment}: {options.mode}, "
+    cfg, environment = case.build_simulation(options, output, observations, bounds)
+    print(f"FIXCIT experiment {options.experiment}: {options.constraints}, "
           f"kdil={options.kdil:g} s^-1, dt={options.dt:g} s")
     simulate(cfg, environment)
 
     if options.peak_ratios:
         table = peak_ratios(output, observations, bounds)
-        table.to_csv(output / PEAK_RATIOS_TABLE, index=False)
+        table.to_csv(output / case.PEAK_RATIOS_TABLE, index=False)
         print(table.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
     print(f"Simulation complete. Output directory: {output}")
 

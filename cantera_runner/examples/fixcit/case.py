@@ -1,51 +1,99 @@
-"""FIXCIT experiment settings and construction of the Cantera inputs."""
+"""The runs of the FIXCIT chamber benchmark and the Cantera inputs they need.
 
-from dataclasses import dataclass, replace
+The published runs are declared here; their settings are in configs/paper.yaml.
+The temperature, the end time, the initial concentrations and the species to
+write follow from the observations and are computed here.
+"""
+
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cantera as ct
+from ruamel.yaml import YAML
 
-from cantera_runner.cantera_sim.config import OUTPUT_FILES, GenericConfig
+from cantera_runner.cantera_sim.config import GenericConfig, resolve_config_paths
 from cantera_runner.cantera_sim.environment import ChamberEnvironment
-import custom_rates.generic  # noqa: F401 (register rates before reading the mechanism)
 
-from .observations import FIELD_MAP, PAPER_EXPERIMENT, SPECIES_SUM
+from .observations import FIELD_MAP, SPECIES_SUM
 
 
 FIXCIT_DIR = Path(__file__).resolve().parent
-DEFAULT_MECH = FIXCIT_DIR / "mechanism" / "mcm_isoprene_ch3ono_chamber.yaml"
 OUTPUT_ROOT = FIXCIT_DIR / "output"
+PAPER_CONFIG = FIXCIT_DIR / "configs" / "paper.yaml"
 PEAK_RATIOS_TABLE = "peak_ratios.csv"     # written next to the tables of a published run
+
+CONSTRAINT_MODES = ("per_step", "init_only", "hybrid")
+IEPOX_WALL_LOSSES = ("brune2024", "constant", "off")
 
 
 @dataclass(frozen=True)
 class RunOptions:
-    """The default options for an ad hoc run of the archived experiment."""
+    """The settings of one run that the observations do not fix: the top level of a configuration file.
 
-    mech: str = "ch3ono"
-    mode: str = "hybrid"
-    experiment: int = PAPER_EXPERIMENT
-    output_dir: Path | None = None
-    kdil: float = 1.0 / (24.0 * 3600.0)
-    dt: float = 10.0
-    iepox_wall_loss: str = "brune2024"
-    iepox_wall_loss_rate: float | None = None
-    no_event_reset: bool = False
-    no_rate_table: bool = False
-    save_all_species: bool = False
-    peak_ratios: bool = False
+    ``config`` is that file; its ``sim`` section holds the settings of the
+    runtime. A run without ``output_dir`` writes under output/custom/, in a
+    directory named after its settings.
+    """
+
+    experiment: int = field(metadata={"help": "Experiment of data/experiment_metadata.csv whose window is simulated"})
+    constraints: str = field(metadata={"choices": CONSTRAINT_MODES,
+                                       "help": "per_step, init_only or hybrid: which observed species are prescribed at every step"})
+    kdil: float = field(metadata={"help": "First-order dilution rate in s^-1"})
+    dt: float = field(metadata={"help": "Environment step and output step in s"})
+    iepox_wall_loss: str = field(metadata={"choices": IEPOX_WALL_LOSSES,
+                                           "help": "brune2024: the H2O-dependent pair of the archived F0AM scripts; "
+                                                   "constant: given by --iepox-wall-loss-rate; off"})
+    iepox_wall_loss_rate: float | None = field(metadata={"metavar": "RATE",
+                                                         "help": "Constant IEPOX wall-loss rate in s^-1 (with constant only)"})
+    event_reset: bool = field(metadata={"help": "OH and HO2 start anew at every detected event"})
+    rate_table: bool = field(metadata={"help": "Write all_reaction_rates.csv"})
+    all_species: bool = field(metadata={"help": "Write all_species_concentrations.csv"})
+    peak_ratios: bool = field(metadata={"help": "Write peak_ratios.csv"})
+    config: Path = field(default=PAPER_CONFIG, metadata={"help": "Configuration file the settings come from"})
+    output_dir: Path | None = field(default=None,
+                                    metadata={"help": "Directory of the output (default: output/custom/ and a name from the settings)"})
+    mech: Path | None = field(default=None, metadata={"help": "Another mechanism than the one of the configuration"})
 
 
-PAPER = RunOptions(kdil=1.2e-5, output_dir=OUTPUT_ROOT / "sim_ch3ono_hybrid_dil", peak_ratios=True)
-NO_DILUTION = replace(PAPER, kdil=0.0, output_dir=OUTPUT_ROOT / "sim_ch3ono_hybrid_nodil", no_rate_table=True)
-NO_DILUTION_60S = replace(NO_DILUTION, dt=60.0, output_dir=OUTPUT_ROOT / "sim_ch3ono_hybrid_nodil_dt60")
+@dataclass(frozen=True)
+class Run:
+    """A published run: the paper configuration, the settings that differ from it, its directory."""
 
-CASES = {
-    "paper": (PAPER,),
-    "no-dilution": (NO_DILUTION,),
-    "no-dilution-60s": (NO_DILUTION_60S,),
-    "sensitivity": (NO_DILUTION, NO_DILUTION_60S),
+    output: str                                  # directory under OUTPUT_ROOT
+    changes: dict = field(default_factory=dict)  # settings that differ from the paper configuration
+
+    def options(self) -> RunOptions:
+        return load_options(PAPER_CONFIG, {**self.changes, "output_dir": OUTPUT_ROOT / self.output})
+
+
+RUNS = {
+    "paper": Run("sim_ch3ono_hybrid_dil"),
+    "no-dilution": Run("sim_ch3ono_hybrid_nodil", {"kdil": 0.0, "rate_table": False}),
+    "no-dilution-60s": Run("sim_ch3ono_hybrid_nodil_dt60", {"kdil": 0.0, "dt": 60.0, "rate_table": False}),
 }
+CASES = {name: (run,) for name, run in RUNS.items()}
+CASES["sensitivity"] = (RUNS["no-dilution"], RUNS["no-dilution-60s"])
+
+
+def read_config(config: Path) -> tuple[dict, dict]:
+    """A configuration file as written: its settings and its ``sim`` section, paths resolved."""
+    with open(config) as stream:
+        document = YAML(typ="safe").load(stream) or {}
+    settings = {key: value for key, value in document.items() if key != "sim"}
+    sim = resolve_config_paths({"sim": document.get("sim") or {}}, Path(config).resolve().parent)["sim"]
+    return settings, sim
+
+
+def load_options(config: Path = PAPER_CONFIG, overrides=None) -> RunOptions:
+    """The settings of a configuration file, with the overrides that are not None applied."""
+    settings, _ = read_config(config)
+    settings.update({key: value for key, value in (overrides or {}).items() if value is not None})
+    return RunOptions(**settings, config=Path(config))
+
+
+def published(case: str) -> tuple[RunOptions, ...]:
+    """The settings of a published case: one run, or both sensitivity runs."""
+    return tuple(run.options() for run in CASES[case])
 
 
 # Observed species -> (MCM species, unit of the observation, lowest value applied).
@@ -157,15 +205,15 @@ def build_initial_conditions(data: dict, gas: ct.Solution, doy_start: float):
     return X_init
 
 
-def resolve_constraint_config(mode):
-    """Resolve (init_species, constrained_species) for a given constraint mode.
+def resolve_constraint_config(constraints):
+    """Resolve (init_species, constrained_species) for a constraint mode.
 
     The modes differ in which observed species are prescribed at every step.
     The injected species are prescribed in all three modes.
     """
-    if mode == "per_step":
+    if constraints == "per_step":
         return {}, {**OBSERVED_SPECIES, **INJECTED_SPECIES}
-    if mode == "init_only":
+    if constraints == "init_only":
         return OBSERVED_SPECIES, INJECTED_SPECIES
     boundary = {key: OBSERVED_SPECIES[key] for key in BOUNDARY_SPECIES}
     initial = {key: value for key, value in OBSERVED_SPECIES.items() if key not in boundary}
@@ -173,14 +221,14 @@ def resolve_constraint_config(mode):
 
 
 def _iepox_wall_loss_kwargs(options) -> dict:
-    """Translate --iepox-wall-loss into ChamberEnvironment keyword arguments.
+    """Translate the IEPOX wall-loss setting into ChamberEnvironment keyword arguments.
 
-    brune2024 (default)
+    brune2024 (the paper run)
         The H2O-dependent pair used by the archived F0AM scripts of Brune et
         al. (2024): 1/(48 h) before water is added and 1/(2 h) once the H2O
         mixing ratio reaches 0.4 %.
     constant
-        A single first-order rate given by --iepox-wall-loss-rate, e.g. the
+        A single first-order rate, iepox_wall_loss_rate, e.g. the
         2.2e-4 s^-1 quoted in the text of Brune et al. (2024).
     off
         No IEPOX wall loss.
@@ -189,18 +237,29 @@ def _iepox_wall_loss_kwargs(options) -> dict:
         return {"wall_loss_iepox": False}
     if options.iepox_wall_loss == "constant":
         if options.iepox_wall_loss_rate is None:
-            raise SystemExit(
-                "--iepox-wall-loss constant needs --iepox-wall-loss-rate <s^-1>")
+            raise ValueError("iepox_wall_loss constant needs iepox_wall_loss_rate (s^-1)")
         return {"wall_loss_iepox": True,
                 "iepox_wall_loss_constant": options.iepox_wall_loss_rate}
     if options.iepox_wall_loss_rate is not None:
-        raise SystemExit(
-            "--iepox-wall-loss-rate only applies to --iepox-wall-loss constant")
+        raise ValueError("iepox_wall_loss_rate only applies to iepox_wall_loss constant")
     return {"wall_loss_iepox": True}
 
 
-def build_simulation(options, mechanism, output, observations, bounds):
-    """Construct the solver and environment settings for one experiment window."""
+def build_simulation(options, output, observations, bounds):
+    """The configuration of the runtime and the chamber environment for one experiment window.
+
+    The configuration file states the solver settings; it is used as written and
+    not merged with the defaults of the runtime, because the run manifest records
+    these settings. What follows from the observations (temperature, end time,
+    initial concentrations, the species to write) and from the options (mechanism,
+    step, tables) is added here.
+    """
+    _, sim = read_config(options.config)
+    mechanism = Path(options.mech).resolve() if options.mech else Path(sim["yaml_file"])
+    if not mechanism.is_file():
+        raise FileNotFoundError(f"Mechanism file not found: {mechanism}")
+    import custom_rates.generic  # noqa: F401 (register rates before reading the mechanism)
+
     t_start_doy, t_end_doy = bounds
     gas_template = ct.Solution(str(mechanism))
     initial = build_initial_conditions(observations, gas_template, t_start_doy)
@@ -217,34 +276,22 @@ def build_simulation(options, mechanism, output, observations, bounds):
     })
 
     cfg = GenericConfig({
+        **sim,
         'yaml_file': str(mechanism),
         'output_dir': str(output),
-        'custom_rates_module': 'custom_rates',
         'T': initial_temperature,
-        'pressure_mode': 'given_pressure',
-        'given_pressure_value': 101325.0,
-        't_start': 0.0,
         't_end': (t_end_doy - t_start_doy) * 86400.0,
         'dt_output': options.dt,
         'dt_step': options.dt,
-        'linear_solver': 'DENSE',
-        'rtol': 1e-8,
-        'atol': 1e-15,
-        'output_units': 'cgs',
-        'output_index_mode': 'cantera',
         'X_init': initial,
         'monitor_species_names': monitor_names,
-        'save_all_species': options.save_all_species,
-        'save_selected_species': True,
-        'save_all_rates': not options.no_rate_table,
-        'save_selected_rates': False,
-        'save_photolysis_rates': False,
-        'output_files': {key: OUTPUT_FILES[key] for key in ("all_species", "all_rates", "selected_species")},
+        'save_all_species': options.all_species,
+        'save_all_rates': options.rate_table,
     })
 
-    init_species, constrained_species = resolve_constraint_config(options.mode)
+    init_species, constrained_species = resolve_constraint_config(options.constraints)
     event_reset_species = (
-        {} if options.no_event_reset else {key: OBSERVED_SPECIES[key] for key in ("oh", "ho2")}
+        {} if not options.event_reset else {key: OBSERVED_SPECIES[key] for key in ("oh", "ho2")}
     )
     environment = ChamberEnvironment(
         obs_data=observations,

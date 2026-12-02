@@ -1,0 +1,41 @@
+# The chamber run of the paper (Sect. 3.3): FIXCIT experiment 14 with hybrid
+# constraints, dilution 1.2e-5 s-1 and a 10 s environment step.
+#
+# The settings at the top are the settings of the experiment, one per option of
+# run.py. The sim section holds what the runtime needs besides them. Temperature,
+# end time, initial concentrations and the species to write follow from the
+# observations and are set by case.py.
+#
+# This file is used as written. It is not merged with the defaults of the runtime
+# (cantera_sim/config.py), because the run manifest records these settings and
+# the archived manifests have to stay comparable.
+
+experiment: 14              # experiment of data/experiment_metadata.csv whose window is simulated
+constraints: hybrid         # hybrid | per_step | init_only
+kdil: 1.2e-5                # s-1
+dt: 10.0                    # s, environment step and output step
+iepox_wall_loss: brune2024  # brune2024 | constant | off
+iepox_wall_loss_rate: null  # s-1, only with constant
+event_reset: true           # OH and HO2 start anew at every detected event
+rate_table: true            # write all_reaction_rates.csv (Figure 5)
+all_species: false          # write all_species_concentrations.csv
+peak_ratios: true           # write peak_ratios.csv
+
+sim:
+  yaml_file: ../mechanism/mcm_isoprene_ch3ono_chamber.yaml
+  custom_rates_module: custom_rates
+  pressure_mode: given_pressure
+  given_pressure_value: 101325.0     # Pa
+  t_start: 0.0
+  linear_solver: DENSE
+  rtol: 1.0e-8
+  atol: 1.0e-15
+  output_units: cgs
+  output_index_mode: cantera
+  save_selected_species: true
+  save_selected_rates: false
+  save_photolysis_rates: false
+  output_files:
+    all_species: all_species_concentrations.csv
+    all_rates: all_reaction_rates.csv
+    selected_species: selected_species_concentrations.csv
