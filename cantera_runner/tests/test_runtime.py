@@ -125,7 +125,7 @@ def test_external_input_photolysis_follows_environment_state(tmp_path):
 # --------------------------------------------------------------------------
 
 def test_small_strato_mechanism_matches_table_2():
-    gas = ct.Solution(str(SMALL_STRATO / "small_strato.yaml"))
+    gas = ct.Solution(str(SMALL_STRATO / "mechanism" / "small_strato.yaml"))
     assert gas.n_species == 8 and gas.n_reactions == 10
     assert "M" not in gas.species_names                 # M is the bath gas, not a species
     air = 8.12e16                                      # molec/cm3
@@ -142,7 +142,7 @@ def test_small_strato_mechanism_matches_table_2():
 def test_simulator_writes_outputs_and_run_manifest(tmp_path):
     cfg = GenericConfig(copy.deepcopy(DEFAULT_CONFIG["sim"]))
     cfg._data.update({
-        "yaml_file": str(SMALL_STRATO / "small_strato.yaml"),
+        "yaml_file": str(SMALL_STRATO / "mechanism" / "small_strato.yaml"),
         "output_dir": str(tmp_path),
         "environment": {"type": "constant", "sun_value": 1.0},
         "disabled_reactions": [],
@@ -177,7 +177,7 @@ def test_simulator_writes_outputs_and_run_manifest(tmp_path):
 
 def test_simulator_rejects_unknown_modes(tmp_path):
     cfg = GenericConfig(copy.deepcopy(DEFAULT_CONFIG["sim"]))
-    cfg._data.update({"yaml_file": str(SMALL_STRATO / "small_strato.yaml"),
+    cfg._data.update({"yaml_file": str(SMALL_STRATO / "mechanism" / "small_strato.yaml"),
                       "output_dir": str(tmp_path), "pressure_mode": "nonsense"})
     with pytest.raises(ValueError, match="pressure_mode"):
         CanteraSimulator(cfg, tmp_path, env_model=ConstantSunEnvironment())
@@ -269,8 +269,8 @@ def test_cli_requires_mechanism_and_time_settings(tmp_path, capsys):
 def test_paper_configs_state_their_mechanism():
     for name in ("chapman_constant", "full_constant", "full_diurnal"):
         text = (SMALL_STRATO / "configs" / f"{name}.yaml").read_text()
-        assert 'yaml_file: "../small_strato.yaml"' in text
-    assert (SMALL_STRATO / "small_strato.yaml").is_file()
+        assert 'yaml_file: "../mechanism/small_strato.yaml"' in text
+    assert (SMALL_STRATO / "mechanism" / "small_strato.yaml").is_file()
 
 
 # --------------------------------------------------------------------------

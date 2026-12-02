@@ -12,7 +12,7 @@ mode: "sim"
 
 sim:
   output_dir: "../output/full_diurnal"
-  yaml_file: "../small_strato.yaml"
+  yaml_file: "../mechanism/small_strato.yaml"
   custom_rates_module: "custom_rates"
 
   environment: {type: "diurnal"}

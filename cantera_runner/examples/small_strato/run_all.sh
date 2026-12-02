@@ -14,17 +14,9 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RUNNER_DIR="$(cd "$HERE/../.." && pwd)"            # .../cantera_runner
 PYTHON="${1:-${PYTHON:-$(command -v python || command -v python3)}}"
-CLI="$RUNNER_DIR/cantera_sim.py"
-
-for case in chapman_constant full_constant full_diurnal; do
-    echo "=== $case ==="
-    "$PYTHON" "$CLI" --config "$HERE/configs/$case.yaml" --mode sim
-done
-
-echo "=== chapman_ensemble (20 runs x 30 days) ==="
-"$PYTHON" "$HERE/run_chapman_ensemble.py"
-
-echo "=== analytical checks ==="
-"$PYTHON" "$HERE/verify_analytical.py"
+if [[ "$PYTHON" == */* && "$PYTHON" != /* ]]; then
+    PYTHON="$PWD/$PYTHON"
+fi
+cd "$HERE/../../.."
+exec "$PYTHON" -m cantera_runner.examples.small_strato.run

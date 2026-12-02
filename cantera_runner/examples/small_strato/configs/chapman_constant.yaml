@@ -2,8 +2,8 @@
 #
 # Only R1-R4 are active (R5-R10 disabled at run time) under constant
 # photolysis SUN = 1. The 20-member ensemble over the initial [O3] that
-# produces Fig. 3a is run by ../run_chapman_ensemble.py with the same settings
-# and t_end = 30 days.
+# produces Fig. 3a is run by ../run_chapman_ensemble.py from this configuration
+# with t_end = 30 days and a different initial O3 for each run.
 #
 # From the repository root:
 #   python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/chapman_constant.yaml
@@ -13,7 +13,7 @@ mode: "sim"
 
 sim:
   output_dir: "../output/chapman_constant"
-  yaml_file: "../small_strato.yaml"
+  yaml_file: "../mechanism/small_strato.yaml"
   custom_rates_module: "custom_rates"
 
   environment: {type: "constant", sun_value: 1.0}

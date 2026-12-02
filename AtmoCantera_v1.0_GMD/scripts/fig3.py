@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Figure 3, the Chapman + NOx verification (Sect. 3.2): the panels (a) to (d).
 
-    python scripts/fig3.py [--data DIR] [--out DIR]
+    PYTHONPATH=. python AtmoCantera_v1.0_GMD/scripts/fig3.py [--data DIR] [--out DIR]
 
 DATA is the output directory of cantera_runner/examples/small_strato/run_all.sh
 (default data/stratospheric/ of this package). The script writes the table each
@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from analytical import leighton_ratio
+from cantera_runner.examples.small_strato.analytical import leighton_ratio
 
 PAPER = Path(__file__).resolve().parents[1]
 SEC_PER_DAY = 86400.0

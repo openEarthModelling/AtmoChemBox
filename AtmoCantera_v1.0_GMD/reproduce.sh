@@ -54,6 +54,11 @@ if [ -z "$PYTHON" ]; then
     exit 1
 fi
 
+if [[ "$PYTHON" == */* && "$PYTHON" != /* ]]; then
+    PYTHON="$PWD/$PYTHON"
+fi
+export PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}"
+
 EXAMPLES="$REPO/cantera_runner/examples"
 FIXCIT="$EXAMPLES/fixcit"
 FIXCIT_INPUT="$FIXCIT/data/d789025_wide.csv"
@@ -97,7 +102,6 @@ case "$COMMAND" in
                 "$REPO/cantera_runner/tests" \
                 "$REPO/tests/test_ch3ono_extension.py" \
                 "$REPO/tests/test_postprocess_compare.py" \
-                "$EXAMPLES/small_strato/test_analytical.py" \
                 "$HERE/scripts/test_figures.py" ;;
   input)   bash "$FIXCIT/data/fetch_input.sh" "$PYTHON" ;;
 

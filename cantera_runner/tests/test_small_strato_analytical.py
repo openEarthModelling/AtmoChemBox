@@ -1,4 +1,4 @@
-from analytical import chapman_o3_ss, leighton_ratio
+from cantera_runner.examples.small_strato.analytical import chapman_o3_ss, leighton_ratio
 
 
 def test_chapman_o3_ss_known_value():

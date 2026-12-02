@@ -12,13 +12,13 @@ run_chapman_ensemble.py) under ../output/ and compares them with
 Exit code is non-zero when a tolerance is violated.
 
 Usage (from the repository root):
-    python cantera_runner/examples/small_strato/verify_analytical.py
+    python -m cantera_runner.examples.small_strato.verify_analytical
 """
 import numpy as np
 import pandas as pd
 from pathlib import Path
 
-from analytical import chapman_o3_ss, leighton_ratio   # co-located
+from cantera_runner.examples.small_strato.analytical import chapman_o3_ss, leighton_ratio
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE / "output"

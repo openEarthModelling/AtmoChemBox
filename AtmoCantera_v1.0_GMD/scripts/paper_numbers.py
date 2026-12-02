@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The numbers quoted in the paper, recomputed from the archived data (no simulation).
 
-    python scripts/paper_numbers.py
+    PYTHONPATH=. python AtmoCantera_v1.0_GMD/scripts/paper_numbers.py
 
 Prints, for every number quoted in the text, the value in the manuscript next
 to the value recomputed from data/ and source_data/.
@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analytical import K8, K9, K10
+from cantera_runner.examples.small_strato.analytical import leighton_ratio
 
 PAPER = Path(__file__).resolve().parents[1]
 DATA, SOURCE_DATA = PAPER / "data", PAPER / "source_data"
@@ -37,8 +37,8 @@ def stratospheric(data: Path):
     sp = pd.read_csv(data / "stratospheric/full_diurnal/all_species_concentrations.csv")
     ev = pd.read_csv(data / "stratospheric/full_diurnal/environment_variables.csv")
     sun = ev["sun"].values
-    rel = np.abs(sp["NO"] / sp["NO2"] - (K9 * sp["O"] + K10 * sun) / (K8 * sp["O3"])) \
-        / ((K9 * sp["O"] + K10 * sun) / (K8 * sp["O3"]))
+    analytical = 1.0 / leighton_ratio(sp["O3"], sp["O"], sun)
+    rel = np.abs(sp["NO"] / sp["NO2"] - analytical) / analytical
     noon = sun >= 0.9
     dusk = (sun >= SUN_MIN_DAY) & (sun < 0.3)
     _row("NO/NO2 vs Leighton, near noon: mean (%)", 0.09, 100 * rel[noon].mean())

@@ -11,24 +11,27 @@ benchmark of the paper (Table 2, Fig. 3, Listing B1–B3).
 
 | File | Content | Paper |
 |---|---|---|
-| `small_strato.kpp`, `.eqn`, `.spc`, `.def` | KPP source | Table 2 |
-| `small_strato.yaml` | Cantera mechanism (8 species, 10 reactions) | Listing B1 |
+| `mechanism/kpp/` | KPP source files | Table 2 |
+| `mechanism/small_strato.yaml` | Cantera mechanism (8 species, 10 reactions) | Listing B1 |
 | `configs/chapman_constant.yaml` | R1–R4 only (R5–R10 disabled), constant SUN = 1, 14 days | Listing B2 |
 | `configs/full_constant.yaml` | R1–R10, constant SUN = 1, 14 days | — |
 | `configs/full_diurnal.yaml` | R1–R10, idealized day/night cycle, 20 days | Listing B3 |
-| `run_chapman_ensemble.py` | 20 pure-Chapman runs, initial [O3] log-spaced 1e9–1e14 molec/cm3, 30 days | Fig. 3a |
+| `run_chapman_ensemble.py` | 20 runs based on `configs/chapman_constant.yaml`, with initial [O3] log-spaced from 1e9 to 1e14 molec/cm3 and a 30-day duration | Fig. 3a |
 | `analytical.py` | the two analytical relations | Eq. of Sect. 3.2.1–3.2.2 |
 | `verify_analytical.py` | compares `output/` with the relations; exits non-zero on failure | Sect. 3.2 |
-| `test_analytical.py` | unit tests of `analytical.py` | — |
-| `run_all.sh` | runs everything above and the checks | — |
+| `run.py` | runs the three configurations, the ensemble and the checks | — |
+| `run_all.sh` | shell entry point for `run.py` | — |
 | `output/` | simulation output (not committed) | Fig. 3 |
 
 ## Run
 
 ```bash
 bash cantera_runner/examples/small_strato/run_all.sh        # about two minutes, one core
-pytest cantera_runner/examples/small_strato/test_analytical.py
+python -m cantera_runner.examples.small_strato.run
+pytest cantera_runner/tests/test_small_strato_analytical.py
 ```
+
+The first two commands run the same benchmark.
 
 Conditions: T = 270 K, air number density 8.12×10¹⁶ molec/cm3 (≈302 Pa,
 ≈3 hPa, ≈40 km), X(O2) = 0.209. Under diurnal forcing SUN follows a half sine
@@ -52,9 +55,9 @@ itself (the NO/NO2 partition lags the forcing), not of the integration.
 
 ## About the mechanism file
 
-`small_strato.yaml` is the file used in the paper. It differs from the raw
+`mechanism/small_strato.yaml` is the file used in the paper. It differs from the raw
 output of today's converter run on the same KPP files (`python
-kpp_cantera_converter.py cantera_runner/examples/small_strato/small_strato.kpp
+kpp_cantera_converter.py cantera_runner/examples/small_strato/mechanism/kpp/small_strato.kpp
 -o <out.yaml>`) in three points:
 
 - the raw output declares KPP's generic collider `M` and the product placeholder

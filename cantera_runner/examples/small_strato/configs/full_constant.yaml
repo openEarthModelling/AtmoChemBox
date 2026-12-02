@@ -11,7 +11,7 @@ mode: "sim"
 
 sim:
   output_dir: "../output/full_constant"
-  yaml_file: "../small_strato.yaml"
+  yaml_file: "../mechanism/small_strato.yaml"
   custom_rates_module: "custom_rates"
 
   environment: {type: "constant", sun_value: 1.0}

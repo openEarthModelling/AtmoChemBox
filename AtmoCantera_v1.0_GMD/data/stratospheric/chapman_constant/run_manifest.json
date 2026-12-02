@@ -1,7 +1,7 @@
 {
   "created_utc": "2026-11-29T08:57:14+00:00",
   "mechanism": {
-    "file": "cantera_runner/examples/small_strato/small_strato.yaml",
+    "file": "cantera_runner/examples/small_strato/mechanism/small_strato.yaml",
     "sha256": "e8d743cb7da3faa17bb1cc3191c49fd953e4621fd3b88a5561dfe66e86aab3f8",
     "n_species": 8,
     "n_reactions": 10
