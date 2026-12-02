@@ -17,11 +17,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from cantera_runner.examples.small_strato.analytical import leighton_ratio
+from cantera_runner.cantera_sim.config import ENVIRONMENT_FILE, OUTPUT_FILES
+from cantera_runner.examples.small_strato import case
+from cantera_runner.examples.small_strato.analysis import (
+    DAYTIME_SUN_MIN, ensemble_terminal_error, leighton_ratio)
 
 PAPER = Path(__file__).resolve().parents[1]
 SEC_PER_DAY = 86400.0
-DAYTIME_SUN_MIN = 0.1
 
 
 # Style of the four panels, applied alike to (a) to (d): one palette in which each
@@ -99,9 +101,9 @@ def save_fig(fig, name: str, out_dir):
 
 def panel_tables(data: Path) -> dict[str, pd.DataFrame]:
     """The table each panel plots, from the output directory of the Chapman + NOx runs."""
-    ens = pd.read_csv(data / "chapman_ensemble" / "chapman_ensemble.csv")
-    species = pd.read_csv(data / "full_diurnal" / "all_species_concentrations.csv")
-    environment = pd.read_csv(data / "full_diurnal" / "environment_variables.csv")
+    ens = pd.read_csv(data / case.ENSEMBLE / case.ENSEMBLE_TABLE)
+    species = pd.read_csv(data / case.FULL_DIURNAL / OUTPUT_FILES["all_species"])
+    environment = pd.read_csv(data / case.FULL_DIURNAL / ENVIRONMENT_FILE)
     leighton = pd.merge(species, environment[["time", "sun"]], on="time", how="inner")
     t = leighton["time"].values / SEC_PER_DAY
     sun = leighton["sun"].values
@@ -151,8 +153,7 @@ error reported in-panel.
     ax.set_xticks(np.arange(0, t[-1] + 1, 5))
     ax.legend(loc="lower right")
 
-    finals = df[runs].iloc[-1].to_numpy()
-    rel = np.abs(finals - O3_ss) / O3_ss
+    rel = ensemble_terminal_error(df)
     ax.text(0.98, 0.98,
             f"n = {len(runs)} initial values\n"
             rf"analytical $[\mathrm{{O_3}}]_{{ss}}$ = {O3_ss:.2e}" + " molec cm$^{-3}$\n"

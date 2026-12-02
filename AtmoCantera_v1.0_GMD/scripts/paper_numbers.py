@@ -11,11 +11,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from cantera_runner.examples.small_strato.analytical import leighton_ratio
+from cantera_runner.cantera_sim.config import ENVIRONMENT_FILE, OUTPUT_FILES
+from cantera_runner.examples.small_strato import case
+from cantera_runner.examples.small_strato.analysis import (
+    DAYTIME_SUN_MIN, ensemble_terminal_error, leighton_relative_error)
 
 PAPER = Path(__file__).resolve().parents[1]
 DATA, SOURCE_DATA = PAPER / "data", PAPER / "source_data"
-SUN_MIN_DAY = 0.1
 
 
 def _row(label, paper, recomputed, fmt="{:.2f}"):
@@ -26,21 +28,19 @@ def _row(label, paper, recomputed, fmt="{:.2f}"):
 
 def stratospheric(data: Path):
     print("Sect. 3.2  Chapman + NOx")
-    ens = pd.read_csv(data / "stratospheric/chapman_ensemble/chapman_ensemble.csv")
-    runs = [c for c in ens.columns if c.startswith("run_")]
+    ens = pd.read_csv(data / "stratospheric" / case.ENSEMBLE / case.ENSEMBLE_TABLE)
     o3ss = float(ens["O3_ss"].iloc[0])
-    rel = np.abs(ens[runs].iloc[-1].values - o3ss) / o3ss
+    rel = ensemble_terminal_error(ens)
     _row("steady state [O3] (molec cm-3)", 2.52e12, o3ss, "{:.3e}")
     _row("terminal error, max (%)", 0.55, 100 * rel.max())
     _row("terminal error, median (%)", 0.14, 100 * float(np.median(rel)))
 
-    sp = pd.read_csv(data / "stratospheric/full_diurnal/all_species_concentrations.csv")
-    ev = pd.read_csv(data / "stratospheric/full_diurnal/environment_variables.csv")
-    sun = ev["sun"].values
-    analytical = 1.0 / leighton_ratio(sp["O3"], sp["O"], sun)
-    rel = np.abs(sp["NO"] / sp["NO2"] - analytical) / analytical
+    diurnal = data / "stratospheric" / case.FULL_DIURNAL
+    sp = pd.read_csv(diurnal / OUTPUT_FILES["all_species"])
+    sun = pd.read_csv(diurnal / ENVIRONMENT_FILE)["sun"].values
+    rel = leighton_relative_error(sp, sun).values
     noon = sun >= 0.9
-    dusk = (sun >= SUN_MIN_DAY) & (sun < 0.3)
+    dusk = (sun >= DAYTIME_SUN_MIN) & (sun < 0.3)
     _row("NO/NO2 vs Leighton, near noon: mean (%)", 0.09, 100 * rel[noon].mean())
     _row("NO/NO2 vs Leighton, near noon: max (%)", 0.22, 100 * rel[noon].max())
     _row("NO/NO2 vs Leighton, dawn/dusk: mean (%)", 6.0, 100 * rel[dusk].mean())
