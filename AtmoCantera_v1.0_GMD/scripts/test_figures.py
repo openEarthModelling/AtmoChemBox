@@ -200,3 +200,46 @@ def test_figure_panels_use_species_with_peak_definitions():
     for panel in fig4.PANELS:
         for name in panel:
             assert name in fig4.SPECIES
+
+
+def test_the_archive_takes_its_files_from_the_runs_the_examples_declare():
+    from cantera_runner.cantera_sim.config import ENVIRONMENT_FILE, OUTPUT_FILES, RUN_MANIFEST
+    from cantera_runner.examples.fixcit import case as fixcit
+    from cantera_runner.examples.small_strato import case as strato
+
+    files = archive.example_files()
+    chamber = [Path(rel) for rel in (*files.fixcit_files.values(), *(
+        f"{run_dir}/{name}" for run_dir in files.sensitivity.values() for name in files.sensitivity_files))]
+    stratospheric = [Path(rel) for rel in files.strato_files]
+    names_of_files = {*OUTPUT_FILES.values(), RUN_MANIFEST, ENVIRONMENT_FILE,
+                      fixcit.PEAK_RATIOS_TABLE, strato.ENSEMBLE_TABLE}
+
+    assert {path.parent.as_posix() for path in chamber} == {run.output for run in fixcit.RUNS.values()}
+    assert {path.parent.as_posix() for path in stratospheric} == {strato.ENSEMBLE, *strato.RUNS}
+    assert {path.name for path in chamber + stratospheric} <= names_of_files
+    assert {Path(rel).parts[0] for rel in files.fixcit_files} == {"fixcit"}   # as archived
+    assert files.strato_run == strato.OUTPUT and files.fixcit_paper == fixcit.PAPER.directory
+
+
+def test_collect_takes_from_a_redraw_only_what_the_archive_holds(tmp_path, monkeypatch):
+    archived = {"source_data/table.csv": b"old", "figures/panel.png": b"old", "figures/Fig4.png": b"manuscript"}
+    for rel, content in archived.items():
+        path = tmp_path / "archive" / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    redrawn = tmp_path / "redrawn"
+    for rel, content in {"source_data/table.csv": b"new", "figures/panel.png": b"new",
+                         "figures/panel.pdf": b"not archived", "figures/Fig4.png": b"redrawn"}.items():
+        path = redrawn / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    monkeypatch.setattr(archive, "PAPER", tmp_path / "archive")
+    monkeypatch.setattr(archive, "archived_files", lambda: [tmp_path / "archive" / rel for rel in archived])
+
+    assert archive.copy_redrawn(redrawn) == 2
+
+    root = tmp_path / "archive"
+    assert (root / "source_data/table.csv").read_bytes() == b"new"
+    assert (root / "figures/panel.png").read_bytes() == b"new"
+    assert (root / "figures/Fig4.png").read_bytes() == b"manuscript"      # the file of the manuscript
+    assert not (root / "figures/panel.pdf").exists()                      # nothing is added

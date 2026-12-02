@@ -1,13 +1,16 @@
 """Render manuscript figure 4 from one FIXCIT experiment-14 run.
 
-    PYTHONPATH=. python AtmoCantera_v1.0_GMD/scripts/fig4.py <run directory>
+    PYTHONPATH=. python AtmoCantera_v1.0_GMD/scripts/fig4.py [--run DIR] [--out DIR]
 
-Writes Fig4.png and Fig4.pdf (model versus observed mixing ratios of the
-constrained and the free-evolving species) and fig4_mcm_vs_fixcit.csv (the
-plotted values).
+Writes to OUT (default regenerated/): figures/Fig4.png and figures/Fig4.pdf
+(model versus observed mixing ratios of the constrained and the free-evolving
+species) and source_data/fig4_mcm_vs_fixcit.csv (the plotted values). RUN is a
+run directory of cantera_runner/examples/fixcit (default: the paper run of the
+archive).
 
 Figure 5, the species-level reaction-flux network, is drawn by ``fig5.py``
-next to this script from the same run's ``all_reaction_rates.csv``.
+next to this script from the same run's ``all_reaction_rates.csv``. Both are
+drawn at once by ``archive.py redraw``.
 """
 import argparse
 from pathlib import Path
@@ -24,6 +27,8 @@ from cantera_runner.examples.fixcit.observations import (
     PAPER_EXPERIMENT, experiment_bounds, load_observations,
 )
 
+PAPER = Path(__file__).resolve().parents[1]
+
 # Lights-on window of experiment 14 in the model input (J(NO2) > 0), hours
 # after the start of the experiment window.
 LIGHTS_ON = (1.11, 4.11)
@@ -33,15 +38,13 @@ COLORS = ["#166a9b", "#c34e19", "#008364"]
 LABEL = {"isoprene": r"C$_5$H$_8$", "O3": r"O$_3$", "NO2": r"NO$_2$"}
 
 
-def chamber_figure(run, out=None, source=None):
+def chamber_figure(run, source):
     """Figure 4: time series of the paper species, model lines and observations.
 
-    ``out`` is the directory of the figure and ``source`` that of the table.
-    ``source`` defaults to ``out``, and ``out`` to the run directory.
+    ``source`` is the directory of the table the figure plots.
     """
     run = Path(run)
-    out = Path(out) if out else run
-    source = Path(source) if source else out
+    source = Path(source)
     source.mkdir(parents=True, exist_ok=True)
     sim = pd.read_csv(run / OUTPUT_FILES["selected_species"])
     obs = load_observations()
@@ -79,18 +82,25 @@ def chamber_figure(run, out=None, source=None):
     return fig
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", type=Path, help="Run directory holding selected_species_concentrations.csv")
-    parser.add_argument("--out", type=Path, default=None,
-                        help="Directory for Fig4.png and Fig4.pdf (default: the run directory)")
-    parser.add_argument("--source", type=Path, default=None,
-                        help="Directory for fig4_mcm_vs_fixcit.csv (default: the directory of the figure)")
-    args = parser.parse_args()
-    out = args.out or args.run
-    out.mkdir(parents=True, exist_ok=True)
-    fig = chamber_figure(args.run, out, args.source)
-    fig.savefig(out / "Fig4.png", dpi=400, bbox_inches="tight")
-    fig.savefig(out / "Fig4.pdf", bbox_inches="tight")
+def make(out, run):
+    """Write the table to OUT/source_data and the figure to OUT/figures."""
+    out = Path(out)
+    (out / "figures").mkdir(parents=True, exist_ok=True)
+    fig = chamber_figure(run, out / "source_data")
+    fig.savefig(out / "figures" / "Fig4.png", dpi=400, bbox_inches="tight")
+    fig.savefig(out / "figures" / "Fig4.pdf", bbox_inches="tight")
     plt.close(fig)
-    print(f"wrote {out / 'Fig4.png'}")
+    print(f"Figure 4 -> {out / 'figures'}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--run", type=Path, default=PAPER / "data" / "fixcit" / "output",
+                        help="A run directory of cantera_runner/examples/fixcit (default: the paper run of the archive)")
+    parser.add_argument("--out", type=Path, default=PAPER / "regenerated", help="Directory for source_data/ and figures/")
+    args = parser.parse_args()
+    make(args.out, args.run)
+
+
+if __name__ == "__main__":
+    main()

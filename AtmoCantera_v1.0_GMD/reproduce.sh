@@ -60,13 +60,12 @@ fi
 export PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}"
 
 EXAMPLES="$REPO/cantera_runner/examples"
-FIXCIT="$EXAMPLES/fixcit"
-FIXCIT_INPUT="$FIXCIT/data/d789025_wide.csv"
+archive_py="$HERE/scripts/archive.py"
 
+# The observation table of the chamber experiment is part of the repository. This
+# verifies it and rebuilds it from the archive of Brune et al. (2024) when it is missing.
 need_input() {
-    if [ ! -f "$FIXCIT_INPUT" ]; then
-        "$PYTHON" -m cantera_runner.examples.fixcit.prepare_input
-    fi
+    "$PYTHON" -m cantera_runner.examples.fixcit.prepare_input
 }
 
 need_graphviz() {
@@ -80,61 +79,49 @@ need_graphviz() {
     done
 }
 
-# Draw Figures 3 to 5 into regenerated/ (source_data/ and figures/), starting from an
-# empty directory. $1 = output of the Chapman + NOx runs, $2 = the FIXCIT paper run,
-# $3 = its all_reaction_rates.csv, or nothing to draw Figure 5 from the archived table.
-draw() {
-    local out="$HERE/regenerated" rates="${3:-}"
-    rm -rf "$out"
-    "$PYTHON" "$HERE/scripts/fig3.py" --data "$1" --out "$out"
-    "$PYTHON" "$HERE/scripts/fig4.py" "$2" \
-        --out "$out/figures" --source "$out/source_data"
-    "$PYTHON" "$HERE/scripts/fig5.py" --out "$out" ${rates:+--rates "$rates"}
-}
-
 cd "$REPO"
 echo "Python: $("$PYTHON" -c "import sys, numpy, pandas; print(sys.executable, f'({sys.version.split()[0]}; numpy {numpy.__version__}, pandas {pandas.__version__})')" 2>/dev/null || echo "$PYTHON")"
 
 case "$COMMAND" in
   numbers) "$PYTHON" "$HERE/scripts/paper_numbers.py" ;;
-  check)   "$PYTHON" "$HERE/scripts/archive.py" check ;;
+  check)   "$PYTHON" "$archive_py" check ;;
   tests)   "$PYTHON" -m pytest -q -rs -p no:cacheprovider \
                 "$REPO/cantera_runner/tests" \
                 "$REPO/tests/test_ch3ono_extension.py" \
                 "$REPO/tests/test_postprocess_compare.py" \
                 "$HERE/scripts/test_figures.py" ;;
-  input)   "$PYTHON" -m cantera_runner.examples.fixcit.prepare_input ;;
+  input)   need_input ;;
 
   figures)
     need_graphviz
     need_input
-    draw "$HERE/data/stratospheric" "$HERE/data/fixcit/output"
-    "$PYTHON" "$HERE/scripts/archive.py" figures "$HERE/regenerated" ;;
+    "$PYTHON" "$archive_py" redraw \
+        --strato-run "$HERE/data/stratospheric" --fixcit-run "$HERE/data/fixcit/output"
+    "$PYTHON" "$archive_py" figures "$HERE/regenerated" ;;
 
   all)
     need_graphviz
+    need_input
     echo
     echo "##### 1/4  Chapman + NOx verification (Sect. 3.2, Figure 3) #####"
     bash "$EXAMPLES/small_strato/run_all.sh" "$PYTHON"
     echo
     echo "##### 2/4  FIXCIT chamber benchmark (Sect. 3.3, Figures 4-5) #####"
-    bash "$FIXCIT/run_all.sh" "$PYTHON"
+    bash "$EXAMPLES/fixcit/run_all.sh" "$PYTHON"
     echo
     echo "##### 3/4  Figures from the rerun output #####"
-    draw "$EXAMPLES/small_strato/output" "$FIXCIT/output/sim_ch3ono_hybrid_dil" \
-         "$FIXCIT/output/sim_ch3ono_hybrid_dil/all_reaction_rates.csv"
+    "$PYTHON" "$archive_py" redraw
     echo
     echo "##### 4/4  Comparison with the archive #####"
     status=0
-    "$PYTHON" "$HERE/scripts/archive.py" runs --strato-run "$EXAMPLES/small_strato/output" \
-        --fixcit-runs "$FIXCIT/output" || status=1
+    "$PYTHON" "$archive_py" runs || status=1
     echo
-    "$PYTHON" "$HERE/scripts/archive.py" figures "$HERE/regenerated" --complete || status=1
+    "$PYTHON" "$archive_py" figures "$HERE/regenerated" --complete || status=1
     echo
     "$PYTHON" "$HERE/scripts/paper_numbers.py"
     exit "$status" ;;
 
   sensitivity)
-    bash "$FIXCIT/run_all.sh" "$PYTHON" sensitivity
-    "$PYTHON" "$HERE/scripts/archive.py" runs ;;
+    bash "$EXAMPLES/fixcit/run_all.sh" "$PYTHON" sensitivity
+    "$PYTHON" "$archive_py" runs ;;
 esac

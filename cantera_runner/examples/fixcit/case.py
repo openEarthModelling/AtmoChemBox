@@ -62,8 +62,12 @@ class Run:
     output: str                                  # directory under OUTPUT_ROOT
     changes: dict = field(default_factory=dict)  # settings that differ from the paper configuration
 
+    @property
+    def directory(self) -> Path:
+        return OUTPUT_ROOT / self.output
+
     def options(self) -> RunOptions:
-        return load_options(PAPER_CONFIG, {**self.changes, "output_dir": OUTPUT_ROOT / self.output})
+        return load_options(PAPER_CONFIG, {**self.changes, "output_dir": self.directory})
 
 
 RUNS = {
@@ -71,8 +75,9 @@ RUNS = {
     "no-dilution": Run("sim_ch3ono_hybrid_nodil", {"kdil": 0.0, "rate_table": False}),
     "no-dilution-60s": Run("sim_ch3ono_hybrid_nodil_dt60", {"kdil": 0.0, "dt": 60.0, "rate_table": False}),
 }
+PAPER, NO_DILUTION, NO_DILUTION_60S = RUNS["paper"], RUNS["no-dilution"], RUNS["no-dilution-60s"]
 CASES = {name: (run,) for name, run in RUNS.items()}
-CASES["sensitivity"] = (RUNS["no-dilution"], RUNS["no-dilution-60s"])
+CASES["sensitivity"] = (NO_DILUTION, NO_DILUTION_60S)
 
 
 def read_config(config: Path) -> tuple[dict, dict]:

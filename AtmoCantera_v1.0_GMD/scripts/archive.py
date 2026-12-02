@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """The archive of the paper package, and how a rerun or a redraw is compared with it.
 
+    python scripts/archive.py redraw [--strato-run DIR] [--fixcit-run DIR] [--out DIR]
+        Figures 3 to 5, from the output of the examples into OUT (default regenerated/)
     python scripts/archive.py check
         every archived file against MANIFEST.tsv
     python scripts/archive.py runs [--strato-run DIR] [--fixcit-runs DIR]
         the simulation output that exists now against data/
     python scripts/archive.py figures DIR [--complete]
         the tables and figures redrawn into DIR against the archive
-    python scripts/archive.py collect
-        copy the simulation output into data/ and rewrite MANIFEST.tsv
+    python scripts/archive.py collect [DIR]
+        the simulation output into data/ and what a redraw into DIR replaced
+        into source_data/ and figures/, then MANIFEST.tsv anew
     python scripts/archive.py manifest
         rewrite MANIFEST.tsv
 
@@ -24,6 +27,10 @@ data/ holds
     fixcit/sensitivity/kdil0/**         same run without dilution (peak table only)
     fixcit/sensitivity/kdil0_dt60/**    same run without dilution and with 60 s steps
 
+The runs and the files they write are declared by the examples (case.py of
+each) and by the runtime (cantera_runner/cantera_sim/config.py); no name of
+theirs is spelled here.
+
 A redraw has the layout of the archive, DIR/source_data and DIR/figures.
 ``runs`` and ``figures`` compare bytes first. A CSV table whose bytes differ is
 compared number by number with the relative tolerance RTOL, for concentrations
@@ -31,40 +38,32 @@ with the absolute floor CONC_FLOOR (see below). A PNG whose bytes differ is
 compared pixel by pixel. Run manifests must agree in their settings; other
 software versions are reported. An archived file that a redraw did not produce
 is reported as not redrawn; with --complete that is a failure.
+
+``collect`` takes from a redraw only files the archive already holds, and
+never the two files of the manuscript.
 """
 import argparse
+from functools import cache
 import hashlib
 import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 PAPER = Path(__file__).resolve().parents[1]
 REPO = PAPER.parent
 DATA, SOURCE_DATA, FIGURES = (PAPER / name for name in ("data", "source_data", "figures"))
 ARCHIVED = (DATA, SOURCE_DATA, FIGURES)
 MANIFEST = PAPER / "MANIFEST.tsv"
-EXAMPLES = REPO / "cantera_runner" / "examples"
-STRATO_RUN = EXAMPLES / "small_strato" / "output"
-FIXCIT_RUNS = EXAMPLES / "fixcit" / "output"
+REGENERATED = PAPER / "regenerated"
 
+# The archive's own names.
 STRATO = "stratospheric"
-STRATO_FILES = (
-    "chapman_ensemble/chapman_ensemble.csv",
-    "chapman_constant/run_manifest.json",
-    "full_constant/run_manifest.json",
-    "full_diurnal/run_manifest.json",
-    "full_diurnal/all_species_concentrations.csv",
-    "full_diurnal/environment_variables.csv",
-)
-FIXCIT_FILES = {
-    f"fixcit/output/{name}": f"sim_ch3ono_hybrid_dil/{name}"
-    for name in ("selected_species_concentrations.csv", "peak_ratios.csv", "run_manifest.json")
-}
-SENSITIVITY_FILES = ("peak_ratios.csv", "run_manifest.json")
-SENSITIVITY = {
-    "fixcit/sensitivity/kdil0": "sim_ch3ono_hybrid_nodil",
-    "fixcit/sensitivity/kdil0_dt60": "sim_ch3ono_hybrid_nodil_dt60",
+FIXCIT_IN_ARCHIVE = {
+    "paper": "fixcit/output",
+    "no-dilution": "fixcit/sensitivity/kdil0",
+    "no-dilution-60s": "fixcit/sensitivity/kdil0_dt60",
 }
 
 MANUSCRIPT_FILES = {
@@ -73,6 +72,46 @@ MANUSCRIPT_FILES = {
     "figures/Fig4.png": "the file of the manuscript, rendered with matplotlib 3.10.8; the redrawn figure "
                         "is in the directory of the redraw",
 }
+
+
+@cache
+def example_files():
+    """Where the examples write, and which of their files the archive holds.
+
+    The runs and the files they write are declared by case.py of each example
+    and by the runtime (cantera_runner/cantera_sim/config.py). They are looked
+    up on first use, so that check and manifest run without the runtime.
+
+    strato_run, fixcit_runs   where the examples write when they run from the repository
+    fixcit_paper              the directory of the FIXCIT paper run
+    strato_files              paths below data/stratospheric
+    fixcit_files              archive path below data/ -> file in the paper run
+    sensitivity               archive directory below data/ -> directory of the run
+    sensitivity_files         the files of a sensitivity run the archive may hold
+    """
+    from cantera_runner.cantera_sim.config import ENVIRONMENT_FILE, OUTPUT_FILES, RUN_MANIFEST
+    from cantera_runner.examples.fixcit import case as fixcit
+    from cantera_runner.examples.small_strato import case as strato
+
+    return SimpleNamespace(
+        strato_run=strato.OUTPUT,
+        fixcit_runs=fixcit.OUTPUT_ROOT,
+        fixcit_paper=fixcit.PAPER.directory,
+        all_rates=OUTPUT_FILES["all_rates"],
+        manifest=RUN_MANIFEST,
+        strato_files=(
+            f"{strato.ENSEMBLE}/{strato.ENSEMBLE_TABLE}",
+            *(f"{name}/{RUN_MANIFEST}" for name in strato.RUNS),
+            f"{strato.FULL_DIURNAL}/{OUTPUT_FILES['all_species']}",
+            f"{strato.FULL_DIURNAL}/{ENVIRONMENT_FILE}",
+        ),
+        fixcit_files={f"{FIXCIT_IN_ARCHIVE['paper']}/{name}": f"{fixcit.PAPER.output}/{name}"
+                      for name in (OUTPUT_FILES["selected_species"], fixcit.PEAK_RATIOS_TABLE, RUN_MANIFEST)},
+        sensitivity={FIXCIT_IN_ARCHIVE[name]: run.output
+                     for name, run in (("no-dilution", fixcit.NO_DILUTION),
+                                       ("no-dilution-60s", fixcit.NO_DILUTION_60S))},
+        sensitivity_files=(fixcit.PEAK_RATIOS_TABLE, RUN_MANIFEST),
+    )
 
 
 def _content_sha256(path: Path) -> str:
@@ -100,33 +139,92 @@ def _make_manifest_portable(path: Path):
         path.write_text(json.dumps(doc, indent=2) + "\n")
 
 
-def collect():
-    """Copy the simulation output into the archive and rewrite MANIFEST.tsv."""
-    if not STRATO_RUN.is_dir():
-        sys.exit(f"not found: {STRATO_RUN}\nrun cantera_runner/examples/small_strato/run_all.sh first")
-    if not (FIXCIT_RUNS / "sim_ch3ono_hybrid_dil").is_dir():
-        sys.exit(f"not found: {FIXCIT_RUNS / 'sim_ch3ono_hybrid_dil'}\n"
-                 "run cantera_runner/examples/fixcit/run_all.sh first")
+def collect(redrawn: Path = REGENERATED):
+    """Copy the simulation output into the archive, and what a redraw replaced, then rewrite MANIFEST.tsv.
 
-    for name in STRATO_FILES:
+    From ``redrawn`` only files the archive already holds are taken (see
+    copy_redrawn). Without a redraw the tables and figures stay as they are.
+    """
+    files = example_files()
+    if not files.strato_run.is_dir():
+        sys.exit(f"not found: {files.strato_run}\nrun cantera_runner/examples/small_strato/run_all.sh first")
+    if not files.fixcit_paper.is_dir():
+        sys.exit(f"not found: {files.fixcit_paper}\nrun cantera_runner/examples/fixcit/run_all.sh first")
+
+    for name in files.strato_files:
         dst = DATA / STRATO / name
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(STRATO_RUN / name, dst)
-    for rel, run_rel in FIXCIT_FILES.items():
+        shutil.copy2(files.strato_run / name, dst)
+    for rel, run_rel in files.fixcit_files.items():
         dst = DATA / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(FIXCIT_RUNS / run_rel, dst)
+        shutil.copy2(files.fixcit_runs / run_rel, dst)
 
-    for rel, run_dir in SENSITIVITY.items():
-        for name in SENSITIVITY_FILES:
-            src = FIXCIT_RUNS / run_dir / name
+    for rel, run_dir in files.sensitivity.items():
+        for name in files.sensitivity_files:
+            src = files.fixcit_runs / run_dir / name
             if src.is_file():
                 (DATA / rel).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, DATA / rel / name)
 
-    for manifest in DATA.rglob("run_manifest.json"):
+    if Path(redrawn).is_dir():
+        print(f"{copy_redrawn(Path(redrawn))} redrawn tables and figures taken into the archive")
+    else:
+        print(f"no redraw in {redrawn}: the tables and figures of the archive stay as they are "
+              "(python scripts/archive.py redraw)")
+
+    for manifest in DATA.rglob(files.manifest):
         _make_manifest_portable(manifest)
     write_manifest()
+
+
+def copy_redrawn(redrawn: Path) -> int:
+    """Copy the tables and figures of a redraw into the archive; return how many were taken.
+
+    Only a file the archive already holds is replaced, and never one of the
+    two files of the manuscript (MANUSCRIPT_FILES). Anything else in the
+    redraw, a PDF or an SVG, is not added.
+    """
+    copied = 0
+    for archived in archived_files():
+        rel = archived.relative_to(PAPER).as_posix()
+        if rel.startswith(("source_data/", "figures/")) and rel not in MANUSCRIPT_FILES:
+            source = Path(redrawn) / rel
+            if source.is_file():
+                shutil.copy2(source, archived)
+                copied += 1
+    return copied
+
+
+def redraw(strato_run: Path = None, fixcit_run: Path = None, out: Path = None):
+    """Draw Figures 3 to 5 into OUT from the output of the examples, starting from an empty directory.
+
+    Figure 3 comes from the Chapman + NOx runs and Figure 4 from the FIXCIT
+    paper run. Figure 5 is computed from the rate table of that run when the
+    table exists, and drawn from the archived edge table otherwise. Without
+    arguments the runs are those of the examples and OUT is regenerated/.
+
+    Each figure is drawn with the rcParams a script meets that runs alone:
+    Figure 3 changes them for its panels, and that must not reach Figure 4.
+    """
+    import matplotlib as mpl
+
+    import fig3
+    import fig4
+    import fig5
+
+    files = example_files()
+    strato_run = Path(strato_run or files.strato_run)
+    fixcit_run = Path(fixcit_run or files.fixcit_paper)
+    out = Path(out or REGENERATED)
+    rates = fixcit_run / files.all_rates
+    shutil.rmtree(out, ignore_errors=True)
+    with mpl.rc_context():
+        fig3.make(out, strato_run)
+    with mpl.rc_context():
+        fig4.make(out, fixcit_run)
+    with mpl.rc_context():
+        fig5.make(out, rates if rates.is_file() else None)
 
 
 def archived_files() -> list[Path]:
@@ -256,7 +354,7 @@ def compare_files(archive: Path, run_file: Path) -> tuple[str, float, int]:
     'identical (...)' with a note, or 'DIFFERENT (...)'. The other two are 0 for
     byte-identical files.
     """
-    if archive.name == "run_manifest.json":
+    if archive.name == example_files().manifest:
         return _manifest_verdict(archive, run_file), 0.0, 0
     if _content_sha256(archive) == _content_sha256(run_file):
         return "identical", 0.0, 0
@@ -321,8 +419,11 @@ def _compare_group(title: str, files: dict, run_root: Path) -> tuple[bool, int]:
     return ok, n
 
 
-def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> bool:
+def compare(strato_run: Path = None, fixcit_runs: Path = None) -> bool:
     """Compare the archived data with the simulation output that exists now."""
+    files = example_files()
+    strato_run = Path(strato_run or files.strato_run)
+    fixcit_runs = Path(fixcit_runs or files.fixcit_runs)
     ok, total = True, 0
 
     print(f"stratospheric output  vs  {_shown(strato_run)}")
@@ -332,10 +433,10 @@ def compare(strato_run: Path = STRATO_RUN, fixcit_runs: Path = FIXCIT_RUNS) -> b
     ok, total = ok and same, total + n
 
     print(f"FIXCIT output  vs  {_shown(fixcit_runs)}")
-    groups = [("paper run (kdil = 1.2e-5, 10 s)", FIXCIT_FILES)]
-    for rel, run_dir in SENSITIVITY.items():
+    groups = [("paper run (kdil = 1.2e-5, 10 s)", files.fixcit_files)]
+    for rel, run_dir in files.sensitivity.items():
         groups.append((f"sensitivity {rel.split('/')[-1]}",
-                       {f"{rel}/{name}": f"{run_dir}/{name}" for name in SENSITIVITY_FILES}))
+                       {f"{rel}/{name}": f"{run_dir}/{name}" for name in files.sensitivity_files}))
     for title, files in groups:
         files = {rel: run_rel for rel, run_rel in files.items() if (DATA / rel).is_file()}
         same, n = _compare_group(title, files, fixcit_runs)
@@ -425,21 +526,33 @@ def compare_figures(regenerated: Path, complete: bool = False) -> bool:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["collect", "manifest", "check", "runs", "figures"])
-    parser.add_argument("redrawn", nargs="?", help="figures: the directory a redraw wrote to")
+    parser.add_argument("command", choices=["redraw", "collect", "manifest", "check", "runs", "figures"])
+    parser.add_argument("redrawn", nargs="?", default=None,
+                        help="figures: the directory a redraw wrote to (needed); collect: the same "
+                             "(default regenerated/)")
+    parser.add_argument("--out", default=None, help="redraw: where the figures go (default regenerated/)")
     parser.add_argument("--complete", action="store_true",
                         help="figures: every archived table must have been redrawn (after a full rerun)")
-    parser.add_argument("--strato-run", default=str(STRATO_RUN))
-    parser.add_argument("--fixcit-runs", default=str(FIXCIT_RUNS))
+    parser.add_argument("--strato-run", default=None,
+                        help="runs, redraw: the output of the Chapman + NOx runs (default: where the example writes)")
+    parser.add_argument("--fixcit-runs", default=None,
+                        help="runs: the directory that holds the runs of the FIXCIT example (default: as above)")
+    parser.add_argument("--fixcit-run", default=None,
+                        help="redraw: the paper run of the FIXCIT example (default: as above)")
     args = parser.parse_args(argv)
-    if args.command == "collect":
-        collect()
+    if args.command == "redraw":
+        redraw(Path(args.strato_run) if args.strato_run else None,
+               Path(args.fixcit_run) if args.fixcit_run else None,
+               Path(args.out) if args.out else None)
+    elif args.command == "collect":
+        collect(Path(args.redrawn) if args.redrawn else REGENERATED)
     elif args.command == "manifest":
         write_manifest()
     elif args.command == "check":
         sys.exit(0 if check() else 1)
     elif args.command == "runs":
-        sys.exit(0 if compare(Path(args.strato_run), Path(args.fixcit_runs)) else 1)
+        sys.exit(0 if compare(Path(args.strato_run) if args.strato_run else None,
+                              Path(args.fixcit_runs) if args.fixcit_runs else None) else 1)
     elif not args.redrawn:
         sys.exit("archive.py figures needs the directory of the redraw")
     else:

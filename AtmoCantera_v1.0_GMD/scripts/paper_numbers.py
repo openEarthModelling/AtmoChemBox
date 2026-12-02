@@ -11,7 +11,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import archive
 from cantera_runner.cantera_sim.config import ENVIRONMENT_FILE, OUTPUT_FILES
+from cantera_runner.examples.fixcit.case import PEAK_RATIOS_TABLE
 from cantera_runner.examples.small_strato import case
 from cantera_runner.examples.small_strato.analysis import (
     DAYTIME_SUN_MIN, ensemble_terminal_error, leighton_relative_error)
@@ -28,14 +30,14 @@ def _row(label, paper, recomputed, fmt="{:.2f}"):
 
 def stratospheric(data: Path):
     print("Sect. 3.2  Chapman + NOx")
-    ens = pd.read_csv(data / "stratospheric" / case.ENSEMBLE / case.ENSEMBLE_TABLE)
+    ens = pd.read_csv(data / archive.STRATO / case.ENSEMBLE / case.ENSEMBLE_TABLE)
     o3ss = float(ens["O3_ss"].iloc[0])
     rel = ensemble_terminal_error(ens)
     _row("steady state [O3] (molec cm-3)", 2.52e12, o3ss, "{:.3e}")
     _row("terminal error, max (%)", 0.55, 100 * rel.max())
     _row("terminal error, median (%)", 0.14, 100 * float(np.median(rel)))
 
-    diurnal = data / "stratospheric" / case.FULL_DIURNAL
+    diurnal = data / archive.STRATO / case.FULL_DIURNAL
     sp = pd.read_csv(diurnal / OUTPUT_FILES["all_species"])
     sun = pd.read_csv(diurnal / ENVIRONMENT_FILE)["sun"].values
     rel = leighton_relative_error(sp, sun).values
@@ -53,9 +55,14 @@ def stratospheric(data: Path):
     _row("O3 daily mean, day 20 vs day 1 (%)", 32.0, 100 * (last / first - 1.0))
 
 
+def peak_table(folder: str) -> pd.DataFrame:
+    """The archived peak table of a published FIXCIT run, by its folder below data/."""
+    return pd.read_csv(DATA / folder / PEAK_RATIOS_TABLE).set_index("species")
+
+
 def fixcit(data: Path):
     print("Sect. 3.3  FIXCIT chamber experiment (kdil = 1.2e-5 s-1, 10 s steps)")
-    table = pd.read_csv(data / "fixcit/output/peak_ratios.csv").set_index("species")
+    table = peak_table(archive.FIXCIT_IN_ARCHIVE["paper"])
     quoted = {"isoprene": 1.00, "O3": 0.997, "NO": 0.987, "NO2": 0.998, "MACR": 1.38,
               "MVK": 1.38, "HAC": 1.88, "IEPOX": 0.56, "ISOPOOH": 0.50}
     peaks = {"O3": (711.1, 5.98), "NO": (280.5, 6.66), "NO2": (527.8, 7.36)}
@@ -65,12 +72,12 @@ def fixcit(data: Path):
         _row(f"simulated peak of {name} (ppbv)", ppbv, table.loc[name, "sim_peak_ppbv"], "{:.1f}")
         _row(f"time of the {name} peak (h)", hour, table.loc[name, "t_sim_peak_h"])
 
-    nodil = pd.read_csv(data / "fixcit/sensitivity/kdil0/peak_ratios.csv").set_index("species")
+    nodil = peak_table(archive.FIXCIT_IN_ARCHIVE["no-dilution"])
     print("  sensitivity: no dilution")
     for name in ("HAC", "IEPOX", "MACR", "MVK"):
         _row(f"sim/obs peak ratio, {name}", {"HAC": 2.32, "IEPOX": 0.63, "MACR": 1.44, "MVK": 1.44}[name],
              nodil.loc[name, "sim_obs"], "{:.3f}")
-    dt60 = pd.read_csv(data / "fixcit/sensitivity/kdil0_dt60/peak_ratios.csv").set_index("species")
+    dt60 = peak_table(archive.FIXCIT_IN_ARCHIVE["no-dilution-60s"])
     print("  sensitivity: no dilution, 60 s steps instead of 10 s (peak change in %)")
     for name, paper_value in (("MACR", 45), ("MVK", 45), ("HAC", 45), ("IEPOX", -45), ("ISOPOOH", -45)):
         _row(name, paper_value, 100 * (dt60.loc[name, "sim_peak_ppbv"] / nodil.loc[name, "sim_peak_ppbv"] - 1.0), "{:+.1f}")
@@ -87,12 +94,12 @@ def flux(figures: Path):
 
 def main():
     print(f"{'':54s} {'paper':>10s} {'recomputed':>12s}")
-    if (DATA / "stratospheric").is_dir():
+    if (DATA / archive.STRATO).is_dir():
         stratospheric(DATA)
     else:
         print("Sect. 3.2  stratospheric output not found")
     print()
-    if (DATA / "fixcit/output/peak_ratios.csv").is_file():
+    if (DATA / archive.FIXCIT_IN_ARCHIVE["paper"] / PEAK_RATIOS_TABLE).is_file():
         fixcit(DATA)
     else:
         print("Sect. 3.3  FIXCIT peak table not found")
