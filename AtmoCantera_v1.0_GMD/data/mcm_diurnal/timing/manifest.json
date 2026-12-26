@@ -1,0 +1,56 @@
+{
+  "days": [
+    1,
+    2,
+    3,
+    5,
+    7,
+    10,
+    14,
+    21,
+    30
+  ],
+  "solar_grid_s": 60,
+  "maximum_internal_step_s": 600,
+  "rtol_and_atol_ppbv": [
+    1e-10,
+    1e-09
+  ],
+  "affinity": [
+    34
+  ],
+  "trials": 5,
+  "mechanisms": {
+    "kpp": {
+      "sha256": "82d5a05da8e03f05f91677babfd6f40d1421d3cfb4a9582491b8908203c81d64"
+    },
+    "atmo": {
+      "sha256": "2740167f577a7b2a0f657388acf2ff94b6921032affae3834da8092a27ea9260"
+    }
+  },
+  "compiler_flags": [
+    "-O2",
+    "-cpp",
+    "-ffree-line-length-none"
+  ],
+  "compiler": "GNU Fortran (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "cpu": "Intel(R) Xeon(R) Platinum 8488C",
+  "python": "3.11.2",
+  "cantera": "3.2.0",
+  "scikit_sundae": "1.1.3",
+  "platform": "Linux-6.1.0-48-amd64-x86_64-with-glibc2.36",
+  "initial_ppbv": {
+    "O3": 40,
+    "NO": 0.2,
+    "NO2": 1,
+    "C5H8": 2,
+    "CO": 100
+  },
+  "kpp_version": "3.5.0",
+  "temperature_K": 298.15,
+  "pressure_Pa": 101325.0,
+  "water_fraction": 0.01,
+  "oxygen_fraction": 0.2079,
+  "latitude_deg": 35,
+  "declination_deg": 0
+}

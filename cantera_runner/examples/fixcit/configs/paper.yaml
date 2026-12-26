@@ -1,4 +1,4 @@
-# The chamber run of the paper (Sect. 3.3): FIXCIT experiment 14 with hybrid
+# The chamber run of the paper (Sect. 3.4): FIXCIT experiment 14 with hybrid
 # constraints, dilution 1.2e-5 s-1 and a 10 s environment step.
 #
 # The settings at the top are the settings of the experiment, one per option of
@@ -17,7 +17,7 @@ dt: 10.0                    # s, environment step and output step
 iepox_wall_loss: brune2024  # brune2024 | constant | off
 iepox_wall_loss_rate: null  # s-1, only with constant
 event_reset: true           # OH and HO2 start anew at every detected event
-rate_table: true            # write all_reaction_rates.csv (Figure 5)
+rate_table: true            # write all_reaction_rates.csv (Figure 6)
 all_species: false          # write all_species_concentrations.csv
 peak_ratios: true           # write peak_ratios.csv
 

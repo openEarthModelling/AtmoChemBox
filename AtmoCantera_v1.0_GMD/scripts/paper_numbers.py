@@ -60,8 +60,25 @@ def peak_table(folder: str) -> pd.DataFrame:
     return pd.read_csv(DATA / folder / PEAK_RATIOS_TABLE).set_index("species")
 
 
+def diurnal(data: Path):
+    from cantera_runner.examples.mcm_diurnal import report
+
+    initial, pairs = report.figure_tables(data / "ensemble")
+    print("Sect. 3.3  Numerical comparison with KPP")
+    _row("Initial conditions", 32, len(initial), "{:d}")
+    _row("Concentration pairs", 1024, len(pairs), "{:d}")
+    ozone = max(abs(p["delta_ppbv"]) for p in pairs if p["species"] == "O3")
+    rest = max(abs(p["delta_ppbv"]) for p in pairs if p["species"] != "O3")
+    _row("Maximum absolute difference, O3 (ppbv)", 2.39e-5, ozone, "{:.3e}")
+    _row("Other species, max. absolute difference (<7e-6 ppbv)", None, rest, "{:.3e}")
+    print("Sect. 4.1  First 24 h of continuous integration (five single-threaded runs)")
+    times = report.day_one_seconds(data / "timing")
+    _row("KPP median (s)", 0.39, times["kpp"])
+    _row("AtmoCantera median (s)", 2.35, times["atmo"])
+
+
 def fixcit(data: Path):
-    print("Sect. 3.3  FIXCIT chamber experiment (kdil = 1.2e-5 s-1, 10 s steps)")
+    print("Sect. 3.4  FIXCIT chamber experiment (kdil = 1.2e-5 s-1, 10 s steps)")
     table = peak_table(archive.FIXCIT_IN_ARCHIVE["paper"])
     quoted = {"isoprene": 1.00, "O3": 0.997, "NO": 0.987, "NO2": 0.998, "MACR": 1.38,
               "MVK": 1.38, "HAC": 1.88, "IEPOX": 0.56, "ISOPOOH": 0.50}
@@ -84,8 +101,8 @@ def fixcit(data: Path):
 
 
 def flux(figures: Path):
-    print("Sect. 3.3.4  Reaction-flux network (0-6 h mean, ppbv h-1)")
-    edges = pd.read_csv(figures / "fig5_flux_edges.csv").set_index(["from", "to"])["ppbv_h"]
+    print("Sect. 3.4.4  Reaction-flux network (0-6 h mean, ppbv h-1)")
+    edges = pd.read_csv(figures / "fig6_flux_edges.csv").set_index(["from", "to"])["ppbv_h"]
     for src, dst, paper_value in (("TISOPA", "ISOPBO2", 86), ("ISOPBO2", "TISOPA", 79),
                                   ("CISOPA", "ISOPBO2", 19), ("C5H8", "TISOPA", 8.2), ("C5H8", "CISOPC", 6.8),
                                   ("ISOPBOOH", "IEPOXB", 2.5), ("ISOPDOOH", "IEPOXB", 1.3)):
@@ -99,12 +116,14 @@ def main():
     else:
         print("Sect. 3.2  stratospheric output not found")
     print()
+    diurnal(DATA / "mcm_diurnal")
+    print()
     if (DATA / archive.FIXCIT_IN_ARCHIVE["paper"] / PEAK_RATIOS_TABLE).is_file():
         fixcit(DATA)
     else:
-        print("Sect. 3.3  FIXCIT peak table not found")
+        print("Sect. 3.4  FIXCIT peak table not found")
     print()
-    if (SOURCE_DATA / "fig5_flux_edges.csv").is_file():
+    if (SOURCE_DATA / "fig6_flux_edges.csv").is_file():
         flux(SOURCE_DATA)
 
 

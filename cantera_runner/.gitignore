@@ -12,3 +12,4 @@ examples/fixcit/output/
 
 # Third-party files downloaded by earlier versions of the FIXCIT input tool.
 examples/fixcit/data/brune2024/
+examples/mcm_diurnal/output/

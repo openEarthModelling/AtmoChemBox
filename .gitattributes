@@ -1,2 +1,5 @@
 # Preserve the byte-checked TUV-x CSV writer format (CRLF).
 julia_runner/data/photolysis_*.csv -text whitespace=cr-at-eol
+
+# Preserve raw checkpoint bytes (Fortran LF, Python csv.writer CRLF) for MANIFEST.tsv.
+AtmoCantera_v1.0_GMD/data/mcm_diurnal/**/*.csv -text whitespace=cr-at-eol
