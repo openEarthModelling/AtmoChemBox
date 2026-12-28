@@ -1,0 +1,71 @@
+{
+  "solar_grid_s": 60,
+  "checkpoint_times_s": [
+    3600,
+    7200,
+    10800,
+    14400,
+    18000,
+    21600,
+    25200,
+    28800,
+    32400,
+    36000,
+    39600,
+    43200,
+    46800,
+    50400,
+    54000,
+    57600,
+    61200,
+    64800,
+    68400,
+    72000,
+    75600,
+    79200,
+    82800,
+    86400,
+    172800,
+    259200
+  ],
+  "n_latin_hypercube": 32,
+  "seed": 20261208,
+  "sampling": "Linear Latin hypercube by initial trace-gas mixing ratio",
+  "sampled_bounds_ppbv": {
+    "O3": [
+      20.0,
+      80.0
+    ],
+    "NO": [
+      0.05,
+      2.0
+    ],
+    "NO2": [
+      0.2,
+      5.0
+    ],
+    "C5H8": [
+      0.5,
+      8.0
+    ],
+    "CO": [
+      60.0,
+      200.0
+    ]
+  },
+  "rtol_and_atol_ppbv": [
+    1e-10,
+    1e-09
+  ],
+  "maximum_internal_step_s": 600,
+  "mechanism_sha256": {
+    "kpp": "82d5a05da8e03f05f91677babfd6f40d1421d3cfb4a9582491b8908203c81d64",
+    "atmo": "2740167f577a7b2a0f657388acf2ff94b6921032affae3834da8092a27ea9260"
+  },
+  "temperature_K": 298.15,
+  "pressure_Pa": 101325,
+  "oxygen_fraction": 0.2079,
+  "water_fraction": 0.01,
+  "latitude_deg": 35,
+  "declination_deg": 0
+}

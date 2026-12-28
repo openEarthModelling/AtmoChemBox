@@ -2,7 +2,7 @@
 """The archive of the paper package, and how a rerun or a redraw is compared with it.
 
     python scripts/archive.py redraw [--strato-run DIR] [--fixcit-run DIR] [--out DIR]
-        Figures 3 to 5, from the output of the examples into OUT (default regenerated/)
+        Figures 3 to 6, from the output of the examples into OUT (default regenerated/)
     python scripts/archive.py check
         every archived file against MANIFEST.tsv
     python scripts/archive.py runs [--strato-run DIR] [--fixcit-runs DIR]
@@ -22,6 +22,7 @@ this directory.
 
 data/ holds
 
+    mcm_diurnal/**                      sampled states and timing checkpoints (Sect. 3.3)
     stratospheric/**                    output of cantera_runner/examples/small_strato/run_all.sh
     fixcit/output/**                    the paper run, kdil = 1.2e-5 and 10 s steps
     fixcit/sensitivity/kdil0/**         same run without dilution (peak table only)
@@ -40,7 +41,7 @@ software versions are reported. An archived file that a redraw did not produce
 is reported as not redrawn; with --complete that is a failure.
 
 ``collect`` takes from a redraw only files the archive already holds, and
-never the two files of the manuscript.
+never the three files of the manuscript.
 """
 import argparse
 from functools import cache
@@ -69,7 +70,8 @@ FIXCIT_IN_ARCHIVE = {
 MANUSCRIPT_FILES = {
     "figures/Fig3.png": "the composite of the manuscript, which no script redraws; its four panels are "
                         "redrawn and compared separately",
-    "figures/Fig4.png": "the file of the manuscript, rendered with matplotlib 3.10.8; the redrawn figure "
+    "figures/Fig4.png": "the manuscript image; compare the paired concentrations before plotting",
+    "figures/Fig5.png": "the file of the manuscript, rendered with matplotlib 3.10.8; the redrawn figure "
                         "is in the directory of the redraw",
 }
 
@@ -182,12 +184,15 @@ def copy_redrawn(redrawn: Path) -> int:
     """Copy the tables and figures of a redraw into the archive; return how many were taken.
 
     Only a file the archive already holds is replaced, and never one of the
-    two files of the manuscript (MANUSCRIPT_FILES). Anything else in the
+    three files of the manuscript (MANUSCRIPT_FILES). Anything else in the
     redraw, a PDF or an SVG, is not added.
     """
     copied = 0
     for archived in archived_files():
         rel = archived.relative_to(PAPER).as_posix()
+        if rel.startswith("source_data/fig4_"):
+            # Keep the fixed experimental archive and its derived tables together.
+            continue
         if rel.startswith(("source_data/", "figures/")) and rel not in MANUSCRIPT_FILES:
             source = Path(redrawn) / rel
             if source.is_file():
@@ -196,22 +201,24 @@ def copy_redrawn(redrawn: Path) -> int:
     return copied
 
 
-def redraw(strato_run: Path = None, fixcit_run: Path = None, out: Path = None):
-    """Draw Figures 3 to 5 into OUT from the output of the examples, starting from an empty directory.
+def redraw(strato_run: Path = None, fixcit_run: Path = None, out: Path = None, mcm_run: Path = None):
+    """Draw Figures 3 to 6 into OUT from the output of the examples, starting from an empty directory.
 
-    Figure 3 comes from the Chapman + NOx runs and Figure 4 from the FIXCIT
-    paper run. Figure 5 is computed from the rate table of that run when the
+    Figure 4 uses the MCM archive unless --mcm-run is set.
+    Figure 3 comes from the Chapman + NOx runs and Figure 5 from the FIXCIT
+    paper run. Figure 6 is computed from the rate table of that run when the
     table exists, and drawn from the archived edge table otherwise. Without
     arguments the runs are those of the examples and OUT is regenerated/.
 
     Each figure is drawn with the rcParams a script meets that runs alone:
-    Figure 3 changes them for its panels, and that must not reach Figure 4.
+    Figure 3 changes them for its panels, and that must not reach Figure 5.
     """
     import matplotlib as mpl
 
     import fig3
     import fig4
     import fig5
+    import fig6
 
     files = example_files()
     strato_run = Path(strato_run or files.strato_run)
@@ -222,9 +229,11 @@ def redraw(strato_run: Path = None, fixcit_run: Path = None, out: Path = None):
     with mpl.rc_context():
         fig3.make(out, strato_run)
     with mpl.rc_context():
-        fig4.make(out, fixcit_run)
+        fig4.make(out, (mcm_run or DATA / "mcm_diurnal") / "ensemble")
     with mpl.rc_context():
-        fig5.make(out, rates if rates.is_file() else None)
+        fig5.make(out, fixcit_run)
+    with mpl.rc_context():
+        fig6.make(out, rates if rates.is_file() else None)
 
 
 def archived_files() -> list[Path]:
@@ -419,6 +428,34 @@ def _compare_group(title: str, files: dict, run_root: Path) -> tuple[bool, int]:
     return ok, n
 
 
+def compare_mcm(run: Path) -> bool:
+    """Require the full ensemble. Timings are measurements, not regression targets."""
+    from cantera_runner.examples.mcm_diurnal import report
+
+    base = DATA / "mcm_diurnal"
+    for group, file, keys in (
+        ("ensemble", "settings.json", ("seed", "n_latin_hypercube", "sampled_bounds_ppbv", "checkpoint_times_s")),
+        ("timing", "manifest.json", ("days", "trials", "initial_ppbv")),
+    ):
+        expected = json.loads((base / group / file).read_text())
+        actual = json.loads((run / group / file).read_text())
+        for key in (*keys, "solar_grid_s", "maximum_internal_step_s", "rtol_and_atol_ppbv",
+                    "temperature_K", "pressure_Pa", "water_fraction", "oxygen_fraction",
+                    "latitude_deg", "declination_deg"):
+            if actual[key] != expected[key]:
+                raise ValueError(f"{group}: different {key}")
+    times = report.day_one_seconds(run / "timing")
+    print(f"First-day median integration times (s, five trials each): {times}")
+    files = {p.relative_to(DATA): p.relative_to(base) for p in (base / "ensemble").rglob("*.csv")}
+    ok, n = _compare_group("MCM ensemble", files, run)
+    if not ok or n != len(files):
+        return False
+    _, pairs = report.figure_tables(run / "ensemble")
+    largest = max(abs(p["delta_ppbv"]) for p in pairs)
+    print(f"{len(pairs)} paired concentrations, maximum absolute difference {largest:.6g} ppbv")
+    return True
+
+
 def compare(strato_run: Path = None, fixcit_runs: Path = None) -> bool:
     """Compare the archived data with the simulation output that exists now."""
     files = example_files()
@@ -474,22 +511,28 @@ def image_verdict(redrawn: Path, archived: Path) -> tuple[str, str]:
 
 def pixels_differ(redrawn: Path, archived: Path) -> str:
     """How the pictures of two PNG files differ: 'metadata', or the size, or how many pixels."""
-    import numpy as np
-    from matplotlib import image as mpimg
-    new, old = mpimg.imread(redrawn), mpimg.imread(archived)
-    if new.shape != old.shape:
-        return f"size {new.shape[1]}x{new.shape[0]} against {old.shape[1]}x{old.shape[0]}"
-    delta = np.abs(new - old).max(axis=2)                 # RGBA in [0, 1]
-    changed = delta > 0.5 / 255
-    if not changed.any():
+    # The archive uses 8-bit PNGs. Compare all channels, including alpha,
+    # without materialising two full floating-point images and a delta array.
+    from functools import reduce
+    from PIL import Image, ImageChops
+
+    with Image.open(redrawn) as new, Image.open(archived) as old:
+        if new.size != old.size:
+            return f"size {new.width}x{new.height} against {old.width}x{old.height}"
+        delta = ImageChops.difference(new.convert("RGBA"), old.convert("RGBA"))
+        histogram = reduce(ImageChops.lighter, delta.split()).histogram()
+        count = new.width * new.height
+    changed = count - histogram[0]
+    if not changed:
         return "metadata"
-    return f"{100 * changed.mean():.1f} % of the pixels, by at most {255 * delta.max():.0f}/255"
+    largest = max(i for i, n in enumerate(histogram) if n)
+    return f"{100 * changed / count:.1f} % of the pixels, by at most {largest}/255"
 
 
 def compare_figures(regenerated: Path, complete: bool = False) -> bool:
     """Compare the tables and figures redrawn into ``regenerated`` with the archive.
 
-    A table or the Graphviz source of Figure 5 that holds something else than
+    A table or the Graphviz source of Figure 6 that holds something else than
     the archived file fails the comparison, and so does, with ``complete``, an
     archived table that was not redrawn. Images are reported and never fail it:
     a PNG holds the version of the program that wrote it. ``complete`` requires
@@ -535,6 +578,7 @@ def main(argv=None):
                         help="figures: every archived table must have been redrawn (after a full rerun)")
     parser.add_argument("--strato-run", default=None,
                         help="runs, redraw: the output of the Chapman + NOx runs (default: where the example writes)")
+    parser.add_argument("--mcm-run", type=Path, help="redraw or verify an MCM ensemble and timing run")
     parser.add_argument("--fixcit-runs", default=None,
                         help="runs: the directory that holds the runs of the FIXCIT example (default: as above)")
     parser.add_argument("--fixcit-run", default=None,
@@ -543,13 +587,15 @@ def main(argv=None):
     if args.command == "redraw":
         redraw(Path(args.strato_run) if args.strato_run else None,
                Path(args.fixcit_run) if args.fixcit_run else None,
-               Path(args.out) if args.out else None)
+               Path(args.out) if args.out else None, args.mcm_run)
     elif args.command == "collect":
         collect(Path(args.redrawn) if args.redrawn else REGENERATED)
     elif args.command == "manifest":
         write_manifest()
     elif args.command == "check":
         sys.exit(0 if check() else 1)
+    elif args.command == "runs" and args.mcm_run:
+        sys.exit(0 if compare_mcm(args.mcm_run) else 1)
     elif args.command == "runs":
         sys.exit(0 if compare(Path(args.strato_run) if args.strato_run else None,
                               Path(args.fixcit_runs) if args.fixcit_runs else None) else 1)

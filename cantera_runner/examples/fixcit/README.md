@@ -2,8 +2,8 @@
 
 Reproduces the MCM v3.3.1 case of Brune et al. (2024, Fig. 2): the
 moderate-NOx FIXCIT experiment of 28 January 2014, in which isoprene was
-oxidized with CH3ONO photolysis as the radical source. It is the second
-benchmark of the paper (Sect. 3.3, Figs. 4 and 5): 616 species and 1982
+oxidized with CH3ONO photolysis as the radical source. It is the chamber
+benchmark of the paper (Sect. 3.4, Figs. 5 and 6): 616 species and 1982
 reactions with every rate-law family of the converter in use at once.
 
 The mechanism is `mechanism/mcm_isoprene_ch3ono_chamber.yaml` — the MCM v3.3.1
@@ -24,7 +24,7 @@ bash AtmoCantera_v1.0_GMD/reproduce.sh figures
 ```
 
 The first command runs the chamber simulation and writes the peak table and
-the net reaction rates used for Figure 5. The second runs and compares the
+the net reaction rates used for Figure 6. The second runs and compares the
 two no-dilution cases (10 s and 60 s). The third draws the paper figures
 from the archived data. Use `reproduce.sh all` to draw them from fresh simulations.
 
@@ -107,7 +107,7 @@ The paper run writes to `output/sim_ch3ono_hybrid_dil/` within this example.
 |---|---|
 | `selected_species_concentrations.csv` | Selected species in molec cm⁻³, every 10 s |
 | `peak_ratios.csv` | Model and observation peaks, their times, and their ratios |
-| `all_reaction_rates.csv` | Net rates of progress and rate constants of all 1982 reactions, every 10 s (about 200 MB). Used for Figure 5 and omitted by the sensitivity presets. |
+| `all_reaction_rates.csv` | Net rates of progress and rate constants of all 1982 reactions, every 10 s (about 200 MB). Used for Figure 6 and omitted by the sensitivity presets. |
 | `environment_variables.csv` | Environmental output in the runtime's common format |
 | `run_manifest.json` | Mechanism hash, solver and environment settings, and software versions |
 
@@ -126,13 +126,13 @@ The paper run writes to `output/sim_ch3ono_hybrid_dil/` within this example.
 - *Event boundaries* are detected from the observations, not hard-coded: edges
   of J(NO2) crossing 30 % of its maximum within the experiment window and
   CH3ONO jumps above 100 ppbv per day (`ChamberEnvironment._detect_events`).
-- *Manuscript figure 5* (the Graphviz reaction-flux network) is not drawn in
-  this directory. `AtmoCantera_v1.0_GMD/scripts/fig5.py` draws it from the
+- *Manuscript figure 6* (the Graphviz reaction-flux network) is not drawn in
+  this directory. `AtmoCantera_v1.0_GMD/scripts/fig6.py` draws it from the
   `all_reaction_rates.csv` of the run directory and needs the `dot` and
   `rsvg-convert` executables:
 
   ```bash
-  python AtmoCantera_v1.0_GMD/scripts/fig5.py --out <out> --rates <run>/all_reaction_rates.csv
+  python AtmoCantera_v1.0_GMD/scripts/fig6.py --out <out> --rates <run>/all_reaction_rates.csv
   ```
 
   `bash AtmoCantera_v1.0_GMD/reproduce.sh figures` draws it from the archived

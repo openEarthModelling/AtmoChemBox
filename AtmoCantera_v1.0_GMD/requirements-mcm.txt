@@ -1,0 +1,4 @@
+# Additional dependencies for the KPP comparison. See README.md for the compiler.
+-r requirements.txt
+rich==15.0.0
+scikit-sundae==1.1.3

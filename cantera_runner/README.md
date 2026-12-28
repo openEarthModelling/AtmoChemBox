@@ -25,10 +25,11 @@ KPP files (.kpp/.eqn/.spc [+ Fortran rates])          cantera_runner/ (this dire
 | `cantera_sim/plotter.py`, `utils.py` | quick-look PDFs, config helpers | — |
 | `custom_rates/generic.py` | the five Chapman and MCM rate classes, `ENV_STATE`, CGS ↔ SI helpers | Sect. 2.3–2.4, Appendix C3 |
 | `examples/small_strato/` | Chapman + NOx verification | Sect. 3.2, Table 2, Fig. 3, Listing B1–B3 |
-| `examples/fixcit/` | FIXCIT chamber benchmark | Sect. 3.3, Fig. 4–5, Listing B4 |
+| `examples/mcm_diurnal/` | Idealised MCM box, KPP versus AtmoCantera | Sect. 3.3, Fig. 4 |
+| `examples/fixcit/` | FIXCIT chamber benchmark | Sect. 3.4, Figs. 5–6, Listing B4 |
 | `tests/` | regression tests of the runtime and the cases (`pytest cantera_runner/tests` from the repository root) | — |
 
-Each example has the same three modules: `run.py` is the entry point, `case.py`
+Each of the stratospheric and FIXCIT examples has the same three modules: `run.py` is the entry point, `case.py`
 declares the runs it publishes and where they write, `analysis.py` holds its
 derived quantities. The mechanism is in `mechanism/` of the example.
 
@@ -38,12 +39,13 @@ derived quantities. The mechanism is in `mechanism/` of the example.
 python -m pip install -r cantera_runner/requirements.txt     # Cantera >= 3.0, numpy, scipy, pandas, ...
 ```
 
-Cantera's Python wheels include SUNDIALS/CVODE; nothing else has to be compiled.
-Graphviz is optional (manuscript Figure 5, drawn by `AtmoCantera_v1.0_GMD/scripts/fig5.py`).
+The stratospheric and chamber cases use the Cantera wheel. For the KPP comparison,
+follow the [additional installation steps](examples/mcm_diurnal/README.md).
+Graphviz is optional (manuscript Figure 6, drawn by `AtmoCantera_v1.0_GMD/scripts/fig6.py`).
 
 ## Run the cases of the paper
 
-The single entry point is `bash AtmoCantera_v1.0_GMD/reproduce.sh all`: it runs both
+The single entry point is `bash AtmoCantera_v1.0_GMD/reproduce.sh all`: it runs all three
 cases, redraws the figures and compares the result with the archived data
 (see `AtmoCantera_v1.0_GMD/README.md`). The individual pieces, from the repository
 root (each script takes the Python executable as first argument if `python`
@@ -51,7 +53,8 @@ is not the right one):
 
 ```bash
 bash cantera_runner/examples/small_strato/run_all.sh   # ~2 min, ends with the analytical checks
-bash cantera_runner/examples/fixcit/run_all.sh          # ~20 min, writes the peak table and the rates behind Fig. 5
+bash cantera_runner/examples/mcm_diurnal/run_all.sh     # KPP and CVODE comparison
+bash cantera_runner/examples/fixcit/run_all.sh          # ~20 min, writes the peak table and the rates behind Fig. 6
 pytest cantera_runner/tests                            # ~20 s
 ```
 
@@ -84,7 +87,8 @@ directory, so the commands above work from any working directory.
 `cantera_sim.simulate(config, environment)` does this for one configuration
 (the `sim` section of a file, as `load_config` returns it) and builds the
 environment from the configuration when none is given. The command line and
-both examples call it.
+the stratospheric and FIXCIT examples call it. The diurnal comparison integrates the
+concentration equations directly using Cantera kinetics and CVODE.
 
 Rate parameters in the YAML are in CGS units (cm, molecule, s, K); the custom
 rate classes convert concentrations to CGS for the formula and the rate

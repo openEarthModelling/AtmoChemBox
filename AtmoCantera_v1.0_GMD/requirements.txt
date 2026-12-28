@@ -12,7 +12,7 @@ cantera==3.2.0  # ExtensibleRate plug-in API (custom_rates/); its wheels include
 numpy==2.4.6
 scipy==1.17.1  # interp1d (cantera_sim/environment.py), scipy.io.loadmat (fixcit)
 pandas==3.1.1
-matplotlib==3.11.2  # Figures 3 and 4
+matplotlib==3.11.2  # Figures 3 to 5
 ruamel-yaml==0.19.1  # configuration files of cantera_sim.py
 lark==1.3.1  # KPP grammar of the converter; one regression test runs it
 sympy==1.14.0  # rate-law detectors of the converter

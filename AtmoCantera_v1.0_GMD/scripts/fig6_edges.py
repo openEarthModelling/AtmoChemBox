@@ -1,4 +1,4 @@
-"""The edges of Figure 5 from the rate table of a run; fig5.py draws them.
+"""The edges of Figure 6 from the rate table of a run; fig6.py draws them.
 
 A run records the net rate of progress of every reaction in
 all_reaction_rates.csv (molec cm-3 s-1, one column ROP_Rxn_<i>_<equation> per

@@ -20,12 +20,15 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r AtmoCantera_v1.0_GMD/requirements.txt
 bash AtmoCantera_v1.0_GMD/reproduce.sh numbers .venv/bin/python
 bash AtmoCantera_v1.0_GMD/reproduce.sh figures .venv/bin/python
+# Full rerun on Linux with gfortran and KPP 3.5.0 installed:
+uv pip install --python .venv/bin/python -r AtmoCantera_v1.0_GMD/requirements-mcm.txt
+export KPP=/path/to/KPP-3.5.0/bin/kpp
 bash AtmoCantera_v1.0_GMD/reproduce.sh all .venv/bin/python
 ```
 
 `numbers` recomputes the reported values from the archived results.
-`figures` redraws Figures 3–5 and compares them with the archive.
-`all` reruns both cases and compares the results.
+`figures` redraws Figures 3–6 and compares them with the archive.
+`all` reruns all three cases and compares the results.
 
 The [reproduction guide](AtmoCantera_v1.0_GMD/README.md) maps the figures
 and reported values to their data and scripts, lists additional commands,
@@ -39,6 +42,7 @@ Use [CITATION.cff](CITATION.cff) to cite the AtmoChemBox development
 repository. For work using the AtmoCantera v1.0 results, cite the paper
 and the [versioned Zenodo archive](https://doi.org/10.5281/zenodo.24743761).
 
+The diurnal KPP comparison and revised figure numbering postdate this archive.
 The *AtmoCantera v1.0 reproduction package* by Fan Zhang and Weijun Li
 contains the paper's code, benchmark inputs, source data, figures, and a
 reproduction guide with checksums. Its source revision is tagged
@@ -57,7 +61,8 @@ license information.
 | `cantera_runner/cantera_sim/`, `cantera_sim.py` | the runtime: configuration, environment models, `CanteraSimulator`, command line | Sect. 2.5 |
 | `cantera_runner/custom_rates/` | extensible rate classes for laws Cantera lacks (photolysis, tunnelling, branching) | Sect. 2.3–2.4 |
 | `cantera_runner/examples/small_strato/` | Chapman + NOx verification: KPP files, mechanism, three configurations, ensemble and analytical checks | Sect. 3.2, Figure 3 |
-| `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark: observation table, `configs/paper.yaml`, converted MCM v3.3.1 isoprene mechanism | Sect. 3.3, Figures 4–5 |
+| `cantera_runner/examples/mcm_diurnal/` | Diurnal KPP and AtmoCantera comparison with the MCM isoprene mechanism | Sect. 3.3, Figure 4 |
+| `cantera_runner/examples/fixcit/` | FIXCIT chamber benchmark: observation table, `configs/paper.yaml`, converted MCM v3.3.1 isoprene mechanism | Sect. 3.4, Figures 5–6 |
 | `cantera_runner/tests/` | regression tests of the runtime | – |
 | `AtmoCantera_v1.0_GMD/` | the results: simulation data, figures, source tables, figure code, `reproduce.sh` | the results |
 
@@ -94,9 +99,10 @@ python kpp_cantera_converter.py cantera_runner/examples/small_strato/mechanism/k
 # run a 0-D simulation from a configuration file
 python cantera_runner/cantera_sim.py --config cantera_runner/examples/small_strato/configs/full_diurnal.yaml
 
-# the two cases of the paper
+# the three cases of the paper
 bash cantera_runner/examples/small_strato/run_all.sh            # 2 min, ends with the analytical checks
-bash cantera_runner/examples/fixcit/run_all.sh                  # 20 min, writes the peak table and the rates behind Fig. 5
+bash cantera_runner/examples/mcm_diurnal/run_all.sh             # requires KPP and gfortran
+bash cantera_runner/examples/fixcit/run_all.sh                  # 20 min, writes the peak table and the rates behind Fig. 6
 
 pytest cantera_runner/tests                                     # 20 s, run from the repository root
 ```

@@ -30,7 +30,7 @@ and Brune et al. (2024, *ACS Earth and Space Chemistry*, 8, 2256–2269).
 Materials from this source include the exported observation table
 (`d789025_wide.csv`), the experiment window table (`experiment_metadata.csv`),
 and archived results that reproduce observations or extracted values
-(`fig4_mcm_vs_fixcit.csv`, `Fig4.png`, and the FIXCIT `peak_ratios.csv`
+(`fig5_mcm_vs_fixcit.csv`, `Fig5.png`, and the FIXCIT `peak_ratios.csv`
 tables). The [FIXCIT input guide](cantera_runner/examples/fixcit/data/README.md)
 documents local regeneration from the upstream archive.
 
