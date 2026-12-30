@@ -700,63 +700,36 @@ end
     println("crosswalk rows: $n")
 end
 
-# ============================================================================
-# three-body built-in fallback equivalence (2026-11-06 photolysis de-host)
-# ============================================================================
-# The gc table no longer merges WRF_Chem's three-body/falloff parser overrides,
-# so the GEOS family's PLAIN three-body rows (fullchem ×1/file, Hg ×5 — no
-# `efficiencies`/`default-efficiency` key exists in ANY mechanisms/geoschem_*
-# yaml, verified by grep) fall back to ChemMechSim's built-in parsers. The two
-# parsers are equivalent on plain rows by construction:
-#   * A: ChemMechSim's `_convert_A` (src/io/cantera_yaml.jl:133) is literally
-#     DEFINED as `convert_afactor` (:137: `convert_afactor(A,ctx,order) =
-#     _convert_A(A,ctx,order)`) — the identical function the WRF override's
-#     `_wrf_arrhenius_from_rc` calls, at the identical `order + 1`;
-#   * b / Ea: verbatim in both (`Ea * ctx.ea_J_per_mol`);
-#   * efficiencies: for a row with no `efficiencies` key, the override's
-#     default-α machinery is a no-op (`default_α == 1.0` short-circuits to the
-#     empty dict), matching the built-in `_parse_efficiencies(nothing, ...)`
-#     exactly — both build ThirdBodyArrhenius over an empty eff dict
-#     (unlisted species bath α = 1.0 at solve time either way).
-# This session loads Photolysis + WRF_Chem + GEOS_Chem_Gas side by side — the
-# worker's new both-families preload shape — so it doubles as that smoke test.
-@testset "three-body built-in fallback equivalence (de-host proof, 10 rows)" begin
+# ChemMechSim owns the built-in three-body parser for both families. Check
+# the loaded parameters against the original CGS values in each frozen file.
+@testset "Three-body rates from the native parser in all six GEOS freezes" begin
     files = ("geoschem_14.5.0/geoschem_fullchem_tuvx.yaml",
              "geoschem_14.5.0/geoschem_fullchem_het.yaml",
              "geoschem_14.8.0/geoschem_fullchem_tuvx_1480.yaml",
              "geoschem_14.8.0/geoschem_fullchem_het_1480.yaml",
              "geoschem_14.8.0/geoschem_fullchem_het_1480_unstripped.yaml",
              "geoschem_14.8.0/geoschem_hg.yaml")
-    ovr = wrf_chem_handlers()["three-body"]
-    builtin = ChemMechSim.DEFAULT_RATE_PARSERS["three-body"]
+    @test !haskey(wrf_chem_handlers(), "three-body")
+    @test !haskey(geos_chem_gas_handlers(), "three-body")
     n_rows = 0
     for rel in files
         path = joinpath(@__DIR__, "..", "..", "mechanisms", rel)
-        # the DE-HOSTED gc table itself: no three-body override rides along
-        mech = load_mechanism(path; rate_type_handlers = geos_chem_gas_handlers())
-        name_to_id = Dict(String(sp.name) => getfield(sp, :id) for sp in mech.species)
-        ydict = YAML.load_file(path)
-        ctx = ChemMechSim._parse_units(get(ydict, "units", nothing))
-        for rxn in get(ydict, "reactions", [])
-            get(rxn, "type", "elementary") == "three-body" || continue
+        mech = load_mechanism(path; rate_type_handlers=geos_chem_gas_handlers())
+        rows = filter(row -> get(row, "type", "elementary") == "three-body",
+                      YAML.load_file(path)["reactions"])
+        loaded = filter(rx -> rx.kinetics isa ThirdBodyArrhenius, mech.reactions)
+        @test length(loaded) == length(rows)
+        for (rx, row) in zip(loaded, rows)
             n_rows += 1
-            # loader plumbing, replicated verbatim from _build_reaction
-            parsed = ChemMechSim._parse_equation(String(rxn["equation"]))
-            reactants = ChemMechSim._names_to_ids(parsed.reactants, name_to_id)
-            kb = builtin(rxn, reactants, name_to_id, ctx)
-            ko = ovr(rxn, reactants, name_to_id, ctx)
-            @test kb isa ChemMechSim.ThirdBodyArrhenius
-            @test ko isa ChemMechSim.ThirdBodyArrhenius
-            @test ko.base.A == kb.base.A          # _convert_A ≡ convert_afactor
-            @test ko.base.b == kb.base.b
-            @test ko.base.Ea == kb.base.Ea
-            @test ko.efficiencies == kb.efficiencies   # both empty on plain rows
+            rc = row["rate-constant"]
+            law = rx.kinetics
+            @test isempty(law.efficiencies)
+            @test sum(values(rx.reactants)) == row["order"]
+            # The third body supplies one extra gas concentration.
+            @test law.base.A ≈ rc["A"] * XCONV^row["order"] rtol=1e-12
+            @test law.base.b == rc["b"]
+            @test law.base.Ea == 8.314 * rc["Ea"]
         end
-        # the load path itself produced ThirdBodyArrhenius rows (built-in ride)
-        @test count(rx -> rx.kinetics isa ChemMechSim.ThirdBodyArrhenius,
-                    mech.reactions) ==
-              count(r -> get(r, "type", "elementary") == "three-body",
-                    get(ydict, "reactions", []))
     end
     @test n_rows == 10   # fullchem ×1/file (5 freezes) + Hg ×5
 end
