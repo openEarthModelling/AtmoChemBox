@@ -135,8 +135,9 @@ def evaluate(root):
     for check in plan:
         name = check.name
         result = results[name] = dict(milestone=check.milestone, status="FAIL")
-        blocked = [n for n in check.requires if results[n]["status"] != "PASS"]
-        if blocked or f"{name}.json" not in recorded:
+        if f"{name}.json" not in recorded:
+            blocked = [n for n in ("environment", *check.requires)
+                       if n != name and results[n]["status"] != "PASS"]
             result.update(status="NOT RUN", reason="blocked by " + ", ".join(blocked)
                           if blocked else "no completion record")
             continue
@@ -154,7 +155,7 @@ def evaluate(root):
     stages = {}
     for stage in ("M1", "M2", "M3", "M4"):
         outcomes = [r["status"] for r in results.values() if stage in r["milestone"].split()]
-        stages[stage] = "PASS" if all(s == "PASS" for s in outcomes) else "FAIL"
+        stages[stage] = next(status for status in ("FAIL", "NOT RUN", "PASS") if status in outcomes)
     ok = all(r["status"] == "PASS" for r in results.values())
     return dict(status="PASS" if ok else "FAIL", profile="full" if full else "quick", stages=stages,
                 started=meta["started"], checks=results,

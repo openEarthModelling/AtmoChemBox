@@ -62,7 +62,10 @@ the number of unique tests. CT1 and CT2 use offline Cantera 3.2.0 values.
 
 Open `report.md` for each stage's result and links to the raw evidence.
 `report.json` contains the same verdicts and numerical summaries. A failed
-prerequisite leaves its dependent checks unrun. Independent checks continue.
+command leaves its dependent checks unrun. Independent checks continue.
+A stage reports `FAIL` if any of its checks failed, `NOT RUN` if checks are
+missing and none failed, and `PASS` if all selected checks passed.
+Only a pass in every stage yields a successful exit.
 Inspect the failed command in `run.json` and its corresponding log before
 starting a new run.
 

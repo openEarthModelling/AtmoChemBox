@@ -18,6 +18,8 @@ name = Path(sys.argv[-1]).name
 if name == "--version":
     sys.exit(0)
 elif "-e" in sys.argv:
+    if mode == "wrong-project":
+        sys.exit(1)
     print("Julia 1.12.7, ChemMechSim 1.5.0")
     print(Path(sys.argv[-1]) / "src/ChemMechSim.jl")
     print(Path(sys.argv[-1]) / "Project.toml")
@@ -93,6 +95,17 @@ def test_quick_replays_offline_and_refuses_overwrite(quick, monkeypatch):
         (moved / name).unlink()
     assert cli("report", moved).returncode == 0
     assert reports == {name: (moved / name).read_bytes() for name in reports}
+
+
+def test_wrong_project_leaves_other_stages_unrun(quick, monkeypatch):
+    _, root, args = quick
+    monkeypatch.setenv("TEST_JULIA", "wrong-project")
+    assert cli(*args).returncode == 1
+    data = json.loads((root / "report.json").read_text())
+    assert data["status"] == "FAIL"
+    assert data["stages"] == {"M1": "FAIL", "M2": "NOT RUN", "M3": "NOT RUN", "M4": "NOT RUN"}
+    assert data["checks"]["r784"]["reason"] == "blocked by environment"
+    assert not (root / "r784.log").exists()
 
 
 @pytest.mark.parametrize("mode", ["silent", "missing-case", "solver-error", "one-variant"])
