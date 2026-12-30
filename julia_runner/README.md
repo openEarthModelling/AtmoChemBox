@@ -218,6 +218,8 @@ The [freeze check](src/GEOS_Chem/interfaces/freezes.jl) rejects changed
 Fullchem 14.5.0 (`geoschem_fullchem_het`) still uses the original backend
 by default. Pass `--backend interfaces` to try its 115 channels. The Hg test
 uses a separate [Julia entry point](test/test_interface_hg.jl).
+The [M1 to M4 regression runner](../docs/interface_regression.md) checks the
+library and host together and writes Markdown and JSON reports.
 
 For Julia callers, load BoxCore, Photolysis, GEOS_Chem_Gas and
 [GEOS_Chem_Interfaces](src/GEOS_Chem/interfaces/GEOS_Chem_Interfaces.jl)

@@ -1,5 +1,9 @@
 # GEOS-Chem interface chemistry validation
 
+Use the [M1 to M4 regression runner](interface_regression.md) for a fresh
+report with both repository revisions, raw evidence and offline replay.
+The measurements below describe the original M3 run.
+
 Tested on 2026-12-30 with Julia 1.12.7 and the ChemMechSim 1.5.0 checkout
 at `abe1aaf`. A version number alone does not identify the interface API.
 Use the [runner instructions](../julia_runner/README.md#run-fullchem-interface-chemistry)
