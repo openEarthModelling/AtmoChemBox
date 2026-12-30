@@ -2,14 +2,37 @@
 
 import csv
 import math
+import re
 from pathlib import Path
 
 
+DURATIONS = (60, 3600, 86400, 345600)
 _METRICS = (
     "species,scale,noise,limit,error,pass,legacy_peak,legacy_peak_s,"
     "noise_peak,noise_peak_s,interfaces_peak,interfaces_peak_s"
 )
 _INTEGRALS = "yaml_index,source,batch,legacy,noise,interfaces"
+
+
+def check_trajectory(root: Path, name: str, log: str):
+    """Verify the backend actually used by the solver and the four sampled trajectories."""
+    variant, case = name.split("-")
+    backend = "legacy" if case == "noise" else case
+    tolerances = (1e-8, 1e-14) if case == "noise" else (1e-6, 1e-12)
+    settings = re.findall(r"\bbackend=(\S+) (\S+) (\S+)", log)
+    if len(settings) != 1 or settings[0][0] != backend or tuple(map(float, settings[0][1:])) != tolerances:
+        raise ValueError(f"{name} did not run with the expected backend and tolerances")
+    samples = re.findall(r"^duration_s=(\d+) .* samples=(\d+)$", log, re.MULTILINE)
+    if [(int(t), int(n)) for t, n in samples] != [(t, t // 60 + 1) for t in DURATIONS]:
+        raise ValueError(f"{name} has an incomplete output grid")
+    for seconds in DURATIONS:
+        for kind in ("states", "flux", "withdrawals"):
+            path = root / variant / case / f"{kind}_{seconds}.csv"
+            if kind == "withdrawals" and variant == "native":
+                if path.exists():
+                    raise ValueError(f"unexpected external withdrawal for {name}")
+            elif not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"missing {path.relative_to(root)}")
 
 
 def _rows(path, header, count):
@@ -74,7 +97,7 @@ def trajectory_summary(root: Path) -> list[dict]:
     summary = []
     identities = None
     for variant in ("bath", "native"):
-        for seconds in (60, 3600, 86400, 345600):
+        for seconds in DURATIONS:
             metrics = root / variant / f"metrics_{seconds}.csv"
             integrals = root / variant / f"integrals_{seconds}.csv"
             ratios = _ratios(metrics, seconds)

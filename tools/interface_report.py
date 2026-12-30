@@ -6,11 +6,10 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from interface_trajectories import trajectory_summary
+from interface_trajectories import check_trajectory, trajectory_summary
 from run_interface_regression import PYTEST_FILES, checks, digest, publish, write_json
 
 SUMMARY = re.compile(r"Test Summary:.*?\|\s+Pass\s+Total\s+Time\n(.*?)\s*\|\s+(\d+)\s+(\d+)\s+")
-DURATIONS = (60, 3600, 86400, 345600)
 FULLCHEM = {"geoschem_fullchem_het", "geoschem_fullchem_het_1480", "geoschem_fullchem_het_1480_unstripped"}
 
 
@@ -96,12 +95,7 @@ def observations(root, name, log, full):
     if name == "trajectories":
         return dict(comparisons=trajectory_summary(root))
     if name.startswith(("bath-", "native-")):
-        variant, case = name.split("-")
-        for seconds in DURATIONS:
-            for item in ("states", "flux", "withdrawals") if variant == "bath" else ("states", "flux"):
-                path = root / variant / case / f"{item}_{seconds}.csv"
-                if not path.is_file() or not path.stat().st_size:
-                    raise ValueError(f"missing {path.relative_to(root)}")
+        check_trajectory(root, name, log)
         return {}
     evidence = dict(passed=julia_tests(name, log, full))
     if name == "kpp":
@@ -135,6 +129,8 @@ def evaluate(root):
         for flag in ("--fortran", "--box", "--tight"):
             if (flag in expected.command) != (flag in actual["command"]):
                 raise ValueError(f"unexpected {flag} setting in {expected.name}")
+        if "--backend" in expected.command and expected.command != actual["command"]:
+            raise ValueError(f"unexpected trajectory invocation for {expected.name}")
     results = {}
     for check in plan:
         name = check.name

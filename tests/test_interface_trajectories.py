@@ -2,7 +2,27 @@ from pathlib import Path
 
 import pytest
 
-from tools.interface_trajectories import trajectory_summary
+from tools.interface_trajectories import check_trajectory, trajectory_summary
+
+
+def test_backend_and_tolerance_are_observed(tmp_path):
+    folder = tmp_path / "native" / "interfaces"
+    folder.mkdir(parents=True)
+    log = "build_s=40 allocated=100 backend=interfaces 1e-6 1e-12\n"
+    for t, n in [(60, 2), (3600, 61), (86400, 1441), (345600, 5761)]:
+        log += f"duration_s={t} solve_s=20 samples={n}\n"
+        for kind in ("states", "flux"):
+            (folder / f"{kind}_{t}.csv").write_text("data")
+    check_trajectory(tmp_path, "native-interfaces", log)
+    with pytest.raises(ValueError, match="backend"):
+        check_trajectory(tmp_path, "native-interfaces", log.replace("interfaces", "legacy"))
+    with pytest.raises(ValueError, match="tolerances"):
+        check_trajectory(tmp_path, "native-noise", log.replace("interfaces", "legacy"))
+    with pytest.raises(ValueError, match="grid"):
+        check_trajectory(tmp_path, "native-interfaces", log.replace("5761", "5760"))
+    (folder / "withdrawals_60.csv").touch()
+    with pytest.raises(ValueError, match="withdrawal"):
+        check_trajectory(tmp_path, "native-interfaces", log)
 
 
 @pytest.fixture
