@@ -246,6 +246,14 @@ def report(root):
     except (OSError, ValueError):
         recognized = False
     if not recognized:
+        try:
+            previous = json.loads((root / "report.json").read_text())
+            archive = json.loads((root / "checksums.json").read_text())
+            recognized = (set(previous["stages"]) == {"M1", "M2", "M3", "M4"}
+                          and {"run.json", "environment.log", "r784.log", "soot-accuracy.log"} <= set(archive))
+        except (OSError, ValueError, TypeError, KeyError):
+            recognized = False
+    if not recognized:
         print("Expected an M5 regression directory with run.json")
         return 2
     try:

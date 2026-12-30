@@ -113,7 +113,7 @@ def test_check_failure(quick, monkeypatch, mode):
     assert checks["r784"]["status"] == "PASS"
 
 
-@pytest.mark.parametrize("damage", ["modified", "missing", "incomplete", "malformed"])
+@pytest.mark.parametrize("damage", ["modified", "missing", "incomplete", "malformed", "missing-run"])
 def test_replay_replaces_stale_pass(quick, damage):
     _, root, args = quick
     assert cli(*args).returncode == 0
@@ -122,6 +122,8 @@ def test_replay_replaces_stale_pass(quick, damage):
         (root / "r784.log").write_text("changed\n")
     elif damage == "missing":
         (root / "sources.json").unlink()
+    elif damage == "missing-run":
+        (root / "run.json").unlink()
     elif damage == "incomplete":
         run = root / "run.json"
         plan = json.loads(run.read_text())
