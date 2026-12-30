@@ -9,7 +9,9 @@ from pathlib import Path
 from interface_trajectories import check_trajectory, trajectory_summary
 from run_interface_regression import PYTEST_FILES, checks, digest, publish, write_json
 
-SUMMARY = re.compile(r"Test Summary:.*?\|\s+Pass\s+Total\s+Time\n(.*?)\s*\|\s+(\d+)\s+(\d+)\s+")
+SUMMARY = re.compile(r"Test Summary:.*?\|\s+Pass\s+Total\s+Time\n"
+                     r"(?:[┌│└].*\n)*"
+                     r"(.*?)\s*\|\s+(\d+)\s+(\d+)\s+")
 FULLCHEM = {"geoschem_fullchem_het", "geoschem_fullchem_het_1480", "geoschem_fullchem_het_1480_unstripped"}
 
 
