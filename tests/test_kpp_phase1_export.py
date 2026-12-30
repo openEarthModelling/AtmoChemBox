@@ -26,6 +26,7 @@ driver sets once at init — not scenario state).
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -306,7 +307,7 @@ def test_join_ic_educt_unmatched_exits_1(tmp_path):
     assert "SALACLX" in (r.stderr + r.stdout)
 
 
-def test_join_ic_real_artifacts():
+def test_join_ic_real_artifacts(tmp_path):
     """Smoke over the real gen/ artifacts when a prior export ran (skipped
     on a fresh checkout — gen/ is gitignored)."""
     scen = REPO / "kpp_reference_box" / "gen" / "scenario"
@@ -315,6 +316,9 @@ def test_join_ic_real_artifacts():
               gen / "species_table.csv", gen / "census.json"):
         if not f.is_file():
             pytest.skip(f"export artifacts absent: {f.name} (run build_phase1.sh het)")
+    for name in ("species_table.csv", "census.json"):
+        shutil.copyfile(gen / name, tmp_path / name)
+    gen = tmp_path
     census = json.loads((gen / "census.json").read_text())
     r = _run_join(scen, gen)
     assert r.returncode == 0, r.stderr
