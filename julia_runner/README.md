@@ -4,13 +4,9 @@ Box-model runs of every mechanism family this repository's converter emits:
 WRF-Chem KPP mechanisms (`parsers/rate_registry/wrf.py` — the WRF rate-function
 registry), the GEOS-Chem fullchem gas/het/tuvx freezes (GEOS_Chem_Gas.jl +
 GEOS_Chem_Het.jl), and the MCM isoprene tuvx chain. The Julia side lives ENTIRELY
-in this folder and runs against an **unmodified** ChemMechSim package: each rate
-family is a standalone extension module (new rate-law types + methods on
-ChemMechSim's generic-function extension points; `WRF_Chem.jl` additionally
-documents two override channels: `rate_type_handlers` for the built-in
-three-body/falloff parsers with `default-efficiency` support, and a same-signature
-replacement of `_parse_terms` whose species-name regex gains `_` for WRF names like
-`O1D_CB4`).
+in this folder. The default runners extend ChemMechSim through standalone rate
+modules. The optional fullchem interface backend needs a ChemMechSim checkout
+with `ChemMechSim.Interfaces` and gas row replacement support.
 
 Layout (2026-11-01 split, stage-b shards same day; family tree 2026-11-05;
 photolysis core de-hosted 2026-11-06):
@@ -192,6 +188,68 @@ next-tightest family, on 4-day means), so ratio panels against it amplify
 real but modest reservoir differences; the panel axes range on the
 2nd/98th percentiles so transition-edge outliers clip at the axis instead
 of stretching it.
+
+## Use the R784 interface backend
+
+From the repository root, point `CMS` at the ChemMechSim checkout containing the
+interface module. Run a day with time-dependent photolysis and humidity.
+
+```sh
+CMS=/path/to/ChemMechSim.jl
+julia --project="$CMS" julia_runner/drivers/het_box.jl \
+    geoschem_fullchem_het_1480 1 rodas5p diurnal het --backend interfaces
+```
+
+The default is `--backend legacy`. The new path writes under
+`julia_runner/output/interfaces/<mechanism>/` unless `--export-scenario` supplies
+an output directory. It accepts the frozen `geoschem_fullchem_het_1480` and
+`geoschem_fullchem_het_1480_unstripped` files. Changes to either file require
+checking its SHA-256 digest, source comments, reaction index and parameters
+in [recipe.jl](src/GEOS_Chem/interfaces/recipe.jl).
+
+Only R784, channel c1, transfers to the new backend. Its gas row stays at YAML
+index 804 and leaves the old rate and stoichiometry calculations. All 122 other
+heterogeneous channels still use the legacy handlers. The original gas state
+names, photolysis channels and initial mixing ratios stay in effect.
+
+The six aerosol terms expand to 14 area densities and capture velocities in SI.
+The seventh term is a grid-averaged cloud frequency in s⁻¹. The layer binds all
+29 values at the initial time and every 60 seconds. The solver uses live NO₂ at
+every evaluation. A mole of lost NO₂ yields half a mole of each acid. The reaction
+checks nitrogen and records half a mole of water consumed externally. The frozen
+element tables are empty, so this check covers only the declared family.
+
+For Julia callers, include the modules as in
+[the box test](test/test_geos_interface_box.jl). Use the same temperature in
+`refresh_layer` and `BoxCore.solve_run`. For an explicitly inactive box,
+pass `disabled=true` to `load_box` and omit the refresh layer.
+
+```julia
+run = GI.load_box(path; backend=:interfaces)
+snapshots = Dict{Float64,Any}()
+layer = GI.refresh_layer(run; scenario, temperature,
+                         on_refresh=(t, parts) -> snapshots[t] = parts)
+result = BoxCore.solve_run(run.box; u0, days=1, temperature, solver_name="rodas5p",
+                           mode="diurnal", j_scale=1.0, jtable, het_layer=layer)
+t = last(result.t)
+d = GI.source_diagnostics(run, result.u[end,:], t, snapshots[t]; temperature)
+[(s.term_id, s.instance_id, s.gamma, s.R) for s in d.steps]
+```
+
+Use the most recent held snapshot at or before a sample. `d.net` is positive for
+loss and `d.external[:H2O]` is negative for water consumption, both in mol/m³/s.
+The two tests below cover the original row in a four-species system and an hour
+of integrated comparison on both full mechanisms.
+
+```sh
+julia --project="$CMS" julia_runner/test/test_geos_interfaces.jl
+julia --project="$CMS" julia_runner/test/test_geos_interface_box.jl
+```
+
+With gfortran and the generated KPP files in `kpp_reference_box/gen`, append
+`--fortran` to the first test. It compiles the original `NO2uptk1stOrdAndCloud`
+function in a temporary directory and compares both Julia paths at the same
+temperature, humidity, cloud state and particle geometry.
 
 ## GEOS-Chem heterogeneous uptake (`gc-het-uptake`)
 

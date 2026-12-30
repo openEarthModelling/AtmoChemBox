@@ -102,14 +102,19 @@ K_CLD chain's ~29 shared intermediates):
 The scenario's T must equal the box temperature (the resistor reads the box
 T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
 `het_layer` and stays mechanism-generic (it never imports this module)."""
-function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
-    isempty(lb.hets) &&
+function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0, extra=nothing)
+    isempty(lb.hets) && isnothing(extra) &&
         error("geos_chem_het_layer: no gc-het rows in the lowered box — load ",
               "with het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,GEOS_Chem_KCld,",
               "GEOS_Chem_So2MP,GEOS_Chem_CloudMDL}")
     scen_at = scenario_applier(scenario)
     sys = lb.sys
     cspecies = geos_chem_het_c_species(lb.hets)
+    if !isnothing(extra)
+        union!(cspecies, extra.species)
+        symbols = [lb.pindex[String(name)] for name in extra.names]
+        set_extra! = setp(sys, symbols)
+    end
     uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
     # one (setter, value-fn) per DISTINCT minted name — shared params deduped
     # (same name, same value); a name the walk emits but the system lacks
@@ -137,7 +142,11 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
         c0 = Dict{String,Float64}(nm => u0[nm] * X
                                   for nm in cspecies if haskey(u0, nm))
         sc0 = scen_at(0.0, c0)
-        return [row.sym => row.fn(sc0, c0) for row in setters]
+        pairs = [row.sym => row.fn(sc0, c0) for row in setters]
+        if !isnothing(extra)
+            append!(pairs, symbols .=> extra.values(0.0, sc0))
+        end
+        return pairs
     end
     apply! = function (integ)
         c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
@@ -146,11 +155,17 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
         for row in setters
             row.set(integ, row.fn(sc, c))
         end
+        isnothing(extra) || set_extra!(integ, extra.values(integ.t, sc))
         return nothing
     end
-    cb = DiscreteCallback((u, t, integ) -> iszero(mod(t, dt)),
+    # Compare against the exact stop times. For example, mod(0.3, 0.1) is nonzero.
+    grid = Ref(0.0:dt:0.0)
+    function tstops(t_end)
+        grid[] = 0.0:dt:t_end
+        return collect(grid[])
+    end
+    cb = DiscreteCallback((u, t, integ) -> insorted(t, grid[]),
                           apply!; save_positions = (false, false))
-    tstops = t_end -> collect(0.0:dt:t_end)
     return (init = init, cb = cb, tstops = tstops)
 end
 

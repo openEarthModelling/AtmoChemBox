@@ -78,7 +78,9 @@ its minted names through `pindex`); `carried` is filled by `build_u0` with
 eliminated species whose initial abundance was moved onto an `M_eff_*` carrier
 (mutable Set — safe to rebuild per run on a cached LoweredBox)."""
 struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets;
-                  byname; sysnames::Set{String}; carried::Set{String}; skipped::Int; end
+                  byname; sysnames::Set{String}; carried::Set{String}; skipped::Int
+                  required_inputs::Vector{Symbol}
+end
 
 """Solve output: `t[k]`/`names[j]` index `u::Matrix{Float64}` (rows = times,
 columns = species in `unknowns(sys)` order)."""
@@ -99,11 +101,20 @@ PhotolysisCore), used to pick the photo reactions out of the
 mechanism."""
 function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
     mech = load_mechanism(yaml_path; rate_type_handlers = rate_handlers)
+    return lower_box(mech; photo_type, het_type)
+end
+
+function lower_box(mech; photo_type, het_type=nothing, interfaces=nothing, required_inputs=Symbol[])
+    if !isnothing(interfaces)
+        interfaces.air.mech === mech || throw(ArgumentError("interface model uses another mechanism"))
+        isempty(interfaces.indices) || throw(ArgumentError("box initialization requires gas-only states"))
+    end
+    replaced = isnothing(interfaces) ? Dict{Int,Symbol}() : interfaces.replaced
 
     photos = [(j = j, kin = rx.kinetics) for (j, rx) in enumerate(mech.reactions)
-              if rx.kinetics isa photo_type]
+              if !haskey(replaced, j) && rx.kinetics isa photo_type]
 
-    r = BatchReactor(mech; mode = :kinetic, checks = false)
+    r = isnothing(interfaces) ? BatchReactor(mech; mode = :kinetic, checks = false) : interfaces
     sys = extract_system(r)
     ps = parameters(sys)
     pindex = Dict(String(getname(p)) => p for p in ps)
@@ -136,6 +147,7 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     hets = Any[]
     if het_type !== nothing
         for (j, rx) in enumerate(mech.reactions)
+            haskey(replaced, j) && continue
             rx.kinetics isa het_type || continue
             push!(hets, (j = j, kin = rx.kinetics,
                          order = sum(values(rx.reactants))))
@@ -143,7 +155,7 @@ function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing
     end
 
     return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets,
-                      byname, sysnames, Set{String}(), skipped)
+                      byname, sysnames, Set{String}(), skipped, required_inputs)
 end
 
 # —— initial conditions ———————————————————————————————————————————————————————
@@ -335,7 +347,9 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     # Het layer guard: layer without rows = wiring mismatch; rows without a
     # layer = the documented zero-perturbation mode (params stay at 0).
     if het_layer !== nothing
-        isempty(lb.hets) &&
+        hasproperty(het_layer, :temperature) && het_layer.temperature != temperature &&
+            throw(ArgumentError("interface and gas temperatures differ"))
+        isempty(lb.hets) && isempty(lb.required_inputs) &&
             error("BoxCore: het_layer given but the mechanism has no het ",
                   "rows — load with het_type")
     end
@@ -348,6 +362,11 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         # without it the first interval would run at the default k=0 — a
         # one-step decay lag).
         append!(pairs, het_layer.init(u0))
+    end
+    if !isempty(lb.required_inputs)
+        bound = getname.(first.(pairs))
+        all(name -> count(==(name), bound) == 1, lb.required_inputs) ||
+            throw(ArgumentError("bind all interface inputs once or load the box with uptake disabled"))
     end
     if mode == "frozen"
         for (i, ph) in enumerate(photos)

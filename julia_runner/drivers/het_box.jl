@@ -5,6 +5,7 @@
 #          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
 #                                       Task 3 — the timeline serialization
 #                                       lives in GEOS_Chem_Het state/scenarios.jl)
+#          [--backend legacy|interfaces]   (14.8.0 fullchem R784 opt-in)
 #
 # <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
@@ -89,10 +90,7 @@
 #          stay scoped).  This is the shape that matches the KPP ODE
 #          one-to-one: same equations, same state, no re-pinning.
 #
-# ChemMechSim itself is unmodified: GEOS_Chem_Gas.jl (gas) +
-# GEOS_Chem_Het.jl (het kernels/handler) are standalone extension modules
-# (photolysis via the preloaded shared core src/Photolysis.jl) merged at the
-# handler-table level.
+# Only the interfaces backend loads ChemMechSim.Interfaces.
 
 using ChemMechSim
 using ModelingToolkit
@@ -132,23 +130,28 @@ const PPB   = GEOS_Chem_Het.PPB
 
 # —— driver ———————————————————————————————————————————————————————————————
 if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>]"
-    isempty(ARGS) && error(usage)
-    const MECH_NAME = ARGS[1]
-    const DAYS = parse(Float64, arg_or(ARGS, 2, "2.0"))
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>] [--backend legacy|interfaces]"
+    args = copy(ARGS)
+    const BACKEND = Symbol(something(flag_value(args, "--backend"), "legacy"))
+    BACKEND in (:legacy, :interfaces) || error(usage)
+    backend_flag = findfirst(==("--backend"), args)
+    isnothing(backend_flag) || deleteat!(args, backend_flag:backend_flag+1)
+    isempty(args) && error(usage)
+    const MECH_NAME = args[1]
+    const DAYS = parse(Float64, arg_or(args, 2, "2.0"))
     const T_END = DAYS * 86400.0
-    const SOLVER = arg_or(ARGS, 3, "rodas5p")
-    const MODE = arg_or(ARGS, 4, "diurnal")
-    const SCEN = arg_or(ARGS, 5, "zero")
+    const SOLVER = arg_or(args, 3, "rodas5p")
+    const MODE = arg_or(args, 4, "diurnal")
+    const SCEN = arg_or(args, 5, "zero")
     # --export-scenario <dir> (trailing ARGS[6]/[7]): the instrumented
     # re-run — same scenario and solve, plus the same-grid dump (see the
     # export bar above).  Without the flag nothing below changes (purely
     # additive mode).
-    export_dir = flag_value(ARGS, "--export-scenario")
+    export_dir = flag_value(args, "--export-scenario")
     if export_dir === nothing
-        length(ARGS) <= 5 || error(usage)
+        length(args) <= 5 || error(usage)
     else
-        length(ARGS) == 7 || error(usage, " — --export-scenario needs <dir>")
+        length(args) == 7 || error(usage, " — --export-scenario needs <dir>")
     end
     const EXPORT_DIR = export_dir
     MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
@@ -164,18 +167,27 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # Export runs divert solve outputs under the export dir — the frozen
     # reference CSVs in output/data/<mech>/ are comparison targets and must
     # never be rewritten (the sole sanctioned instrumented re-run).
-    const OUTDIR = EXPORT_DIR === nothing ?
-        joinpath(@__DIR__, "..", "output", "data", MECH_NAME) :  # data/figs split
+    const OUTDIR = if EXPORT_DIR !== nothing
         EXPORT_DIR
+    elseif BACKEND === :interfaces
+        joinpath(@__DIR__, "..", "output", "interfaces", MECH_NAME)
+    else
+        joinpath(@__DIR__, "..", "output", "data", MECH_NAME)
+    end
     mkpath(OUTDIR)
 
     println("loading ", basename(SRC), " ...")
-    t_low = @elapsed lb = load_and_lower(SRC;
-                                         rate_handlers = het_box_handlers(),
-                                         photo_type = Photolysis,
-                                         het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
-                                                          GEOS_Chem_KCld,GEOS_Chem_So2MP,
-                                                          GEOS_Chem_CloudMDL})
+    if BACKEND === :interfaces
+        include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "interfaces", "GEOS_Chem_Interfaces.jl"))
+        t_low = @elapsed interface_run = GEOS_Chem_Interfaces.load_box(SRC; backend=BACKEND,
+                                                                      disabled=SCEN == "zero")
+        lb = interface_run.box
+        println("  R784.c1 uses interfaces (14 aerosol bins and one cloud coefficient)")
+    else
+        t_low = @elapsed lb = load_and_lower(SRC; rate_handlers=het_box_handlers(),
+            photo_type=Photolysis, het_type=Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
+                                                 GEOS_Chem_KCld,GEOS_Chem_So2MP,GEOS_Chem_CloudMDL})
+    end
     mech = lb.mech
     @printf("  %d species, %d reactions (%d het rows)\n",
             length(mech.species), length(mech.reactions), length(lb.hets))
@@ -255,8 +267,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # direction A step 1: the refresh protocol (rate arithmetic, unit fold,
     # c-species derivation, callback grid) lives in the LAW module — the
     # driver builds the layer and hands it to BoxCore, nothing else.
-    layer = scenario === nothing ? nothing :
-            geos_chem_het_layer(lb; scenario = scenario)
+    layer = if scenario === nothing
+        nothing
+    elseif BACKEND === :interfaces
+        GEOS_Chem_Interfaces.refresh_layer(interface_run; scenario, temperature=T0)
+    else
+        geos_chem_het_layer(lb; scenario)
+    end
 
     # —— deplete-mode wiring (the knife-edge experiment — see the header) ——
     # fix ④: on the UNSTRIPPED variant the reservoirs are state REACTANTS and
@@ -361,7 +378,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         flux_cache = Ref(reservoir_flux(scenario(0.0, c0), c0))
         dt_het = 60.0
         orig_cb = layer.cb
-        layer = (init = layer.init,
+        layer = (; layer...,
                  cb = DiscreteCallback(orig_cb.condition, integ -> begin
                      # (1) Euler-decrement every live educt by the PREVIOUS
                      #     interval's cached fluxes (ZOH: those rates were
@@ -378,8 +395,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                      c2 = cvec(integ.u)
                      flux_cache[] = reservoir_flux(scenario(integ.t, c2), c2)
                      return nothing
-                 end; save_positions = (false, false)),
-                 tstops = layer.tstops)
+                 end; save_positions = (false, false)))
         end
     end
 
@@ -444,7 +460,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # the SAME DiscreteCallback (the layer's own condition/grid) — every
         # dumped row is exactly the state the refresh just consumed
         orig_cb = layer.cb
-        layer = (init = layer.init,
+        layer = (; layer...,
                  cb = DiscreteCallback(orig_cb.condition,
                                        integ -> (orig_cb.affect!(integ);
                                                  GEOS_Chem_Het.kpp_dump_row!(timeline_io,
@@ -456,8 +472,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                                                kclds,
                                                                mdl_kins[1]);
                                                  nothing);
-                                       save_positions = (false, false)),
-                 tstops = layer.tstops)
+                                       save_positions = (false, false)))
         println("  export mode: solve outputs divert under ", EXPORT_DIR,
                 " (frozen reference CSVs untouched)")
     end
