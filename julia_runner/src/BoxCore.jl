@@ -320,6 +320,7 @@ Returns a `BoxResult` (rows = saveat times, columns = species in
 function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable,
                    progress::Union{Function,Nothing} = nothing,
                    het_layer = nothing,
+                   reltol=1e-6, abstol=1e-12, saveat=mode == "diurnal" ? 600.0 : 1800.0,
                    positive_species = nothing)
     mode in ("frozen", "diurnal") ||
         error("BoxCore: mode must be frozen|diurnal, got '$mode'")
@@ -347,6 +348,8 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     # Het layer guard: layer without rows = wiring mismatch; rows without a
     # layer = the documented zero-perturbation mode (params stay at 0).
     if het_layer !== nothing
+        hasproperty(het_layer, :owner) && het_layer.owner !== sys &&
+            throw(ArgumentError("interface refresh layer belongs to a different system"))
         hasproperty(het_layer, :temperature) && het_layer.temperature != temperature &&
             throw(ArgumentError("interface and gas temperatures differ"))
         isempty(lb.hets) && isempty(lb.required_inputs) &&
@@ -365,7 +368,7 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     end
     if !isempty(lb.required_inputs)
         bound = getname.(first.(pairs))
-        all(name -> count(==(name), bound) == 1, lb.required_inputs) ||
+        allunique(bound) && issubset(lb.required_inputs, Set(bound)) ||
             throw(ArgumentError("bind all interface inputs once or load the box with uptake disabled"))
     end
     if mode == "frozen"
@@ -445,19 +448,16 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         cbs = cb_progress === nothing ? (cb_photo, het_cbs...) :
                                         (cb_photo, cb_progress, het_cbs...)
         tstops = sort!(unique!(vcat(collect(0.0:fine_step:t_end), het_tstops)))
-        sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                    saveat = 600.0, maxiters = 10^7,
+        sol = solve(prob, solver; reltol, abstol, saveat, maxiters = 10^7,
                     callback = CallbackSet(cbs...), tstops = tstops, pos_kw...)
     elseif cb_progress === nothing && het_layer === nothing
-        sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                    saveat = 1800.0, maxiters = 10^7, pos_kw...)
+        sol = solve(prob, solver; reltol, abstol, saveat, maxiters = 10^7, pos_kw...)
     else
         # frozen + (progress and/or het): forced stops so the periodic
         # conditions can hit (the frozen solve itself has none otherwise)
         tstops = sort!(unique!(vcat(collect(0.0:3600.0:t_end), het_tstops)))
         cbs = cb_progress === nothing ? het_cbs : (cb_progress, het_cbs...)
-        sol = solve(prob, solver; reltol = 1e-6, abstol = 1e-12,
-                    saveat = 1800.0, maxiters = 10^7,
+        sol = solve(prob, solver; reltol, abstol, saveat, maxiters = 10^7,
                     callback = CallbackSet(cbs...), tstops = tstops, pos_kw...)
     end
     SciMLBase.successful_retcode(sol) || error("BoxCore: solve failed: ", sol.retcode)

@@ -31,10 +31,10 @@ end
     kpp = fortran_rates(cases)
     @test length(kpp) == length(cases)
     for path in (STANDARD, UNSTRIPPED)
-        recipe = GI.load_recipe(path)
+        recipe = load_recipe(path)
         row = load_mechanism(path; rate_type_handlers=het_box_handlers()).reactions[recipe.yaml_index]
         old = [Het.geos_chem_het_k(row.kinetics, sc, Dict{String,Float64}()) for sc in cases]
-        new = [frequency(GI.contributions(recipe, sc)) for sc in cases]
+        new = [frequency(contributions(recipe, sc)) for sc in cases]
         function max_error(actual, reference)
             maximum(iszero(y) ? (iszero(x) ? 0.0 : Inf) : abs(x-y)/abs(y)
                     for (x, y) in zip(actual, reference))

@@ -2,57 +2,49 @@ module GEOS_Chem_Interfaces
 
 using ChemMechSim
 using ChemMechSim.Interfaces
-using YAML, SHA
+using ModelingToolkit: getname, unknowns, setp
+using SciMLBase: DiscreteCallback
 import ..BoxCore
 import ..PhotolysisCore: Photolysis
-import ..GEOS_Chem_Het as Het
-import ..het_box_handlers
+import ..GEOS_Chem_Gas: geos_chem_gas_handlers
 
-include("recipe.jl")
+# Reference tests can load both backends in one process. Keep one scenario type.
+if isdefined(parentmodule(@__MODULE__), :GEOS_Chem_Het)
+    import ..GEOS_Chem_Het: GEOS_Chem_State
+else
+    include("../GEOS_Chem_State.jl")
+end
+using .GEOS_Chem_State
+import .GEOS_Chem_State: ODE_X, KPP_STATEHET_COLS, KPP_TIMELINE_HEADER,
+    T0, P0, C_AIR, PPB, ACL_IDX, _SURF_IDX,
+    AVO, CON_ATM_BAR, CRITRH, HET_MIN_LIFE, HET_MIN_RATE, INV_T298,
+    RGASLATM, RH_50, RSTARG, R_LBAR,
+    _is_safe_div, _reactodiff_corr, _safe_div, _surface, _kcl_chain, _set_so2_open
 
-const HET_TYPES = Union{Het.GEOS_Chem_HetUptake, Het.GEOS_Chem_KMT, Het.GEOS_Chem_KCld,
-                        Het.GEOS_Chem_So2MP, Het.GEOS_Chem_CloudMDL}
+include("../het/kernels.jl")
+include("../het/gammas.jl")
+include("../het/terms.jl")
+include("../het/parse_terms.jl")
 
-function _bind_row(air, recipe, row)
-    row in eachindex(air.mech.reactions) || throw(ArgumentError("missing R784 row $row"))
-    no2, hno3, hno2 = (Gas(air, name) for name in (:NO2, :HNO3, :HNO2))
-    rx = air.mech.reactions[row]
-    law = rx.kinetics
-    law isa Het.GEOS_Chem_HetUptake && Symbol(law.function_name) === recipe.rate_function &&
-        law.mw_species == "NO2" && law.mw == recipe.mw && length(law.terms) == 7 &&
-        isempty(law.gates) && isnothing(law.second_order) && isnothing(law.state_second_order) &&
-        law.tail === :none && isempty(rx.meta.orders) && rx.reverse_policy isa ChemMechSim.Irreversible &&
-        rx.reactants == Dict(no2.species.id=>1.0) &&
-        rx.products == Dict(hno3.species.id=>0.5, hno2.species.id=>0.5) ||
-        throw(ArgumentError("row $row does not match $(recipe.source).$(recipe.channel)"))
-    return no2, hno3, hno2
+"One term before row-wide limits. Frequency in s⁻¹, area in m⁻¹ and velocity in m/s."
+Base.@kwdef struct Contribution
+    term_id::Int
+    id::Symbol
+    frequency::Float64
+    area::Float64 = 0.0
+    velocity::Float64 = 0.0
+    gamma::Union{Missing,Float64} = missing
+    branch::Float64 = 1.0
+    kind::Symbol = :surface
+    parameterization::Symbol = :none
 end
 
-"""Replace exactly one NO₂ uptake channel. The cloud coefficient is already grid averaged."""
-function compile_r784(mech, recipe::Recipe, scenario; row=recipe.yaml_index, checks=true)
-    air = GasPhase(:air, mech)
-    no2, hno3, hno2 = _bind_row(air, recipe, row)
-    function channel(material, law)
-        step = InterfaceReaction(:uptake, [no2=>1], [hno3=>0.5, hno2=>0.5], law;
-            source_id=recipe.source, path_id=recipe.channel, balance=:lumped,
-            families=Dict(:N=>Dict(no2=>1, hno3=>1, hno2=>1)), external=Dict(:H2O=>-0.5),
-            reason="The frozen mechanism omits water from NO₂ hydrolysis and supplies no element table.")
-        return Interface(material; adjacent=(air,), reactions=[step])
-    end
-    parts = contributions(recipe, scenario)
-    instances = InterfaceInstance[]
-    materials = Dict{Tuple{Int,Float64},Interface}()
-    for face in parts.surfaces
-        material = get!(materials, (face.term_id, face.velocity)) do
-            channel(Symbol(:term_, face.term_id), Uptake(no2, Velocity(face.velocity)))
-        end
-        push!(instances, InterfaceInstance(face.id, material; area_per_volume=face.area))
-    end
-    cloud = channel(:cloud, Coefficient(parts.cloud, Dict(no2=>1)))
-    push!(instances, InterfaceInstance(:cloud, cloud))
-    return couple(air, instances; replaces=Dict(row=>recipe.source), checks)
-end
-
+include("uptake.jl")
+include("volume.jl")
+include("hg.jl")
+include("freezes.jl")
+include("inventory.jl")
+include("compile.jl")
 include("host.jl")
 
 end

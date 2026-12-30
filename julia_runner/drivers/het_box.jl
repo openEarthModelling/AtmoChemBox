@@ -5,7 +5,7 @@
 #          [--export-scenario <dir>]   (KPP reference-box export, Phase-1
 #                                       Task 3 — the timeline serialization
 #                                       lives in GEOS_Chem_Het state/scenarios.jl)
-#          [--backend legacy|interfaces]   (14.8.0 fullchem R784 opt-in)
+#          [--backend legacy|interfaces]   (all fullchem heterogeneous rows)
 #
 # <mech-name> selects mechanisms/<name>.yaml — the het freeze
 # (geoschem_fullchem_het: gas 965 + 62 gc-het-uptake + 6 K_MT
@@ -114,93 +114,37 @@ const DEPLETE_RESERVOIRS = ("SALAAL", "SALCAL", "SALACL", "SALCCL",
 include(joinpath(@__DIR__, "..", "src", "Photolysis.jl"))
 include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Gas.jl"))
 using .GEOS_Chem_Gas
-include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
-using .GEOS_Chem_Het
-include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))  # het_box_handlers
 include(joinpath(@__DIR__, "..", "src", "BoxCore.jl"))
 using .BoxCore
 
-# —— scenario constants moved to GEOS_Chem_Het (state/scenarios.jl, 2026-11-05
-# driver extraction, verbatim); aliased here for the main block's
-# X_INIT/temperature wiring.  P0/R_GAS moved unaliased — only the C_AIR
-# derivation inside prescribed_scenario() read them ————————————————————————
-const T0    = GEOS_Chem_Het.T0
-const C_AIR = GEOS_Chem_Het.C_AIR
-const PPB   = GEOS_Chem_Het.PPB
-
-# —— driver ———————————————————————————————————————————————————————————————
-if abspath(PROGRAM_FILE) == @__FILE__
-    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>] [--backend legacy|interfaces]"
-    args = copy(ARGS)
-    const BACKEND = Symbol(something(flag_value(args, "--backend"), "legacy"))
-    BACKEND in (:legacy, :interfaces) || error(usage)
-    backend_flag = findfirst(==("--backend"), args)
-    isnothing(backend_flag) || deleteat!(args, backend_flag:backend_flag+1)
-    isempty(args) && error(usage)
-    const MECH_NAME = args[1]
-    const DAYS = parse(Float64, arg_or(args, 2, "2.0"))
-    const T_END = DAYS * 86400.0
-    const SOLVER = arg_or(args, 3, "rodas5p")
-    const MODE = arg_or(args, 4, "diurnal")
-    const SCEN = arg_or(args, 5, "zero")
-    # --export-scenario <dir> (trailing ARGS[6]/[7]): the instrumented
-    # re-run — same scenario and solve, plus the same-grid dump (see the
-    # export bar above).  Without the flag nothing below changes (purely
-    # additive mode).
-    export_dir = flag_value(args, "--export-scenario")
-    if export_dir === nothing
-        length(args) <= 5 || error(usage)
+include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "interfaces", "freezes.jl"))
+const BACKEND = let choice = flag_value(ARGS, "--backend")
+    if !isnothing(choice)
+        Symbol(choice)
+    elseif abspath(PROGRAM_FILE) == (@__FILE__) && !isempty(ARGS)
+        default_backend(find_mech_yaml(first(ARGS)))
     else
-        length(args) == 7 || error(usage, " — --export-scenario needs <dir>")
+        :legacy
     end
-    const EXPORT_DIR = export_dir
-    MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
-    SCEN in ("zero", "het", "so2mp", "state", "deplete") ||
-        error("het_box: scenario must be zero|het|so2mp|state|deplete, got '$SCEN'")
-    # state/deplete's 2-arg statechain closure is incompatible with the export
-    # block's 1-arg scenario call — reject here, not mid-run after timeline_io opens
-    SCEN in ("state", "deplete") && EXPORT_DIR !== nothing &&
-        error(usage, " — ", SCEN, " mode does not support --export-scenario")
-    # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
-    # scans the family dirs; stems unique repo-wide)
-    const SRC = find_mech_yaml(MECH_NAME)
-    # Export runs divert solve outputs under the export dir — the frozen
-    # reference CSVs in output/data/<mech>/ are comparison targets and must
-    # never be rewritten (the sole sanctioned instrumented re-run).
-    const OUTDIR = if EXPORT_DIR !== nothing
-        EXPORT_DIR
-    elseif BACKEND === :interfaces
-        joinpath(@__DIR__, "..", "output", "interfaces", MECH_NAME)
-    else
-        joinpath(@__DIR__, "..", "output", "data", MECH_NAME)
-    end
-    mkpath(OUTDIR)
+end
+if BACKEND === :interfaces
+    include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "interfaces", "GEOS_Chem_Interfaces.jl"))
+    using .GEOS_Chem_Interfaces.GEOS_Chem_State
+    const State = GEOS_Chem_Interfaces.GEOS_Chem_State
+    const T0 = State.T0
+    const TIMELINE_HEADER = State.KPP_TIMELINE_HEADER
+else
+    include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "GEOS_Chem_Het.jl"))
+    using .GEOS_Chem_Het
+    include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "host.jl"))
+    const State = GEOS_Chem_Het.GEOS_Chem_State
+    const T0    = GEOS_Chem_Het.T0
+    const TIMELINE_HEADER = GEOS_Chem_Het.KPP_TIMELINE_HEADER
+end
+const C_AIR = State.C_AIR
+const PPB = State.PPB
 
-    println("loading ", basename(SRC), " ...")
-    if BACKEND === :interfaces
-        include(joinpath(@__DIR__, "..", "src", "GEOS_Chem", "interfaces", "GEOS_Chem_Interfaces.jl"))
-        t_low = @elapsed interface_run = GEOS_Chem_Interfaces.load_box(SRC; backend=BACKEND,
-                                                                      disabled=SCEN == "zero")
-        lb = interface_run.box
-        println("  R784.c1 uses interfaces (14 aerosol bins and one cloud coefficient)")
-    else
-        t_low = @elapsed lb = load_and_lower(SRC; rate_handlers=het_box_handlers(),
-            photo_type=Photolysis, het_type=Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
-                                                 GEOS_Chem_KCld,GEOS_Chem_So2MP,GEOS_Chem_CloudMDL})
-    end
-    mech = lb.mech
-    @printf("  %d species, %d reactions (%d het rows)\n",
-            length(mech.species), length(mech.reactions), length(lb.hets))
-    @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
-
-    jt = load_jtable(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
-    if MODE == "frozen"
-        @printf("  %d photolysis reactions set from the frozen TUV-x table\n", length(lb.photos))
-    else
-        @printf("  diurnal table: %d steps x %d channels\n",
-                length(jt.ptimes), length(jt.pchans))
-    end
-
+function prepare_het_case(lb, MECH_NAME, MODE, SCEN, interface_run=nothing)
     # X_INIT: the het freeze shares the gas freeze's species set — reuse the
     # geoschem X_INIT (xinit_defaults.json key with the unconditional tuvx
     # fallback — BoxCore.load_xinit; default = the built-in dict below).
@@ -238,6 +182,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     # γ's derive per tick from the live c dict — statechain segment ⑥
     # transcribes HSF's SetStateHet gamma chain, so no gamma_SO2_* literals
     # ride the base (rows absent on 14.5.0 ignore the derived fields).
+    base_scen = nothing
     scenario = if SCEN == "zero"
         nothing
     elseif SCEN == "state" || SCEN == "deplete"
@@ -264,38 +209,17 @@ if abspath(PROGRAM_FILE) == @__FILE__
         MODE == "diurnal" ? scenario_fun(base_scen, suncos) :
             with_overrides(base_scen; SUNCOS = suncos(0.0))
     end
-    # direction A step 1: the refresh protocol (rate arithmetic, unit fold,
-    # c-species derivation, callback grid) lives in the LAW module — the
-    # driver builds the layer and hands it to BoxCore, nothing else.
     layer = if scenario === nothing
         nothing
-    elseif BACKEND === :interfaces
-        GEOS_Chem_Interfaces.refresh_layer(interface_run; scenario, temperature=T0)
+    elseif !isnothing(interface_run)
+        GEOS_Chem_Interfaces.refresh_layer(interface_run; scenario, temperature=T0,
+                                           deplete=SCEN == "deplete")
     else
         geos_chem_het_layer(lb; scenario)
     end
-
-    # —— deplete-mode wiring (the knife-edge experiment — see the header) ——
-    # fix ④: on the UNSTRIPPED variant the reservoirs are state REACTANTS and
-    # the RHS consumes them natively — the solve then carries a positivity
-    # guard scoped to exactly those 6 (SO2 legitimately ends negative in the
-    # K_CLD ÷[SO2] compensation rows; a global guard aborts rodas5p)
     positive_guard = nothing
     if SCEN == "deplete"
-        Xd = GEOS_Chem_Het.ODE_X
-        # ⑤c (2026-11-04, row-792 closeout): the KPP chain stores sea-salt
-        # ALKALINITY in H+-equivalent units — fullchem_ConvertAlkToEquiv
-        # rescales C(SALAAL/SALCAL) *= MW·7e-5 (MW=31.4) before the K_MT
-        # folds and the ODE burn, so the hetd box's burn budget is
-        # 8.79e5/2.20e6 equivalents, NOT 4e8/1e9 molecules.  Seeding the 2
-        # alkalinity reservoirs at the converted scale reproduces the KPP
-        # fold values exactly (r_3 = k_ex/8.79e5, r_6 = k_ex/2.20e6 — both
-        # verified 6-digit against the hetrow dump) and the NIT/NITs burn
-        # budget (KPP caps at ~2.2e6; the molec seed filled 1.0e9 — the
-        # 455x NITs gap that suppressed N2O5+SALCCL's wet-branch gamma via
-        # the M_NIT term).  SALACL/SALCCL/BrSALA/BrSALC are NOT converted
-        # by the Fortran (only the 2 alkalinity species) — they keep the
-        # molec seeds.
+        Xd = State.ODE_X
         ALK_EQUIV = 31.4 * 7.0e-5
         for r in DEPLETE_RESERVOIRS
             v = base_scen.educt_conc[r]
@@ -307,47 +231,39 @@ if abspath(PROGRAM_FILE) == @__FILE__
         isempty(missing_res) ||
             error("deplete: reservoir species missing from the state: ",
                   join(missing_res, ", "))
-        # one consumer entry per STRIPPED (prescribed-educt) row: (educt, ν,
-        # kin, reactants).  ν=2 on K_MT(1)/(4) mirrors the original equations'
-        # `- SALAAL`/`- SALCAL` alkalinity-return product tokens (gckpp Vdot
-        # ground truth: Vdot(SALAAL) = -2·A(1) - A(2) - A(3)); every
-        # GEOS_Chem_HetUptake strip is ν=1.  Reactants are the POST-strip row's,
-        # name-resolved (ReactionData.reactants is Dict{SpeciesID,Float64})
-        # — the mass action the RHS itself uses; the reservoir's own factor
-        # comes folded through geos_chem_het_k's kIIR1Ltd educt fold.  The
-        # stripped GAS educts (H2O/HCl/HBr on the 4 uptake rows) are
-        # consumers too: their educt_conc goes live as well (KPP parity —
-        # its ODE reads the evolving tracers), they just take no seed
-        # (their state comes from X_INIT / gas chemistry, same as the KPP
-        # IC).  Fix ④ (the UNSTRIPPED variant): keeper rows
-        # (`state-second-order` uptake, `state_educt` K_MT) stay OUT of this
-        # list — their educt is a state REACTANT, the RHS itself consumes
-        # it, and double-bookkeeping through the Euler decrement would
-        # subtract the flux twice.  A variant run therefore lands here with
-        # ZERO consumers: the Euler wrap below is skipped and the solve
-        # carries the positivity guard instead (the reservoirs' stiff
-        # fuel-out at cE→1⁺ would otherwise step past zero).
-        spname = Dict(sp.id => sp.name for sp in lb.mech.species)
-        consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
-        for h in lb.hets
-            rxs = lb.mech.reactions[h.j].reactants
-            named = Dict(spname[i] => v for (i, v) in rxs)
-            if h.kin isa GEOS_Chem_HetUptake && h.kin.second_order !== nothing
-                push!(consumers, (h.kin.second_order, 1.0, h.kin, named))
-            elseif h.kin isa GEOS_Chem_KMT && !h.kin.state_educt
-                nu = (h.kin.index == 1 || h.kin.index == 4) ? 2.0 : 1.0
-                push!(consumers, (h.kin.educt, nu, h.kin, named))
-            end
-        end
-        global positive_guard = isempty(consumers) ? DEPLETE_RESERVOIRS : nothing
-        if isempty(consumers)
-            @printf("  deplete (unstripped variant): %d keeper rows consume the ",
-                    count(h -> (h.kin isa GEOS_Chem_HetUptake &&
-                                h.kin.state_second_order !== nothing) ||
-                               (h.kin isa GEOS_Chem_KMT && h.kin.state_educt), lb.hets))
-            println(" reservoirs natively (no Euler wrap; positivity guard ",
-                    "on ", join(DEPLETE_RESERVOIRS, "/"), ")")
+        if !isnothing(interface_run)
+            native = all(row -> isnothing(row.bath), interface_run.rows)
+            positive_guard = native ? DEPLETE_RESERVOIRS : nothing
         else
+            layer, positive_guard = legacy_depletion(lb, layer, scenario, u0, uidx)
+        end
+    end
+    return (; layer, positive_guard, u0, scenario, base_scen)
+end
+
+function legacy_depletion(lb, layer, scenario, u0, uidx)
+    Xd = State.ODE_X
+    spname = Dict(sp.id => sp.name for sp in lb.mech.species)
+    consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
+    for h in lb.hets
+        rxs = lb.mech.reactions[h.j].reactants
+        named = Dict(spname[i] => v for (i, v) in rxs)
+        if h.kin isa GEOS_Chem_HetUptake && h.kin.second_order !== nothing
+            push!(consumers, (h.kin.second_order, 1.0, h.kin, named))
+        elseif h.kin isa GEOS_Chem_KMT && !h.kin.state_educt
+            nu = (h.kin.index == 1 || h.kin.index == 4) ? 2.0 : 1.0
+            push!(consumers, (h.kin.educt, nu, h.kin, named))
+        end
+    end
+    positive_guard = isempty(consumers) ? DEPLETE_RESERVOIRS : nothing
+    if isempty(consumers)
+        @printf("  deplete (unstripped variant): %d keeper rows consume the ",
+                count(h -> (h.kin isa GEOS_Chem_HetUptake &&
+                            h.kin.state_second_order !== nothing) ||
+                           (h.kin isa GEOS_Chem_KMT && h.kin.state_educt), lb.hets))
+        println(" reservoirs natively (no Euler wrap; positivity guard ",
+                "on ", join(DEPLETE_RESERVOIRS, "/"), ")")
+    else
         live_educts = sort!(unique!([cn[1] for cn in consumers]))
         missing_ed = [e for e in live_educts if !haskey(uidx, e)]
         isempty(missing_ed) ||
@@ -396,8 +312,84 @@ if abspath(PROGRAM_FILE) == @__FILE__
                      flux_cache[] = reservoir_flux(scenario(integ.t, c2), c2)
                      return nothing
                  end; save_positions = (false, false)))
-        end
     end
+    return layer, positive_guard
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    usage = "usage: julia --project=<ChemMechSim> julia_runner/drivers/het_box.jl <mech-name> [days] [solver] [frozen|diurnal] [zero|het|so2mp|state|deplete] [--export-scenario <dir>] [--backend legacy|interfaces]"
+    args = copy(ARGS)
+    BACKEND in (:legacy, :interfaces) || error(usage)
+    backend_flag = findfirst(==("--backend"), args)
+    isnothing(backend_flag) || deleteat!(args, backend_flag:backend_flag+1)
+    isempty(args) && error(usage)
+    const MECH_NAME = args[1]
+    const DAYS = parse(Float64, arg_or(args, 2, "2.0"))
+    const T_END = DAYS * 86400.0
+    const SOLVER = arg_or(args, 3, "rodas5p")
+    const MODE = arg_or(args, 4, "diurnal")
+    const SCEN = arg_or(args, 5, "zero")
+    # --export-scenario <dir> (trailing ARGS[6]/[7]): the instrumented
+    # re-run — same scenario and solve, plus the same-grid dump (see the
+    # export bar above).  Without the flag nothing below changes (purely
+    # additive mode).
+    export_dir = flag_value(args, "--export-scenario")
+    if export_dir === nothing
+        length(args) <= 5 || error(usage)
+    else
+        length(args) == 7 || error(usage, " — --export-scenario needs <dir>")
+    end
+    const EXPORT_DIR = export_dir
+    MODE in ("frozen", "diurnal") || error("het_box: mode must be frozen|diurnal, got '$MODE'")
+    SCEN in ("zero", "het", "so2mp", "state", "deplete") ||
+        error("het_box: scenario must be zero|het|so2mp|state|deplete, got '$SCEN'")
+    # state/deplete's 2-arg statechain closure is incompatible with the export
+    # block's 1-arg scenario call — reject here, not mid-run after timeline_io opens
+    SCEN in ("state", "deplete") && EXPORT_DIR !== nothing &&
+        error(usage, " — ", SCEN, " mode does not support --export-scenario")
+    # Family layout: mechanisms/<family>/<mech>.yaml (BoxCore.find_mech_yaml
+    # scans the family dirs; stems unique repo-wide)
+    const SRC = find_mech_yaml(MECH_NAME)
+    # Export runs divert solve outputs under the export dir — the frozen
+    # reference CSVs in output/data/<mech>/ are comparison targets and must
+    # never be rewritten (the sole sanctioned instrumented re-run).
+    const OUTDIR = if EXPORT_DIR !== nothing
+        EXPORT_DIR
+    elseif BACKEND === :interfaces
+        joinpath(@__DIR__, "..", "output", "interfaces", MECH_NAME)
+    else
+        joinpath(@__DIR__, "..", "output", "data", MECH_NAME)
+    end
+    mkpath(OUTDIR)
+
+    println("loading ", basename(SRC), " ...")
+    interface_run = nothing
+    if BACKEND === :interfaces
+        t_low = @elapsed interface_run = GEOS_Chem_Interfaces.load_box(SRC; backend=BACKEND,
+                                                                      disabled=SCEN == "zero")
+        lb = interface_run.box
+        println("  interfaces owns all ", length(interface_run.rows), " heterogeneous channels")
+    else
+        t_low = @elapsed lb = load_and_lower(SRC; rate_handlers=het_box_handlers(),
+            photo_type=Photolysis, het_type=Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,
+                                                 GEOS_Chem_KCld,GEOS_Chem_So2MP,GEOS_Chem_CloudMDL})
+    end
+    mech = lb.mech
+    nhet = isnothing(interface_run) ? length(lb.hets) : length(interface_run.rows)
+    @printf("  %d species, %d reactions (%d het rows)\n",
+            length(mech.species), length(mech.reactions), nhet)
+    @printf("  lowered in %.1f s (peak %.2f GiB)\n", t_low, Sys.maxrss() / 2^30)
+
+    jt = load_jtable(joinpath(@__DIR__, "..", "data"), MODE, MECH_NAME)
+    if MODE == "frozen"
+        @printf("  %d photolysis reactions set from the frozen TUV-x table\n", length(lb.photos))
+    else
+        @printf("  diurnal table: %d steps x %d channels\n",
+                length(jt.ptimes), length(jt.pchans))
+    end
+
+    (; layer, positive_guard, u0, scenario, base_scen) =
+        prepare_het_case(lb, MECH_NAME, MODE, SCEN, interface_run)
 
     # —— --export-scenario wiring (additive; skips entirely without the flag)
     timeline_io = nothing
@@ -405,22 +397,31 @@ if abspath(PROGRAM_FILE) == @__FILE__
     if EXPORT_DIR !== nothing
         scenario === nothing &&
             error("--export-scenario needs a live het scenario (zero mode has nothing to export)")
-        kclds = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_KCld]
-        mdl_kins = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_CloudMDL]
+        if isnothing(interface_run)
+            kclds = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_KCld]
+            mdl_kins = [h.kin for h in lb.hets if h.kin isa GEOS_Chem_CloudMDL]
+            kpp_cspecies = geos_chem_het_c_species(lb.hets)
+            dump_row! = GEOS_Chem_Het.kpp_dump_row!
+        else
+            gi = GEOS_Chem_Interfaces
+            kclds = [r.law for r in interface_run.rows if r.law isa gi.CloudSulfur]
+            mdl_kins = [r.law for r in interface_run.rows if r.law isa gi.CloudMDL]
+            kpp_cspecies = lb.sysnames
+            dump_row! = function (args...)
+                cache = Dict{Symbol,Any}()
+                rate = (law, sc, c) -> gi.coefficient(law, sc, c, cache).k
+                State.write_timeline!(args..., rate)
+            end
+        end
         length(kclds) == 6 ||
             error("export: want exactly 6 GEOS_Chem_KCld rows, got ", length(kclds))
         length(mdl_kins) == 1 ||
             error("export: want exactly 1 GEOS_Chem_CloudMDL row, got ", length(mdl_kins))
         [k.index for k in kclds] == collect(1:6) ||
             error("export: GEOS_Chem_KCld rows are not K_CLD(1..6) in YAML reaction order")
-        GEOS_Chem_Het._kpp_derived_header() == GEOS_Chem_Het.KPP_TIMELINE_HEADER ||
-            error("export: KPP_TIMELINE_HEADER literal drifted from KPP_STATEHET_COLS")
-        # the dumped c dict mirrors the layer's own state read (same names,
-        # same mol/m³ -> molec/cm³ fold); the K fallback columns ride
-        # geos_chem_het_k — pure CGS, the Fortran module-array contract
-        kpp_X = GEOS_Chem_Het.ODE_X
+        State._kpp_derived_header() == TIMELINE_HEADER || error("timeline header mismatch")
+        kpp_X = State.ODE_X
         kpp_scen_at = scenario isa Function ? scenario : (_ -> scenario)
-        kpp_cspecies = geos_chem_het_c_species(lb.hets)
         kpp_uidx = Dict(String(getname(u)) => i
                         for (i, u) in enumerate(unknowns(lb.sys)))
         haskey(kpp_uidx, "H2O") ||
@@ -436,10 +437,10 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                            for nm in kpp_cspecies
                                            if haskey(d, nm))
         timeline_io = open(joinpath(EXPORT_DIR, "timeline.csv"), "w")
-        println(timeline_io, GEOS_Chem_Het.KPP_TIMELINE_HEADER)
+        println(timeline_io, TIMELINE_HEADER)
         # explicit t=0 dump (DiscreteCallbacks first fire at the END of the
         # first grid step — same construction as the layer's init pass)
-        GEOS_Chem_Het.kpp_dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
+        dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
                       kpp_c0(u0), u0["H2O"] * kpp_X, kclds, mdl_kins[1])
         open(joinpath(EXPORT_DIR, "ic_het.csv"), "w") do fh
             println(fh, "species,value_molec_cm3")
@@ -454,7 +455,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
             end
         end
         @printf("  export: timeline %d cols; ic_het %d species; educt_pin %d species\n",
-                length(split(GEOS_Chem_Het.KPP_TIMELINE_HEADER, ",")), length(u0),
+                length(split(TIMELINE_HEADER, ",")), length(u0),
                 length(base_scen.educt_conc))
         # wrap the layer callback: original refresh FIRST, then the dump on
         # the SAME DiscreteCallback (the layer's own condition/grid) — every
@@ -463,7 +464,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         layer = (; layer...,
                  cb = DiscreteCallback(orig_cb.condition,
                                        integ -> (orig_cb.affect!(integ);
-                                                 GEOS_Chem_Het.kpp_dump_row!(timeline_io,
+                                                 dump_row!(timeline_io,
                                                                kpp_last_t,
                                                                integ.t,
                                                                kpp_scen_at(integ.t),
@@ -477,21 +478,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                 " (frozen reference CSVs untouched)")
     end
 
-    if layer === nothing
-        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het ZERO-perturbation) ...")
-    elseif SCEN == "state" || SCEN == "deplete"
-        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het STATE-DERIVED scenario;",
-                " $(length(lb.hets)) rows, c reads ",
-                length(geos_chem_het_c_species(lb.hets)), " species) ...")
-    elseif scenario isa Function
-        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het TIME-INTERPOLATED scenario;",
-                " $(length(lb.hets)) rows, c reads ",
-                length(geos_chem_het_c_species(lb.hets)), " species) ...")
-    else
-        println("solving $(DAYS) days with $SOLVER ($(MODE) photolysis, het constant scenario;",
-                " $(length(lb.hets)) rows, c reads ",
-                length(geos_chem_het_c_species(lb.hets)), " species) ...")
-    end
+    println("solving $DAYS days with $SOLVER ($MODE photolysis, $SCEN, $nhet rows) ...")
     suffix = MODE == "diurnal" ? "box_states_diurnal" : "box_states"
     csv = joinpath(OUTDIR, SCEN == "zero" ? suffix * ".csv" : suffix * "_" * SCEN * ".csv")
     r = solve_and_write(lb; out_csv = csv,
@@ -507,7 +494,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # fire — emit the last tick from the final solution row so the grid
         # is exactly 0:60:t_end (5761 rows for the 4-day run)
         if kpp_last_t[] < T_END - 0.5
-            GEOS_Chem_Het.kpp_dump_row!(timeline_io, kpp_last_t, r.t[end],
+            dump_row!(timeline_io, kpp_last_t, r.t[end],
                           kpp_scen_at(r.t[end]), kpp_c(r.u[end, :]),
                           r.u[end, kpp_uidx["H2O"]] * kpp_X, kclds, mdl_kins[1])
         end

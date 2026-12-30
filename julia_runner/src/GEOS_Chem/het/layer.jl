@@ -102,19 +102,14 @@ K_CLD chain's ~29 shared intermediates):
 The scenario's T must equal the box temperature (the resistor reads the box
 T parameter, set once by solve_run).  BoxCore.solve_run takes the triple as
 `het_layer` and stays mechanism-generic (it never imports this module)."""
-function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0, extra=nothing)
-    isempty(lb.hets) && isnothing(extra) &&
+function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
+    isempty(lb.hets) &&
         error("geos_chem_het_layer: no gc-het rows in the lowered box — load ",
               "with het_type = Union{GEOS_Chem_HetUptake,GEOS_Chem_KMT,GEOS_Chem_KCld,",
               "GEOS_Chem_So2MP,GEOS_Chem_CloudMDL}")
     scen_at = scenario_applier(scenario)
     sys = lb.sys
     cspecies = geos_chem_het_c_species(lb.hets)
-    if !isnothing(extra)
-        union!(cspecies, extra.species)
-        symbols = [lb.pindex[String(name)] for name in extra.names]
-        set_extra! = setp(sys, symbols)
-    end
     uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
     # one (setter, value-fn) per DISTINCT minted name — shared params deduped
     # (same name, same value); a name the walk emits but the system lacks
@@ -142,11 +137,7 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0, extra=nothing)
         c0 = Dict{String,Float64}(nm => u0[nm] * X
                                   for nm in cspecies if haskey(u0, nm))
         sc0 = scen_at(0.0, c0)
-        pairs = [row.sym => row.fn(sc0, c0) for row in setters]
-        if !isnothing(extra)
-            append!(pairs, symbols .=> extra.values(0.0, sc0))
-        end
-        return pairs
+        return [row.sym => row.fn(sc0, c0) for row in setters]
     end
     apply! = function (integ)
         c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
@@ -155,7 +146,6 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0, extra=nothing)
         for row in setters
             row.set(integ, row.fn(sc, c))
         end
-        isnothing(extra) || set_extra!(integ, extra.values(integ.t, sc))
         return nothing
     end
     # Compare against the exact stop times. For example, mod(0.3, 0.1) is nonzero.
@@ -169,43 +159,8 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0, extra=nothing)
     return (init = init, cb = cb, tstops = tstops)
 end
 
-# ═════════════════════════════════════════════════════════════════════════════
-# KPP reference-box timeline export — moved verbatim from
-# state/scenarios.jl (restructure stage ②a, 2026-11-05): the dump
-# machinery is runtime export glue (kpp_dump_row! calls geos_chem_het_k,
-# defined law-side), while the header CONSTANTS KPP_TIMELINE_HEADER /
-# KPP_STATEHET_COLS stay in the scenarios shard (the
-# tests/test_kpp_phase1_export.py path contract).
-# ═════════════════════════════════════════════════════════════════════════════
+import .GEOS_Chem_State: _kpp_derived_header, _kpp_statehet_val
 
-_kpp_statehet_val(sc::HetScenario, f::Symbol, i::Int) =
-    i == 0 ? Float64(getproperty(sc, f)) : getproperty(sc, f)[i]
-
-"""Derived header (prefix + State_Het table + K fallback) — must equal the
-KPP_TIMELINE_HEADER literal (drift = the table and the literal diverged)."""
-_kpp_derived_header() = join(vcat(["t_s", "suncos", "relhum", "temp", "numden",
-                                   "h2o"],
-                                  collect(first.(KPP_STATEHET_COLS)),
-                                  ["k_cld_1", "k_cld_2", "k_cld_3", "k_cld_4",
-                                   "k_cld_5", "k_cld_6", "k_mdl"]), ",")
-
-"""Append one timeline row.  Monotonic-tick guard: the explicit t=0 dump,
-the per-tick callback rows and the explicit final t_end row bookend the
-grid exactly once each (a repeated/zero-length callback step must not
-double-dump)."""
-function kpp_dump_row!(io, last_t::Base.RefValue{Float64}, t::Float64,
-                       sc::HetScenario, c::Dict{String,Float64},
-                       h2o_cgs::Float64, kclds, mdl_kin)
-    t <= last_t[] && return nothing
-    last_t[] = t
-    print(io, repr(round(Int, t)), ',', sc.SUNCOS, ',', sc.RELHUM, ',',
-          sc.T, ',', sc.NUMDEN, ',', h2o_cgs)
-    for (_, f, i) in KPP_STATEHET_COLS
-        print(io, ',', _kpp_statehet_val(sc, f, i))
-    end
-    for kin in kclds
-        print(io, ',', geos_chem_het_k(kin, sc, c))
-    end
-    println(io, ',', geos_chem_het_k(mdl_kin, sc, c))
-    return nothing
+function kpp_dump_row!(io, last_t, t, sc, c, h2o_cgs, kclds, mdl)
+    GEOS_Chem_State.write_timeline!(io, last_t, t, sc, c, h2o_cgs, kclds, mdl, geos_chem_het_k)
 end

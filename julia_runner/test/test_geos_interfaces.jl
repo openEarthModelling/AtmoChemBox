@@ -12,6 +12,7 @@ using Test
 using ChemMechSim
 using ChemMechSim.Interfaces
 using OrdinaryDiffEq: solve, Tsit5, ReturnCode
+using SciMLBase: ODEProblem
 import ..BoxCore: find_mech_yaml
 import ..BoxCore
 import ..PhotolysisCore: Photolysis
@@ -28,6 +29,16 @@ const CLEAR = Het.HetScenario(T=298.0, NUMDEN=2.46e19, RELHUM=55.0,
 
 areas(; bins...) = [get(bins, id, 0.0) for id in BINS]
 frequency(parts) = sum(p.area * p.velocity for p in parts.surfaces) + parts.cloud
+
+function load_recipe(path)
+    rows = GI.inventory(path).rows
+    return only(r for r in rows if r.mechanism == "fullchem-14.8.0" && GI.source_id(r) === :R784_c1)
+end
+
+function contributions(row, sc)
+    parts = only(GI.snapshot([row], sc, Dict{String,Float64}())).parts
+    return (; surfaces=Tuple(parts[1:end-1]), cloud=last(parts).frequency)
+end
 
 # Independent CGS reference from 14.8.0 rateLawUtilFuncs.F90, Ars_L1k (line 77).
 function aerosol_k(sc, area, radius, gamma)
@@ -47,26 +58,27 @@ function cloud_k(sc)
 end
 
 @testset "fullchem 14.8.0 R784.c1" begin
-    recipe = GI.load_recipe(STANDARD)
-    retained = GI.load_recipe(UNSTRIPPED)
+    recipe = load_recipe(STANDARD)
+    retained = load_recipe(UNSTRIPPED)
     @testset "frozen source and channel" begin
         for (r, variant) in ((recipe, :standard), (retained, :unstripped))
             @test (r.mechanism, r.variant, r.source, r.channel) ==
-                  (Symbol("fullchem-14.8.0"), variant, :R784, :c1)
+                  ("fullchem-14.8.0", variant, :R784, :c1)
             @test r.yaml_index == 804
-            @test r.rate_function == :NO2uptk1stOrdAndCloud
+            @test r.rate_function == "NO2uptk1stOrdAndCloud"
             @test r.equation == "NO2 => 0.5 HNO3 + 0.5 HNO2"
-            @test r.mw == 46.01
-            @test map(p -> p.id, r.surfaces) == BINS
-            @test map(p -> p.term_id, r.surfaces) == TERMS
-            @test r.cloud.term_id == 7
+            @test r.law.mw == 46.01
+            s = contributions(r, CLEAR)
+            @test map(p -> p.id, s.surfaces) == BINS
+            @test map(p -> p.term_id, s.surfaces) == TERMS
+            @test length(r.law.terms) == 7
         end
         # The same source number and YAML index in 14.5.0 describe NO3 uptake.
-        @test_throws ArgumentError GI.load_recipe(find_mech_yaml("geoschem_fullchem_het"))
+        @test_throws ArgumentError load_recipe(find_mech_yaml("geoschem_fullchem_het"))
         mktempdir() do dir
             drifted = joinpath(dir, basename(STANDARD))
             write(drifted, replace(read(STANDARD, String), "# R784:" => "# R9999:"))
-            @test_throws ArgumentError GI.load_recipe(drifted)
+            @test_throws ArgumentError load_recipe(drifted)
         end
     end
 
@@ -81,7 +93,7 @@ end
                                (70.0, 1e-4,      9.257029519608e-6),
                                (95.0, 1e-4,      9.257029519608e-6))
             sc = Het.with_overrides(salt; RELHUM=rh)
-            parts = GI.contributions(recipe, sc)
+            parts = contributions(recipe, sc)
             ssa = only(p for p in parts.surfaces if p.id == :SSA)
             @test ssa.gamma ≈ gamma rtol=1e-12
             @test ssa.area ≈ 1e-3 rtol=1e-12
@@ -96,19 +108,19 @@ end
     @testset "liquid-only entrainment and exact shutoff" begin
         for f in (prevfloat(1e-4), 1e-4, 0.25, 1.0)
             sc = Het.with_overrides(liquid; CldFr=f, ClearFr=1-f)
-            parts = GI.contributions(recipe, sc)
+            parts = contributions(recipe, sc)
             @test parts.cloud ≈ cloud_k(sc) rtol=1e-10
             @test frequency(parts) ≈ legacy(sc) rtol=1e-10
         end
         for sc in (CLEAR, Het.with_overrides(liquid; aLiq=0.0, aIce=1e-3),
                    Het.with_overrides(liquid; CldFr=0.0, ClearFr=1.0),
                    Het.with_overrides(salt; xRadi=zeros(14)))
-            @test iszero(frequency(GI.contributions(recipe, sc)))
+            @test iszero(frequency(contributions(recipe, sc)))
         end
         for sc in (Het.with_overrides(salt; xArea=areas(SSA=-1e-5)),
                    Het.with_overrides(salt; xRadi=zeros(13)),
                    Het.with_overrides(liquid; RELHUM=NaN))
-            @test_throws ArgumentError GI.contributions(recipe, sc)
+            @test_throws ArgumentError contributions(recipe, sc)
         end
     end
 
@@ -117,8 +129,8 @@ end
     all_bins = Het.with_overrides(liquid; T=260.0, NUMDEN=1.25e19, stratBox=true,
         xArea=1e-6 .* (1:14), xRadi=2e-5 .* (1:14), aIce=1e-3)
     @testset "all aerosol bins and mixed cloud" begin
-        parts = GI.contributions(recipe, all_bins)
-        @test parts == GI.contributions(retained, all_bins)
+        parts = contributions(recipe, all_bins)
+        @test isequal(parts, contributions(retained, all_bins))
         @test length(parts.surfaces) == length(BINS)
         for (i, p) in enumerate(parts.surfaces)
             @test (p.id, p.term_id) == (BINS[i], TERMS[i])
@@ -134,12 +146,14 @@ end
     # Keep the original non-contiguous species IDs and the real row. Water
     # belongs to the box but this reaction draws its water from outside it.
     species = filter(s -> s.name in ("NO2", "HNO3", "HNO2", "H2O"), full.species)
-    mech = Mechanism(; species, reactions=[row])
+    r = recipe
+    law = GI.Channel(r.mechanism, r.variant, r.source, r.channel, 1, r.comment_line, r.batch,
+                     r.rate_function, r.equation, r.order, r.bath, r.state_educt, r.law)
+    rx = ReactionData(; reactants=row.reactants, products=row.products, kinetics=law)
+    mech = Mechanism(; species, reactions=[rx])
+    run = GI._lower(mech, [law]; checks=true)
+    (; box, model) = run
     @testset "Held coefficients follow the grid and live NO₂ follows the solver" begin
-        model = GI.compile_r784(mech, recipe, CLEAR; row=1, checks=true)
-        names = GI._input_names(model)
-        box = BoxCore.lower_box(mech; photo_type=Photolysis, interfaces=model, required_inputs=names)
-        run = (; model, box, recipe, names, disabled=false)
         C = 1e-3
         u0 = initial_state(model, Dict("NO2"=>C, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3))
         time = Float64[]
@@ -160,21 +174,33 @@ end
         @test final("NO2") / C ≈ exp(-0.5 * k) rtol=1e-6
         @test final("HNO2") ≈ (C - final("NO2")) / 2 rtol=1e-8
         @test_throws ArgumentError GI.refresh_layer(run; scenario=CLEAR, temperature=310.0).init(u0)
-        parts = GI.contributions(recipe, wet)
-        for bins in (reverse(parts.surfaces), parts.surfaces[1:10])
+        wrong = GI.snapshot([retained], wet, Dict{String,Float64}())
+        @test_throws ArgumentError GI.source_diagnostics(run, sol.u[end,:], 1.0,
+            wrong; source_id=:R784_c1, temperature)
+        for alter! in (reverse!, pop!)
+            rates = GI.snapshot([law], wet, Dict{String,Float64}())
+            alter!(only(rates).parts)
             @test_throws ArgumentError GI.source_diagnostics(run, sol.u[end,:], 1.0,
-                (; parts..., surfaces=bins); temperature)
+                rates; source_id=:R784_c1, temperature)
         end
     end
-    @testset "only the declared irreversible first-order row can be replaced" begin
-        @test_throws ArgumentError GI.compile_r784(mech, recipe, CLEAR)
-        wrong_yields = Dict(id=>1.0 for id in keys(row.products))
+    @testset "Only the declared irreversible first-order row can be replaced" begin
+        @test_throws ArgumentError GI._assemble(mech, [law, law])
         second_order = ReactionMeta(orders=Dict(only(keys(row.reactants))=>2.0))
-        for override in ((; products=wrong_yields), (; meta=second_order), (; reverse_policy=ThermoReverse()))
+        for override in ((; meta=second_order), (; reverse_policy=ThermoReverse()))
             drift = ReactionData(; reactants=row.reactants, products=row.products,
-                                 kinetics=row.kinetics, override...)
+                                 kinetics=law, override...)
             wrong = Mechanism(; species, reactions=[drift])
-            @test_throws ArgumentError GI.compile_r784(wrong, recipe, CLEAR; row=1)
+            @test_throws ArgumentError GI._assemble(wrong, [law])
+        end
+        mktempdir() do dir
+            path = joinpath(dir, basename(STANDARD))
+            write(path, replace(read(STANDARD, String),
+                  "NO2 => 0.5 HNO3 + 0.5 HNO2" => "NO2 => HNO3 + HNO2"))
+            @test_throws ArgumentError GI.inventory(path)
+            @test_throws ArgumentError GI.default_backend(path)
+            write(path, read(BoxCore.find_mech_yaml("geoschem_fullchem_het_1480_unstripped")))
+            @test_throws ArgumentError GI.default_backend(path)
         end
     end
     mixed = Het.with_overrides(liquid; xArea=areas(DU1=2e-5, DU7=3e-5, SSA=1e-5),
@@ -188,14 +214,16 @@ end
         k = sum(values(expected))
         @test k ≈ legacy(sc) rtol=1e-10
 
-        model = GI.compile_r784(mech, recipe, sc; row=1, checks=true)
-        @test model.replaced == Dict(1=>:R784)
+        @test model.replaced == Dict(1=>:R784_c1)
         no2, hno3, hno2 = (Gas(model.air, id) for id in (:NO2, :HNO3, :HNO2))
         ig, ia, ib, iw = (state_index(extract_system(model), s)
                          for s in ("NO2", "HNO3", "HNO2", "H2O"))
         C = 1e-8
         u0 = initial_state(model, Dict("NO2"=>C, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3))
-        prob = build_problem(model, u0, (0.0, 3600.0); temperature=sc.T)
+        layer = GI.refresh_layer(run; scenario=sc, temperature=sc.T)
+        params = Dict{Any,Float64}(box.byname[nm] => v for (nm, v) in u0)
+        merge!(params, Dict(layer.init(u0)))
+        prob = ODEProblem(box.sys, params, (0.0, 3600.0))
         @test length(prob.u0) == 4
         du = similar(prob.u0)
         prob.f(du, prob.u0, prob.p, 0.0)
@@ -205,7 +233,8 @@ end
         @test du[ia] + du[ib] ≈ -du[ig] rtol=1e-12
         @test iszero(du[iw])
 
-        d = diagnostics(model, prob.u0, 0.0; source_id=:R784, gas=no2, temperature=sc.T)
+        rates = GI.snapshot([law], sc, Dict{String,Float64}())
+        d = GI.source_diagnostics(run, prob.u0, 0.0, rates; source_id=:R784_c1, temperature=sc.T)
         @test d.net ≈ k * C rtol=1e-10
         @test d.external[:H2O] ≈ -k * C / 2 rtol=1e-10
         @test d.νR[no2] ≈ du[ig] rtol=1e-12
@@ -214,7 +243,7 @@ end
         @test allunique(s.instance_id for s in d.steps)
         @test Set(s.instance_id for s in d.steps) == keys(expected)
         for step in d.steps
-            @test (step.source_id, step.gas_id) == (:R784, :NO2)
+            @test (step.source_id, step.gas_id) == (:R784_c1, :NO2)
             @test step.k ≈ expected[step.instance_id] rtol=1e-10
             @test step.R ≈ expected[step.instance_id] * C rtol=1e-10
             @test step.νR[no2] == -step.R

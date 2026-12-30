@@ -51,6 +51,7 @@ include("state/so2_chain.jl") # ⑥ gamma_SO2 chain + composition capstone
 include("state/scenarios.jl") # prescribed/diurnal/so2mp scenario machine +
                               # the KPP timeline header constants
                               # (2026-11-05, verbatim from drivers/het_box.jl;
-                              # the dump row → het/layer.jl)
+                              # the dump row is shared by both backends)
+include("state/timeline.jl")
 
 end # module GEOS_Chem_State

@@ -1,0 +1,274 @@
+mechanism	source	yaml_index	yaml_comment_line	batch	family	rate_function	order	co_reactant	equation	retained_order	retained_co_reactant	retained_equation	n_terms
+fullchem-14.8.0	R1.c1	1	1283	G5	sulfate-seasalt	K_MT(1)	2	bath:SALAAL	SO2 + O3 => SO4	3	state:SALAAL	SO2 + SALAAL + O3 => SO4 - SALAAL	0
+fullchem-14.8.0	R2.c1	2	1301	G5	sulfate-seasalt	K_MT(2)	1	bath:SALAAL	HCl => SALACL	2	state:SALAAL	HCl + SALAAL => SALACL	0
+fullchem-14.8.0	R3.c1	3	1316	G5	sulfate-seasalt	K_MT(3)	1	bath:SALAAL	HNO3 => NIT	2	state:SALAAL	HNO3 + SALAAL => NIT	0
+fullchem-14.8.0	R4.c1	4	1331	G5	sulfate-seasalt	K_MT(4)	2	bath:SALCAL	SO2 + O3 => SO4s	3	state:SALCAL	SO2 + SALCAL + O3 => SO4s - SALCAL	0
+fullchem-14.8.0	R5.c1	5	1347	G5	sulfate-seasalt	K_MT(5)	1	bath:SALCAL	HCl => SALCCL	2	state:SALCAL	HCl + SALCAL => SALCCL	0
+fullchem-14.8.0	R6.c1	6	1362	G5	sulfate-seasalt	K_MT(6)	1	bath:SALCAL	HNO3 => NITs	2	state:SALCAL	HNO3 + SALCAL => NITs	0
+fullchem-14.8.0	R7.c1	7	1377	G6	cloud-mdl	K_MDL	1	-	CH2O => MDL	1	-	CH2O => MDL	0
+fullchem-14.8.0	R8.c1	8	1387	G6	aqueous	K_CLD(1)	2	-	SO2 + H2O2 => SO4 + PSO4AQ	2	-	SO2 + H2O2 => SO4 + PSO4AQ	0
+fullchem-14.8.0	R9.c1	9	1398	G6	aqueous	K_CLD(2)	2	-	SO2 + O3 => SO4 + PSO4AQ	2	-	SO2 + O3 => SO4 + PSO4AQ	0
+fullchem-14.8.0	R10.c1	10	1408	G6	aqueous	K_CLD(3)	1	-	SO2 => SO4 + PSO4AQ	1	-	SO2 => SO4 + PSO4AQ	0
+fullchem-14.8.0	R11.c1	11	1415	G6	aqueous	K_CLD(4)	2	-	CH2O + SO2 => HMS + PHMSAQ	2	-	CH2O + SO2 => HMS + PHMSAQ	0
+fullchem-14.8.0	R12.c1	12	1426	G6	aqueous	K_CLD(5)	1	-	HMS => SO2 + CH2O + LHMSAQ	1	-	HMS => SO2 + CH2O + LHMSAQ	0
+fullchem-14.8.0	R13.c1	13	1436	G6	aqueous	K_CLD(6)	3	-	HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4AQ	3	-	HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4AQ	0
+fullchem-14.8.0	R783.c1	803	12553	G1	uptake	HO2uptk1stOrd	1	-	HO2 => H2O	1	-	HO2 => H2O	1
+fullchem-14.8.0	R784.c1	804	12582	G1b	uptake	NO2uptk1stOrdAndCloud	1	-	NO2 => 0.5 HNO3 + 0.5 HNO2	1	-	NO2 => 0.5 HNO3 + 0.5 HNO2	7
+fullchem-14.8.0	R785.c1	805	12637	G1b	uptake	NO3uptk1stOrdAndCloud	1	-	NO3 => HNO3	1	-	NO3 => HNO3	5
+fullchem-14.8.0	R786.c1	806	12682	G1b	uptake	NO3hypsisClonSALA	1	-	NO3 => NIT	1	-	NO3 => NIT	1
+fullchem-14.8.0	R787.c1	807	12704	G1b	uptake	NO3hypsisClonSALC	1	-	NO3 => NITs	1	-	NO3 => NITs	1
+fullchem-14.8.0	R788.c1	808	12726	G2	uptake	N2O5uptkByH2O	1	bath:H2O	N2O5 => 2 HNO3	2	state:H2O	N2O5 + H2O => 2 HNO3	6
+fullchem-14.8.0	R789.c1	809	12776	G2	uptake	N2O5uptkByStratHCl	1	bath:HCl	N2O5 => ClNO2 + HNO3	2	state:HCl	N2O5 + HCl => ClNO2 + HNO3	2
+fullchem-14.8.0	R790.c1	810	12803	G2	uptake	N2O5uptkByCloud	1	-	N2O5 => 2 HNO3	1	-	N2O5 => 2 HNO3	1
+fullchem-14.8.0	R791.c1	811	12829	G2	uptake	N2O5uptkBySALACl	1	bath:SALACL	N2O5 => ClNO2 + HNO3	2	state:SALACL	N2O5 + SALACL => ClNO2 + HNO3	1
+fullchem-14.8.0	R792.c1	812	12852	G2	uptake	N2O5uptkBySALCCl	1	bath:SALCCL	N2O5 => ClNO2 + HNO3	2	state:SALCCL	N2O5 + SALCCL => ClNO2 + HNO3	1
+fullchem-14.8.0	R793.c1	813	12875	G1b	uptake	OHuptkBySALACl	1	bath:SALACL	OH => 0.5 Cl2	2	state:SALACL	OH + SALACL => 0.5 Cl2	1
+fullchem-14.8.0	R794.c1	814	12899	G1b	uptake	OHuptkBySALCCl	1	bath:SALCCL	OH => 0.5 Cl2	2	state:SALCCL	OH + SALCCL => 0.5 Cl2	1
+fullchem-14.8.0	R795.c1	815	12923	G3	halide-uptake	BrNO3uptkByH2O	2	state:H2O	BrNO3 + H2O => HOBr + HNO3	2	state:H2O	BrNO3 + H2O => HOBr + HNO3	4
+fullchem-14.8.0	R796.c1	816	12968	G3	halide-uptake	BrNO3uptkByHCl	2	state:HCl	BrNO3 + HCl => BrCl + HNO3	2	state:HCl	BrNO3 + HCl => BrCl + HNO3	3
+fullchem-14.8.0	R797.c1	817	12996	G3	halide-uptake	ClNO3uptkByH2O	2	state:H2O	ClNO3 + H2O => HOCl + HNO3	2	state:H2O	ClNO3 + H2O => HOCl + HNO3	4
+fullchem-14.8.0	R798.c1	818	13043	G3	halide-uptake	ClNO3uptkByHCl	2	state:HCl	ClNO3 + HCl => Cl2 + HNO3	2	state:HCl	ClNO3 + HCl => Cl2 + HNO3	4
+fullchem-14.8.0	R799.c1	819	13083	G3	halide-uptake	ClNO3uptkByHBr	2	state:HBr	ClNO3 + HBr => BrCl + HNO3	2	state:HBr	ClNO3 + HBr => BrCl + HNO3	3
+fullchem-14.8.0	R800.c1	820	13120	G3	halide-uptake	ClNO3uptkByBrSALA	1	bath:BrSALA	ClNO3 => BrCl + HNO3	2	state:BrSALA	ClNO3 + BrSALA => BrCl + HNO3	2
+fullchem-14.8.0	R801.c1	821	13156	G3	halide-uptake	ClNO3uptkByBrSALC	1	bath:BrSALC	ClNO3 => BrCl + HNO3	2	state:BrSALC	ClNO3 + BrSALC => BrCl + HNO3	2
+fullchem-14.8.0	R802.c1	822	13192	G3	halide-uptake	ClNO3uptkBySALACL	1	bath:SALACL	ClNO3 => Cl2 + HNO3	2	state:SALACL	ClNO3 + SALACL => Cl2 + HNO3	1
+fullchem-14.8.0	R803.c1	823	13221	G3	halide-uptake	ClNO3uptkBySALCCL	1	bath:SALCCL	ClNO3 => Cl2 + HNO3	2	state:SALCCL	ClNO3 + SALCCL => Cl2 + HNO3	1
+fullchem-14.8.0	R804.c1	824	13248	G3	halide-uptake	ClNO2uptkBySALACL	1	bath:SALACL	ClNO2 => Cl2 + HNO2	2	state:SALACL	ClNO2 + SALACL => Cl2 + HNO2	2
+fullchem-14.8.0	R805.c1	825	13288	G3	halide-uptake	ClNO2uptkBySALCCL	1	bath:SALCCL	ClNO2 => Cl2 + HNO2	2	state:SALCCL	ClNO2 + SALCCL => Cl2 + HNO2	1
+fullchem-14.8.0	R806.c1	826	13318	G3	halide-uptake	ClNO2uptkByHCl	2	state:HCl	ClNO2 + HCl => Cl2 + HNO2	2	state:HCl	ClNO2 + HCl => Cl2 + HNO2	1
+fullchem-14.8.0	R807.c1	827	13347	G3	halide-uptake	ClNO2uptkByBrSALA	1	bath:BrSALA	ClNO2 => BrCl + HNO2	2	state:BrSALA	ClNO2 + BrSALA => BrCl + HNO2	2
+fullchem-14.8.0	R808.c1	828	13387	G3	halide-uptake	ClNO2uptkByBrSALC	1	bath:BrSALC	ClNO2 => BrCl + HNO2	2	state:BrSALC	ClNO2 + BrSALC => BrCl + HNO2	2
+fullchem-14.8.0	R809.c1	829	13427	G3	halide-uptake	ClNO2uptkByHBr	2	state:HBr	ClNO2 + HBr => BrCl + HNO2	2	state:HBr	ClNO2 + HBr => BrCl + HNO2	1
+fullchem-14.8.0	R810.c1	830	13456	G3	halide-uptake	HOClUptkByHCl	2	state:HCl	HOCl + HCl => Cl2 + H2O	2	state:HCl	HOCl + HCl => Cl2 + H2O	4
+fullchem-14.8.0	R811.c1	831	13500	G3	halide-uptake	HOClUptkByHBr	2	state:HBr	HOCl + HBr => BrCl + H2O	2	state:HBr	HOCl + HBr => BrCl + H2O	3
+fullchem-14.8.0	R812.c1	832	13528	G3	halide-uptake	HOClUptkBySALACL	1	bath:SALACL	HOCl => Cl2 + H2O	2	state:SALACL	HOCl + SALACL => Cl2 + H2O	2
+fullchem-14.8.0	R813.c1	833	13564	G3	halide-uptake	HOClUptkBySALCCL	1	bath:SALCCL	HOCl => Cl2 + H2O	2	state:SALCCL	HOCl + SALCCL => Cl2 + H2O	2
+fullchem-14.8.0	R814.c1	834	13600	G3	halide-uptake	HOClUptkByHSO3m	2	state:SO2	HOCl + SO2 => SO4 + HCl + PH2SO4	2	state:SO2	HOCl + SO2 => SO4 + HCl + PH2SO4	1
+fullchem-14.8.0	R814.c2	835	13628	G3	halide-uptake	HOClUptkBySO3mm	2	state:SO2	HOCl + SO2 => SO4 + HCl + PH2SO4	2	state:SO2	HOCl + SO2 => SO4 + HCl + PH2SO4	1
+fullchem-14.8.0	R815.c1	836	13656	G3	halide-uptake	HOBrUptkByHBr	2	state:HBr	HOBr + HBr => Br2 + H2O	2	state:HBr	HOBr + HBr => Br2 + H2O	4
+fullchem-14.8.0	R816.c1	837	13703	G3	halide-uptake	HOBrUptkByHCl	2	state:HCl	HOBr + HCl => BrCl + H2O	2	state:HCl	HOBr + HCl => BrCl + H2O	4
+fullchem-14.8.0	R817.c1	838	13750	G3	halide-uptake	HOBrUptkBySALACL	1	bath:SALACL	HOBr => BrCl + H2O	2	state:SALACL	HOBr + SALACL => BrCl + H2O	2
+fullchem-14.8.0	R818.c1	839	13796	G3	halide-uptake	HOBrUptkBySALCCL	1	bath:SALCCL	HOBr => BrCl + H2O	2	state:SALCCL	HOBr + SALCCL => BrCl + H2O	2
+fullchem-14.8.0	R819.c1	840	13842	G3	halide-uptake	HOBrUptkByBrSALA	1	bath:BrSALA	HOBr => Br2	2	state:BrSALA	HOBr + BrSALA => Br2	2
+fullchem-14.8.0	R820.c1	841	13888	G3	halide-uptake	HOBrUptkByBrSALC	1	bath:BrSALC	HOBr => Br2	2	state:BrSALC	HOBr + BrSALC => Br2	2
+fullchem-14.8.0	R821.c1	842	13934	G3	halide-uptake	HOBrUptkByHSO3m	2	state:SO2	HOBr + SO2 => SO4 + HBr + PH2SO4	2	state:SO2	HOBr + SO2 => SO4 + HBr + PH2SO4	1
+fullchem-14.8.0	R821.c2	843	13959	G3	halide-uptake	HOBrUptkBySO3mm	2	state:SO2	HOBr + SO2 => SO4 + HBr + PH2SO4	2	state:SO2	HOBr + SO2 => SO4 + HBr + PH2SO4	1
+fullchem-14.8.0	R822.c1	844	13984	G1b	uptake	O3uptkByHBr	1	bath:HBr	O3 => HOBr	2	state:HBr	O3 + HBr => HOBr	1
+fullchem-14.8.0	R823.c1	845	14011	G1b	uptake	O3uptkByBrSALA	1	bath:BrSALA	O3 => HOBr	2	state:BrSALA	O3 + BrSALA => HOBr	2
+fullchem-14.8.0	R824.c1	846	14046	G1b	uptake	O3uptkByBrSALC	1	bath:BrSALC	O3 => HOBr	2	state:BrSALC	O3 + BrSALC => HOBr	2
+fullchem-14.8.0	R825.c1	847	14081	G1	uptake	HBrUptkBySALA	1	-	HBr => BrSALA	1	-	HBr => BrSALA	1
+fullchem-14.8.0	R826.c1	848	14104	G1	uptake	HBrUptkBySALC	1	-	HBr => BrSALC	1	-	HBr => BrSALC	1
+fullchem-14.8.0	R827.c1	849	14127	G1	uptake	IuptkBySulf1stOrd	1	-	HI => AERI	1	-	HI => AERI	1
+fullchem-14.8.0	R828.c1	850	14146	G1	uptake	IuptkBySALA1stOrd	1	-	HI => ISALA	1	-	HI => ISALA	1
+fullchem-14.8.0	R829.c1	851	14166	G1	uptake	IuptkBySALC1stOrd	1	-	HI => ISALC	1	-	HI => ISALC	1
+fullchem-14.8.0	R830.c1	852	14186	G1	uptake	IuptkByAlkSALA1stOrd	1	-	HOI => ISALA	1	-	HOI => ISALA	1
+fullchem-14.8.0	R831.c1	853	14208	G1	uptake	IuptkByAlkSALC1stOrd	1	-	HOI => ISALC	1	-	HOI => ISALC	1
+fullchem-14.8.0	R832.c1	854	14230	G1	uptake	IuptkBySulf1stOrd	1	-	I2O2 => 2 AERI	1	-	I2O2 => 2 AERI	1
+fullchem-14.8.0	R833.c1	855	14249	G1	uptake	IuptkBySALA1stOrd	1	-	I2O2 => 2 ISALA	1	-	I2O2 => 2 ISALA	1
+fullchem-14.8.0	R834.c1	856	14269	G1	uptake	IuptkBySALC1stOrd	1	-	I2O2 => 2 ISALC	1	-	I2O2 => 2 ISALC	1
+fullchem-14.8.0	R835.c1	857	14289	G1	uptake	IuptkBySulf1stOrd	1	-	I2O3 => 2 AERI	1	-	I2O3 => 2 AERI	1
+fullchem-14.8.0	R836.c1	858	14308	G1	uptake	IuptkBySALA1stOrd	1	-	I2O3 => 2 ISALA	1	-	I2O3 => 2 ISALA	1
+fullchem-14.8.0	R837.c1	859	14328	G1	uptake	IuptkBySALC1stOrd	1	-	I2O3 => 2 ISALC	1	-	I2O3 => 2 ISALC	1
+fullchem-14.8.0	R838.c1	860	14348	G1	uptake	IuptkBySulf1stOrd	1	-	I2O4 => 2 AERI	1	-	I2O4 => 2 AERI	1
+fullchem-14.8.0	R839.c1	861	14367	G1	uptake	IuptkBySALA1stOrd	1	-	I2O4 => 2 ISALA	1	-	I2O4 => 2 ISALA	1
+fullchem-14.8.0	R840.c1	862	14387	G1	uptake	IuptkBySALC1stOrd	1	-	I2O4 => 2 ISALC	1	-	I2O4 => 2 ISALC	1
+fullchem-14.8.0	R841.c1	863	14407	G1	uptake	IuptkByAlkSALA1stOrd	1	-	IONO => ISALA + HNO2	1	-	IONO => ISALA + HNO2	1
+fullchem-14.8.0	R842.c1	864	14429	G1	uptake	IuptkByAlkSALC1stOrd	1	-	IONO => ISALC + HNO2	1	-	IONO => ISALC + HNO2	1
+fullchem-14.8.0	R843.c1	865	14451	G1	uptake	IuptkByAlkSALA1stOrd	1	-	IONO2 => ISALA + HNO3	1	-	IONO2 => ISALA + HNO3	1
+fullchem-14.8.0	R844.c1	866	14473	G1	uptake	IuptkByAlkSALC1stOrd	1	-	IONO2 => ISALC + HNO3	1	-	IONO2 => ISALC + HNO3	1
+fullchem-14.8.0	R845.c1	867	14495	G1b	uptake	IONO2uptkByH2O	1	bath:H2O	IONO2 => HOI + HNO3	2	state:H2O	IONO2 + H2O => HOI + HNO3	4
+fullchem-14.8.0	R846.c1	868	14534	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	IONO => IBr + HNO2	2	state:BrSALA	IONO + BrSALA => IBr + HNO2	1
+fullchem-14.8.0	R847.c1	869	14559	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	IONO => IBr + HNO2	2	state:BrSALC	IONO + BrSALC => IBr + HNO2	1
+fullchem-14.8.0	R848.c1	870	14584	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	IONO => ICl + HNO2	2	state:SALACL	IONO + SALACL => ICl + HNO2	1
+fullchem-14.8.0	R849.c1	871	14609	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	IONO => ICl + HNO2	2	state:SALCCL	IONO + SALCCL => ICl + HNO2	1
+fullchem-14.8.0	R850.c1	872	14634	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	IONO2 => IBr + HNO3	2	state:BrSALA	IONO2 + BrSALA => IBr + HNO3	1
+fullchem-14.8.0	R851.c1	873	14659	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	IONO2 => IBr + HNO3	2	state:BrSALC	IONO2 + BrSALC => IBr + HNO3	1
+fullchem-14.8.0	R852.c1	874	14684	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	IONO2 => ICl + HNO3	2	state:SALACL	IONO2 + SALACL => ICl + HNO3	1
+fullchem-14.8.0	R853.c1	875	14709	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	IONO2 => ICl + HNO3	2	state:SALCCL	IONO2 + SALCCL => ICl + HNO3	1
+fullchem-14.8.0	R854.c1	876	14734	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	HOI => IBr	2	state:BrSALA	HOI + BrSALA => IBr	1
+fullchem-14.8.0	R855.c1	877	14759	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	HOI => IBr	2	state:BrSALC	HOI + BrSALC => IBr	1
+fullchem-14.8.0	R856.c1	878	14784	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	HOI => ICl	2	state:SALACL	HOI + SALACL => ICl	1
+fullchem-14.8.0	R857.c1	879	14809	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	HOI => ICl	2	state:SALCCL	HOI + SALCCL => ICl	1
+fullchem-14.8.0	R858.c1	880	14834	G1	uptake	GLYXuptk1stOrd	1	-	GLYX => SOAGX	1	-	GLYX => SOAGX	1
+fullchem-14.8.0	R859.c1	881	14856	G1	uptake	MGLYuptk1stOrd	1	-	MGLY => 1.5 SOAGX	1	-	MGLY => 1.5 SOAGX	1
+fullchem-14.8.0	R860.c1	882	14876	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXA => SOAIE	1	-	IEPOXA => SOAIE	1
+fullchem-14.8.0	R861.c1	883	14897	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXB => SOAIE	1	-	IEPOXB => SOAIE	1
+fullchem-14.8.0	R862.c1	884	14918	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXD => SOAIE	1	-	IEPOXD => SOAIE	1
+fullchem-14.8.0	R863.c1	885	14939	G1	uptake	VOCuptk1stOrd	1	-	LVOC => LVOCOA	1	-	LVOC => LVOCOA	1
+fullchem-14.8.0	R864.c1	886	14965	G1	uptake	VOCuptk1stOrd	1	-	MVKN => IONITA	1	-	MVKN => IONITA	1
+fullchem-14.8.0	R865.c1	887	14991	G1	uptake	VOCuptk1stOrd	1	-	R4N2 => IONITA	1	-	R4N2 => IONITA	1
+fullchem-14.8.0	R866.c1	888	15017	G1	uptake	VOCuptk1stOrd	1	-	MONITS => MONITA	1	-	MONITS => MONITA	1
+fullchem-14.8.0	R867.c1	889	15043	G1	uptake	VOCuptk1stOrd	1	-	MONITU => MONITA	1	-	MONITU => MONITA	1
+fullchem-14.8.0	R868.c1	890	15069	G1	uptake	VOCuptk1stOrd	1	-	HONIT => MONITA	1	-	HONIT => MONITA	1
+fullchem-14.8.0	R869.c1	891	15095	G1	uptake	MGLYuptk1stOrd	1	-	PYAC => 1.5 SOAGX	1	-	PYAC => 1.5 SOAGX	1
+fullchem-14.8.0	R870.c1	892	15115	G1b	uptake	IEPOXuptk1stOrd	1	-	HMML => 0.8 SOAIE	1	-	HMML => 0.8 SOAIE	1
+fullchem-14.8.0	R871.c1	893	15136	G1	uptake	VOCuptk1stOrd	1	-	IHN1 => IONITA	1	-	IHN1 => IONITA	1
+fullchem-14.8.0	R872.c1	894	15162	G1	uptake	VOCuptk1stOrd	1	-	IHN2 => IONITA	1	-	IHN2 => IONITA	1
+fullchem-14.8.0	R873.c1	895	15188	G1	uptake	VOCuptk1stOrd	1	-	IHN3 => IONITA	1	-	IHN3 => IONITA	1
+fullchem-14.8.0	R874.c1	896	15214	G1	uptake	VOCuptk1stOrd	1	-	IHN4 => IONITA	1	-	IHN4 => IONITA	1
+fullchem-14.8.0	R875.c1	897	15240	G1b	uptake	IEPOXuptk1stOrd	1	-	ICHE => SOAIE	1	-	ICHE => SOAIE	1
+fullchem-14.8.0	R876.c1	898	15261	G1	uptake	VOCuptk1stOrd	1	-	INPD => IONITA	1	-	INPD => IONITA	1
+fullchem-14.8.0	R877.c1	899	15287	G1	uptake	VOCuptk1stOrd	1	-	INPB => IONITA	1	-	INPB => IONITA	1
+fullchem-14.8.0	R878.c1	900	15313	G1	uptake	VOCuptk1stOrd	1	-	IDN => IONITA	1	-	IDN => IONITA	1
+fullchem-14.8.0	R879.c1	901	15339	G1	uptake	VOCuptk1stOrd	1	-	ITCN => IONITA	1	-	ITCN => IONITA	1
+fullchem-14.8.0	R880.c1	902	15365	G1	uptake	VOCuptk1stOrd	1	-	ITHN => IONITA	1	-	ITHN => IONITA	1
+fullchem-14.8.0	R881.c1	903	15391	G1	uptake	VOCuptk1stOrd	1	-	MCRHNB => IONITA	1	-	MCRHNB => IONITA	1
+fullchem-14.8.0	R882.c1	904	15417	G1	uptake	VOCuptk1stOrd	1	-	MCRHN => IONITA	1	-	MCRHN => IONITA	1
+fullchem-14.8.0	R883.c1	905	15443	G1	uptake	VOCuptk1stOrd	1	-	NPHEN => AONITA	1	-	NPHEN => AONITA	1
+fullchem-14.8.0	R884.c1	906	15469	G4	uptake	SO2uptkbyH2O2	2	state:H2O2	SO2 + H2O2 => SO4 + PSO4MP	2	state:H2O2	SO2 + H2O2 => SO4 + PSO4MP	1
+fullchem-14.8.0	R885.c1	907	15492	G4	uptake	SO2uptkbyO3	2	state:O3	SO2 + O3 => SO4 + PSO4MP	2	state:O3	SO2 + O3 => SO4 + PSO4MP	1
+fullchem-14.8.0	R886.c1	908	15515	G4	uptake	SO2uptkbyTMIO2	1	-	SO2 => SO4 + PSO4MP	1	-	SO2 => SO4 + PSO4MP	1
+fullchem-14.8.0	R887.c1	909	15533	G4	uptake	SO2uptkbyNO2	2	state:NO2	SO2 + NO2 => SO4 + PSO4MP	2	state:NO2	SO2 + NO2 => SO4 + PSO4MP	1
+fullchem-14.8.0	R888.c1	910	15556	G4	uptake	SO2uptkbyCH2O	2	state:CH2O	SO2 + CH2O => HMS + PHMSMP	2	state:CH2O	SO2 + CH2O => HMS + PHMSMP	1
+fullchem-14.8.0	R889.c1	911	15579	G6	so2-mp	HMSDecomp	1	-	HMS => SO2 + CH2O + LHMSMP	1	-	HMS => SO2 + CH2O + LHMSMP	0
+fullchem-14.8.0	R890.c1	912	15590	G6	so2-mp	HMSOxidation	3	-	HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4MP	3	-	HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4MP	0
+fullchem-14.5.0	R1.c1	1	1259	G5	sulfate-seasalt	K_MT(1)	2	bath:SALAAL	SO2 + O3 => SO4	-	-	-	0
+fullchem-14.5.0	R2.c1	2	1278	G5	sulfate-seasalt	K_MT(2)	1	bath:SALAAL	HCl => SALACL	-	-	-	0
+fullchem-14.5.0	R3.c1	3	1293	G5	sulfate-seasalt	K_MT(3)	1	bath:SALAAL	HNO3 => NIT	-	-	-	0
+fullchem-14.5.0	R4.c1	4	1308	G5	sulfate-seasalt	K_MT(4)	2	bath:SALCAL	SO2 + O3 => SO4s	-	-	-	0
+fullchem-14.5.0	R5.c1	5	1324	G5	sulfate-seasalt	K_MT(5)	1	bath:SALCAL	HCl => SALCCL	-	-	-	0
+fullchem-14.5.0	R6.c1	6	1339	G5	sulfate-seasalt	K_MT(6)	1	bath:SALCAL	HNO3 => NITs	-	-	-	0
+fullchem-14.5.0	R7.c1	7	1354	G6	aqueous	K_CLD(1)	2	-	SO2 + H2O2 => SO4	-	-	-	0
+fullchem-14.5.0	R8.c1	8	1365	G6	aqueous	K_CLD(2)	2	-	SO2 + O3 => SO4	-	-	-	0
+fullchem-14.5.0	R9.c1	9	1374	G6	aqueous	K_CLD(3)	1	-	SO2 => SO4	-	-	-	0
+fullchem-14.5.0	R10.c1	10	1381	G6	aqueous	K_CLD(4)	2	-	CH2O + SO2 => HMS	-	-	-	0
+fullchem-14.5.0	R11.c1	11	1392	G6	aqueous	K_CLD(5)	1	-	HMS => SO2 + CH2O	-	-	-	0
+fullchem-14.5.0	R12.c1	12	1402	G6	aqueous	K_CLD(6)	3	-	HMS + OH + SO2 => 2 SO4 + CH2O + 2 PSO4AQ	-	-	-	0
+fullchem-14.5.0	R781.c1	801	12506	G1	uptake	HO2uptk1stOrd	1	-	HO2 => H2O	-	-	-	1
+fullchem-14.5.0	R782.c1	802	12535	G1b	uptake	NO2uptk1stOrdAndCloud	1	-	NO2 => 0.5 HNO3 + 0.5 HNO2	-	-	-	7
+fullchem-14.5.0	R783.c1	803	12590	G1b	uptake	NO3uptk1stOrdAndCloud	1	-	NO3 => HNO3	-	-	-	5
+fullchem-14.5.0	R784.c1	804	12635	G1b	uptake	NO3hypsisClonSALA	1	-	NO3 => NIT	-	-	-	1
+fullchem-14.5.0	R785.c1	805	12657	G1b	uptake	NO3hypsisClonSALC	1	-	NO3 => NITs	-	-	-	1
+fullchem-14.5.0	R786.c1	806	12679	G2	uptake	N2O5uptkByH2O	1	bath:H2O	N2O5 => 2 HNO3	-	-	-	6
+fullchem-14.5.0	R787.c1	807	12729	G2	uptake	N2O5uptkByStratHCl	1	bath:HCl	N2O5 => ClNO2 + HNO3	-	-	-	2
+fullchem-14.5.0	R788.c1	808	12756	G2	uptake	N2O5uptkByCloud	1	-	N2O5 => 2 HNO3	-	-	-	1
+fullchem-14.5.0	R789.c1	809	12782	G2	uptake	N2O5uptkBySALACl	1	bath:SALACL	N2O5 => ClNO2 + HNO3	-	-	-	1
+fullchem-14.5.0	R790.c1	810	12805	G2	uptake	N2O5uptkBySALCCl	1	bath:SALCCL	N2O5 => ClNO2 + HNO3	-	-	-	1
+fullchem-14.5.0	R791.c1	811	12828	G1b	uptake	OHuptkBySALACl	1	bath:SALACL	OH => 0.5 Cl2	-	-	-	1
+fullchem-14.5.0	R792.c1	812	12852	G1b	uptake	OHuptkBySALCCl	1	bath:SALCCL	OH => 0.5 Cl2	-	-	-	1
+fullchem-14.5.0	R793.c1	813	12876	G3	halide-uptake	BrNO3uptkByH2O	2	state:H2O	BrNO3 + H2O => HOBr + HNO3	-	-	-	4
+fullchem-14.5.0	R794.c1	814	12921	G3	halide-uptake	BrNO3uptkByHCl	2	state:HCl	BrNO3 + HCl => BrCl + HNO3	-	-	-	3
+fullchem-14.5.0	R795.c1	815	12949	G3	halide-uptake	ClNO3uptkByH2O	2	state:H2O	ClNO3 + H2O => HOCl + HNO3	-	-	-	4
+fullchem-14.5.0	R796.c1	816	12996	G3	halide-uptake	ClNO3uptkByHCl	2	state:HCl	ClNO3 + HCl => Cl2 + HNO3	-	-	-	4
+fullchem-14.5.0	R797.c1	817	13036	G3	halide-uptake	ClNO3uptkByHBr	2	state:HBr	ClNO3 + HBr => BrCl + HNO3	-	-	-	3
+fullchem-14.5.0	R798.c1	818	13073	G3	halide-uptake	ClNO3uptkByBrSALA	1	bath:BrSALA	ClNO3 => BrCl + HNO3	-	-	-	2
+fullchem-14.5.0	R799.c1	819	13109	G3	halide-uptake	ClNO3uptkByBrSALC	1	bath:BrSALC	ClNO3 => BrCl + HNO3	-	-	-	2
+fullchem-14.5.0	R800.c1	820	13145	G3	halide-uptake	ClNO3uptkBySALACL	1	bath:SALACL	ClNO3 => Cl2 + HNO3	-	-	-	1
+fullchem-14.5.0	R801.c1	821	13174	G3	halide-uptake	ClNO3uptkBySALCCL	1	bath:SALCCL	ClNO3 => Cl2 + HNO3	-	-	-	1
+fullchem-14.5.0	R802.c1	822	13201	G3	halide-uptake	ClNO2uptkBySALACL	1	bath:SALACL	ClNO2 => Cl2 + HNO2	-	-	-	2
+fullchem-14.5.0	R803.c1	823	13241	G3	halide-uptake	ClNO2uptkBySALCCL	1	bath:SALCCL	ClNO2 => Cl2 + HNO2	-	-	-	1
+fullchem-14.5.0	R804.c1	824	13271	G3	halide-uptake	ClNO2uptkByHCl	2	state:HCl	ClNO2 + HCl => Cl2 + HNO2	-	-	-	1
+fullchem-14.5.0	R805.c1	825	13300	G3	halide-uptake	ClNO2uptkByBrSALA	1	bath:BrSALA	ClNO2 => BrCl + HNO2	-	-	-	2
+fullchem-14.5.0	R806.c1	826	13340	G3	halide-uptake	ClNO2uptkByBrSALC	1	bath:BrSALC	ClNO2 => BrCl + HNO2	-	-	-	2
+fullchem-14.5.0	R807.c1	827	13380	G3	halide-uptake	ClNO2uptkByHBr	2	state:HBr	ClNO2 + HBr => BrCl + HNO2	-	-	-	1
+fullchem-14.5.0	R808.c1	828	13409	G3	halide-uptake	HOClUptkByHCl	2	state:HCl	HOCl + HCl => Cl2 + H2O	-	-	-	4
+fullchem-14.5.0	R809.c1	829	13453	G3	halide-uptake	HOClUptkByHBr	2	state:HBr	HOCl + HBr => BrCl + H2O	-	-	-	3
+fullchem-14.5.0	R810.c1	830	13481	G3	halide-uptake	HOClUptkBySALACL	1	bath:SALACL	HOCl => Cl2 + H2O	-	-	-	2
+fullchem-14.5.0	R811.c1	831	13517	G3	halide-uptake	HOClUptkBySALCCL	1	bath:SALCCL	HOCl => Cl2 + H2O	-	-	-	2
+fullchem-14.5.0	R812.c1	832	13553	G3	halide-uptake	HOClUptkByHSO3m	2	state:SO2	HOCl + SO2 => SO4 + HCl	-	-	-	1
+fullchem-14.5.0	R812.c2	833	13581	G3	halide-uptake	HOClUptkBySO3mm	2	state:SO2	HOCl + SO2 => SO4 + HCl	-	-	-	1
+fullchem-14.5.0	R813.c1	834	13609	G3	halide-uptake	HOBrUptkByHBr	2	state:HBr	HOBr + HBr => Br2 + H2O	-	-	-	4
+fullchem-14.5.0	R814.c1	835	13656	G3	halide-uptake	HOBrUptkByHCl	2	state:HCl	HOBr + HCl => BrCl + H2O	-	-	-	4
+fullchem-14.5.0	R815.c1	836	13703	G3	halide-uptake	HOBrUptkBySALACL	1	bath:SALACL	HOBr => BrCl + H2O	-	-	-	2
+fullchem-14.5.0	R816.c1	837	13749	G3	halide-uptake	HOBrUptkBySALCCL	1	bath:SALCCL	HOBr => BrCl + H2O	-	-	-	2
+fullchem-14.5.0	R817.c1	838	13795	G3	halide-uptake	HOBrUptkByBrSALA	1	bath:BrSALA	HOBr => Br2	-	-	-	2
+fullchem-14.5.0	R818.c1	839	13841	G3	halide-uptake	HOBrUptkByBrSALC	1	bath:BrSALC	HOBr => Br2	-	-	-	2
+fullchem-14.5.0	R819.c1	840	13887	G3	halide-uptake	HOBrUptkByHSO3m	2	state:SO2	HOBr + SO2 => SO4 + HBr	-	-	-	1
+fullchem-14.5.0	R819.c2	841	13912	G3	halide-uptake	HOBrUptkBySO3mm	2	state:SO2	HOBr + SO2 => SO4 + HBr	-	-	-	1
+fullchem-14.5.0	R820.c1	842	13937	G1b	uptake	O3uptkByHBr	1	bath:HBr	O3 => HOBr	-	-	-	1
+fullchem-14.5.0	R821.c1	843	13964	G1b	uptake	O3uptkByBrSALA	1	bath:BrSALA	O3 => HOBr	-	-	-	2
+fullchem-14.5.0	R822.c1	844	13999	G1b	uptake	O3uptkByBrSALC	1	bath:BrSALC	O3 => HOBr	-	-	-	2
+fullchem-14.5.0	R823.c1	845	14034	G1	uptake	HBrUptkBySALA	1	-	HBr => BrSALA	-	-	-	1
+fullchem-14.5.0	R824.c1	846	14057	G1	uptake	HBrUptkBySALC	1	-	HBr => BrSALC	-	-	-	1
+fullchem-14.5.0	R825.c1	847	14080	G1	uptake	IuptkBySulf1stOrd	1	-	HI => AERI	-	-	-	1
+fullchem-14.5.0	R826.c1	848	14099	G1	uptake	IuptkBySALA1stOrd	1	-	HI => ISALA	-	-	-	1
+fullchem-14.5.0	R827.c1	849	14119	G1	uptake	IuptkBySALC1stOrd	1	-	HI => ISALC	-	-	-	1
+fullchem-14.5.0	R828.c1	850	14139	G1	uptake	IuptkByAlkSALA1stOrd	1	-	HOI => ISALA	-	-	-	1
+fullchem-14.5.0	R829.c1	851	14161	G1	uptake	IuptkByAlkSALC1stOrd	1	-	HOI => ISALC	-	-	-	1
+fullchem-14.5.0	R830.c1	852	14183	G1	uptake	IuptkBySulf1stOrd	1	-	I2O2 => 2 AERI	-	-	-	1
+fullchem-14.5.0	R831.c1	853	14202	G1	uptake	IuptkBySALA1stOrd	1	-	I2O2 => 2 ISALA	-	-	-	1
+fullchem-14.5.0	R832.c1	854	14222	G1	uptake	IuptkBySALC1stOrd	1	-	I2O2 => 2 ISALC	-	-	-	1
+fullchem-14.5.0	R833.c1	855	14242	G1	uptake	IuptkBySulf1stOrd	1	-	I2O3 => 2 AERI	-	-	-	1
+fullchem-14.5.0	R834.c1	856	14261	G1	uptake	IuptkBySALA1stOrd	1	-	I2O3 => 2 ISALA	-	-	-	1
+fullchem-14.5.0	R835.c1	857	14281	G1	uptake	IuptkBySALC1stOrd	1	-	I2O3 => 2 ISALC	-	-	-	1
+fullchem-14.5.0	R836.c1	858	14301	G1	uptake	IuptkBySulf1stOrd	1	-	I2O4 => 2 AERI	-	-	-	1
+fullchem-14.5.0	R837.c1	859	14320	G1	uptake	IuptkBySALA1stOrd	1	-	I2O4 => 2 ISALA	-	-	-	1
+fullchem-14.5.0	R838.c1	860	14340	G1	uptake	IuptkBySALC1stOrd	1	-	I2O4 => 2 ISALC	-	-	-	1
+fullchem-14.5.0	R839.c1	861	14360	G1	uptake	IuptkByAlkSALA1stOrd	1	-	IONO => ISALA + HNO2	-	-	-	1
+fullchem-14.5.0	R840.c1	862	14382	G1	uptake	IuptkByAlkSALC1stOrd	1	-	IONO => ISALC + HNO2	-	-	-	1
+fullchem-14.5.0	R841.c1	863	14404	G1	uptake	IuptkByAlkSALA1stOrd	1	-	IONO2 => ISALA + HNO3	-	-	-	1
+fullchem-14.5.0	R842.c1	864	14426	G1	uptake	IuptkByAlkSALC1stOrd	1	-	IONO2 => ISALC + HNO3	-	-	-	1
+fullchem-14.5.0	R843.c1	865	14448	G1b	uptake	IONO2uptkByH2O	1	bath:H2O	IONO2 => HOI + HNO3	-	-	-	4
+fullchem-14.5.0	R844.c1	866	14487	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	IONO => IBr + HNO2	-	-	-	1
+fullchem-14.5.0	R845.c1	867	14512	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	IONO => IBr + HNO2	-	-	-	1
+fullchem-14.5.0	R846.c1	868	14537	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	IONO => ICl + HNO2	-	-	-	1
+fullchem-14.5.0	R847.c1	869	14562	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	IONO => ICl + HNO2	-	-	-	1
+fullchem-14.5.0	R848.c1	870	14587	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	IONO2 => IBr + HNO3	-	-	-	1
+fullchem-14.5.0	R849.c1	871	14612	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	IONO2 => IBr + HNO3	-	-	-	1
+fullchem-14.5.0	R850.c1	872	14637	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	IONO2 => ICl + HNO3	-	-	-	1
+fullchem-14.5.0	R851.c1	873	14662	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	IONO2 => ICl + HNO3	-	-	-	1
+fullchem-14.5.0	R852.c1	874	14687	G3	halide-uptake	IbrkdnByAcidBrSALA	1	bath:BrSALA	HOI => IBr	-	-	-	1
+fullchem-14.5.0	R853.c1	875	14712	G3	halide-uptake	IbrkdnByAcidBrSALC	1	bath:BrSALC	HOI => IBr	-	-	-	1
+fullchem-14.5.0	R854.c1	876	14737	G3	halide-uptake	IbrkdnByAcidSALACl	1	bath:SALACL	HOI => ICl	-	-	-	1
+fullchem-14.5.0	R855.c1	877	14762	G3	halide-uptake	IbrkdnByAcidSALCCl	1	bath:SALCCL	HOI => ICl	-	-	-	1
+fullchem-14.5.0	R856.c1	878	14787	G1	uptake	GLYXuptk1stOrd	1	-	GLYX => SOAGX	-	-	-	1
+fullchem-14.5.0	R857.c1	879	14809	G1	uptake	MGLYuptk1stOrd	1	-	MGLY => 1.5 SOAGX	-	-	-	1
+fullchem-14.5.0	R858.c1	880	14829	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXA => SOAIE	-	-	-	1
+fullchem-14.5.0	R859.c1	881	14850	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXB => SOAIE	-	-	-	1
+fullchem-14.5.0	R860.c1	882	14871	G1b	uptake	IEPOXuptk1stOrd	1	-	IEPOXD => SOAIE	-	-	-	1
+fullchem-14.5.0	R861.c1	883	14892	G1	uptake	VOCuptk1stOrd	1	-	LVOC => LVOCOA	-	-	-	1
+fullchem-14.5.0	R862.c1	884	14918	G1	uptake	VOCuptk1stOrd	1	-	MVKN => IONITA	-	-	-	1
+fullchem-14.5.0	R863.c1	885	14944	G1	uptake	VOCuptk1stOrd	1	-	R4N2 => IONITA	-	-	-	1
+fullchem-14.5.0	R864.c1	886	14970	G1	uptake	VOCuptk1stOrd	1	-	MONITS => MONITA	-	-	-	1
+fullchem-14.5.0	R865.c1	887	14996	G1	uptake	VOCuptk1stOrd	1	-	MONITU => MONITA	-	-	-	1
+fullchem-14.5.0	R866.c1	888	15022	G1	uptake	VOCuptk1stOrd	1	-	HONIT => MONITA	-	-	-	1
+fullchem-14.5.0	R867.c1	889	15048	G1	uptake	MGLYuptk1stOrd	1	-	PYAC => 1.5 SOAGX	-	-	-	1
+fullchem-14.5.0	R868.c1	890	15068	G1b	uptake	IEPOXuptk1stOrd	1	-	HMML => 0.8 SOAIE	-	-	-	1
+fullchem-14.5.0	R869.c1	891	15089	G1	uptake	VOCuptk1stOrd	1	-	IHN1 => IONITA	-	-	-	1
+fullchem-14.5.0	R870.c1	892	15115	G1	uptake	VOCuptk1stOrd	1	-	IHN2 => IONITA	-	-	-	1
+fullchem-14.5.0	R871.c1	893	15141	G1	uptake	VOCuptk1stOrd	1	-	IHN3 => IONITA	-	-	-	1
+fullchem-14.5.0	R872.c1	894	15167	G1	uptake	VOCuptk1stOrd	1	-	IHN4 => IONITA	-	-	-	1
+fullchem-14.5.0	R873.c1	895	15193	G1b	uptake	IEPOXuptk1stOrd	1	-	ICHE => SOAIE	-	-	-	1
+fullchem-14.5.0	R874.c1	896	15214	G1	uptake	VOCuptk1stOrd	1	-	INPD => IONITA	-	-	-	1
+fullchem-14.5.0	R875.c1	897	15240	G1	uptake	VOCuptk1stOrd	1	-	INPB => IONITA	-	-	-	1
+fullchem-14.5.0	R876.c1	898	15266	G1	uptake	VOCuptk1stOrd	1	-	IDN => IONITA	-	-	-	1
+fullchem-14.5.0	R877.c1	899	15292	G1	uptake	VOCuptk1stOrd	1	-	ITCN => IONITA	-	-	-	1
+fullchem-14.5.0	R878.c1	900	15318	G1	uptake	VOCuptk1stOrd	1	-	ITHN => IONITA	-	-	-	1
+fullchem-14.5.0	R879.c1	901	15344	G1	uptake	VOCuptk1stOrd	1	-	MCRHNB => IONITA	-	-	-	1
+fullchem-14.5.0	R880.c1	902	15370	G1	uptake	VOCuptk1stOrd	1	-	MCRHN => IONITA	-	-	-	1
+fullchem-14.5.0	R881.c1	903	15396	G1	uptake	VOCuptk1stOrd	1	-	NPHEN => AONITA	-	-	-	1
+Hg-14.8.0	R37.c1	37	658	Hg	hg	Het_HgIIP_Org	1	-	HgBrNO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R38.c1	38	671	Hg	hg	Het_HgIIP_Org	1	-	HgBrHO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R39.c1	39	684	Hg	hg	Het_HgIIP_Org	1	-	HgBrOH => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R40.c1	40	697	Hg	hg	Het_HgIIP_Org	1	-	HgBrBrO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R41.c1	41	710	Hg	hg	Het_HgIIP_Org	1	-	HgBrClO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R42.c1	42	723	Hg	hg	Het_HgIIP_Org	1	-	HgBr2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R43.c1	43	736	Hg	hg	Het_HgIIP_Org	1	-	HgClNO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R44.c1	44	749	Hg	hg	Het_HgIIP_Org	1	-	HgClHO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R45.c1	45	762	Hg	hg	Het_HgIIP_Org	1	-	HgClOH => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R46.c1	46	775	Hg	hg	Het_HgIIP_Org	1	-	HgClBrO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R47.c1	47	788	Hg	hg	Het_HgIIP_Org	1	-	HgClClO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R48.c1	48	801	Hg	hg	Het_HgIIP_Org	1	-	HgClBr => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R49.c1	49	814	Hg	hg	Het_HgIIP_Org	1	-	HgCl2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R50.c1	50	827	Hg	hg	Het_HgIIP_Org	1	-	HgOHNO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R51.c1	51	840	Hg	hg	Het_HgIIP_Org	1	-	HgOHHO2 => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R52.c1	52	853	Hg	hg	Het_HgIIP_Org	1	-	HgOHOH => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R53.c1	53	866	Hg	hg	Het_HgIIP_Org	1	-	HgOHBrO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R54.c1	54	879	Hg	hg	Het_HgIIP_Org	1	-	HgOHClO => Hg2ORGP	-	-	-	0
+Hg-14.8.0	R55.c1	55	892	Hg	hg	Het_HgIIP_Inorg	1	-	HgBrNO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R56.c1	56	905	Hg	hg	Het_HgIIP_Inorg	1	-	HgBrHO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R57.c1	57	918	Hg	hg	Het_HgIIP_Inorg	1	-	HgBrOH => Hg2ClP	-	-	-	0
+Hg-14.8.0	R58.c1	58	931	Hg	hg	Het_HgIIP_Inorg	1	-	HgBrBrO => Hg2ClP	-	-	-	0
+Hg-14.8.0	R59.c1	59	944	Hg	hg	Het_HgIIP_Inorg	1	-	HgBrClO => Hg2ClP	-	-	-	0
+Hg-14.8.0	R60.c1	60	957	Hg	hg	Het_HgIIP_Inorg	1	-	HgBr2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R61.c1	61	970	Hg	hg	Het_HgIIP_Inorg	1	-	HgClNO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R62.c1	62	983	Hg	hg	Het_HgIIP_Inorg	1	-	HgClHO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R63.c1	63	996	Hg	hg	Het_HgIIP_Inorg	1	-	HgClOH => Hg2ClP	-	-	-	0
+Hg-14.8.0	R64.c1	64	1009	Hg	hg	Het_HgIIP_Inorg	1	-	HgClBrO => Hg2ClP	-	-	-	0
+Hg-14.8.0	R65.c1	65	1022	Hg	hg	Het_HgIIP_Inorg	1	-	HgClClO => Hg2ClP	-	-	-	0
+Hg-14.8.0	R66.c1	66	1035	Hg	hg	Het_HgIIP_Inorg	1	-	HgClBr => Hg2ClP	-	-	-	0
+Hg-14.8.0	R67.c1	67	1048	Hg	hg	Het_HgIIP_Inorg	1	-	HgOHNO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R68.c1	68	1061	Hg	hg	Het_HgIIP_Inorg	1	-	HgOHHO2 => Hg2ClP	-	-	-	0
+Hg-14.8.0	R69.c1	69	1074	Hg	hg	Het_HgIIP_Inorg	1	-	HgOHOH => Hg2ClP	-	-	-	0
+Hg-14.8.0	R70.c1	70	1087	Hg	hg	Het_HgIIP_Inorg	1	-	HgOHBrO => Hg2ClP	-	-	-	0
+Hg-14.8.0	R71.c1	71	1100	Hg	hg	Het_HgIIP_Inorg	1	-	HgOHClO => Hg2ClP	-	-	-	0
