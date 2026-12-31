@@ -28,6 +28,9 @@ elif name == "soot_ozone.jl":
         sys.exit(7)
     print(Path(__file__).with_suffix(".csv").read_text(), end="")
 else:
+    if name == "runtests.jl" and mode != "legacy":
+        refs = Path(os.environ["CHEMMECHSIM_REFERENCE_DIR"])
+        assert (refs / "soot_ozone_ref.csv").is_file()
     labels = {
         "runtests.jl": ["C0 C1 C2 C3 C4 C5 C6 C7 C7b C8 C9 C10 CT1", "Closed hydrogen",
                        "Two aerosol sizes", "Soot oxidation", "CT2"],
@@ -64,9 +67,12 @@ def quick(tmp_path, monkeypatch):
     (cms / "src").mkdir(parents=True)
     (cms / "src/ChemMechSim.jl").touch()
     (cms / "Project.toml").write_text('name = "ChemMechSim"\nversion = "1.5.0"\n')
-    ref = cms / "examples/validation/soot_ozone_ref.csv"
+    ref = cms / "examples/validation/soot_ozone_ref.py"
     ref.parent.mkdir(parents=True)
-    ref.write_text("\n".join([HEADER, *REFERENCE]) + "\n")
+    table = "\n".join([HEADER, *REFERENCE]) + "\n"
+    ref.write_text("import sys\nassert sys.argv[1] == '--output'\n"
+                   "with open(sys.argv[2], 'x') as stream:\n"
+                   f"    stream.write({table!r})\n")
     subprocess.run(["git", "init", "-q"], cwd=cms, check=True)
     subprocess.run(["git", "add", "."], cwd=cms, check=True)
     subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.org",
@@ -85,6 +91,7 @@ def quick(tmp_path, monkeypatch):
 
 def test_quick_replays_offline_and_refuses_overwrite(quick, monkeypatch):
     cms, root, args = quick
+    monkeypatch.setenv("CHEMMECHSIM_REFERENCE_DIR", str(root / "stale"))
     result = cli(*args)
     assert result.returncode == 0, result.stderr + result.stdout
     reports = {p.name: p.read_bytes() for p in (root / "report.json", root / "report.md")}
@@ -92,6 +99,10 @@ def test_quick_replays_offline_and_refuses_overwrite(quick, monkeypatch):
     assert data["profile"] == "quick" and data["status"] == "PASS"
     assert "ChemMechSim 1.5.0" in data["checks"]["environment"]["version"]
     assert data["checks"]["soot-accuracy"]["soot"]["cases"] == 8
+    assert data["checks"]["radau"]["status"] == "PASS"
+    assert "plog-reference" not in data["checks"]
+    assert (root / "soot_ozone_ref.csv").read_text().splitlines() == [HEADER, *REFERENCE]
+    assert not list(cms.rglob("*.csv"))
     assert b"partial" in reports["report.md"].lower()
     assert cli(*args).returncode != 0
     assert reports == {name: (root / name).read_bytes() for name in reports}
@@ -102,6 +113,51 @@ def test_quick_replays_offline_and_refuses_overwrite(quick, monkeypatch):
         (moved / name).unlink()
     assert cli("report", moved).returncode == 0
     assert reports == {name: (moved / name).read_bytes() for name in reports}
+
+
+def test_full_plan_generates_each_table_once(quick, monkeypatch):
+    cms, output, _ = quick
+    monkeypatch.syspath_prepend(str(RUNNER.parent))
+    from run_interface_regression import checks
+
+    plan = list(checks(cms, output, True))
+    tasks = {check.name: check for check in plan}
+    assert len(tasks) == len(plan) == 25
+    assert "soot-independent" not in tasks
+    assert tasks["package"].requires == ("radau", "plog-reference")
+    assert tasks["interfaces"].requires == ("radau",)
+    assert tasks["soot-accuracy"].requires == ("soot", "radau")
+    assert tasks["radau"].command[-2:] == ["--output", str(output / "soot_ozone_ref.csv")]
+    assert tasks["soot-accuracy"].command[-1] == tasks["radau"].command[-1]
+    assert tasks["plog-reference"].command[-2:] == ["--output", str(output / "plog_ref_rates.csv")]
+
+
+def test_legacy_checkout_replays_without_its_source(quick, monkeypatch):
+    cms, root, args = quick
+    monkeypatch.setenv("TEST_JULIA", "legacy")
+    fixture = cms / "examples/validation/soot_ozone_ref.csv"
+    fixture.write_text("\n".join([HEADER, *REFERENCE]) + "\n")
+    subprocess.run(["git", "add", str(fixture)], cwd=cms, check=True)
+    assert cli(*args).returncode == 0
+    assert json.loads((root / "run.json").read_text())["schema"] == 1
+    cms.rename(cms.with_name("gone"))
+    monkeypatch.setenv("PATH", "")
+    assert cli("report", root).returncode == 0
+    assert "radau" not in json.loads((root / "report.json").read_text())["checks"]
+
+
+@pytest.mark.parametrize("generator", ["raise SystemExit(5)", "pass", "import sys; open(sys.argv[-1], 'w').close()",
+                                       "import os, sys; os.mkdir(sys.argv[-1])"])
+def test_missing_soot_reference_blocks_consumers(quick, generator):
+    cms, root, args = quick
+    (cms / "examples/validation/soot_ozone_ref.py").write_text(generator)
+    assert cli(*args).returncode == 1
+    checks = json.loads((root / "report.json").read_text())["checks"]
+    assert checks["radau"]["status"] == "FAIL"
+    for name in ("soot-accuracy", "interfaces"):
+        assert checks[name]["status"] == "NOT RUN"
+        assert "radau" in checks[name]["reason"]
+    assert checks["r784"]["status"] == "PASS"
 
 
 def test_wrong_project_leaves_other_stages_unrun(quick, monkeypatch):
@@ -143,13 +199,15 @@ def test_check_failure(quick, monkeypatch, mode):
     assert checks["r784"]["status"] == "PASS"
 
 
-@pytest.mark.parametrize("damage", ["modified", "missing", "incomplete", "malformed", "missing-run"])
+@pytest.mark.parametrize("damage", ["modified", "reference", "missing", "incomplete", "malformed", "missing-run"])
 def test_replay_replaces_stale_pass(quick, damage):
     _, root, args = quick
     assert cli(*args).returncode == 0
     manifest = root / "checksums.json"
     if damage == "modified":
         (root / "r784.log").write_text("changed\n")
+    elif damage == "reference":
+        (root / "soot_ozone_ref.csv").write_text("changed\n")
     elif damage == "missing":
         (root / "sources.json").unlink()
     elif damage == "missing-run":

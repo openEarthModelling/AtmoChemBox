@@ -1,9 +1,8 @@
 # Run the M1 to M4 interface regression
 
 Run the checks from the host repository. Use a separate Git checkout of
-ChemMechSim.jl with the soot example and its offline reference. The version
-number alone does not identify this code. The checks here used Julia 1.12.7
-and ChemMechSim 1.5.0 at `2971a0e`.
+ChemMechSim.jl with the soot example and reference generators. The runner
+also supports earlier checkouts with a tracked soot reference table.
 
 ## Prepare the inputs
 
@@ -15,7 +14,8 @@ export CMS=/path/to/ChemMechSim.jl
 julia --startup-file=no --project="$CMS" -e 'using Pkg; Pkg.instantiate()'
 ```
 
-The full run also requires gfortran, uv and the generated KPP 14.8.0 files.
+The quick run uses NumPy and SciPy in the Python environment running the
+command. The full run requires gfortran, uv and the generated KPP 14.8.0 files.
 The runner uses uv with Python 3.12 and the [pinned Python requirements](../tools/interface-regression-requirements.txt).
 On a fresh machine uv and Julia can require network access.
 
@@ -47,6 +47,13 @@ A quick pass covers only the selected checks. Automation that requires full
 acceptance must check both `profile == "full"` and `status == "PASS"` in
 `report.json`. Both profiles return a nonzero exit code on failure.
 
+With runtime references, each run generates `soot_ozone_ref.csv` in its
+output directory. The interface tests and the CLI comparison share this
+table. Full runs also generate `plog_ref_rates.csv` with Cantera before
+`Pkg.test()`. The runner sets `CHEMMECHSIM_REFERENCE_DIR` to the run
+directory, so concurrent runs use separate files. A failed generator blocks
+its consumers while unrelated checks continue.
+
 | Stage | Full run | Acceptance evidence |
 |---|---|---|
 | M1 | Run `Pkg.test()` and the interface tests | Gas compatibility, a reactive wall, C0, C1, C3, C4, C7, C7b and CT2 |
@@ -76,7 +83,9 @@ but cannot reconstruct them. The logs and manifest can contain local paths.
 
 To review an existing run, copy the entire output directory and use the
 same revision of the reporting scripts. Run the following command with
-Python only. It checks the recorded SHA-256 digests, exit codes, test
+Python only. Both the original plan (schema 1) and the runtime reference
+plan (schema 2) replay without the original checkouts or reference generators.
+The report checks the recorded SHA-256 digests, exit codes, test
 summaries, KPP differences, trajectory metrics and soot results, then
 replaces the two reports. It never executes commands from the saved run.
 

@@ -17,6 +17,7 @@ HOST = Path(__file__).resolve().parents[1]
 THREADS = dict.fromkeys(("JULIA_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                          "MKL_NUM_THREADS", "OMP_NUM_THREADS"), "1")
 TESTS = Path("julia_runner/test")
+REFERENCE_FILES = {"radau": "soot_ozone_ref.csv", "plog-reference": "plog_ref_rates.csv"}
 PYTEST_FILES = ("fullchem_freeze_unstripped", "het_aqueous_params", "het_halide_params",
                 "het_hg_params", "het_k_mt_params", "het_reaction_classifier", "het_so2_mp_params",
                 "het_uptake_params", "kpp_phase1_export", "runner_structure")
@@ -36,13 +37,24 @@ class Check:
     requires: tuple[str, ...] = ()
 
 
-def checks(cms, output, full):
+def checks(cms, output, full, *, schema=2):
     julia = ["julia", "--startup-file=no", "--color=no", f"--project={cms}"]
     py = ["uv", "run", "--no-project", "--python", "3.12", "--with-requirements",
           "tools/interface-regression-requirements.txt", "python"]
     yield Check("environment", "M1", [*julia, "-e", PROBE, str(cms)])
+    generated = schema == 2
+    soot_ref = cms / "examples/validation/soot_ozone_ref.csv"
+    if generated:
+        soot_ref = output / REFERENCE_FILES["radau"]
+        interpreter = py if full else [sys.executable]
+        yield Check("radau", "M4", [*interpreter, str(cms / "examples/validation/soot_ozone_ref.py"),
+                                    "--output", str(soot_ref)])
     if full:
-        yield Check("package", "M1", [*julia, "-e", "using Pkg; Pkg.test()"])
+        if generated:
+            yield Check("plog-reference", "M1", [*py, str(cms / "test/tools/plog_ref.py"),
+                                                 "--output", str(output / REFERENCE_FILES["plog-reference"])])
+        yield Check("package", "M1", [*julia, "-e", "using Pkg; Pkg.test()"],
+                    ("radau", "plog-reference") if generated else ())
         runs = []
         for variant, suffix in (("bath", ""), ("native", "_unstripped")):
             for case in ("noise", "legacy", "interfaces"):
@@ -57,14 +69,15 @@ def checks(cms, output, full):
                 yield Check(name, "M3", argv)
         yield Check("trajectories", "M3", [*py, str(TESTS / "compare_interface_trajectories.py"),
                                            str(output)], tuple(runs))
-    yield Check("interfaces", "M1 M2 M4", [*julia, str(cms / "test/interfaces/runtests.jl")])
+    yield Check("interfaces", "M1 M2 M4", [*julia, str(cms / "test/interfaces/runtests.jl")],
+                ("radau",) if generated else ())
     yield Check("r784", "M2", [*julia, str(TESTS / "test_geos_interfaces.jl"),
                                 *(["--fortran"] if full else [])])
     yield Check("sources", "M3", [*julia, str(TESTS / "test_interface_sources.jl")])
     yield Check("soot", "M4", [*julia, str(cms / "examples/interfaces/soot_ozone.jl")])
     validator = [sys.executable, str(TESTS / "check_soot_regression.py"), str(output / "soot.log")]
-    yield Check("soot-accuracy", "M4", [*validator, str(cms / "examples/validation/soot_ozone_ref.csv")],
-                ("soot",))
+    yield Check("soot-accuracy", "M4", [*validator, str(soot_ref)],
+                ("soot", "radau") if generated else ("soot",))
     if not full:
         return
     for name, script in (("box", "test_geos_interface_box"), ("kpp", "interface_kpp"),
@@ -75,9 +88,10 @@ def checks(cms, output, full):
     yield Check("hg", "M3", [*julia, str(TESTS / "test_interface_hg.jl"), "--fortran", "--box"])
     yield Check("python", "M3", [*py, "-m", "pytest", "-q", "--junitxml", str(output / "pytest.xml"),
                                  *(f"tests/test_{name}.py" for name in PYTEST_FILES)])
-    yield Check("radau", "M4", [*py, str(output / "soot_ozone_ref.py")])
-    yield Check("soot-independent", "M4", [*validator, str(output / "soot_ozone_ref.csv")],
-                ("soot", "radau"))
+    if not generated:
+        yield Check("radau", "M4", [*py, str(output / "soot_ozone_ref.py")])
+        yield Check("soot-independent", "M4", [*validator, str(output / "soot_ozone_ref.csv")],
+                    ("soot", "radau"))
 
 
 def digest(path):
@@ -113,13 +127,25 @@ def write_json(path, data):
     publish(path, json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
 
+def require_reference(output, name):
+    path = output / REFERENCE_FILES[name]
+    if not path.is_file() or not path.stat().st_size:
+        raise ValueError(f"missing or empty reference table {path.name}")
+
+
 def execute(check, output):
     print(f"Running {check.name}", flush=True)
     log = output / f"{check.name}.log"
+    env = {**os.environ, **THREADS, "PYTEST_ADDOPTS": "", "CHEMMECHSIM_REFERENCE_DIR": str(output)}
     with log.open("wb") as stream:
         try:
-            status = subprocess.run(check.command, cwd=HOST, env={**os.environ, **THREADS, "PYTEST_ADDOPTS": ""},
-                                    stdout=stream, stderr=subprocess.STDOUT).returncode
+            status = subprocess.run(check.command, cwd=HOST, env=env, stdout=stream,
+                                    stderr=subprocess.STDOUT).returncode
+            if status == 0 and check.name in REFERENCE_FILES:
+                require_reference(output, check.name)
+        except ValueError as exc:
+            stream.write(str(exc).encode())
+            status = 1
         except OSError as exc:
             stream.write(str(exc).encode())
             status = 127
@@ -132,13 +158,21 @@ def run(cms, output, full, jobs):
     if not (cms / "src/ChemMechSim.jl").is_file():
         raise ValueError("--cms must point to a ChemMechSim.jl checkout")
     output.mkdir(parents=True, exist_ok=False)
-    plan = list(checks(cms, output, full))
-    meta = dict(schema=1, started=datetime.now(timezone.utc).isoformat(), full=full,
+    # Before runtime references, the generators wrote into the checkout. Keep the
+    # old plan for those revisions and ignore stray untracked CSVs on new ones.
+    tracked = subprocess.check_output(["git", "ls-files", "--", "examples/validation/soot_ozone_ref.csv"],
+                                      cwd=cms)
+    schema = 1 if tracked else 2
+    plan = list(checks(cms, output, full, schema=schema))
+    meta = dict(schema=schema, started=datetime.now(timezone.utc).isoformat(), full=full,
                 threads=THREADS, jobs=jobs, output=str(output), python=sys.version,
                 tools={t: version(t) for t in ("julia", "uv", "gfortran")},
                 checks=[asdict(c) for c in plan],
                 cms=repository(cms, ["Project.toml", "Manifest.toml", "src/**/*.jl", "test/**/*.jl",
-                                     "examples/interfaces/*.jl", "examples/validation/soot_ozone_ref.*"]),
+                                     "examples/interfaces/*.jl", "examples/validation/soot_ozone_ref.py",
+                                     "test/tools/plog_ref.py", "test/tools/plog_mech.yaml",
+                                     *(["examples/validation/soot_ozone_ref.csv",
+                                        "test/data/plog_ref_rates.csv"] if schema == 1 else [])]),
                 host=repository(HOST, ["mechanisms/geoschem_*/*het*.yaml", "mechanisms/*/*hg.yaml",
                                        "julia_runner/src/**/*.jl", "julia_runner/drivers/het_box.jl",
                                        "julia_runner/src/GEOS_Chem/interfaces/sources.tsv", "julia_runner/data/*",
@@ -152,7 +186,7 @@ def run(cms, output, full, jobs):
                                        "origin_mechanisms/geoschem_14.8.0/species_database.yml"]))
     write_json(output / "run.json", meta)
     generator = cms / "examples/validation/soot_ozone_ref.py"
-    if full and generator.is_file():
+    if schema == 1 and full and generator.is_file():
         shutil.copyfile(generator, output / generator.name)
     if execute(plan[0], output) == 0:
         with ThreadPoolExecutor(max_workers=jobs) as pool:

@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from interface_trajectories import check_trajectory, trajectory_summary
-from run_interface_regression import PYTEST_FILES, checks, digest, publish, write_json
+from run_interface_regression import (PYTEST_FILES, REFERENCE_FILES, checks, digest, publish,
+                                      require_reference, write_json)
 
 SUMMARY = re.compile(r"Test Summary:.*?\|\s+Pass\s+Total\s+Time\n"
                      r"(?:[┌│└].*\n)*"
@@ -90,9 +91,8 @@ def observations(root, name, log, full):
         if "kinetics,boundary,ozone_ppb," not in log:
             raise ValueError("missing soot output")
         return {}
-    if name == "radau":
-        if not (root / "soot_ozone_ref.csv").is_file():
-            raise ValueError("missing regenerated reference")
+    if name in REFERENCE_FILES:
+        require_reference(root, name)
         return {}
     if name == "trajectories":
         return dict(comparisons=trajectory_summary(root))
@@ -111,17 +111,18 @@ def evaluate(root):
         raise ValueError("missing run metadata checksum")
     for pattern in ("*.csv", "*.xml", "*.log"):
         for artifact in root.rglob(pattern):
-            if str(artifact.relative_to(root)) not in recorded:
+            if artifact.is_file() and str(artifact.relative_to(root)) not in recorded:
                 raise ValueError(f"unrecorded evidence {artifact.name}")
     for path, expected in recorded.items():
         file = (root / path).resolve()
         if not file.is_relative_to(root) or not file.is_file() or digest(file) != expected:
             raise ValueError(f"missing or modified artifact {path}")
     meta = json.loads((root / "run.json").read_text())
-    if meta["schema"] != 1 or type(meta["full"]) is not bool:
+    schema = meta["schema"]
+    if type(schema) is not int or schema not in (1, 2) or type(meta["full"]) is not bool:
         raise ValueError("unrecognized regression plan")
     full = meta["full"]
-    plan = list(checks(Path(meta["cms"]["path"]), Path(meta["output"]), full))
+    plan = list(checks(Path(meta["cms"]["path"]), Path(meta["output"]), full, schema=schema))
     if len(meta["checks"]) != len(plan):
         raise ValueError("run does not contain the expected checks")
     for expected, actual in zip(plan, meta["checks"]):
@@ -133,6 +134,9 @@ def evaluate(root):
                 raise ValueError(f"unexpected {flag} setting in {expected.name}")
         if "--backend" in expected.command and expected.command != actual["command"]:
             raise ValueError(f"unexpected trajectory invocation for {expected.name}")
+        if schema == 2 and (expected.name in REFERENCE_FILES or expected.name == "soot-accuracy"):
+            if expected.command[1:] != actual["command"][1:]:
+                raise ValueError(f"unexpected reference path for {expected.name}")
     results = {}
     for check in plan:
         name = check.name
@@ -179,9 +183,10 @@ def markdown(result):
     rows += ["", "See [run.json](run.json) for exact commands, working trees, inputs and versions.",
              "The package suite includes the interface tests. Counts overlap.", ""]
     if not full:
+        omitted = "PLOG reference generation" if "radau" in results else "reference regeneration"
         rows += ["Partial coverage only. This omits the package suite, compiled Fortran, Hg, "
                  "rate and environment suites, full box and trajectory runs, Python tests "
-                 "and reference regeneration.", ""]
+                 f"and {omitted}.", ""]
     rows += ["## Selected checks by stage", ""]
     for stage, title in (("M1", "Gas compatibility, wall chemistry and CT2"),
                          ("M2", "Surface physics, CT1, aerosols and R784"),
@@ -234,6 +239,9 @@ def markdown(result):
         rows += ["", "The independently [regenerated reference](soot_ozone_ref.csv) gives "
                  f"maximum errors of {independent['max_half_relative_error']:.3g} for half-life "
                  f"and {independent['max_fraction_error']:.3g} for fractions."]
+    elif "radau" in results and "soot-independent" not in results and soot:
+        rows += ["", "The interface tests and CLI comparison share the "
+                 "[SciPy reference](soot_ozone_ref.csv) generated for this run."]
     rows += ["", "## Scope", "",
              "M1 and M2 include C0 through C10, C7b, CT1 and CT2 using offline Cantera values. "
              "M3 covers the selected frozen mechanisms. Fullchem 14.5.0 has no four-day validation "
