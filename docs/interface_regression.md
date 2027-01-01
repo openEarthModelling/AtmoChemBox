@@ -118,3 +118,22 @@ This regression does not change the default chemistry, extend the 14.5.0
 or Hg qualification, or repeat the separate E4 performance measurements.
 The Hg box uses 30 minutes with photolysis off. Run performance measurements
 on a quiet machine using the [benchmark instructions](geos_interfaces_validation.md#reproduce-from-the-repository-root).
+
+## 跨版本重放 Fullchem
+
+保留三组完整输出。第一组用宿主 `749a222` 和核心 `f19e6eb`。第二组只更新宿主，第三组再更新核心。两次比较都以第一组为准。下列命令从仓库根目录运行，三个环境变量分别指向这三组的输出目录。
+
+```sh
+for run in "$ORIGINAL" "$ADAPTED" "$CANDIDATE"; do
+    python3 tools/run_interface_regression.py report "$run" || exit 1
+done
+for run in "$ADAPTED" "$CANDIDATE"; do
+    uv run --offline --no-project --python 3.12 \
+        --with-requirements tools/interface-regression-requirements.txt \
+        python tools/compare_interface_runs.py "$ORIGINAL" "$run" > "$run-comparison.json" || exit 1
+done
+```
+
+比较器复核存档校验和与完整报告，要求两仓工作区干净、物理输入一致、`profile=full` 且 `status=PASS`。它按物种名和 YAML 通道编号对齐两版结果，核对通道来源。对两种机制的每个时长，分别比较同一后端的常规求解、收紧容差的旧后端求解和接口求解。报告记录每项最差样本、误差及限值。结构零发生变化且限值为零时，误差比记作 `null`，比较失败。
+
+浓度沿用上文的物种阈值，峰值与求解噪声均取自第一组。对通道积分和九种外部库存扣减量，另取第一组同一求解结果绝对值的 10⁻⁵ 与第一组两次 legacy 求解差值五倍中的较大者。两项均为零时要求精确为零。比较器从浓度和通道积分重算两个海盐箱的碱度需求、损失与残差。每个箱按这三项的最大绝对值及最大噪声设置同样的限值。未剥离版还要求需求与损失的相对差不超过 10⁻³。报告单位均为 mol/m³。
