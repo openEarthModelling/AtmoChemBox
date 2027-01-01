@@ -188,6 +188,31 @@ real but modest reservoir differences; the panel axes range on the
 2nd/98th percentiles so transition-edge outliers clip at the axis instead
 of stretching it.
 
+## 定容气箱的体积和单位
+
+已有调用可继续用摩尔分数构造初值。`build_u0` 返回 mol/m³，`solve_run` 的 `u0`、`abstol`、`BoxResult.u` 和状态 CSV 也沿用 mol/m³。不要在调用前乘体积。标量绝对容差作用于每个物种，向量按 `box.gas.names` 排列。相对容差保持无量纲。
+
+用 `volume` 指定气箱体积，单位为 m³。下例建立 2 L 的 Fullchem 气箱。两种后端以及气相入口 `BoxCore.load_and_lower` 都接受此关键字。
+
+```julia
+run = GI.load_box(path; backend=:interfaces, volume=0.002)
+box = run.box
+u0, dropped = BoxCore.build_u0(box, xinit, c_air)
+i = box.gas.index["O3"]
+```
+
+省略体积时，气箱以 1 m³ 归一化，`box.gas.normalized` 为真。此时箱内的 mol 只代表归一化体积。旧核心在定容路径积分浓度，`box.gas.unit` 为 `:mol_m3`。提供 `ChemMechSim.state_layout` 的核心按物理身份给出实际槽位，单位为 `:mol`。例如 2 L 箱内的 50 mol/m³ 对应 0.1 mol。此接口仅适用于定容、等温、只有气体槽位的箱体。
+
+自定义回调可用 `box.gas(integrator.u, i)` 读取 mol/m³，用 `BoxCore.raw_state(box.gas, c)` 取得该浓度对应的原始写入值。GEOS 的场景回调接收 molecule/cm³，换算因子沿用 `State.ODE_X`。传给 `GI.source_diagnostics` 的状态是 `BoxResult.u` 的浓度行。各通道积分和离散扣量均为 mol/m³。
+
+在仓库根目录分别检查两种后端。测试使用实际 Fullchem R1，在 1 L、2 L、1 m³ 下读取原始槽位、容差和刷新浓度，比较库存扣减与插值积分。
+
+```sh
+for backend in legacy interfaces; do
+    julia --startup-file=no --project="$CMS" julia_runner/test/test_box_units.jl --backend "$backend" || exit 1
+done
+```
+
 ## Run fullchem interface chemistry
 
 Use a ChemMechSim checkout with `ChemMechSim.Interfaces` and gas reaction
