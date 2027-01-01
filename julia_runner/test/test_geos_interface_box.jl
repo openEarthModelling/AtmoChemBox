@@ -12,7 +12,7 @@ BLAS.set_num_threads(1)
 using .BoxCore
 import .GEOS_Chem_Het as Het
 import .GEOS_Chem_Interfaces as GI
-using ModelingToolkit: getname, unknowns
+using ModelingToolkit: getname
 using SciMLBase: ODEProblem
 
 function run_box(run, name, xinit)
@@ -65,12 +65,12 @@ end
 function unforced_rhs(box, xinit)
     u0, dropped = build_u0(box, xinit, Het.C_AIR)
     @test isempty(dropped)
-    inputs = Dict{Any,Float64}(box.byname[name] => value for (name, value) in u0)
+    inputs = Dict{Any,Float64}(BoxCore.initial_pairs(box, u0))
     inputs[box.Tparam] = Het.T0
     problem = ODEProblem(box.sys, inputs, (0.0, 1.0))
     du = similar(problem.u0)
     problem.f(du, problem.u0, problem.p, 0.0)
-    return Dict(getname(u) => value for (u, value) in zip(unknowns(box.sys), du))
+    return Dict(name => box.gas(du, i) for (name, i) in box.gas.index)
 end
 
 @test GI.default_backend(find_mech_yaml("geoschem_fullchem_het")) === :legacy

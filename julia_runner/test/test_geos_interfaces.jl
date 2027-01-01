@@ -151,7 +151,7 @@ end
                      r.rate_function, r.equation, r.order, r.bath, r.state_educt, r.law)
     rx = ReactionData(; reactants=row.reactants, products=row.products, kinetics=law)
     mech = Mechanism(; species, reactions=[rx])
-    run = GI._lower(mech, [law]; checks=true)
+    run = GI._lower(mech, [law]; checks=true, volume=0.002)
     (; box, model) = run
     @testset "Held coefficients follow the grid and live NO₂ follows the solver" begin
         C = 1e-3
@@ -216,17 +216,18 @@ end
 
         @test model.replaced == Dict(1=>:R784_c1)
         no2, hno3, hno2 = (Gas(model.air, id) for id in (:NO2, :HNO3, :HNO2))
-        ig, ia, ib, iw = (state_index(extract_system(model), s)
+        ig, ia, ib, iw = (box.gas.index[s]
                          for s in ("NO2", "HNO3", "HNO2", "H2O"))
         C = 1e-8
         u0 = initial_state(model, Dict("NO2"=>C, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3))
         layer = GI.refresh_layer(run; scenario=sc, temperature=sc.T)
-        params = Dict{Any,Float64}(box.byname[nm] => v for (nm, v) in u0)
+        params = Dict{Any,Float64}(BoxCore.initial_pairs(box, u0))
         merge!(params, Dict(layer.init(u0)))
         prob = ODEProblem(box.sys, params, (0.0, 3600.0))
         @test length(prob.u0) == 4
         du = similar(prob.u0)
         prob.f(du, prob.u0, prob.p, 0.0)
+        du = box.gas(du)
         @test -du[ig] ≈ k * C rtol=1e-10
         @test du[ia] ≈ k * C / 2 rtol=1e-10
         @test du[ib] ≈ k * C / 2 rtol=1e-10
@@ -234,7 +235,7 @@ end
         @test iszero(du[iw])
 
         rates = GI.snapshot([law], sc, Dict{String,Float64}())
-        d = GI.source_diagnostics(run, prob.u0, 0.0, rates; source_id=:R784_c1, temperature=sc.T)
+        d = GI.source_diagnostics(run, [u0[n] for n in box.gas.names], 0.0, rates; source_id=:R784_c1, temperature=sc.T)
         @test d.net ≈ k * C rtol=1e-10
         @test d.external[:H2O] ≈ -k * C / 2 rtol=1e-10
         @test d.νR[no2] ≈ du[ig] rtol=1e-12
@@ -261,11 +262,11 @@ end
         @test all(iszero, du)
 
         if sc === mixed
-            sol = solve(prob, Tsit5(); abstol=1e-20, reltol=1e-10, saveat=600.0)
+            sol = solve(prob, Tsit5(); abstol=BoxCore.raw_state(box.gas, 1e-20), reltol=1e-10, saveat=600.0)
             @test sol.retcode == ReturnCode.Success
             for (u, t) in zip(sol.u, sol.t)
-                @test u[ig] / C ≈ exp(-k * t) rtol=1e-6
-                @test u[ig] + u[ia] + u[ib] ≈ C rtol=1e-8
+                @test box.gas(u, ig) / C ≈ exp(-k * t) rtol=1e-6
+                @test sum(box.gas(u, i) for i in (ig, ia, ib)) ≈ C rtol=1e-8
                 @test u[iw] == prob.u0[iw]
             end
         end

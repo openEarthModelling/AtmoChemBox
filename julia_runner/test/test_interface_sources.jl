@@ -2,7 +2,7 @@ module InterfaceSourceTests
 
 using Test
 using ChemMechSim: load_mechanism
-using ModelingToolkit: getname, setp, unknowns
+using ModelingToolkit: setp
 using SciMLBase: ODEProblem, remake
 using ForwardDiff: Dual, partials
 
@@ -20,8 +20,7 @@ using .GEOS_Chem_Het: so2mp_scenario, with_overrides
 
 function compare_sources(run, reference, sc, active; depleted=false)
     box = run.box
-    names = String.(getname.(unknowns(box.sys)))
-    index = Dict(n => i for (i, n) in enumerate(names))
+    names, index = box.gas.names, box.gas.index
     state = Dict(sp.id => index[sp.name] for sp in reference.species)
     c = Dict(n => get(sc.educt_conc, n, 1e9) for n in names)
     c["O3"] = 1e12
@@ -32,7 +31,7 @@ function compare_sources(run, reference, sc, active; depleted=false)
                              on_refresh=(t, snapshot) -> rates[] = snapshot)
     initial = layer.init(u0)
     symbols, held = first.(initial), last.(initial)
-    params = Dict{Any,Float64}(box.byname[n] => v for (n, v) in u0)
+    params = Dict{Any,Float64}(BoxCore.initial_pairs(box, u0))
     params[box.Tparam] = sc.T
     real_problem = ODEProblem(box.sys, params, (0.0, 60.0))
     prob = remake(real_problem; p=symbols .=> Dual.(held, 0.0))
@@ -45,12 +44,13 @@ function compare_sources(run, reference, sc, active; depleted=false)
         end
     end
     du = Dual.(live, 0.0)
+    concentrations = box.gas(live)
     for (i, row) in enumerate(run.rows)
         id = GI.source_id(row)
         @testset "$id" begin
             rx = reference.reactions[row.yaml_index]
             k = Legacy.geos_chem_het_k(rx.kinetics, sc, c)
-            R = k / Legacy.ODE_X * prod((live[state[j]] * Legacy.ODE_X)^p for (j, p) in rx.reactants)
+            R = k / Legacy.ODE_X * prod((concentrations[state[j]] * Legacy.ODE_X)^p for (j, p) in rx.reactants)
             R > 0 && push!(active, id)
             expected = zeros(length(names))
             for (j, n) in rx.reactants
@@ -66,10 +66,11 @@ function compare_sources(run, reference, sc, active; depleted=false)
                       for (x, v) in zip(run.inputs, held)]
             assign!(prob, values)
             prob.f(du, live, prob.p, 30.0)
-            actual = partials.(du, 1)
+            change = partials.(du, 1)
+            actual = box.gas(change)
             @test isempty(names[.!isapprox.(actual, expected; rtol=1e-10, atol=0)])
 
-            d = GI.source_diagnostics(run, live, 30.0, rates[]; source_id=id, temperature=sc.T)
+            d = GI.source_diagnostics(run, concentrations, 30.0, rates[]; source_id=id, temperature=sc.T)
             @test d.k_cgs ≈ k rtol=1e-10 atol=0
             @test d.R ≈ R rtol=1e-10 atol=0
             report = Dict(gas.species.name => x for (gas, x) in d.νR)

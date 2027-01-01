@@ -110,7 +110,8 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
     scen_at = scenario_applier(scenario)
     sys = lb.sys
     cspecies = geos_chem_het_c_species(lb.hets)
-    uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+    gas = lb.gas
+    uidx = gas.index
     # one (setter, value-fn) per DISTINCT minted name — shared params deduped
     # (same name, same value); a name the walk emits but the system lacks
     # means symbolic_rate and _row_plan diverged → loud error
@@ -140,7 +141,7 @@ function geos_chem_het_layer(lb; scenario, dt::Float64 = 60.0)
         return [row.sym => row.fn(sc0, c0) for row in setters]
     end
     apply! = function (integ)
-        c = Dict{String,Float64}(nm => integ.u[uidx[nm]] * X
+        c = Dict{String,Float64}(nm => gas(integ.u, uidx[nm]) * X
                                  for nm in cspecies if haskey(uidx, nm))
         sc = scen_at(integ.t, c)  # once per tick — scenario evaluated at (t, c)
         for row in setters

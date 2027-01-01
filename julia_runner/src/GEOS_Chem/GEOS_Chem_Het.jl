@@ -150,7 +150,7 @@ module GEOS_Chem_Het
 import ChemMechSim
 using ChemMechSim: AbstractKinetics, SpeciesID, ReactionData
 using DynamicQuantities: @u_str
-using ModelingToolkit: getname, unknowns, setp
+using ModelingToolkit: setp
 using SciMLBase: DiscreteCallback
 
 # —— hosted env module (restructure stage ②b, 2026-11-05) ——————————————————

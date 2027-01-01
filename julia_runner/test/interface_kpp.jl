@@ -2,7 +2,6 @@
 module InterfaceKPPTests
 
 using Test, SHA, YAML, ChemMechSim
-using ModelingToolkit: unknowns, getname
 
 const SRC = joinpath(@__DIR__, "..", "src")
 const GEOS = joinpath(SRC, "GEOS_Chem")
@@ -142,7 +141,7 @@ function compare(path, cases)
     @test length(slots) == 123
     active = Set{Symbol}()
     @testset "$label" for (label, sc, c, refs) in cases
-        u = [get(c, String(getname(s)), 0.0) / X for s in unknowns(run.box.sys)]
+        u = [get(c, name, 0.0) / X for name in run.box.gas.names]
         kpp, matched, _ = refs
         if label == "low alkalinity"
             @test all(iszero(kpp.progress[j]) for j in 1:6)

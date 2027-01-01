@@ -29,8 +29,8 @@ function track_flux(run, case)
     legacy = BACKEND === :legacy
     indices = legacy ? [h.j for h in run.box.hets] : [r.yaml_index for r in run.rows]
     mech = run.box.mech
-    names = String.(getname.(unknowns(run.box.sys)))
-    pos = Dict(nm => i for (i, nm) in enumerate(names))
+    gas = run.box.gas
+    names, pos = gas.names, gas.index
     state = Dict(sp.id => pos[sp.name] for sp in mech.species)
     orders = [[state[id] => Int(n) for (id, n) in mech.reactions[j].reactants] for j in indices]
     held = zeros(length(indices))
@@ -63,16 +63,17 @@ function track_flux(run, case)
             for (i, powers) in enumerate(orders)
                 rate = held[i]
                 for (j, n) in powers
-                    rate *= u[j]^n
+                    rate *= gas(u, j)^n
                 end
                 flux[i] += half * weight * rate
             end
         end
         if original.condition(integ.u, integ.t, integ)
-            before = integ.u[baths]
+            before = [gas(integ.u, i) for i in baths]
             original.affect!(integ)
-            withdrawn .+= before .- view(integ.u, baths)
-            refresh!(integ.t, integ.u)
+            concentrations = gas(integ.u)
+            withdrawn .+= before .- view(concentrations, baths)
+            refresh!(integ.t, concentrations)
         else
             SciMLBase.u_modified!(integ, false)
         end
@@ -129,4 +130,6 @@ function trajectory(name, out, tight)
     end
 end
 
-trajectory(ARGS[1], ARGS[2], "--tight" in ARGS)
+if abspath(PROGRAM_FILE) == @__FILE__
+    trajectory(ARGS[1], ARGS[2], "--tight" in ARGS)
+end

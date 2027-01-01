@@ -32,6 +32,8 @@ using SciMLBase
 using Printf
 using YAML
 
+include("BoxState.jl")
+
 export LoweredBox, BoxResult,
        load_and_lower, build_u0, load_jtable, load_solar, solve_run, write_csv,
        find_mech_yaml, print_summary,
@@ -80,6 +82,7 @@ eliminated species whose initial abundance was moved onto an `M_eff_*` carrier
 struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets;
                   byname; sysnames::Set{String}; carried::Set{String}; skipped::Int
                   required_inputs::Vector{Symbol}
+                  gas::GasLayout
 end
 
 """Solve output: `t[k]`/`names[j]` index `u::Matrix{Float64}` (rows = times,
@@ -99,12 +102,13 @@ needing both families merge the two tables, e.g. webapp/worker/worker.jl);
 (Photolysis, from the preloaded shared module src/Photolysis.jl — module
 PhotolysisCore), used to pick the photo reactions out of the
 mechanism."""
-function load_and_lower(yaml_path; rate_handlers, photo_type, het_type = nothing)
+function load_and_lower(yaml_path; rate_handlers, photo_type, het_type=nothing, volume=nothing)
     mech = load_mechanism(yaml_path; rate_type_handlers = rate_handlers)
-    return lower_box(mech; photo_type, het_type)
+    return lower_box(mech; photo_type, het_type, volume)
 end
 
-function lower_box(mech; photo_type, het_type=nothing, interfaces=nothing, required_inputs=Symbol[])
+function lower_box(mech; photo_type, het_type=nothing, interfaces=nothing, required_inputs=Symbol[],
+                   volume=nothing)
     if !isnothing(interfaces)
         interfaces.air.mech === mech || throw(ArgumentError("interface model uses another mechanism"))
         isempty(interfaces.indices) || throw(ArgumentError("box initialization requires gas-only states"))
@@ -114,16 +118,19 @@ function lower_box(mech; photo_type, het_type=nothing, interfaces=nothing, requi
     photos = [(j = j, kin = rx.kinetics) for (j, rx) in enumerate(mech.reactions)
               if !haskey(replaced, j) && rx.kinetics isa photo_type]
 
-    r = isnothing(interfaces) ? BatchReactor(mech; mode = :kinetic, checks = false) : interfaces
+    r = isnothing(interfaces) ?
+        BatchReactor(mech; mode=:kinetic, checks=false, volume_options(volume)...) : interfaces
     sys = extract_system(r)
     ps = parameters(sys)
     pindex = Dict(String(getname(p)) => p for p in ps)
     # T is a parameter only when some law needs it (gas Arrhenius laws do;
     # GEOS_Chem_HetUptake's resistor does since direction A step 2).
     Tparam = get(pindex, "T", nothing)
-    sysnames = Set(String.(getname.(unknowns(sys))))
+    phase = isnothing(interfaces) ? Symbol(mech.gas_id) : interfaces.air.id
+    gas = gas_layout(sys, mech, phase, volume)
+    sysnames = Set(gas.names)
     skipped = count(sp -> String(sp.name) ∉ sysnames, mech.species)
-    byname = Dict(String(getname(u)) => u for u in unknowns(sys))
+    byname = Dict(zip(gas.names, unknowns(sys)))
 
     # Photolysis parameter symbols: k_{j}_A, verified against the handler
     # default of 0 (no J data lives in the KPP tree; the table supplies values).
@@ -155,7 +162,7 @@ function lower_box(mech; photo_type, het_type=nothing, interfaces=nothing, requi
     end
 
     return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets,
-                      byname, sysnames, Set{String}(), skipped, required_inputs)
+                      byname, sysnames, Set{String}(), skipped, required_inputs, gas)
 end
 
 # —— initial conditions ———————————————————————————————————————————————————————
@@ -181,21 +188,16 @@ mtkcompile, from mole-fraction `xinit` scaled by `c_air` (total air).  Returns
     (the driver warns over them; the worker reports them)."""
 function build_u0(lb::LoweredBox, xinit::Dict{String,Float64}, c_air::Float64)
     sysnames = lb.sysnames
-    u0 = Dict{String,Float64}(String(sp.name) => get(xinit, String(sp.name), 0.0) * c_air
-                              for sp in lb.mech.species if String(sp.name) in sysnames)
-    for nm in sysnames
-        startswith(nm, "M_eff_") && (u0[nm] = 0.0)
-    end
+    declared = Set(sp.name for sp in lb.mech.species)
+    u0 = Dict(nm => (nm in declared ? get(xinit, nm, 0.0) * c_air : 0.0) for nm in sysnames)
     empty!(lb.carried)
     if lb.skipped > 0
+        carriers = setdiff(sysnames, declared)
         for eq in ModelingToolkit.observed(lb.sys)
-            lhs = string(getname(eq.lhs))
-            startswith(lhs, "M_eff_") && continue
+            sp_name = string(getname(eq.lhs))
+            sp_name in declared && sp_name ∉ sysnames || continue
             rhs_vars = string.(getname.(Symbolics.get_variables(eq.rhs)))
-            (length(rhs_vars) == 1 && rhs_vars[1] in sysnames &&
-             startswith(rhs_vars[1], "M_eff_")) || continue
-            sp_name = lhs
-            sp_name in sysnames && continue          # not an eliminated species
+            length(rhs_vars) == 1 && only(rhs_vars) in carriers || continue
             v = get(xinit, sp_name, 0.0)
             iszero(v) && continue
             u0[rhs_vars[1]] = v * c_air
@@ -357,6 +359,9 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
                   "rows — load with het_type")
     end
 
+    initial = initial_pairs(lb, u0)
+    abstol isa AbstractVector && length(abstol) != length(initial) &&
+        throw(DimensionMismatch("abstol must follow the box state order"))
     pairs = Any[]
     lb.Tparam === nothing || push!(pairs, lb.Tparam => temperature)
     if het_layer !== nothing
@@ -377,7 +382,6 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         end
     end
 
-    byname = lb.byname
     # positivity guard (fix ④): scoped isoutofdomain over the RESOLVED state
     # indices of the named species (unknowns(sys) order — the same indexing
     # the het layer's callback reads).  () when not requested → the solve
@@ -385,7 +389,7 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     pos_kw = if positive_species === nothing
         ()
     else
-        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(sys)))
+        uidx = lb.gas.index
         idxs = Int[]
         for nm in positive_species
             haskey(uidx, nm) ||
@@ -396,7 +400,8 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
         guard = (u, p, t) -> any(<(0.0), @view u[idxs])
         (isoutofdomain = guard,)
     end
-    allpairs = vcat([byname[k] => v for (k, v) in u0], pairs)
+    allpairs = vcat(initial, pairs)
+    abstol = raw_state(lb.gas, abstol)
     prob = SciMLBase.ODEProblem(sys, Dict(allpairs), (0.0, t_end))
     solver = solver_name == "fbdf" ? FBDF() :
              solver_name == "qndf" ? QNDF() :
@@ -462,10 +467,12 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     end
     SciMLBase.successful_retcode(sol) || error("BoxCore: solve failed: ", sol.retcode)
 
-    names = String.(getname.(unknowns(sys)))
+    names = copy(lb.gas.names)
     u = Matrix{Float64}(undef, length(sol.t), length(names))
     for k in eachindex(sol.t)
-        u[k, :] .= sol.u[k]
+        for i in eachindex(names)
+            u[k, i] = lb.gas(sol.u[k], i)
+        end
     end
     return BoxResult(Vector{Float64}(sol.t), names, u)
 end

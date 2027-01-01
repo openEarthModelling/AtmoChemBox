@@ -661,13 +661,11 @@ end
     # O1D + M => O + M (efficiencies {N2:1}), which left N2 with no reactant
     # slot: mtk_compile eliminated it onto a one-to-one M_eff carrier that
     # wrf_box.jl's skipped>0 block had to re-assign.  Pin the new structure.
-    r = BatchReactor(MECH; mode = :kinetic, checks = false)
-    sys = extract_system(r)
-    sysnames = Set(String.(getname.(unknowns(sys))))
-    skipped = count(sp -> String(sp.name) ∉ sysnames, MECH.species)
-    @test skipped == 0                       # nothing eliminated — no carriers
-    @test "N2" in sysnames
-    @test !any(eq -> string(getname(eq.lhs)) == "N2", ModelingToolkit.observed(sys))
+    box = BoxCore.lower_box(MECH; photo_type=Photolysis)
+    @test box.skipped == 0
+    @test "N2" in box.sysnames
+    seed, dropped = build_u0(box, Dict("N2" => 0.779), 40.0)
+    @test isempty(dropped) && seed["N2"] == 0.779 * 40.0 && isempty(box.carried)
     # R215 verbatim: N2 on BOTH sides with coefficient 1
     n2 = only(sp for sp in MECH.species if String(sp.name) == "N2")
     r215 = [rx for rx in MECH.reactions if haskey(rx.reactants, n2.id)]
