@@ -12,7 +12,8 @@ using Test
 using ChemMechSim
 using ChemMechSim.Interfaces
 using OrdinaryDiffEq: solve, Tsit5, ReturnCode
-using SciMLBase: ODEProblem
+using SciMLBase: ODEProblem, DiscreteCallback
+using ModelingToolkit: Initial
 import ..BoxCore: find_mech_yaml
 import ..BoxCore
 import ..PhotolysisCore: Photolysis
@@ -183,6 +184,39 @@ end
             @test_throws ArgumentError GI.source_diagnostics(run, sol.u[end,:], 1.0,
                 rates; source_id=:R784_c1, temperature)
         end
+    end
+    @testset "Overlapping 2 L solves keep their own initials and held rates" begin
+        wet = Het.with_overrides(CLEAR; RELHUM=70.0, xArea=areas(SSA=0.05))
+        k = aerosol_k(wet, 0.05, 1e-5, 1e-4)
+        function exposure(c, start, next)
+            u0 = Dict("NO2"=>c, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3)
+            scenario(t) = iszero(t) ? start : next
+            layer = GI.refresh_layer(run; scenario, dt=1.0, temperature=CLEAR.T)
+            seen = Ref{Float64}()
+            function observe!(integ)
+                if integ.t == 1.0
+                    seen[] = integ.ps[Initial(box.byname["NO2"])]
+                end
+                layer.cb.affect!(integ)
+                yield()
+            end
+            cb = DiscreteCallback(layer.cb.condition, observe!; save_positions=(false, false))
+            jtable = (; ptimes=[0.0], pvals=[Float64[]], pchans=String[], pcol=Dict())
+            sol = BoxCore.solve_run(box; u0, days=2/86400, temperature=CLEAR.T,
+                solver_name="tsit5", mode="frozen", j_scale=1.0, jtable,
+                het_layer=(; layer..., cb), saveat=1.0, reltol=1e-9)
+            return seen[], sol.u[:, box.gas.index["NO2"]]
+        end
+        a = @async exposure(1e-3, CLEAR, wet)
+        b = @async exposure(1e-3, CLEAR, CLEAR)
+        first_run, second_run = fetch(a), fetch(b)
+        @test first_run[1] == 1e-3 * box.gas.scale
+        @test second_run[1] == 1e-3 * box.gas.scale
+        @test first_run[2] ≈ 1e-3 .* [1, 1, exp(-k)] rtol=1e-6
+        @test second_run[2] ≈ fill(1e-3, 3)
+        @test first(exposure(2e-3, CLEAR, CLEAR)) == 2e-3 * box.gas.scale
+        @test last(exposure(1e-3, wet, CLEAR)) ≈ 1e-3 .* [1, exp(-k), exp(-k)] rtol=1e-6
+        @test exposure(1e-3, CLEAR, wet) == first_run
     end
     @testset "Only the declared irreversible first-order row can be replaced" begin
         @test_throws ArgumentError GI._assemble(mech, [law, law])

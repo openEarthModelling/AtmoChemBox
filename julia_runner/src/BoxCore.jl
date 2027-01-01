@@ -69,6 +69,11 @@ const PHOTO_TABLE_SUFFIX = Dict{String,String}(
 
 # —— types ————————————————————————————————————————————————————————————————————
 
+mutable struct BoxProblemCache
+    inputs::Dict
+    problem::Union{Nothing,SciMLBase.ODEProblem}
+end
+
 """Lowered box system: a loaded mechanism plus its `:kinetic` ODESystem and the
 indices the solve needs.  `photos` are `(j = j, kin = rx.kinetics)` named
 tuples over wrf-photolysis reactions; `syms` the matching `k_{j}_A` parameter
@@ -83,6 +88,14 @@ struct LoweredBox; mech; sys; pindex; Tparam; photos; syms; hets;
                   byname; sysnames::Set{String}; carried::Set{String}; skipped::Int
                   required_inputs::Vector{Symbol}
                   gas::GasLayout
+                  template::Base.Lockable{BoxProblemCache}
+end
+
+function LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets,
+                    byname, sysnames, carried, skipped, required_inputs, gas)
+    return LoweredBox(mech, sys, pindex, Tparam, photos, syms, hets,
+                      byname, sysnames, carried, skipped, required_inputs, gas,
+                      Base.Lockable(BoxProblemCache(Dict(), nothing)))
 end
 
 """Solve output: `t[k]`/`names[j]` index `u::Matrix{Float64}` (rows = times,
@@ -280,6 +293,22 @@ end
 
 # —— solve ————————————————————————————————————————————————————————————————————
 
+function box_problem(lb, op, tspan)
+    if !all(v -> v isa Float64, values(op))
+        return SciMLBase.ODEProblem(lb.sys, op, tspan)
+    end
+    template = lock(lb.template) do cache
+        if isnothing(cache.problem) || !isequal(cache.inputs, op)
+            inputs = copy(op)
+            cache.problem = SciMLBase.ODEProblem(lb.sys, op, tspan)
+            cache.inputs = inputs
+        end
+        cache.problem
+    end
+    # Numeric remake retains MTK's original operating point. Only the horizon can vary.
+    return SciMLBase.remake(template; u0=copy(template.u0), p=copy(template.p), tspan)
+end
+
 """Solve the box.  Semantics are the driver's exactly:
 
   * `temperature` sets the T parameter; `days * 86400` is the horizon;
@@ -402,7 +431,7 @@ function solve_run(lb; u0, days, temperature, solver_name, mode, j_scale, jtable
     end
     allpairs = vcat(initial, pairs)
     abstol = raw_state(lb.gas, abstol)
-    prob = SciMLBase.ODEProblem(sys, Dict(allpairs), (0.0, t_end))
+    prob = box_problem(lb, Dict(allpairs), (0.0, t_end))
     solver = solver_name == "fbdf" ? FBDF() :
              solver_name == "qndf" ? QNDF() :
              solver_name == "rosenbrock23" ? Rosenbrock23() :
