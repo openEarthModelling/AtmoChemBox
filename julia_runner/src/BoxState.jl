@@ -18,7 +18,7 @@ function volume_options(volume)
     isnothing(volume) && return (;)
     v = Float64(volume)
     isfinite(v) && v > 0 || throw(ArgumentError("box volume must be finite and positive (m³)"))
-    return HAS_STATE_LAYOUT ? (; volume=v) : (;)
+    return HAS_STATE_LAYOUT ? (; volume=v, reference_volume=v) : (;)
 end
 
 function gas_layout(sys, mech, phase, volume)
@@ -29,6 +29,8 @@ function gas_layout(sys, mech, phase, volume)
         !isnothing(v) && isfinite(v) && v > 0 ||
             throw(ArgumentError("BoxCore requires a fixed positive gas volume"))
         isnothing(volume) || v == volume || throw(ArgumentError("box and core volumes differ"))
+        layout.reference_volume == v ||
+            throw(ArgumentError("BoxCore requires equal gas and reference volumes"))
         names = fill("", length(vars))
         for slot in layout.slots
             i = slot.index

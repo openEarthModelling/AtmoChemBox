@@ -45,7 +45,7 @@ function depletion(volume, vector_tol)
     scale = isdefined(ChemMechSim, :state_layout) ? volume : 1.0
     if isdefined(ChemMechSim, :state_layout)
         layout = ChemMechSim.state_layout(box.sys)
-        @test layout.volume == volume
+        @test layout.volume == layout.reference_volume == volume
         for s in layout.slots
             @test s.unit == :mol && box.gas.index[s.species] == s.index
         end

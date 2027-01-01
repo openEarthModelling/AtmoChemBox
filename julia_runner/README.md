@@ -192,7 +192,7 @@ of stretching it.
 
 已有调用可继续用摩尔分数构造初值。`build_u0` 返回 mol/m³，`solve_run` 的 `u0`、`abstol`、`BoxResult.u` 和状态 CSV 也沿用 mol/m³。不要在调用前乘体积。标量绝对容差作用于每个物种，向量按 `box.gas.names` 排列。相对容差保持无量纲。
 
-用 `volume` 指定气箱体积，单位为 m³。下例建立 2 L 的 Fullchem 气箱。两种后端以及气相入口 `BoxCore.load_and_lower` 都接受此关键字。
+用 `volume` 指定气箱体积，单位为 m³。宿主将气相体积和参考体积设为相同值。下例建立 2 L 的 Fullchem 气箱。两种后端以及气相入口 `BoxCore.load_and_lower` 都接受此关键字。
 
 ```julia
 run = GI.load_box(path; backend=:interfaces, volume=0.002)
