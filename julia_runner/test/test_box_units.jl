@@ -26,6 +26,18 @@ function depletion(volume, vector_tol)
     @test u0["SO2"] == xinit["SO2"]
     @test box.gas.volume == volume && !box.gas.normalized
     @test_throws ArgumentError BoxCore.initial_pairs(box, merge(u0, Dict("O3" => -1.0)))
+    @testset "sub-ULP reservoir withdrawals" begin
+        raw = [0.490736 * box.gas.scale]
+        residual = zeros(1)
+        increment = eps(only(raw)) / 4 / box.gas.scale
+        expected = only(raw) - 5760 * increment * box.gas.scale
+        for _ in 1:5760
+            BoxCore.withdraw!(box.gas, raw, 1, increment, residual)
+        end
+        @test abs(only(raw) - expected) <= eps(expected)
+        BoxCore.withdraw!(box.gas, raw, 1, 1.0, residual)
+        @test only(raw) == only(residual) == 0.0
+    end
     X = State.ODE_X
     seen = Dict{Float64,Vector{Float64}}()
     function scenario(t, c)
@@ -36,7 +48,7 @@ function depletion(volume, vector_tol)
     end
     layer = if BACKEND === :legacy
         base = geos_chem_het_layer(box; scenario)
-        first(legacy_depletion(box, base, scenario, u0, box.gas.index))
+        first(legacy_depletion(box, base, scenario, box.gas.index))
     else
         GEOS_Chem_Interfaces.refresh_layer(run; scenario, temperature=298.0, deplete=true)
     end

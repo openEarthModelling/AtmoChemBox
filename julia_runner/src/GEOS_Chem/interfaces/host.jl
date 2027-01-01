@@ -102,6 +102,7 @@ function refresh_layer(run; scenario, dt=60.0, temperature, on_refresh=nothing, 
                   [by_id[id] => n for (id, n) in run.box.mech.reactions[row.yaml_index].reactants])
                  for (i, row) in enumerate(run.rows) if deplete && !isnothing(row.bath)]
     flux = Dict(idx => 0.0 for (_, idx, _, _) in consumers)
+    residual = zeros(length(species))
     symbols = [run.box.pindex[String(name)] for name in run.names]
     assign! = setp(sys, symbols)
     function values_at(t, c)
@@ -126,13 +127,14 @@ function refresh_layer(run; scenario, dt=60.0, temperature, on_refresh=nothing, 
         return vals
     end
     function init(u0)
+        fill!(residual, 0.0)
         c = Dict{String,Float64}(nm => u0[nm] * ODE_X for nm in species if haskey(u0, nm))
         return symbols .=> values_at(0.0, c)
     end
     function apply!(integ)
         # Only stripped, step-depleted baths use the previous tick's Euler flux.
         for (idx, x) in flux
-            BoxCore.withdraw!(gas, integ.u, idx, x * dt / ODE_X)
+            BoxCore.withdraw!(gas, integ.u, idx, x * dt / ODE_X, residual)
         end
         c = Dict(nm => gas(integ.u, i) * ODE_X for (i, nm) in enumerate(species))
         assign!(integ, values_at(integ.t, c))

@@ -61,6 +61,12 @@ function initial_pairs(box, u0)
     return pairs
 end
 
-function withdraw!(gas::GasLayout, u, idx, concentration)
-    u[idx] = max(u[idx] - raw_state(gas, concentration), 0.0)
+# A trace withdrawal can be smaller than one ULP of the reservoir. Carry the
+# rounding error to the next tick, but never carry unmet demand past depletion.
+function withdraw!(gas::GasLayout, u, idx, concentration, residual)
+    before = u[idx]
+    delta = raw_state(gas, concentration) + residual[idx]
+    after = max(before - delta, 0.0)
+    residual[idx] = iszero(after) ? 0.0 : delta - (before - after)
+    u[idx] = after
 end

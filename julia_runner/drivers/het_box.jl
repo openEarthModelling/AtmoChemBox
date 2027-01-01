@@ -234,13 +234,13 @@ function prepare_het_case(lb, MECH_NAME, MODE, SCEN, interface_run=nothing)
             native = all(row -> isnothing(row.bath), interface_run.rows)
             positive_guard = native ? DEPLETE_RESERVOIRS : nothing
         else
-            layer, positive_guard = legacy_depletion(lb, layer, scenario, u0, uidx)
+            layer, positive_guard = legacy_depletion(lb, layer, scenario, uidx)
         end
     end
     return (; layer, positive_guard, u0, scenario, base_scen)
 end
 
-function legacy_depletion(lb, layer, scenario, u0, uidx)
+function legacy_depletion(lb, layer, scenario, uidx)
     Xd = State.ODE_X
     spname = Dict(sp.id => sp.name for sp in lb.mech.species)
     consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
@@ -288,12 +288,18 @@ function legacy_depletion(lb, layer, scenario, u0, uidx)
                                          for nm in cspecies if haskey(uidx, nm))
         c0map = d -> Dict{String,Float64}(nm => d[nm] * Xd
                                           for nm in cspecies if haskey(d, nm))
-        # the t=0 cache (the layer's init-pass state): fluxes over [0, 60]
-        c0 = c0map(u0)
-        flux_cache = Ref(reservoir_flux(scenario(0.0, c0), c0))
+        flux_cache = Ref{Dict{String,Float64}}()
+        residual = zeros(length(lb.gas.names))
+        orig_init = layer.init
+        function init(initial)
+            fill!(residual, 0.0)
+            c0 = c0map(initial)
+            flux_cache[] = reservoir_flux(scenario(0.0, c0), c0)
+            return orig_init(initial)
+        end
         dt_het = 60.0
         orig_cb = layer.cb
-        layer = (; layer...,
+        layer = (; layer..., init,
                  cb = DiscreteCallback(orig_cb.condition, integ -> begin
                      # (1) Euler-decrement every live educt by the PREVIOUS
                      #     interval's cached fluxes (ZOH: those rates were
@@ -303,7 +309,7 @@ function legacy_depletion(lb, layer, scenario, u0, uidx)
                      #     tick-start C);
                      # (3) re-cache the fluxes at the fresh (sc, c).
                      for e in live_educts
-                         BoxCore.withdraw!(lb.gas, integ.u, uidx[e], flux_cache[][e] * dt_het / Xd)
+                         BoxCore.withdraw!(lb.gas, integ.u, uidx[e], flux_cache[][e] * dt_het / Xd, residual)
                      end
                      orig_cb.affect!(integ)
                      c2 = cvec(integ.u)
