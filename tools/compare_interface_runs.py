@@ -1,7 +1,8 @@
-"""Compare two archived full runs, matching the same GEOS backend across revisions."""
+"""Check the three M9.1 full runs against their revisions and the original GEOS results."""
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -44,7 +45,7 @@ def read_case(folder, seconds):
 
     def series(kind, key, value, count):
         path = folder / f"{kind}_{seconds}.csv"
-        table = pd.read_csv(path, float_precision="round_trip")
+        table = pd.read_csv(path, converters={value: float})
         if (list(table) != [key, value] or len(table) != count or not table[key].is_unique
                 or table[key].isna().any() or not np.isfinite(table[value]).all()):
             raise ValueError(f"invalid {kind} in {path}")
@@ -92,11 +93,27 @@ def worst(field, baseline, candidate, case):
                 passed=bool((peak <= limit).all()))
 
 
-def compare(original, candidate):
-    old, inputs = archive(original)
-    new, other = archive(candidate)
-    if old != BASELINE or not inputs or inputs != other:
-        raise ValueError("unexpected baseline revisions or changed physical inputs")
+def verify_revisions(heads, host, cms):
+    expected = (BASELINE, dict(host=host, cms=BASELINE["cms"]), dict(host=host, cms=cms))
+    if (not all(re.fullmatch("[a-f0-9]{40}", sha) for sha in (host, cms))
+            or host == BASELINE["host"] or cms == BASELINE["cms"] or heads != expected):
+        raise ValueError(f"unexpected M9.1 revisions: expected {expected}, found {heads}")
+
+
+def compare(original, adapted, candidate, host, cms):
+    heads, inputs = zip(*(archive(root) for root in (original, adapted, candidate)))
+    verify_revisions(heads, host, cms)
+    if not inputs[0] or not inputs[0] == inputs[1] == inputs[2]:
+        raise ValueError("missing or changed physical inputs")
+    adapted_checks = compare_cases(original, adapted)
+    candidate_checks = compare_cases(original, candidate)
+    passed = all(item["passed"] for item in adapted_checks + candidate_checks)
+    return dict(status="PASS" if passed else "FAIL", units="mol/m³", baseline=heads[0],
+                adapted=dict(revisions=heads[1], checks=adapted_checks),
+                candidate=dict(revisions=heads[2], checks=candidate_checks))
+
+
+def compare_cases(original, candidate):
     checks = []
     for variant in ("bath", "native"):
         for seconds in DURATIONS:
@@ -116,18 +133,20 @@ def compare(original, candidate):
                     baseline = {key: frames[field] for key, frames in frozen.items()}
                     checks.append(dict(variant=variant, seconds=seconds, case=side, field=field,
                                        **worst(field, baseline, values, side)))
-    passed = all(item["passed"] for item in checks)
-    return dict(status="PASS" if passed else "FAIL", units="mol/m³", baseline=old,
-                candidate=new, checks=checks)
+    return checks
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
+    parser.add_argument("adapted", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--host-sha", required=True)
+    parser.add_argument("--cms-sha", required=True)
     args = parser.parse_args()
     try:
-        result = compare(args.original.resolve(), args.candidate.resolve())
+        result = compare(args.original.resolve(), args.adapted.resolve(), args.candidate.resolve(),
+                         args.host_sha, args.cms_sha)
     except (KeyError, OSError, ValueError, TypeError) as exc:
         result = dict(status="FAIL", reason=str(exc))
     print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))

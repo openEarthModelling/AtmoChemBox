@@ -121,18 +121,28 @@ on a quiet machine using the [benchmark instructions](geos_interfaces_validation
 
 ## 跨版本重放 Fullchem
 
-保留三组完整输出。第一组用宿主 `749a222` 和核心 `f19e6eb`。第二组只更新宿主，第三组再更新核心。两次比较都以第一组为准。下列命令从仓库根目录运行，三个环境变量分别指向这三组的输出目录。
+保留三组完整输出。第一组用宿主 `749a222` 和核心 `f19e6eb`。第二组只更新宿主，第三组再更新核心。两次比较都以第一组为准。下列命令从新宿主根目录运行，`ORIGINAL`、`ADAPTED` 和 `CANDIDATE` 分别指向三组输出目录。`OLD_CMS`、`NEW_CMS` 指向旧核心与候选核心的干净工作区。
 
 ```sh
+set -e
+for cms in "$OLD_CMS" "$NEW_CMS"; do
+    for backend in legacy interfaces; do
+        julia --startup-file=no --project="$cms" julia_runner/test/test_box_units.jl --backend "$backend"
+    done
+done
 for run in "$ORIGINAL" "$ADAPTED" "$CANDIDATE"; do
-    python3 tools/run_interface_regression.py report "$run" || exit 1
+    python3 tools/run_interface_regression.py report "$run"
 done
-for run in "$ADAPTED" "$CANDIDATE"; do
-    uv run --offline --no-project --python 3.12 \
-        --with-requirements tools/interface-regression-requirements.txt \
-        python tools/compare_interface_runs.py "$ORIGINAL" "$run" > "$run-comparison.json" || exit 1
-done
+uv run --offline --no-project --python 3.12 \
+    --with-requirements tools/interface-regression-requirements.txt \
+    python tools/compare_interface_runs.py "$ORIGINAL" "$ADAPTED" "$CANDIDATE" \
+    --host-sha "$(git rev-parse HEAD)" --cms-sha "$(git -C "$NEW_CMS" rev-parse HEAD)" \
+    > comparison.json
 ```
+
+两后端测试用实际 R1 核查 1 L、2 L 和 1 m³ 的原始状态、容差、刷新、积分和库存写回。库存扣减会把本步减法的舍入余量带入下次刷新，避免水等大库存反复扣除微量时出现累积误差。每次初始化和库存清空后余量归零。只运行默认体积的 full 无法检验非单位体积换算。
+
+离线重放时，可直接用两份独立记录的完整提交 SHA 替代命令中的 Git 查询。第二、三组必须用同一指定的新宿主。第三组还必须与指定的新核心匹配。比较器拒绝重复使用同一组结果或颠倒两组顺序。Julia 的计时消息可能插入测试汇总表头与计数之间。重放时只跳过已知的计时和日志格式，缺行或测试数不符仍判失败。
 
 比较器复核存档校验和与完整报告，要求两仓工作区干净、物理输入一致、`profile=full` 且 `status=PASS`。它按物种名和 YAML 通道编号对齐两版结果，核对通道来源。对两种机制的每个时长，分别比较同一后端的常规求解、收紧容差的旧后端求解和接口求解。报告记录每项最差样本、误差及限值。结构零发生变化且限值为零时，误差比记作 `null`，比较失败。
 
