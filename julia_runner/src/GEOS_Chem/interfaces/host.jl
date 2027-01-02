@@ -58,29 +58,29 @@ function _values(run, rates)
     return vals
 end
 
-function _lower(mech, rows; disabled=false, checks=false)
-    plan = _assemble(mech, rows; checks)
+function _lower(mech, rows; disabled=false, checks=false, volume=nothing)
+    plan = _assemble(mech, rows; checks, volume)
     names = [v.name for v in plan.inputs]
-    box = BoxCore.lower_box(mech; photo_type=Photolysis, interfaces=plan.model,
+    box = BoxCore.lower_box(mech; photo_type=Photolysis, interfaces=plan.model, volume,
                             required_inputs=disabled ? Symbol[] : names)
     allunique(names) && all(n -> haskey(box.pindex, String(n)), names) ||
         throw(ArgumentError("missing or duplicated refresh parameter"))
     return (; box, plan..., names, disabled)
 end
 
-function load_box(path; backend=default_backend(path), disabled=false)
+function load_box(path; backend=default_backend(path), disabled=false, volume=nothing)
     if backend === :legacy
         host = parentmodule(@__MODULE__)
         isdefined(host, :GEOS_Chem_Het) || throw(ArgumentError("load the legacy host first"))
         het = host.GEOS_Chem_Het
         box = BoxCore.load_and_lower(path; rate_handlers=host.het_box_handlers(),
-            photo_type=Photolysis, het_type=Union{het.GEOS_Chem_HetUptake, het.GEOS_Chem_KMT,
+            photo_type=Photolysis, volume, het_type=Union{het.GEOS_Chem_HetUptake, het.GEOS_Chem_KMT,
                 het.GEOS_Chem_KCld, het.GEOS_Chem_So2MP, het.GEOS_Chem_CloudMDL})
         return (; box, model=nothing, disabled)
     end
     backend === :interfaces || throw(ArgumentError("unknown backend $backend"))
     data = inventory(path)
-    return _lower(data.mech, data.rows; disabled)
+    return _lower(data.mech, data.rows; disabled, volume)
 end
 
 function refresh_layer(run; scenario, dt=60.0, temperature, on_refresh=nothing, deplete=false)
@@ -94,14 +94,15 @@ function refresh_layer(run; scenario, dt=60.0, temperature, on_refresh=nothing, 
         return het.geos_chem_het_layer(run.box; scenario, dt)
     end
     sys = run.box.sys
-    species = String.(getname.(unknowns(sys)))
-    indices = Dict(nm => i for (i, nm) in enumerate(species))
+    gas = run.box.gas
+    species, indices = gas.names, gas.index
     baths = unique(r.bath for r in run.rows if !isnothing(r.bath))
     by_id = Dict(sp.id => sp.name for sp in run.box.mech.species)
     consumers = [(i, indices[row.bath], bath_consumption(row),
                   [by_id[id] => n for (id, n) in run.box.mech.reactions[row.yaml_index].reactants])
                  for (i, row) in enumerate(run.rows) if deplete && !isnothing(row.bath)]
     flux = Dict(idx => 0.0 for (_, idx, _, _) in consumers)
+    residual = zeros(length(species))
     symbols = [run.box.pindex[String(name)] for name in run.names]
     assign! = setp(sys, symbols)
     function values_at(t, c)
@@ -126,15 +127,16 @@ function refresh_layer(run; scenario, dt=60.0, temperature, on_refresh=nothing, 
         return vals
     end
     function init(u0)
+        fill!(residual, 0.0)
         c = Dict{String,Float64}(nm => u0[nm] * ODE_X for nm in species if haskey(u0, nm))
         return symbols .=> values_at(0.0, c)
     end
     function apply!(integ)
         # Only stripped, step-depleted baths use the previous tick's Euler flux.
         for (idx, x) in flux
-            integ.u[idx] = max(integ.u[idx] - x * dt / ODE_X, 0.0)
+            BoxCore.withdraw!(gas, integ.u, idx, x * dt / ODE_X, residual)
         end
-        c = Dict(nm => integ.u[i] * ODE_X for (i, nm) in enumerate(species))
+        c = Dict(nm => gas(integ.u, i) * ODE_X for (i, nm) in enumerate(species))
         assign!(integ, values_at(integ.t, c))
         return nothing
     end
@@ -156,7 +158,7 @@ function source_diagnostics(run, u, t, rates; source_id, temperature)
     name = row.law isa Union{UptakeLaw,SeaSaltTransfer} ? row.law.mw_species :
         first(split(row.equation))
     gas = Gas(run.model.air, name)
-    d = diagnostics(run.model, u, t; source_id, gas, temperature, inputs)
+    d = diagnostics(run.model, BoxCore.raw_state(run.box.gas, u), t; source_id, gas, temperature, inputs)
     rate = rates[i]
     return (; row.mechanism, row.variant, row.source, row.channel, row.yaml_index,
             row.order, rate.k_si, rate.k_cgs, rate.parts, R=sum(s.R for s in d.steps), d...)

@@ -94,7 +94,6 @@
 
 using ChemMechSim
 using ModelingToolkit
-using ModelingToolkit: getname
 using OrdinaryDiffEq
 using SciMLBase
 using Printf
@@ -226,7 +225,7 @@ function prepare_het_case(lb, MECH_NAME, MODE, SCEN, interface_run=nothing)
             (r == "SALAAL" || r == "SALCAL") && (v *= ALK_EQUIV)
             u0[r] = v / Xd
         end
-        uidx = Dict(String(getname(u)) => i for (i, u) in enumerate(unknowns(lb.sys)))
+        uidx = lb.gas.index
         missing_res = [r for r in DEPLETE_RESERVOIRS if !haskey(uidx, r)]
         isempty(missing_res) ||
             error("deplete: reservoir species missing from the state: ",
@@ -235,13 +234,13 @@ function prepare_het_case(lb, MECH_NAME, MODE, SCEN, interface_run=nothing)
             native = all(row -> isnothing(row.bath), interface_run.rows)
             positive_guard = native ? DEPLETE_RESERVOIRS : nothing
         else
-            layer, positive_guard = legacy_depletion(lb, layer, scenario, u0, uidx)
+            layer, positive_guard = legacy_depletion(lb, layer, scenario, uidx)
         end
     end
     return (; layer, positive_guard, u0, scenario, base_scen)
 end
 
-function legacy_depletion(lb, layer, scenario, u0, uidx)
+function legacy_depletion(lb, layer, scenario, uidx)
     Xd = State.ODE_X
     spname = Dict(sp.id => sp.name for sp in lb.mech.species)
     consumers = Vector{Tuple{String,Float64,Any,Dict{String,Float64}}}()
@@ -285,16 +284,22 @@ function legacy_depletion(lb, layer, scenario, u0, uidx)
             return f
         end
         cspecies = geos_chem_het_c_species(lb.hets)
-        cvec = u -> Dict{String,Float64}(nm => u[uidx[nm]] * Xd
+        cvec = u -> Dict{String,Float64}(nm => lb.gas(u, uidx[nm]) * Xd
                                          for nm in cspecies if haskey(uidx, nm))
         c0map = d -> Dict{String,Float64}(nm => d[nm] * Xd
                                           for nm in cspecies if haskey(d, nm))
-        # the t=0 cache (the layer's init-pass state): fluxes over [0, 60]
-        c0 = c0map(u0)
-        flux_cache = Ref(reservoir_flux(scenario(0.0, c0), c0))
+        flux_cache = Ref{Dict{String,Float64}}()
+        residual = zeros(length(lb.gas.names))
+        orig_init = layer.init
+        function init(initial)
+            fill!(residual, 0.0)
+            c0 = c0map(initial)
+            flux_cache[] = reservoir_flux(scenario(0.0, c0), c0)
+            return orig_init(initial)
+        end
         dt_het = 60.0
         orig_cb = layer.cb
-        layer = (; layer...,
+        layer = (; layer..., init,
                  cb = DiscreteCallback(orig_cb.condition, integ -> begin
                      # (1) Euler-decrement every live educt by the PREVIOUS
                      #     interval's cached fluxes (ZOH: those rates were
@@ -304,8 +309,7 @@ function legacy_depletion(lb, layer, scenario, u0, uidx)
                      #     tick-start C);
                      # (3) re-cache the fluxes at the fresh (sc, c).
                      for e in live_educts
-                         integ.u[uidx[e]] = max(integ.u[uidx[e]] -
-                                                flux_cache[][e] * dt_het / Xd, 0.0)
+                         BoxCore.withdraw!(lb.gas, integ.u, uidx[e], flux_cache[][e] * dt_het / Xd, residual)
                      end
                      orig_cb.affect!(integ)
                      c2 = cvec(integ.u)
@@ -422,18 +426,13 @@ if abspath(PROGRAM_FILE) == @__FILE__
         State._kpp_derived_header() == TIMELINE_HEADER || error("timeline header mismatch")
         kpp_X = State.ODE_X
         kpp_scen_at = scenario isa Function ? scenario : (_ -> scenario)
-        kpp_uidx = Dict(String(getname(u)) => i
-                        for (i, u) in enumerate(unknowns(lb.sys)))
+        kpp_uidx = lb.gas.index
         haskey(kpp_uidx, "H2O") ||
             error("export: H2O is not a state unknown — cannot dump the h2o column")
-        # positional-state c (the per-tick callback + the final solve row):
-        # mirrors the layer's own read — unknowns positions, mol/m³ ->
-        # molec/cm³ fold
-        kpp_c = u -> Dict{String,Float64}(nm => u[kpp_uidx[nm]] * kpp_X
-                                          for nm in kpp_cspecies
-                                          if haskey(kpp_uidx, nm))
+        kpp_c = u -> Dict{String,Float64}(nm => lb.gas(u, kpp_uidx[nm]) * kpp_X
+                                          for nm in kpp_cspecies if haskey(kpp_uidx, nm))
         # name-dict c (the t=0 dump over build_u0's Dict, before any solve)
-        kpp_c0 = d -> Dict{String,Float64}(nm => d[nm] * kpp_X
+        kpp_from_concentrations = d -> Dict{String,Float64}(nm => d[nm] * kpp_X
                                            for nm in kpp_cspecies
                                            if haskey(d, nm))
         timeline_io = open(joinpath(EXPORT_DIR, "timeline.csv"), "w")
@@ -441,7 +440,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # explicit t=0 dump (DiscreteCallbacks first fire at the END of the
         # first grid step — same construction as the layer's init pass)
         dump_row!(timeline_io, kpp_last_t, 0.0, kpp_scen_at(0.0),
-                      kpp_c0(u0), u0["H2O"] * kpp_X, kclds, mdl_kins[1])
+                      kpp_from_concentrations(u0), u0["H2O"] * kpp_X, kclds, mdl_kins[1])
         open(joinpath(EXPORT_DIR, "ic_het.csv"), "w") do fh
             println(fh, "species,value_molec_cm3")
             for nm in sort!(collect(keys(u0)))
@@ -469,7 +468,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                                                                integ.t,
                                                                kpp_scen_at(integ.t),
                                                                kpp_c(integ.u),
-                                                               integ.u[kpp_uidx["H2O"]] * kpp_X,
+                                                               lb.gas(integ.u, kpp_uidx["H2O"]) * kpp_X,
                                                                kclds,
                                                                mdl_kins[1]);
                                                  nothing);
@@ -495,7 +494,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         # is exactly 0:60:t_end (5761 rows for the 4-day run)
         if kpp_last_t[] < T_END - 0.5
             dump_row!(timeline_io, kpp_last_t, r.t[end],
-                          kpp_scen_at(r.t[end]), kpp_c(r.u[end, :]),
+                          kpp_scen_at(r.t[end]), kpp_from_concentrations(Dict(zip(r.names, r.u[end, :]))),
                           r.u[end, kpp_uidx["H2O"]] * kpp_X, kclds, mdl_kins[1])
         end
         close(timeline_io)

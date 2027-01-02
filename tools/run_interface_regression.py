@@ -8,10 +8,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import time
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+
+from interface_scheduler import (GB, activity_lock, cancel_on_signal, child_process,
+                                 default_lock, job_slot, memory_status)
 
 HOST = Path(__file__).resolve().parents[1]
 THREADS = dict.fromkeys(("JULIA_NUM_THREADS", "OPENBLAS_NUM_THREADS",
@@ -133,28 +137,97 @@ def require_reference(output, name):
         raise ValueError(f"missing or empty reference table {path.name}")
 
 
-def execute(check, output):
+def memory_estimate(check):
+    if check.name == "package":
+        return 24 * GB
+    if check.name.startswith(("bath-", "native-")):
+        return 6 * GB
+    return (4 if check.command[0] == "julia" else 1) * GB
+
+
+def launch(check, output, host, env, resources):
     print(f"Running {check.name}", flush=True)
-    log = output / f"{check.name}.log"
-    env = {**os.environ, **THREADS, "PYTEST_ADDOPTS": "", "CHEMMECHSIM_REFERENCE_DIR": str(output)}
-    with log.open("wb") as stream:
+    with (output / f"{check.name}.log").open("wb") as stream:
         try:
-            status = subprocess.run(check.command, cwd=HOST, env=env, stdout=stream,
-                                    stderr=subprocess.STDOUT).returncode
-            if status == 0 and check.name in REFERENCE_FILES:
-                require_reference(output, check.name)
-        except ValueError as exc:
-            stream.write(str(exc).encode())
-            status = 1
+            return resources.enter_context(child_process(
+                check.command, cwd=host, env=env, stdout=stream, stderr=subprocess.STDOUT))
         except OSError as exc:
             stream.write(str(exc).encode())
-            status = 127
-    write_json(output / f"{check.name}.json", dict(exit=status, sha256=digest(log)))
-    print(f"{check.name} exited {status}", flush=True)
+            return None
+
+
+def complete(name, output, status, started):
+    started_epoch, started_clock = started
+    elapsed = time.monotonic() - started_clock
+    log = output / f"{name}.log"
+    if status == 0 and name in REFERENCE_FILES:
+        try:
+            require_reference(output, name)
+        except ValueError as exc:
+            with log.open("a") as stream:
+                print(exc, file=stream)
+            status = 1
+    write_json(output / f"{name}.json", dict(exit=status, sha256=digest(log),
+                                             start_time_s=started_epoch, elapsed_s=elapsed))
+    print(f"{name} exited {status}", flush=True)
     return status
 
 
-def run(cms, output, full, jobs):
+def run_checks(plan, output, host, jobs, lock, timeout):
+    env = {**os.environ, **THREADS, "PYTEST_ADDOPTS": "-p no:cacheprovider",
+           "CHEMMECHSIM_REFERENCE_DIR": str(output)}
+    pending, active, results = list(plan), {}, {}
+    idle_since = time.monotonic()
+    with cancel_on_signal() as stop, ExitStack() as cleanup:
+        while pending or active:
+            if stop():
+                raise SystemExit(128 + stop())
+            if active:
+                idle_since = time.monotonic()
+                limit, used = memory_status()
+                if limit is not None and used >= limit - min(3 * GB, limit // 16):
+                    raise ValueError(f"memory reserve reached ({used}/{limit} bytes), stopping owned checks")
+            for name, (proc, resources, started) in list(active.items()):
+                if proc.poll() is not None:
+                    resources.close()
+                    del active[name]
+                    results[name] = complete(name, output, proc.returncode, started)
+
+            blocked = "unresolved test dependencies"
+            for check in pending.copy():
+                if len(active) >= jobs or stop():
+                    break
+                requires = () if check.name == "environment" else ("environment", *check.requires)
+                if any(results.get(dep) for dep in requires):
+                    results[check.name] = 1
+                    pending.remove(check)
+                    continue
+                if any(dep not in results for dep in requires):
+                    continue
+                with ExitStack() as resources:
+                    try:
+                        register = resources.enter_context(job_slot(
+                            lock, memory_estimate(check), timeout=0, stop=stop, allow_solo=True))
+                    except TimeoutError as exc:
+                        blocked = str(exc)
+                        continue
+                    pending.remove(check)
+                    started = time.time(), time.monotonic()
+                    proc = launch(check, output, host, env, resources)
+                    if proc is None:
+                        results[check.name] = complete(check.name, output, 127, started)
+                    else:
+                        register(proc.pid)
+                        active[check.name] = (proc, cleanup.enter_context(resources.pop_all()), started)
+            if not active and pending and time.monotonic() - idle_since >= timeout:
+                raise TimeoutError(f"no check could start within {timeout}s ({blocked})")
+            if active or pending:
+                time.sleep(0.1)
+    return results
+
+
+def run(cms, output, full, jobs, *, host=HOST, lock=None, timeout=900):
+    lock = default_lock() if lock is None else lock
     if not (cms / "src/ChemMechSim.jl").is_file():
         raise ValueError("--cms must point to a ChemMechSim.jl checkout")
     output.mkdir(parents=True, exist_ok=False)
@@ -164,16 +237,21 @@ def run(cms, output, full, jobs):
                                       cwd=cms)
     schema = 1 if tracked else 2
     plan = list(checks(cms, output, full, schema=schema))
+    with activity_lock(lock, timeout=timeout):
+        versions = {t: version(t) for t in ("julia", "uv", "gfortran")}
+    runner = Path(__file__).resolve()
     meta = dict(schema=schema, started=datetime.now(timezone.utc).isoformat(), full=full,
                 threads=THREADS, jobs=jobs, output=str(output), python=sys.version,
-                tools={t: version(t) for t in ("julia", "uv", "gfortran")},
+                tools=versions, activity_lock=str(lock), admission_timeout_s=timeout,
+                runner={str(p): digest(p) for p in (runner, runner.with_name("interface_scheduler.py"))},
+                memory_estimates_B={c.name: memory_estimate(c) for c in plan},
                 checks=[asdict(c) for c in plan],
                 cms=repository(cms, ["Project.toml", "Manifest.toml", "src/**/*.jl", "test/**/*.jl",
                                      "examples/interfaces/*.jl", "examples/validation/soot_ozone_ref.py",
                                      "test/tools/plog_ref.py", "test/tools/plog_mech.yaml",
                                      *(["examples/validation/soot_ozone_ref.csv",
                                         "test/data/plog_ref_rates.csv"] if schema == 1 else [])]),
-                host=repository(HOST, ["mechanisms/geoschem_*/*het*.yaml", "mechanisms/*/*hg.yaml",
+                host=repository(host, ["mechanisms/geoschem_*/*het*.yaml", "mechanisms/*/*hg.yaml",
                                        "julia_runner/src/**/*.jl", "julia_runner/drivers/het_box.jl",
                                        "julia_runner/src/GEOS_Chem/interfaces/sources.tsv", "julia_runner/data/*",
                                        "julia_runner/test/*.jl", "julia_runner/test/*.F90", "julia_runner/test/*.py",
@@ -188,12 +266,7 @@ def run(cms, output, full, jobs):
     generator = cms / "examples/validation/soot_ozone_ref.py"
     if schema == 1 and full and generator.is_file():
         shutil.copyfile(generator, output / generator.name)
-    if execute(plan[0], output) == 0:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            futures = {c.name: pool.submit(execute, c, output) for c in plan[1:] if not c.requires}
-            for check in sorted((c for c in plan if c.requires), key=lambda c: len(c.requires)):
-                if all(futures[name].result() == 0 for name in check.requires):
-                    futures[check.name] = pool.submit(execute, check, output)
+    run_checks(plan, output, host, jobs, lock, timeout)
     artifacts = {str(p.relative_to(output)): digest(p) for p in sorted(output.rglob("*"))
                  if p.is_file() and p.name not in ("report.md", "report.json")}
     write_json(output / "checksums.json", artifacts)
@@ -205,7 +278,13 @@ def main():
     start = sub.add_parser("run", help="start a fresh regression")
     start.add_argument("--cms", required=True, type=Path)
     start.add_argument("--output", required=True, type=Path)
-    start.add_argument("--jobs", type=int, default=1)
+    start.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1),
+                       help="maximum parallel checks (default up to four, limited by available memory)")
+    start.add_argument("--activity-lock", type=Path,
+                       help="same lock file used exclusively by formal timing runs")
+    start.add_argument("--admission-timeout", type=int, default=900,
+                       help="maximum seconds waiting for admission while idle")
+    start.add_argument("--host", type=Path, help="use another host checkout and its own report command")
     start.add_argument("--quick", action="store_true", help="run a partial check only")
     sub.add_parser("report", help="verify and rebuild offline").add_argument("output", type=Path)
     args = parser.parse_args()
@@ -213,8 +292,18 @@ def main():
     if args.action == "run":
         if args.jobs < 1:
             parser.error("--jobs must be positive")
+        if args.admission_timeout < 1:
+            parser.error("--admission-timeout must be positive")
+        host = args.host.resolve() if args.host else HOST
+        target = host / "tools/run_interface_regression.py"
+        if not target.is_file():
+            parser.error(f"missing host regression runner {target}")
         try:
-            run(args.cms.resolve(), output, not args.quick, args.jobs)
+            lock = args.activity_lock.resolve() if args.activity_lock else None
+            run(args.cms.resolve(), output, not args.quick, args.jobs, host=host, lock=lock,
+                timeout=args.admission_timeout)
+            if host != HOST:
+                return subprocess.run([sys.executable, "-B", target, "report", output], cwd=host).returncode
         except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             parser.error(str(exc))
     from interface_report import report

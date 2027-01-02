@@ -63,7 +63,7 @@ struct Input
     instance::Symbol
 end
 
-function _assemble(mech, rows; checks=false)
+function _assemble(mech, rows; checks=false, volume=nothing)
     allunique(source_key, rows) && allunique(r -> r.yaml_index, rows) ||
         throw(ArgumentError("duplicate source or reaction index"))
     air = GasPhase(:air, mech)
@@ -115,6 +115,6 @@ function _assemble(mech, rows; checks=false)
             push!(inputs, Input(name, i, j, field, id))
         end
     end
-    model = couple(air, instances; replaces=replaced, checks)
+    model = couple(air, instances; replaces=replaced, checks, BoxCore.volume_options(volume)...)
     return (; model, inputs, rows)
 end

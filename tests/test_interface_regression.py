@@ -46,10 +46,14 @@ else:
         labels["test_interface_sources.jl"] = labels["test_interface_sources.jl"][:1]
     for label in labels[name]:
         print("Test Summary: | Pass  Total  Time")
-        if mode in ("interleaved", "missing-row"):
+        if mode in ("interleaved", "missing-row", "unknown-message"):
             print("┌ Info: const-V ignition")
             print("│   T_max = 2884.259")
             print("└   T_end = 2884.259")
+            print("Elapsed test/interfaces/wall.jl 3.51 s")
+            print("Running test/interfaces/surface.jl")
+        if mode == "unknown-message" and label == "CT2":
+            print("Running test without a filename")
         if mode == "missing-row" and label == "CT2":
             continue
         total = 2 if mode == "bad-count" and label == "CT2" else 1
@@ -180,7 +184,7 @@ def test_interleaved_julia_diagnostics_preserve_counts(quick, monkeypatch):
 
 
 @pytest.mark.parametrize("mode", [
-    "silent", "missing-case", "solver-error", "one-variant", "missing-row", "bad-count",
+    "silent", "missing-case", "solver-error", "one-variant", "missing-row", "bad-count", "unknown-message",
 ])
 def test_check_failure(quick, monkeypatch, mode):
     _, root, args = quick

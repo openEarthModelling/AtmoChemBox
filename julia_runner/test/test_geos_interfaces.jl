@@ -12,7 +12,8 @@ using Test
 using ChemMechSim
 using ChemMechSim.Interfaces
 using OrdinaryDiffEq: solve, Tsit5, ReturnCode
-using SciMLBase: ODEProblem
+using SciMLBase: ODEProblem, DiscreteCallback
+using ModelingToolkit: Initial
 import ..BoxCore: find_mech_yaml
 import ..BoxCore
 import ..PhotolysisCore: Photolysis
@@ -151,7 +152,7 @@ end
                      r.rate_function, r.equation, r.order, r.bath, r.state_educt, r.law)
     rx = ReactionData(; reactants=row.reactants, products=row.products, kinetics=law)
     mech = Mechanism(; species, reactions=[rx])
-    run = GI._lower(mech, [law]; checks=true)
+    run = GI._lower(mech, [law]; checks=true, volume=0.002)
     (; box, model) = run
     @testset "Held coefficients follow the grid and live NO₂ follows the solver" begin
         C = 1e-3
@@ -183,6 +184,39 @@ end
             @test_throws ArgumentError GI.source_diagnostics(run, sol.u[end,:], 1.0,
                 rates; source_id=:R784_c1, temperature)
         end
+    end
+    @testset "Overlapping 2 L solves keep their own initials and held rates" begin
+        wet = Het.with_overrides(CLEAR; RELHUM=70.0, xArea=areas(SSA=0.05))
+        k = aerosol_k(wet, 0.05, 1e-5, 1e-4)
+        function exposure(c, start, next)
+            u0 = Dict("NO2"=>c, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3)
+            scenario(t) = iszero(t) ? start : next
+            layer = GI.refresh_layer(run; scenario, dt=1.0, temperature=CLEAR.T)
+            seen = Ref{Float64}()
+            function observe!(integ)
+                if integ.t == 1.0
+                    seen[] = integ.ps[Initial(box.byname["NO2"])]
+                end
+                layer.cb.affect!(integ)
+                yield()
+            end
+            cb = DiscreteCallback(layer.cb.condition, observe!; save_positions=(false, false))
+            jtable = (; ptimes=[0.0], pvals=[Float64[]], pchans=String[], pcol=Dict())
+            sol = BoxCore.solve_run(box; u0, days=2/86400, temperature=CLEAR.T,
+                solver_name="tsit5", mode="frozen", j_scale=1.0, jtable,
+                het_layer=(; layer..., cb), saveat=1.0, reltol=1e-9)
+            return seen[], sol.u[:, box.gas.index["NO2"]]
+        end
+        a = @async exposure(1e-3, CLEAR, wet)
+        b = @async exposure(1e-3, CLEAR, CLEAR)
+        first_run, second_run = fetch(a), fetch(b)
+        @test first_run[1] == 1e-3 * box.gas.scale
+        @test second_run[1] == 1e-3 * box.gas.scale
+        @test first_run[2] ≈ 1e-3 .* [1, 1, exp(-k)] rtol=1e-6
+        @test second_run[2] ≈ fill(1e-3, 3)
+        @test first(exposure(2e-3, CLEAR, CLEAR)) == 2e-3 * box.gas.scale
+        @test last(exposure(1e-3, wet, CLEAR)) ≈ 1e-3 .* [1, exp(-k), exp(-k)] rtol=1e-6
+        @test exposure(1e-3, CLEAR, wet) == first_run
     end
     @testset "Only the declared irreversible first-order row can be replaced" begin
         @test_throws ArgumentError GI._assemble(mech, [law, law])
@@ -216,17 +250,18 @@ end
 
         @test model.replaced == Dict(1=>:R784_c1)
         no2, hno3, hno2 = (Gas(model.air, id) for id in (:NO2, :HNO3, :HNO2))
-        ig, ia, ib, iw = (state_index(extract_system(model), s)
+        ig, ia, ib, iw = (box.gas.index[s]
                          for s in ("NO2", "HNO3", "HNO2", "H2O"))
         C = 1e-8
         u0 = initial_state(model, Dict("NO2"=>C, "HNO3"=>0.0, "HNO2"=>0.0, "H2O"=>1e-3))
         layer = GI.refresh_layer(run; scenario=sc, temperature=sc.T)
-        params = Dict{Any,Float64}(box.byname[nm] => v for (nm, v) in u0)
+        params = Dict{Any,Float64}(BoxCore.initial_pairs(box, u0))
         merge!(params, Dict(layer.init(u0)))
         prob = ODEProblem(box.sys, params, (0.0, 3600.0))
         @test length(prob.u0) == 4
         du = similar(prob.u0)
         prob.f(du, prob.u0, prob.p, 0.0)
+        du = box.gas(du)
         @test -du[ig] ≈ k * C rtol=1e-10
         @test du[ia] ≈ k * C / 2 rtol=1e-10
         @test du[ib] ≈ k * C / 2 rtol=1e-10
@@ -234,7 +269,7 @@ end
         @test iszero(du[iw])
 
         rates = GI.snapshot([law], sc, Dict{String,Float64}())
-        d = GI.source_diagnostics(run, prob.u0, 0.0, rates; source_id=:R784_c1, temperature=sc.T)
+        d = GI.source_diagnostics(run, [u0[n] for n in box.gas.names], 0.0, rates; source_id=:R784_c1, temperature=sc.T)
         @test d.net ≈ k * C rtol=1e-10
         @test d.external[:H2O] ≈ -k * C / 2 rtol=1e-10
         @test d.νR[no2] ≈ du[ig] rtol=1e-12
@@ -261,11 +296,11 @@ end
         @test all(iszero, du)
 
         if sc === mixed
-            sol = solve(prob, Tsit5(); abstol=1e-20, reltol=1e-10, saveat=600.0)
+            sol = solve(prob, Tsit5(); abstol=BoxCore.raw_state(box.gas, 1e-20), reltol=1e-10, saveat=600.0)
             @test sol.retcode == ReturnCode.Success
             for (u, t) in zip(sol.u, sol.t)
-                @test u[ig] / C ≈ exp(-k * t) rtol=1e-6
-                @test u[ig] + u[ia] + u[ib] ≈ C rtol=1e-8
+                @test box.gas(u, ig) / C ≈ exp(-k * t) rtol=1e-6
+                @test sum(box.gas(u, i) for i in (ig, ia, ib)) ≈ C rtol=1e-8
                 @test u[iw] == prob.u0[iw]
             end
         end

@@ -2,7 +2,7 @@ module GEOS_Chem_Interfaces
 
 using ChemMechSim
 using ChemMechSim.Interfaces
-using ModelingToolkit: getname, unknowns, setp
+using ModelingToolkit: setp
 using SciMLBase: DiscreteCallback
 import ..BoxCore
 import ..PhotolysisCore: Photolysis

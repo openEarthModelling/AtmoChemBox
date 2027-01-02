@@ -10,6 +10,8 @@ from interface_trajectories import check_trajectory, trajectory_summary
 from run_interface_regression import (PYTEST_FILES, REFERENCE_FILES, checks, digest, publish,
                                       require_reference, write_json)
 
+# timed_include prints to stderr, which may land between a Julia summary header and its counts.
+TIMING = re.compile(r"(?m)^(?:Running test/[\w/.-]+\.jl|Elapsed test/[\w/.-]+\.jl \d+(?:\.\d+)? s)\n")
 SUMMARY = re.compile(r"Test Summary:.*?\|\s+Pass\s+Total\s+Time\n"
                      r"(?:[┌│└].*\n)*"
                      r"(.*?)\s*\|\s+(\d+)\s+(\d+)\s+")
@@ -17,7 +19,7 @@ FULLCHEM = {"geoschem_fullchem_het", "geoschem_fullchem_het_1480", "geoschem_ful
 
 
 def julia_tests(name, log, full):
-    rows = SUMMARY.findall(log)
+    rows = SUMMARY.findall(TIMING.sub("", log))
     if not rows or len(rows) != log.count("Test Summary:"):
         raise ValueError("missing or incomplete Julia test summaries")
     if any(int(passed) == 0 or passed != total for _, passed, total in rows):
