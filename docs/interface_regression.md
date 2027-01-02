@@ -36,10 +36,21 @@ out=julia_runner/output/interfaces/$(date -u +%Y%m%dT%H%M%SZ)
 python3 tools/run_interface_regression.py run --cms "$CMS" --output "$out" --jobs 4
 ```
 
-Use `--jobs 1` on a memory-constrained machine. This is the default.
-Each worker starts a separate process. The runner sets Julia, OpenMP,
-MKL and OpenBLAS to one thread each. Every run starts by checking the
-actual Julia project and loaded ChemMechSim source path.
+The runner starts up to four checks by default, limited by the CPU count
+and available memory. Use `--jobs 1` for serial execution. Each check has its
+own process group, with Julia, OpenMP, MKL and OpenBLAS limited to one thread
+each. The actual Julia project and loaded ChemMechSim source are checked first.
+An independent check can start as soon as its inputs and budget are available.
+Use `--host /path/to/checkout` to run against another host revision and use
+that checkout's report parser.
+
+On Linux the scheduler checks available RAM and cgroup v2 limits, including
+parent limits. The estimates in `run.json` reserve room for concurrent jobs.
+With no memory readings, checks run serially. The default wait limit while
+idle is 900 seconds. Adjust it with `--admission-timeout`. A memory guard or
+an interrupt stops the runner's process groups and leaves incomplete evidence
+for inspection. Each completed check's JSON receipt records the start time
+and elapsed seconds, excluding time queued for admission.
 
 For development, add `--quick` to use the interface suite, R784, the assembled
 source checks and the soot comparison. This profile runs without the KPP build.
@@ -95,6 +106,43 @@ python3 tools/run_interface_regression.py report "$out"
 
 An interrupted run without `checksums.json` cannot pass. The checksums
 detect accidental changes. They do not authenticate the publisher.
+
+## Screen a paired M9.1 benchmark
+
+The optional [benchmark driver](../tools/run_interface_benchmarks.py) uses
+the trusted M9.1 performance archive on its original Linux machine. Set
+`PERF` to its absolute path. The archive supplies executable Python and Julia
+code, frozen sources, project manifests, caches and machine-specific CPU
+settings. The ordinary interface runner works independently of this archive.
+To coordinate functional checks with these benchmarks, pass
+`--activity-lock "$PERF/run.lock"` to the functional runner.
+
+```sh
+python3 -B tools/run_interface_benchmarks.py --performance "$PERF" screen --cases h2 gri
+python3 -B tools/run_interface_benchmarks.py --performance "$PERF" diagnose --cases gri --strict
+python3 -B tools/run_interface_benchmarks.py --performance "$PERF" formal --cases geos --plan
+python3 -B tools/run_interface_benchmarks.py --performance "$PERF" replay --label hostdefb --cases geos
+```
+
+* `screen` takes one paired sample per requested case after warmup. Each
+  version runs H₂/O₂, GRI30, FFCM2 and Pt in separate Julia modules in one
+  process, sharing package compilation. GEOS runs separately. Aramco runs
+  one version at a time. The worker reuses the assembled model within a case.
+  `SCREEN_OK` covers numerical and structural checks. A single timing or
+  allocation alert in `results.json` is a reason to investigate, never a
+  formal verdict. A failed screen exits nonzero.
+* `diagnose` selects one case and collects CPU profiles. The optional
+  `--strict` uses the registered tighter tolerances for GRI30, FFCM2 or
+  Aramco. This preserves the original run and the package defaults.
+* `formal` uses five independent cold rounds per case. After the resource
+  check, each round holds the exclusive lock from preparation through worker
+  shutdown. It releases the lock between rounds. The archived protocol
+  takes five hot pairs per round, one for Aramco. A successful exit requires
+  all five rounds, every hot comparison and all original performance targets.
+* `replay` verifies a completed formal batch without starting Julia.
+  Supply the original label prefix and case. For example, `hostdefb` and
+  `geos` select `hostdefb-geos`. Use `--plan` with any mode to inspect case
+  selection and round counts without starting work or writing evidence.
 
 ## Interpret the comparisons
 
